@@ -1,28 +1,29 @@
 import { expect, it } from 'vitest';
 
+import { HttpStatusError } from '../src/http.ts';
 import { Pacer, RateLimitedError } from '../src/pace.ts';
-import { isTimeout, RetriesExhaustedError, withRetries } from '../src/retry.ts';
+import { RetriesExhaustedError, withRetries } from '../src/retry.ts';
 
-class StatusError extends Error {
-  readonly status: number;
-
-  constructor(status: number) {
-    super(`HTTP ${status}`);
-    this.status = status;
-  }
+function failure(status: number, retryAfterMs: number | null = null): HttpStatusError {
+  return new HttpStatusError(status, 'https://example.test/', retryAfterMs);
 }
 
-function options(pacer = new Pacer({ rate: 1e6 })) {
+/** A pacer that never makes a test wait, rate limits included. */
+function fastPacer(): Pacer {
+  return new Pacer({ rate: 1e6, minRate: 1, rateLimit: { action: 'slowDown', waitMs: 1, maxWaitMs: 1_000 } });
+}
+
+function options(pacer = fastPacer()) {
   return { label: 'test call', attempts: 4, backoffMs: 0, pacer };
 }
 
 it('retries past transient failures and counts every attempt against the pacer', async () => {
-  const pacer = new Pacer({ rate: 1e6 });
+  const pacer = fastPacer();
   let attempts = 0;
 
   const result = await withRetries(async () => {
     attempts += 1;
-    if (attempts < 3) throw new StatusError(500);
+    if (attempts < 3) throw failure(500);
     return 'ok';
   }, options(pacer));
 
@@ -31,7 +32,7 @@ it('retries past transient failures and counts every attempt against the pacer',
 });
 
 it('throws RetriesExhaustedError with the last error as cause', async () => {
-  const boom = new StatusError(503);
+  const boom = failure(503);
 
   const err = await withRetries(async () => Promise.reject(boom), options()).catch((e: unknown) => e);
 
@@ -40,25 +41,61 @@ it('throws RetriesExhaustedError with the last error as cause', async () => {
   expect((err as Error).cause).toBe(boom);
 });
 
-it('throws RateLimitedError on the first failure the caller calls a rate limit', async () => {
-  let attempts = 0;
+it("retries a rate limit after the pause without counting it under the 'pause' policy", async () => {
+  const pacer = new Pacer({ rate: 1e6, rateLimit: { action: 'pause', pauseMs: 5, maxPausedMs: 1_000 } });
+  let calls = 0;
 
-  await expect(
-    withRetries(
-      async () => {
-        attempts += 1;
-        throw new StatusError(429);
-      },
-      { ...options(), isRateLimited: (e) => e instanceof StatusError && e.status === 429 },
-    ),
-  ).rejects.toBeInstanceOf(RateLimitedError);
-  expect(attempts).toBe(1);
+  const result = await withRetries(async () => {
+    calls += 1;
+    if (calls <= 3) throw failure(429);
+    return 'ok';
+  }, { ...options(pacer), attempts: 1 });
+
+  expect(result).toBe('ok');
+  expect(calls).toBe(4);
 });
 
-it('retries a 429 when no rate-limit predicate is given', async () => {
-  await expect(
-    withRetries(async () => Promise.reject(new StatusError(429)), options()),
-  ).rejects.toBeInstanceOf(RetriesExhaustedError);
+it("throws RateLimitedError once the 'pause' policy runs out of pauses", async () => {
+  const pacer = new Pacer({ rate: 1e6, rateLimit: { action: 'pause', pauseMs: 5, maxPausedMs: 20 } });
+
+  await expect(withRetries(async () => Promise.reject(failure(429)), options(pacer))).rejects.toBeInstanceOf(
+    RateLimitedError,
+  );
+});
+
+it("slows the pacer on a rate limit and retries under its 'slowDown' policy", async () => {
+  const pacer = fastPacer();
+  let attempts = 0;
+
+  const result = await withRetries(async () => {
+    attempts += 1;
+    if (attempts < 3) throw failure(429);
+    return 'ok';
+  }, options(pacer));
+
+  expect(result).toBe('ok');
+  expect(pacer.rateLimited).toBe(2);
+  expect(pacer.bucket.rate).toBe(0.25e6);
+});
+
+it('throws RetriesExhaustedError once every attempt was rate limited', async () => {
+  const err = await withRetries(async () => Promise.reject(failure(429)), options()).catch((e: unknown) => e);
+
+  expect(err).toBeInstanceOf(RetriesExhaustedError);
+  expect(((err as Error).cause as HttpStatusError).status).toBe(429);
+});
+
+it('waits as long as the pacer asks before retrying a rate limit', async () => {
+  let attempts = 0;
+  const started = performance.now();
+
+  await withRetries(async () => {
+    attempts += 1;
+    if (attempts === 1) throw failure(429, 80);
+    return 'ok';
+  }, options());
+
+  expect(performance.now() - started).toBeGreaterThanOrEqual(75);
 });
 
 it('backs the request rate off after a run of timeouts', async () => {
@@ -75,13 +112,4 @@ it('backs the request rate off after a run of timeouts', async () => {
 
   expect(pacer.timeouts).toBe(3);
   expect(pacer.bucket.rate).toBeLessThan(1e6);
-});
-
-it("recognizes fetch's and impit's timeout errors by name", () => {
-  const impit = new Error('read timed out');
-  impit.name = 'ReadTimeout';
-
-  expect(isTimeout(new DOMException('timed out', 'TimeoutError'))).toBe(true);
-  expect(isTimeout(impit)).toBe(true);
-  expect(isTimeout(new Error('timeout in the message only'))).toBe(false);
 });

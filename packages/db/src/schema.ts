@@ -22,8 +22,8 @@
  *   `airbnb_listing_observations`, because it is resolved once: as a daily
  *   column it would be NULL on every row but one per listing.
  * - `airbnb_listing_photos`: each listing's photo gallery, one row per
- *   distinct set, written only when the set differs from the listing's
- *   previous one.
+ *   distinct set, written only when its photos or cover photo differ from the
+ *   listing's previous set.
  * - `airbnb_host_observations`: append-only, one row per (host, scrape date)
  *   for every host of a listing observed that day: the host card from
  *   the listing page.
@@ -93,6 +93,8 @@ import {
   varchar,
 } from 'drizzle-orm/pg-core';
 
+import { BUILDING_TYPES, LISTING_TYPES } from '@anchorage-str-db/utils/airbnbValues';
+
 /** A DuckDB `DATE`, read and written as `YYYY-MM-DD`. */
 const day = (name: string) => date(name, { mode: 'string' });
 
@@ -119,7 +121,6 @@ export const airbnbListingObservations = pgTable(
 
     // From the search response; present for every observed listing.
     name: varchar('name'),
-    propertyTitle: varchar('property_title'),
     locationLat: doublePrecision('location_lat'),
     locationLng: doublePrecision('location_lng'),
     url: varchar('url'),
@@ -128,8 +129,10 @@ export const airbnbListingObservations = pgTable(
     // These change most days, so they are not part of the version key.
     ratingValue: doublePrecision('rating_value'),
     reviewCount: integer('review_count'),
+    // The nightly rate of the stay search priced, else its total; and that
+    // stay's nights, usually 5 when the search has no dates.
     priceHintPerNight: doublePrecision('price_hint_per_night'),
-    priceQualifier: varchar('price_qualifier'),
+    priceNights: integer('price_nights'),
 
     // From the listing's own page, a separate request. `page_fetch_ok`
     // distinguishes "read the page, no registration id" from "page not read";
@@ -142,8 +145,8 @@ export const airbnbListingObservations = pgTable(
     registrationId: varchar('registration_id'),
     // The primary host's Airbnb user id (airbnb.com/users/show/<host_id>).
     hostId: id('host_id'),
-    // Airbnb's text, verbatim: 'Entire home/apt', 'Private room', ...
-    listingType: varchar('listing_type'),
+    // LISTING_TYPES: airbnb-dlp's `roomType`.
+    listingType: varchar('listing_type', { enum: LISTING_TYPES }),
     guestCapacity: integer('guest_capacity'),
     // Airbnb's bedCount; a bunk bed counts as 2.
     beds: integer('beds'),
@@ -153,14 +156,20 @@ export const airbnbListingObservations = pgTable(
     bathrooms: varchar('bathrooms'),
 
     // The price of one bookable stay: quote_total for quote_nights nights
-    // from quote_check_in. NULL when no stay was quoted. quote_label is
-    // Airbnb's text ('$241 for 2 nights, originally $269', or why there is no
-    // price); quote_breakdown its price-detail lines.
+    // from quote_check_in, and quote_breakdown its price-detail lines, which
+    // show discounts and fees. All four are NULL when the calendar had no
+    // bookable stay or the quote failed; the total and breakdown alone are
+    // NULL when Airbnb would not quote the stay. quote_total is the sum of the breakdown's
+    // items, in dollars and cents; the oldest rows hold the displayed total,
+    // rounded to the dollar.
     quoteCheckIn: day('quote_check_in'),
     quoteNights: integer('quote_nights'),
     quoteTotal: doublePrecision('quote_total'),
-    quoteLabel: varchar('quote_label'),
     quoteBreakdown: varcharList('quote_breakdown'),
+
+    // From the listing page, and part of its version key: BUILDING_TYPES,
+    // Airbnb's propertyType. NULL on rows from before it was read.
+    buildingType: varchar('building_type', { enum: BUILDING_TYPES }),
   },
   (t) => [primaryKey({ columns: [t.listingId, t.scrapeDate] })],
 );
@@ -177,8 +186,9 @@ export const airbnbCalendarStatus = pgTable('airbnb_calendar_status', {
 });
 
 /**
- * The first URL is the cover photo. A set is current from valid_from until
- * the listing's next row.
+ * The first URL is the cover photo. A new row means the listing's photos or
+ * its cover photo changed; the rest of the order is as first stored. A set is
+ * current from valid_from until the listing's next row.
  */
 export const airbnbListingPhotos = pgTable(
   'airbnb_listing_photos',

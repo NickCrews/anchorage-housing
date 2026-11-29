@@ -43,7 +43,6 @@ model under its name.
 | Neighborhoods | What do they take from neighborhoods? |
 | Room tax | What do they pay the Muni in room tax? |
 | Who earns | Who earns the money? |
-| Baseline | Where do things stand today? |
 
 The long-term rents and running costs in "Rent long-term?" are editable.
 "Visitors" lists the hotel and room-tax data it still needs.
@@ -64,6 +63,11 @@ tables after the database loads:
   rate, and occupancy and revenue with low and high bounds
 - `est_listings`: each listing's latest version with its host,
   registration, area, parcel and parcel owner
+- `est_listing_frehm`, in [`src/model/freh.ts`](src/model/freh.ts): per listing per model, whether it is FREHM (the
+  FREH test over the past nights on record, thresholds scaled to them), the
+  nights it was open, booked and needed, and the reason in words. Every
+  chapter's table has a `FREHM?` column and the map tooltip and listing
+  details give the reason. It counts listings, not dwellings
 
 The Methodology menu explains them to readers.
 

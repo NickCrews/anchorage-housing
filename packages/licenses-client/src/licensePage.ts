@@ -333,11 +333,22 @@ export type LicensePageResult =
   | { cityviewLicenseId: number; page: null; error: string };
 
 /**
- * Request tuning. A license page takes ~0.5s to serve; 2/s keeps the load on
- * the CityView portal to about one request at a time.
+ * Request tuning. The portal's Cloudflare front answers HTTP 429 to GitHub's
+ * runners above about 1 request a second, so reads go one at a time at 1/s:
+ * about 3,600 an hour, against a full read order of about 2,700 ids.
+ * `chooseLicenseIds` puts the ids that matter most first, for when the read
+ * budget runs out.
+ *
+ * The pacer takes the default rate-limit policy (`utils/pace`): a 429 halves
+ * the rate, down to `MIN_REQUESTS_PER_SECOND`, and the read is retried after
+ * 10s, then 20s, or the response's `Retry-After` up to a minute. After
+ * `RECOVER_AFTER` successes in a row the rate rises by a quarter, back up to
+ * `REQUESTS_PER_SECOND`.
  */
-const REQUESTS_PER_SECOND = 2;
-const CONCURRENCY = 2;
+const REQUESTS_PER_SECOND = 1;
+const MIN_REQUESTS_PER_SECOND = 0.25;
+const RECOVER_AFTER = 20;
+const CONCURRENCY = 1;
 const MAX_RETRIES = 3;
 const TIMEOUT_MS = 30_000;
 
@@ -347,13 +358,19 @@ const RETRY_BACKOFF_MS = 500;
 export type FetchOneLicensePage = (cityviewLicenseId: number) => Promise<LicensePage | HiddenLicensePage>;
 
 function portalPacer(): Pacer {
-  return new Pacer({ rate: REQUESTS_PER_SECOND, service: 'the CityView portal' });
+  return new Pacer({
+    rate: REQUESTS_PER_SECOND,
+    minRate: MIN_REQUESTS_PER_SECOND,
+    recoverAfter: RECOVER_AFTER,
+    service: 'the CityView portal',
+  });
 }
 
-/** Real requests, paced by one `Pacer` for all pages and retried. */
-export function liveLicensePageFetcher(
-  pacer = portalPacer(),
-): FetchOneLicensePage {
+/**
+ * Real requests, paced by one `Pacer` for all pages and retried. A 429 slows
+ * the pacer and is retried; a read fails only once its retries are spent.
+ */
+export function liveLicensePageFetcher(pacer = portalPacer()): FetchOneLicensePage {
   return (cityviewLicenseId) =>
     // Parsing inside the retry means a truncated page is fetched again.
     withRetries(
