@@ -1,6 +1,8 @@
 /* The registration problems page, in the style of the report in
-   docs/research/registration-location-mismatch. Scoped to .report so the
-   story's styles are untouched. */
+   docs/research/registration-location-mismatch. */
+
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; }
 
 .report {
   --ink: #1c2128;
@@ -14,8 +16,7 @@
   --amber: #bf8700;
   --other: #6e7781;
   --violet: #8250df;
-  height: 100%;
-  overflow-y: auto;
+  min-height: 100vh;
   padding-inline: 16px;
   background: var(--paper);
   color: var(--ink);
@@ -134,7 +135,6 @@
   .report .case-select { flex: 1 1 100%; }
 }
 @media print {
-  .report { height: auto; overflow: visible; }
   .report .toolbar, .report .viewer-section { display: none; }
   .report { font-size: 11px; }
   .report th { position: static; }

@@ -1,15 +1,14 @@
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { useEffect, useMemo, useRef, useState, type FC } from 'react';
-import { DataStatusGate } from '../components/DataStatusGate';
-import { int, isoDate, longDate } from '../format';
-import { useRow, useRows } from '../lib/query';
-import { REPO_URL } from '../story/Methodology';
+import { int, isoDate, longDate } from './format';
+import { useRow, useRows } from './db';
 import { caseText, classify, distance, PROBLEM_LABEL, PROBLEMS, sortCases, title, type Case, type Problem } from './problems';
 import { CASES_SQL, FAR_METERS, NEAR_METERS, SUMMARY_SQL, type CaseRow, type SummaryRow } from './sql';
 import './problems.css';
 
-const STORY_URL = import.meta.env.BASE_URL;
+const STORY_URL = 'https://nickcrews.github.io/anchorage-str-db/';
+const REPO_URL = 'https://github.com/NickCrews/anchorage-str-db';
 const PROGRAM_URL = 'https://www.muni.org/Departments/Assembly/Clerk/Licensing/Pages/Short-Term-Rental-Registration-Program.aspx';
 const ANCWORKS_URL = 'https://www.muni.org/anchorageworks/CRM/ServiceRequest/ServiceRequestCategory';
 
@@ -25,9 +24,7 @@ const mapsLink = (lat: number, lng: number) => `https://www.google.com/maps/sear
  */
 export const RegistrationProblems: FC = () => (
   <div className="report">
-    <DataStatusGate>
-      <Report />
-    </DataStatusGate>
+    <Report />
   </div>
 );
 
@@ -342,7 +339,7 @@ const CaseTable: FC<{
             {isLoading ? (
               <tr>
                 <td colSpan={7} className="muted">
-                  Loading…
+                  Loading the database…
                 </td>
               </tr>
             ) : (

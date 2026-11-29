@@ -1,13 +1,12 @@
 import { RoomShell } from '@sqlrooms/room-shell';
 import { ThemeProvider } from '@sqlrooms/ui';
-import type { FC, ReactNode } from 'react';
+import { Story } from './story/Story';
 import { roomStore } from './store';
 
-/** The database, theme and loading bar around one page. */
-export const Room: FC<{ children: ReactNode }> = ({ children }) => (
+export const Room = () => (
   <ThemeProvider defaultTheme="light" storageKey="sqlrooms-ui-theme">
     <RoomShell className="h-screen" roomStore={roomStore}>
-      {children}
+      <Story />
       <RoomShell.LoadingProgress />
     </RoomShell>
   </ThemeProvider>
