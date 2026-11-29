@@ -182,7 +182,7 @@ export const ESTIMATE_STATEMENTS: [table: string, sql: string][] = [
      joined AS (
        SELECT
          l.listing_id, l.name, l.url, l.listing_type, l.bedrooms, l.guest_capacity,
-         l.host_id, l.is_active, l.registration_id, l.location_subtitle,
+         l.host_id, l.is_active, l.registration_id, l.claims_exempt, l.location_subtitle,
          l.location_lat, l.location_lng, l.location_is_exact,
          r.is_active AS registration_is_active,
          r.business_name AS registrant,

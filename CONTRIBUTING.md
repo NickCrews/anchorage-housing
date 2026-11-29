@@ -152,7 +152,8 @@ carries the previous values forward.
 
 The registration id is Anchorage's: `registrationId` in `airbnb.ts` reads
 `STR` and its digits out of the host's "Registration Details" text, which
-airbnb-dlp returns as written.
+airbnb-dlp returns as written. The text itself is stored as
+`registration_text`, and the `listings` view derives `claims_exempt` from it.
 
 The pass has no flag to skip it. A skipped pass would write rows whose page
 fields are carried forward from an earlier day, and nothing in the database

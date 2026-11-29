@@ -98,6 +98,14 @@ An "id not in the registry" may be a typo, an id on a license whose page is
 hidden, or one issued since the license scrape last read new ids, so it is
 not proof the listing is unregistered.
 
+"Shows no id" mixes two kinds of listing. Of the 120 active listings with no
+id in the Airbnb run of 2026-11-27, 88 (73%) showed `Exempt` in place of a
+number (`claims_exempt`), and 32 showed no Registration Details at all, all
+of them private rooms Airbnb types as `HOTEL`. The 88 come from 35 hosts and
+are mostly hotel rooms: 49 are typed `HOTEL`, `BOUTIQUE_HOTEL` or `HOSTEL`,
+and the rest are houses, apartments and cabins. The claim is the host's; the
+Muni publishes no list of exempt rentals to check it against.
+
 ### The id is a claim
 
 A registration id on a listing is what the host typed, not a verified

@@ -68,12 +68,19 @@ const VERSION_KEY_SQL = `{
     'page': page_attrs
 }`;
 
+/**
+ * The listing-page fields of one observation. `registration_text` enters only
+ * through `registration_id` and `claims_exempt`, so rows from before the text
+ * was stored key the same as later ones; `claims_exempt` is false on those
+ * rows.
+ */
 const PAGE_ATTRS_SQL = `{
     'location_is_exact': location_is_exact,
     'location_exact_address': location_exact_address,
     'location_subtitle': location_subtitle,
     'location_verified': location_verified,
     'registration_id': registration_id,
+    'claims_exempt': coalesce(registration_id IS NULL AND trim(registration_text) ILIKE 'exempt', false),
     'host_id': host_id,
     'listing_type': listing_type,
     'building_type': building_type,
@@ -120,7 +127,7 @@ WITH observed AS (
     SELECT
         * EXCLUDE (
             location_is_exact, location_exact_address, location_subtitle,
-            location_verified, registration_id, host_id,
+            location_verified, registration_id, registration_text, host_id,
             listing_type, building_type, guest_capacity, beds, bedrooms, bathrooms
         ),
         -- NULL when the page fetch failed, so the carry-forward skips it.
@@ -177,6 +184,7 @@ SELECT
     page_attrs.location_subtitle AS location_subtitle,
     page_attrs.location_verified AS location_verified,
     page_attrs.registration_id AS registration_id,
+    page_attrs.claims_exempt AS claims_exempt,
     page_attrs.host_id AS host_id,
     page_attrs.listing_type AS listing_type,
     page_attrs.building_type AS building_type,
@@ -207,6 +215,7 @@ SELECT
     v.location_subtitle,
     v.location_verified,
     v.registration_id,
+    v.claims_exempt,
     v.host_id,
     a.page_seen_date,
     a.first_seen_date,

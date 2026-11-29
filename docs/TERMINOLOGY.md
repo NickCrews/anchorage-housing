@@ -309,6 +309,14 @@ count operators.
 `STR20260309`. On a registration it is the Clerk's; on a listing it is what
 the listing page prints, which may match no registration.
 
+**Exemption claim**:
+A listing whose "Registration Details" reads `Exempt` in place of a number,
+flagged by `claims_exempt`. It is the host's claim: no Muni record says which
+listings are exempt, or from what. A listing claiming an exemption is not one
+that shows no id. Unrelated to a parcel's property tax exemptions
+(`exemption_types_all`).
+_Avoid_: exempt listing, exemption (alone)
+
 ### Where a thing is
 
 **Coordinate**:

@@ -135,7 +135,8 @@ ORDER BY
     location_is_exact DESC NULLS LAST;
 
 -- ============================================================
--- Q: Which listings don't display a municipal STR registration id?
+-- Q: Which listings display neither a municipal STR registration id nor an
+-- exemption claim?
 -- AO 2025-115(S-2) requires the number in listings from 2026-07-31. Hosts
 -- type it in, so a number is a claim of registration, not a verification.
 -- ============================================================
@@ -150,8 +151,30 @@ WHERE
     is_active
     AND page_seen_date IS NOT NULL
     AND registration_id IS NULL
+    AND NOT claims_exempt
 ORDER BY
     first_seen_date;
+
+-- ============================================================
+-- Q: Which listings claim an exemption instead of showing an id?
+-- The listing page reads "Exempt" where the number would be. Nothing in the
+-- Muni's records confirms or refutes the claim.
+-- ============================================================
+SELECT
+    host_id,
+    building_type,
+    listing_type,
+    count(*) AS listings,
+    any_value(name) AS example_name
+FROM
+    listings
+WHERE
+    is_active
+    AND claims_exempt
+GROUP BY
+    ALL
+ORDER BY
+    listings DESC;
 
 -- ============================================================
 -- Q: When did hosts start publishing registration ids?

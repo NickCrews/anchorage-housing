@@ -102,6 +102,7 @@ export async function recordObservations(
         quoteTotal: quoted?.quote?.total.amount ?? null,
         quoteBreakdown: quoted?.quote ? [...quoted.quote.breakdown] : null,
         buildingType: page ? buildingType(page) : null,
+        registrationText: page?.registration ?? null,
       };
     }),
   );
