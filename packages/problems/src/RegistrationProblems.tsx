@@ -8,6 +8,7 @@ import { CASES_SQL, FAR_METERS, NEAR_METERS, SUMMARY_SQL, type CaseRow, type Sum
 import './problems.css';
 
 const REPO_URL = 'https://github.com/NickCrews/anchorage-str-db';
+const CONTACT_EMAIL = 'nicholas.b.crews@gmail.com';
 const PROGRAM_URL = 'https://www.muni.org/Departments/Assembly/Clerk/Licensing/Pages/Short-Term-Rental-Registration-Program.aspx';
 const ANCWORKS_URL = 'https://www.muni.org/anchorageworks/CRM/ServiceRequest/ServiceRequestCategory';
 
@@ -197,6 +198,9 @@ const Report: FC = () => {
             GitHub
           </a>
           . Maps and imagery © Esri and its data providers.
+        </p>
+        <p>
+          Contact Nick Crews with questions, <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>
         </p>
       </footer>
     </main>
