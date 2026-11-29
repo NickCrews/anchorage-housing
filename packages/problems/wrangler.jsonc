@@ -1,7 +1,7 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  // Served at https://anchorage-str-violations.nickcrews.workers.dev
-  "name": "anchorage-str-violations",
+  // Served at https://anchorage-str-problems.nickcrews.workers.dev
+  "name": "anchorage-str-problems",
   "main": "worker/index.ts",
   "compatibility_date": "2026-11-01",
   "workers_dev": true,

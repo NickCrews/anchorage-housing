@@ -1,8 +1,8 @@
-# @anchorage-str-db/violations
+# @anchorage-str-db/problems
 
 A site listing every active Airbnb listing in Anchorage with a registration
 problem, served by a Cloudflare Worker at
-<https://anchorage-str-violations.nickcrews.workers.dev>. It is separate from
+<https://anchorage-str-problems.nickcrews.workers.dev>. It is separate from
 the story site in [`packages/ui`](../ui) and shares no code with it.
 
 The layout follows the report in
@@ -47,16 +47,16 @@ Each active listing gets the first problem that applies:
 mkdir -p data
 gh release download latest-data --repo NickCrews/anchorage-str-db -O data/anchorage_str.duckdb
 
-pnpm --filter @anchorage-str-db/violations dev
+pnpm --filter @anchorage-str-db/problems dev
 ```
 
-`pnpm --filter @anchorage-str-db/violations run preview` builds the page and
+`pnpm --filter @anchorage-str-db/problems run preview` builds the page and
 runs the Worker in `wrangler dev`, reading the database from the release.
 
 ## Deploying
 
 ```sh
-pnpm --filter @anchorage-str-db/violations run deploy
+pnpm --filter @anchorage-str-db/problems run deploy
 ```
 
 This builds the page and runs `wrangler deploy` with the account `wrangler

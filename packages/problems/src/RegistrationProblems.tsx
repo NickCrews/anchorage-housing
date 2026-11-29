@@ -3,11 +3,10 @@ import 'leaflet/dist/leaflet.css';
 import { useEffect, useMemo, useRef, useState, type FC } from 'react';
 import { int, isoDate, longDate } from './format';
 import { useRow, useRows } from './db';
-import { caseText, classify, distance, PROBLEM_LABEL, PROBLEMS, sortCases, title, type Case, type Problem } from './problems';
+import { caseText, classify, distance, PROBLEM_FIX, PROBLEM_LABEL, PROBLEMS, sortCases, title, type Case, type Problem } from './problems';
 import { CASES_SQL, FAR_METERS, NEAR_METERS, SUMMARY_SQL, type CaseRow, type SummaryRow } from './sql';
 import './problems.css';
 
-const STORY_URL = 'https://nickcrews.github.io/anchorage-str-db/';
 const REPO_URL = 'https://github.com/NickCrews/anchorage-str-db';
 const PROGRAM_URL = 'https://www.muni.org/Departments/Assembly/Clerk/Licensing/Pages/Short-Term-Rental-Registration-Program.aspx';
 const ANCWORKS_URL = 'https://www.muni.org/anchorageworks/CRM/ServiceRequest/ServiceRequestCategory';
@@ -49,13 +48,10 @@ const Report: FC = () => {
 
   return (
     <main>
-      <a className="back" href={STORY_URL}>
-        ← Anchorage short-term rentals
-      </a>
       <h1>Airbnb listings with a registration problem</h1>
       <p className="dateline">
-        Airbnb listings as of {date(summary?.listing_date) || '…'}. Registrations as of the Municipal Clerk's license
-        pages read {date(summary?.license_date) || '…'}.
+        Airbnb listings as of {date(summary?.listing_date) || <Skeleton width="8em" />}. Registrations as of the Municipal Clerk's license
+        pages read {date(summary?.license_date) || <Skeleton width="8em" />}.
       </p>
 
       <section>
@@ -66,7 +62,7 @@ const Report: FC = () => {
         </p>
         <p>
           {isLoading || !summary
-            ? '…'
+            ? <SkeletonLines lines={3} />
             : `On ${date(summary.listing_date)}, ${int(cases.length)} of ${int(summary.active)} active Airbnb listings had a registration problem: ` +
               `no id, an id the Muni has no record of, a lapsed registration, or a registration more than ${distance(FAR_METERS)} from the listing. ` +
               `Airbnb blurs map locations by up to about 200 m, so a listing that far from its registered address is somewhere else.`}
@@ -86,7 +82,7 @@ const Report: FC = () => {
             return (
               <article key={p.key} className={`kind f-${p.key}`}>
                 <div className="kind-count">
-                  <b>{isLoading ? '…' : int(matching.length)}</b>
+                  <b>{isLoading ? <Skeleton width="1.6em" /> : int(matching.length)}</b>
                   {matching.length === 1 ? 'listing' : 'listings'}
                 </div>
                 <h3>{p.label}</h3>
@@ -127,9 +123,9 @@ const Report: FC = () => {
         <h2>How the cases were found</h2>
         <p>
           <strong>Sources.</strong> Airbnb listings are read daily from Airbnb's public search and listing pages, most
-          recently on {date(summary?.listing_date) || '…'}. Each listing page shows the registration id the host
+          recently on {date(summary?.listing_date) || <Skeleton width="8em" />}. Each listing page shows the registration id the host
           entered and a map location. Registrations come from the Municipal Clerk's public license pages, read{' '}
-          {date(summary?.license_date) || '…'}, and each registered address is placed by the Muni's geocoder.
+          {date(summary?.license_date) || <Skeleton width="8em" />}, and each registered address is placed by the Muni's geocoder.
         </p>
         <p>
           <strong>Distance.</strong> For each active listing that shows the id of an active, geocoded registration, we
@@ -234,6 +230,7 @@ const EXPORT_COLUMNS: [string, (c: Case, i: number) => unknown][] = [
   ['Listings showing this id', (c) => (c.registration_id ? c.listings_on_registration.length : '')],
   ['Matching registrations near the listing', (c) => c.suggested_registrations.map((r) => `${r.registration_id} ${title(r.business_name)}`).join('; ')],
   ['Explanation', (c) => caseText(c)],
+  ['Suggested fix', (c) => PROBLEM_FIX[c.problem]],
 ];
 
 const CaseTable: FC<{
@@ -317,7 +314,7 @@ const CaseTable: FC<{
         <button type="button" onClick={download}>
           Download CSV
         </button>
-        <span className="muted">{int(shown.length)} listings</span>
+        <span className="muted">{isLoading ? <Skeleton width="3em" /> : int(shown.length)} listings</span>
         <span className="status" role="status">
           {status}
         </span>
@@ -332,16 +329,28 @@ const CaseTable: FC<{
               <th>Airbnb host</th>
               <th>Distance</th>
               <th>Problem</th>
+              <th>Suggested fix</th>
               <th>Registration near the listing that matches it</th>
             </tr>
           </thead>
           <tbody>
             {isLoading ? (
-              <tr>
-                <td colSpan={7} className="muted">
-                  Loading the database…
-                </td>
-              </tr>
+              <>
+                <tr>
+                  <td colSpan={8} className="muted">
+                    Loading the listings and registrations…
+                  </td>
+                </tr>
+                {Array.from({ length: 8 }, (_, i) => (
+                  <tr key={i} aria-hidden>
+                    {Array.from({ length: 8 }, (_, j) => (
+                      <td key={j}>
+                        <Skeleton width={j === 0 ? '1.5em' : '80%'} />
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </>
             ) : (
               shown.map(([c, i]) => (
                 <tr
@@ -397,6 +406,7 @@ const CaseTable: FC<{
                   <td>
                     <Tag problem={c.problem} />
                   </td>
+                  <td className="fix-cell">{PROBLEM_FIX[c.problem]}</td>
                   <td>
                     {c.suggested_registrations.length === 0 ? (
                       <span className="muted">—</span>
@@ -463,7 +473,12 @@ const Viewer: FC<{ cases: Case[]; index: number; onShow: (index: number) => void
           </button>
         </div>
       </div>
-      <div className={`finding f-${c.problem}`}>{caseText(c)}</div>
+      <div className={`finding f-${c.problem}`}>
+        <p>{caseText(c)}</p>
+        <p>
+          <strong>Suggested fix:</strong> {PROBLEM_FIX[c.problem]}
+        </p>
+      </div>
       <div className="case-grid">
         <div>
           <div className="sources">
@@ -768,3 +783,16 @@ const CaseMap: FC<{ c: Case }> = ({ c }) => {
   );
 };
 
+/** A shimmering placeholder for a value that is still loading. */
+const Skeleton: FC<{ width: string }> = ({ width }) => (
+  <span className="skeleton" style={{ width }} aria-label="Loading" role="status" />
+);
+
+/** Shimmering placeholder lines for a paragraph that is still loading. */
+const SkeletonLines: FC<{ lines: number }> = ({ lines }) => (
+  <span className="skeleton-lines" aria-label="Loading" role="status">
+    {Array.from({ length: lines }, (_, i) => (
+      <span key={i} className="skeleton" style={{ width: i === lines - 1 ? '60%' : '100%' }} />
+    ))}
+  </span>
+);

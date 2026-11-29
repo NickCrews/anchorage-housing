@@ -72,6 +72,7 @@ export const PROBLEMS: {
 ];
 
 export const PROBLEM_LABEL = Object.fromEntries(PROBLEMS.map((p) => [p.key, p.label])) as Record<Problem, string>;
+export const PROBLEM_FIX = Object.fromEntries(PROBLEMS.map((p) => [p.key, p.fix])) as Record<Problem, string>;
 
 // Business names are typed by registrants, so compare them loosely: case,
 // punctuation and company suffixes are ignored.

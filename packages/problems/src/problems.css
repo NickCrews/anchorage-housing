@@ -30,7 +30,6 @@ body { margin: 0; }
 .report a { color: var(--listing); text-decoration: underline; }
 .report ol { margin: 0 0 12px; padding-left: 22px; list-style: decimal; }
 .report ol li { margin-bottom: 6px; max-width: 75ch; }
-.report .back { font-size: 0.9rem; margin-bottom: 16px; display: inline-block; }
 .report .dateline { color: var(--muted); margin-bottom: 24px; }
 .report .muted { color: var(--muted); }
 
@@ -88,6 +87,20 @@ body { margin: 0; }
 .report .viewer-head { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
 .report .viewer-head h3 { margin: 0; font-size: 1.15rem; }
 .report .finding { margin: 14px 0; padding: 12px 14px; border-left: 4px solid var(--ink); background: var(--soft); max-width: none; }
+.report .finding p { max-width: none; }
+.report .finding p:last-child { margin-bottom: 0; }
+.report td.fix-cell { min-width: 16rem; }
+
+/* Placeholders while the database loads: a light band sweeps across a gray bar. */
+.report .skeleton {
+  display: inline-block; height: 0.9em; vertical-align: -0.05em; border-radius: 4px;
+  background: linear-gradient(90deg, #d8dee4 0%, #f3f5f7 40%, #d8dee4 80%) 0 0 / 300% 100%;
+  animation: shimmer 1.4s ease-in-out infinite;
+}
+.report .skeleton-lines { display: flex; flex-direction: column; gap: 8px; }
+.report .skeleton-lines .skeleton { display: block; }
+@keyframes shimmer { from { background-position: 100% 0; } to { background-position: 0 0; } }
+@media (prefers-reduced-motion: reduce) { .report .skeleton { animation: none; } }
 .report .finding.f-wrong-id { border-color: var(--match); }
 .report .finding.f-second-place { border-color: var(--amber); }
 .report .finding.f-not-at-address { border-color: var(--registered); }
