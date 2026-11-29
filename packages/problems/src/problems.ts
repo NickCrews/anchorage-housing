@@ -223,7 +223,9 @@ export const parcelId = (id: string | null | undefined) =>
  */
 export const registeredPlace = (c: Case) =>
   c.place_source === 'parcel'
-    ? `${street(c.place_address)} (parcel ${parcelId(c.place_parcel_id)})`
+    ? c.place_address
+      ? `${street(c.place_address)} (parcel ${parcelId(c.place_parcel_id)})`
+      : `parcel ${parcelId(c.place_parcel_id)}, which has no street address`
     : street(c.registered_address) || street(c.place_address);
 
 /** Where the registration's map place came from, for the registration card and the map. */

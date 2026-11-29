@@ -107,18 +107,58 @@ body { margin: 0; }
 .report .finding.f-no-id { border-color: var(--violet); }
 .report .finding.f-not-on-file { border-color: var(--listing); }
 .report .finding.f-lapsed { border-color: var(--other); }
-.report .case-grid { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 16px; }
-.report .sources { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
-.report .card { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; min-width: 0; }
-.report .card h4 { margin: 0 0 6px; font-size: 0.8rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; display: flex; align-items: center; gap: 6px; }
-.report .card.listing h4 { color: var(--listing); }
-.report .card.registered h4 { color: var(--registered); }
-.report .card img { width: 100%; max-height: 200px; aspect-ratio: 3 / 2; object-fit: cover; border-radius: 6px; background: var(--soft); margin-bottom: 6px; }
+.report .case-grid { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 16px; align-items: start; }
+.report .small { font-size: 0.82rem; }
+
+/* The case's records as cards, with dotted lines from a field to the card it names. */
+.report .diagram {
+  position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  column-gap: 48px; padding-right: 32px; align-items: start;
+}
+.report .diagram .column { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.report .column-head { font-size: 0.75rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+.report .ecard {
+  position: relative; z-index: 1; background: var(--paper); border: 1px solid var(--line); border-left-width: 4px;
+  border-radius: 8px; padding: 10px 12px; min-width: 0; transition: box-shadow 0.15s, opacity 0.15s; outline: none;
+}
+.report .ecard h4 { margin: 0 0 6px; font-size: 0.78rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
+.report .ecard.listing { border-left-color: var(--listing); }
+.report .ecard.listing h4 { color: var(--listing); }
+.report .ecard.sibling { border-left-color: #7aa7e6; }
+.report .ecard.registered { border-left-color: var(--registered); }
+.report .ecard.registered h4 { color: var(--registered); }
+.report .ecard.missing { border-style: dashed; border-left-style: solid; background: var(--soft); }
+.report .ecard.parcel { border-left-color: var(--ink); }
+.report .ecard.match { border-left-color: var(--match); }
+.report .ecard.match h4 { color: var(--match); }
+.report .ecard img { width: 100%; max-height: 160px; aspect-ratio: 3 / 2; object-fit: cover; border-radius: 6px; background: var(--soft); margin-bottom: 6px; }
+.report .ecard dl { grid-template-columns: minmax(5.5em, max-content) minmax(0, 1fr); font-size: 0.84rem; }
+.report .ecard dt { font-size: 0.78rem; padding-top: 1px; }
+.report .ecard .note { font-size: 0.82rem; color: var(--muted); margin: 6px 0 0; }
+.report .ecard .note.matches { color: var(--match); }
+.report .ecard dd.linked b { padding: 0 4px; border-radius: 4px; background: var(--soft); border: 1px dotted var(--muted); }
+.report .diagram.hovering .ecard:not(.hl) { opacity: 0.55; }
+.report .ecard.hl { box-shadow: 0 0 0 3px #ffd33d; }
+
+.report svg.links { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; z-index: 2; }
+.report .link path { fill: none; stroke-width: 1.75; stroke-dasharray: 2 4; stroke-linecap: round; transition: stroke-width 0.15s, opacity 0.15s; }
+.report .link circle { stroke: none; }
+.report .link.shows path, .report .arrow.shows { stroke: var(--registered); }
+.report .link.shows circle, .report .arrow.shows { fill: var(--registered); }
+.report .link.suggests path, .report .arrow.suggests { stroke: var(--match); }
+.report .link.suggests circle, .report .arrow.suggests { fill: var(--match); }
+.report .link.parcel path, .report .arrow.parcel { stroke: var(--ink); }
+.report .link.parcel circle, .report .arrow.parcel { fill: var(--ink); }
+.report .diagram.hovering .link:not(.hl) { opacity: 0.25; }
+.report .link.hl path { stroke-width: 3; }
+
+.report .leaflet-marker-icon.hl .pin { transform: scale(1.45); box-shadow: 0 0 0 4px #ffd33d, 0 1px 3px rgba(0, 0, 0, 0.45); }
+.report .pin { transition: transform 0.15s; }
 .report dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; font-size: 0.86rem; }
 .report dt { color: var(--muted); }
 .report dd { margin: 0; overflow-wrap: break-word; min-width: 0; }
 .report .place-note { display: block; color: var(--muted); font-size: 0.8rem; margin-top: 2px; }
-.report .map-wrap { display: flex; flex-direction: column; gap: 8px; order: -1; }
+.report .map-wrap { display: flex; flex-direction: column; gap: 8px; position: sticky; top: 12px; }
 .report .map { height: 520px; border-radius: 8px; border: 1px solid var(--line); z-index: 0; }
 .report .legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 0.82rem; color: var(--muted); }
 .report .legend span { display: inline-flex; align-items: center; gap: 6px; }
@@ -141,11 +181,12 @@ body { margin: 0; }
 
 @media (max-width: 900px) {
   .report .case-grid { grid-template-columns: minmax(0, 1fr); }
+  .report .map-wrap { position: static; order: -1; }
   .report .map { height: 380px; }
 }
 @media (max-width: 560px) {
   .report .viewer { padding: 10px; }
-  .report .sources { grid-template-columns: minmax(0, 1fr); }
+  .report .diagram { grid-template-columns: minmax(0, 1fr); row-gap: 14px; }
   .report .case-select { flex: 1 1 100%; }
 }
 @media print {

@@ -1,10 +1,12 @@
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { useEffect, useMemo, useRef, useState, type FC } from 'react';
-import { int, isoDate, longDate } from './format';
+import { date, int, isoDate, pinLabel } from './format';
 import { useRow, useRows } from './db';
 import { caseText, classify, distance, placeNote, PROBLEM_FIX, PROBLEM_LABEL, registeredPlace, PROBLEMS, sortCases, title, type Case, type Problem } from './problems';
 import { CASES_SQL, FAR_METERS, NEAR_METERS, SUMMARY_SQL, type CaseRow, type SummaryRow } from './sql';
+import { CaseDiagram } from './CaseDiagram';
+import { highlighted, listingKey, parcelKey, regKey } from './keys';
 import './problems.css';
 
 const REPO_URL = 'https://github.com/NickCrews/anchorage-str-db';
@@ -12,9 +14,6 @@ const CONTACT_EMAIL = 'nicholas.b.crews@gmail.com';
 const PROGRAM_URL = 'https://www.muni.org/Departments/Assembly/Clerk/Licensing/Pages/Short-Term-Rental-Registration-Program.aspx';
 const ANCWORKS_URL = 'https://www.muni.org/anchorageworks/CRM/ServiceRequest/ServiceRequestCategory';
 
-const date = (epochMs: number | null | undefined) => (epochMs == null ? '' : longDate(epochMs));
-const pinLabel = (exact: boolean) => (exact ? 'Exact' : 'Approximate');
-const mapsLink = (lat: number, lng: number) => `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`;
 
 /**
  * Every active Airbnb listing with a registration problem: the kinds of
@@ -453,8 +452,9 @@ const Viewer: FC<{ cases: Case[]; index: number; onShow: (index: number) => void
     return () => document.removeEventListener('keydown', onKey);
   }, [index, cases.length, onShow]);
 
-  const near = c.registrations_near_listing;
-  const nearShown = [...near.filter((r) => r.reasons.length), ...near.filter((r) => !r.reasons.length)].slice(0, 8);
+  const others = c.registrations_near_listing.filter((r) => r.reasons.length === 0);
+  const [hovered, setHovered] = useState<string | null>(null);
+  useEffect(() => setHovered(null), [c.listing_id]);
 
   return (
     <div className="viewer">
@@ -485,156 +485,29 @@ const Viewer: FC<{ cases: Case[]; index: number; onShow: (index: number) => void
         </p>
       </div>
       <div className="case-grid">
-        <div>
-          <div className="sources">
-            <div className="card listing">
-              <h4>
-                <i className="swatch" style={{ background: 'var(--listing)', borderRadius: '50%' }} />
-                Airbnb listing
-              </h4>
-              {c.photo_url && (
-                <img
-                  key={c.photo_url}
-                  src={`${c.photo_url}?im_w=480`}
-                  alt="First photo on the Airbnb listing"
-                  loading="lazy"
-                  onError={(e) => e.currentTarget.remove()}
-                />
-              )}
-              <dl>
-                <dt>Title</dt>
-                <dd>
-                  <a href={c.listing_url ?? undefined} target="_blank" rel="noreferrer">
-                    {title(c.listing_name)}
-                  </a>
-                </dd>
-                <dt>Listing ID</dt>
-                <dd>{c.listing_id}</dd>
-                <dt>Host</dt>
-                <dd>
-                  <a href={`https://www.airbnb.com/users/show/${c.host_id}`} target="_blank" rel="noreferrer">
-                    {title(c.host_name) || c.host_id}
-                  </a>
-                </dd>
-                <dt>Type</dt>
-                <dd>
-                  {c.listing_type}
-                  {c.bedrooms ? `, ${c.bedrooms}` : ''}
-                  {c.guest_capacity ? `, ${c.guest_capacity} guests` : ''}
-                </dd>
-                <dt>Id shown</dt>
-                <dd>{c.registration_id ?? <span className="muted">none</span>}</dd>
-                <dt>Map pin</dt>
-                <dd>
-                  {pinLabel(c.listing_pin_is_exact)},{' '}
-                  <a href={mapsLink(c.listing_lat, c.listing_lng)} target="_blank" rel="noreferrer">
-                    {c.listing_lat.toFixed(5)}, {c.listing_lng.toFixed(5)}
-                  </a>
-                </dd>
-                <dt>Seen</dt>
-                <dd>{date(c.listing_seen_date)}</dd>
-              </dl>
-            </div>
-            <div className="card registered">
-              <h4>
-                <i className="swatch" style={{ background: 'var(--registered)', borderRadius: 2 }} />
-                Muni registration
-              </h4>
-              {c.registered_address || c.business_name ? (
-                <dl>
-                  <dt>Id</dt>
-                  <dd>
-                    <a href={c.license_url ?? undefined} target="_blank" rel="noreferrer">
-                      {c.registration_id}
-                    </a>
-                  </dd>
-                  <dt>Status</dt>
-                  <dd>{c.registration_status}</dd>
-                  <dt>Business name</dt>
-                  <dd>{title(c.business_name) || <span className="muted">none given</span>}</dd>
-                  <dt>Address on license</dt>
-                  <dd>
-                    {title(c.registered_address) || <span className="muted">none given</span>}
-                    {c.place_source === 'parcel' && <span className="muted"> (a parcel id)</span>}
-                  </dd>
-                  <dt>Mapped at</dt>
-                  <dd>
-                    {c.registered_lat != null && c.registered_lng != null ? (
-                      <a href={mapsLink(c.registered_lat, c.registered_lng)} target="_blank" rel="noreferrer">
-                        {title(c.place_address) || 'map'}
-                      </a>
-                    ) : (
-                      <span className="muted">not placed</span>
-                    )}
-                    <span className="place-note">{placeNote(c)}</span>
-                  </dd>
-                  {c.community_council && (
-                    <>
-                      <dt>Community council</dt>
-                      <dd>{c.community_council}</dd>
-                    </>
-                  )}
-                  <dt>Issued</dt>
-                  <dd>{date(c.issued_date)}</dd>
-                </dl>
-              ) : (
-                <p className="muted" style={{ fontSize: '0.86rem' }}>
-                  {c.registration_id
-                    ? `No license page the Muni publishes holds ${c.registration_id}.`
-                    : 'The listing shows no registration id.'}
-                </p>
-              )}
-            </div>
-          </div>
-          {c.registration_id && (
-            <>
-              <h3>Listings that show {c.registration_id}</h3>
-              <ul className="mini-list">
-                {c.listings_on_registration.map((o) => (
-                  <li key={o.listing_id}>
-                    {o.listing_id === c.listing_id && <strong>This listing: </strong>}
-                    <a href={o.url ?? undefined} target="_blank" rel="noreferrer">
-                      {title(o.name)}
-                    </a>{' '}
-                    <span className="muted">
-                      · {title(o.host_name)} · {pinLabel(o.pin_is_exact).toLowerCase()} pin
-                      {o.distance_m != null && ` · ${distance(o.distance_m)} from the registered address`}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </>
-          )}
-          <h3>Registrations within {NEAR_METERS} m of this listing</h3>
-          <ul className="mini-list">
-            {near.length === 0 ? (
-              <li className="muted">None.</li>
-            ) : (
-              <>
-                {nearShown.map((r) => (
-                  <li key={r.registration_id}>
-                    <a href={r.license_url ?? undefined} target="_blank" rel="noreferrer">
-                      {r.registration_id}
-                    </a>{' '}
-                    {title(r.business_name)}{' '}
-                    <span className="muted">
-                      · {title(r.address)} · {distance(r.distance_m)}
-                    </span>
-                    {r.reasons.length > 0 && (
-                      <>
-                        <br />
-                        <span style={{ color: 'var(--match)' }}>Matches: {r.reasons.join('; ')}</span>
-                      </>
-                    )}
-                  </li>
-                ))}
-                {near.length > nearShown.length && <li className="muted">and {near.length - nearShown.length} more</li>}
-              </>
-            )}
-          </ul>
-        </div>
-        <CaseMap c={c} />
+        <CaseDiagram c={c} hovered={hovered} onHover={setHovered} />
+        <CaseMap c={c} hovered={hovered} onHover={setHovered} />
       </div>
+      {others.length > 0 && (
+        <>
+          <h3>Other registrations within {NEAR_METERS} m of this listing</h3>
+          <p className="muted small">None of these matches the listing by name. They are the gray squares on the map.</p>
+          <ul className="mini-list">
+            {others.slice(0, 8).map((r) => (
+              <li key={r.registration_id}>
+                <a href={r.license_url ?? undefined} target="_blank" rel="noreferrer">
+                  {r.registration_id}
+                </a>{' '}
+                {title(r.business_name)}{' '}
+                <span className="muted">
+                  · {title(r.address)} · {distance(r.distance_m)}
+                </span>
+              </li>
+            ))}
+            {others.length > 8 && <li className="muted">and {others.length - 8} more</li>}
+          </ul>
+        </>
+      )}
     </div>
   );
 };
@@ -651,10 +524,14 @@ const pin = (cls: string, label: string, size = 22) =>
   });
 
 /** One case on a Leaflet map: the listing, its registered address, the other listings on its id, and nearby registrations. */
-const CaseMap: FC<{ c: Case }> = ({ c }) => {
+const CaseMap: FC<{ c: Case; hovered: string | null; onHover: (key: string | null) => void }> = ({ c, hovered, onHover }) => {
   const el = useRef<HTMLDivElement | null>(null);
   const map = useRef<L.Map | null>(null);
   const layer = useRef<L.LayerGroup | null>(null);
+  const markers = useRef(new Map<string, L.Marker>());
+  const baseZ = useRef(new Map<L.Marker, number>());
+  const hoverRef = useRef(onHover);
+  hoverRef.current = onHover;
   const hasRegistered = c.registered_lat != null && c.registered_lng != null;
 
   useEffect(() => {
@@ -684,16 +561,32 @@ const CaseMap: FC<{ c: Case }> = ({ c }) => {
     const g = layer.current;
     if (!m || !g) return;
     g.clearLayers();
+    markers.current.clear();
+    baseZ.current.clear();
+    /** Registers a pin under its card's key, so hovering either highlights the other. */
+    const keyed = (marker: L.Marker, ...keys: string[]) => {
+      for (const key of keys) markers.current.set(key, marker);
+      baseZ.current.set(marker, marker.options.zIndexOffset ?? 0);
+      const [first] = keys;
+      if (first) {
+        marker.on('mouseover', () => hoverRef.current(first));
+        marker.on('mouseout', () => hoverRef.current(null));
+      }
+      return marker;
+    };
     const listingLL: L.LatLngTuple = [c.listing_lat, c.listing_lng];
 
     L.circle(listingLL, { radius: c.listing_pin_is_exact ? 50 : 200, color: '#1f5fbf', weight: 1, fillOpacity: 0.1 }).addTo(g);
 
     for (const r of c.registrations_near_listing) {
       const matched = r.reasons.length > 0;
-      L.marker([r.lat, r.lng], {
-        icon: pin(matched ? 'pin-match' : 'pin-other', matched ? '✓' : '', matched ? 18 : 12),
-        zIndexOffset: matched ? 200 : 0,
-      })
+      keyed(
+        L.marker([r.lat, r.lng], {
+          icon: pin(matched ? 'pin-match' : 'pin-other', matched ? '✓' : '', matched ? 18 : 12),
+          zIndexOffset: matched ? 200 : 0,
+        }),
+        regKey(r.registration_id),
+      )
         .bindPopup(
           `<b>${esc(r.registration_id)}</b><br>${esc(title(r.business_name))}<br>${esc(title(r.address))}` +
             (matched ? `<br><span style="color:var(--match)">${esc(r.reasons.join('; '))}</span>` : ''),
@@ -702,7 +595,7 @@ const CaseMap: FC<{ c: Case }> = ({ c }) => {
     }
     for (const o of c.listings_on_registration) {
       if (o.listing_id === c.listing_id) continue;
-      L.marker([o.lat, o.lng], { icon: pin('pin-sibling', '', 16), zIndexOffset: 300 })
+      keyed(L.marker([o.lat, o.lng], { icon: pin('pin-sibling', '', 16), zIndexOffset: 300 }), listingKey(o.listing_id))
         .bindPopup(
           `<b>Also shows ${esc(c.registration_id)}</b><br>${esc(title(o.name))}` +
             (o.distance_m != null ? `<br>${distance(o.distance_m)} from the registered address` : ''),
@@ -719,7 +612,11 @@ const CaseMap: FC<{ c: Case }> = ({ c }) => {
           .bindTooltip(distance(c.distance_m), { permanent: true, direction: 'center', className: 'distance' })
           .addTo(g);
       }
-      L.marker(registeredLL, { icon: pin('pin-registered', 'R', 24), zIndexOffset: 1000 })
+      keyed(
+        L.marker(registeredLL, { icon: pin('pin-registered', 'R', 24), zIndexOffset: 1000 }),
+        regKey(c.registration_id!),
+        ...(c.place_parcel_id ? [parcelKey(c.place_parcel_id)] : []),
+      )
         .bindPopup(
           `<b>Registered address of ${esc(c.registration_id)}</b><br>${esc(registeredPlace(c))}` +
             `<br><span class="muted">${esc(placeNote(c))}</span>`,
@@ -728,13 +625,22 @@ const CaseMap: FC<{ c: Case }> = ({ c }) => {
     } else {
       points.push(...c.registrations_near_listing.map((r): L.LatLngTuple => [r.lat, r.lng]));
     }
-    L.marker(listingLL, { icon: pin('pin-listing', 'A', 24), zIndexOffset: 1100 })
+    keyed(L.marker(listingLL, { icon: pin('pin-listing', 'A', 24), zIndexOffset: 1100 }), listingKey(c.listing_id))
       .bindPopup(`<b>Airbnb location</b><br>${esc(title(c.listing_name))}<br>${pinLabel(c.listing_pin_is_exact)} pin`)
       .addTo(g);
 
     m.invalidateSize();
     m.fitBounds(L.latLngBounds(points).pad(0.05), { padding: [36, 36], maxZoom: 17 });
   }, [c, hasRegistered]);
+
+  useEffect(() => {
+    const lit = highlighted(c, hovered);
+    for (const [key, marker] of markers.current) {
+      const on = lit.has(key);
+      marker.getElement()?.classList.toggle('hl', on);
+      marker.setZIndexOffset(on ? 5000 : (baseZ.current.get(marker) ?? 0));
+    }
+  }, [c, hovered]);
 
   const zoomTo = (ll: L.LatLngTuple, zoom: number) => map.current?.setView(ll, zoom);
   return (
