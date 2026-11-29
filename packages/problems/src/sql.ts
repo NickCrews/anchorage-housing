@@ -12,6 +12,49 @@ const metersSql = (lat1: string, lng1: string, lat2: string, lng2: string) =>
      + cos(radians(${lat1})) * cos(radians(${lat2})) * pow(sin(radians(${lng2} - ${lng1}) / 2), 2)
    ))`;
 
+/** A license address that is only a parcel id: '00314240000' or '050-801-16-000'. */
+const PARCEL_ID_RE = String.raw`\d{3}-?\d{3}-?\d{2}-?\d{3}`;
+
+/**
+ * `registrations` with the place each registration is mapped at and where
+ * that place came from (`place_source`):
+ *
+ * - `parcel`: the license's address is a bare parcel id, so the place is the
+ *   parcel's address and center in `property_parcels`. The Muni geocoder
+ *   cannot read a parcel id.
+ * - `geocoder`: the Muni geocoder's match for the license's address.
+ * - `layer`: the geocoder found no match, so the place is the one the Muni's
+ *   archived registration map layer last gave, for the address in
+ *   `layer_address` as of `layer_date`.
+ */
+const REGISTRATION_PLACE = `
+registration_place AS (
+  SELECT
+    r.*,
+    CASE
+      WHEN pp.parcel_id IS NOT NULL THEN 'parcel'
+      WHEN g.address IS NOT NULL THEN 'geocoder'
+      WHEN r.geocoded_lat IS NOT NULL THEN 'layer'
+    END AS place_source,
+    CASE WHEN pp.parcel_id IS NOT NULL THEN pp.parcel_address ELSE r.geocoded_address END AS place_address,
+    coalesce(pp.centroid_lat, r.geocoded_lat) AS place_lat,
+    coalesce(pp.centroid_lon, r.geocoded_lng) AS place_lng,
+    pp.parcel_id AS place_parcel_id,
+    pp.land_use AS place_parcel_land_use,
+    lay.registered_address AS layer_address,
+    lay.scrape_date AS layer_date
+  FROM registrations r
+  LEFT JOIN property_parcels pp
+    ON regexp_full_match(trim(r.registered_address), '${PARCEL_ID_RE}')
+   AND pp.parcel_id = regexp_replace(r.registered_address, '[^0-9]', '', 'g')
+  LEFT JOIN muni_address_geocodes g ON g.address = r.registered_address AND g.matched_address IS NOT NULL
+  LEFT JOIN (
+    SELECT registration_id, registered_address, scrape_date
+    FROM muni_str_registration_observations
+    QUALIFY row_number() OVER (PARTITION BY registration_id ORDER BY scrape_date DESC) = 1
+  ) lay USING (registration_id)
+)`;
+
 /**
  * A listing farther than this from its registration's geocoded coordinate is
  * somewhere else, and a listing within it is at the registered address.
@@ -31,16 +74,17 @@ export const NEAR_METERS = 200;
  * so they are text.
  */
 export const CASES_SQL = `
-WITH listing AS (
+WITH ${REGISTRATION_PLACE},
+listing AS (
   SELECT
     l.listing_id, l.name, l.url, l.listing_type, l.bedrooms, l.guest_capacity,
     l.location_lat AS lat, l.location_lng AS lng, l.location_is_exact AS pin_is_exact,
     l.host_id, l.host_name, l.page_seen_date, l.registration_id,
     r.registration_id IS NOT NULL AS on_file,
     r.is_active AS registration_is_active,
-    ${metersSql('l.location_lat', 'l.location_lng', 'r.geocoded_lat', 'r.geocoded_lng')} AS meters
+    ${metersSql('l.location_lat', 'l.location_lng', 'r.place_lat', 'r.place_lng')} AS meters
   FROM listings_active_with_host l
-  LEFT JOIN registrations r USING (registration_id)
+  LEFT JOIN registration_place r USING (registration_id)
 ),
 newest AS (
   SELECT max(registration_id) AS newest_registration_id FROM registrations
@@ -57,9 +101,11 @@ problem AS (
   FROM listing
 ),
 geocoded AS (
-  SELECT registration_id, business_name, registered_address, geocoded_lat, geocoded_lng, status_url
-  FROM registrations_active
-  WHERE geocoded_lat IS NOT NULL
+  SELECT
+    registration_id, business_name, coalesce(place_address, registered_address) AS registered_address,
+    place_lat AS geocoded_lat, place_lng AS geocoded_lng, status_url
+  FROM registration_place
+  WHERE is_active AND place_lat IS NOT NULL
 )
 SELECT
   p.base_problem,
@@ -82,10 +128,16 @@ SELECT
   r.status AS registration_status,
   r.business_name,
   r.registered_address,
-  r.geocoded_address,
-  r.geocoded_lat AS registered_lat,
-  r.geocoded_lng AS registered_lng,
-  r.community_council,
+  r.place_source,
+  r.place_address,
+  r.place_parcel_id,
+  r.place_parcel_land_use,
+  r.layer_address,
+  r.layer_date,
+  r.place_lat AS registered_lat,
+  r.place_lng AS registered_lng,
+  -- The council comes from the geocode, so it does not describe a parcel's place.
+  CASE WHEN r.place_source = 'parcel' THEN NULL ELSE r.community_council END AS community_council,
   r.issued_date,
   r.status_url AS license_url,
   (
@@ -118,7 +170,7 @@ SELECT
       AND ${metersSql('p.lat', 'p.lng', 'g.geocoded_lat', 'g.geocoded_lng')} < ${NEAR_METERS}
   ) AS registrations_near_listing
 FROM problem p
-LEFT JOIN registrations r USING (registration_id)
+LEFT JOIN registration_place r USING (registration_id)
 LEFT JOIN listing_photos_current ph USING (listing_id)
 CROSS JOIN newest n
 WHERE p.base_problem IS NOT NULL
@@ -127,11 +179,12 @@ ORDER BY p.registration_id NULLS LAST, p.meters DESC, p.name
 
 /** How far each linked listing is from its registration, and the dates of both sources. */
 export const SUMMARY_SQL = `
-WITH linked AS (
-  SELECT ${metersSql('l.location_lat', 'l.location_lng', 'r.geocoded_lat', 'r.geocoded_lng')} AS meters
+WITH ${REGISTRATION_PLACE},
+linked AS (
+  SELECT ${metersSql('l.location_lat', 'l.location_lng', 'r.place_lat', 'r.place_lng')} AS meters
   FROM listings_active l
-  JOIN registrations_active r USING (registration_id)
-  WHERE r.geocoded_lat IS NOT NULL AND l.location_lat IS NOT NULL
+  JOIN registration_place r USING (registration_id)
+  WHERE r.is_active AND r.place_lat IS NOT NULL AND l.location_lat IS NOT NULL
 )
 SELECT
   (SELECT count(*) FROM listings_active)::INT AS active,
@@ -189,7 +242,14 @@ export type CaseRow = {
   registration_status: string | null;
   business_name: string | null;
   registered_address: string | null;
-  geocoded_address: string | null;
+  /** Where the registration's map place came from; see REGISTRATION_PLACE. */
+  place_source: 'parcel' | 'geocoder' | 'layer' | null;
+  /** The parcel's address, or the geocoder's or the layer's match. */
+  place_address: string | null;
+  place_parcel_id: string | null;
+  place_parcel_land_use: string | null;
+  layer_address: string | null;
+  layer_date: number | null;
   registered_lat: number | null;
   registered_lng: number | null;
   community_council: string | null;

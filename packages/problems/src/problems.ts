@@ -2,6 +2,7 @@
  * Sorts each case into a problem and explains it in plain sentences. The name
  * matching follows docs/research/registration-location-mismatch/build.mjs.
  */
+import { longDate } from './format';
 import { FAR_METERS, type CaseRow, type ListingOnRegistration, type NearbyRegistration } from './sql';
 
 export type Problem = 'no-id' | 'not-on-file' | 'lapsed' | 'wrong-id' | 'second-place' | 'not-at-address';
@@ -212,8 +213,46 @@ export const street = (address: string | null | undefined) =>
 
 const quoted = (text: string | null | undefined) => `“${title(text)}”`;
 
+/** '00314240000' reads as '003-142-40-000', the Muni's style. */
+export const parcelId = (id: string | null | undefined) =>
+  title(id).replace(/^(\d{3})(\d{3})(\d{2})(\d{3})$/, '$1-$2-$3-$4');
+
+/**
+ * The registration's address in a sentence. A license that gives only a
+ * parcel id reads as the parcel's street and id.
+ */
+export const registeredPlace = (c: Case) =>
+  c.place_source === 'parcel'
+    ? `${street(c.place_address)} (parcel ${parcelId(c.place_parcel_id)})`
+    : street(c.registered_address) || street(c.place_address);
+
+/** Where the registration's map place came from, for the registration card and the map. */
+export function placeNote(c: Case): string {
+  switch (c.place_source) {
+    case 'parcel':
+      return (
+        `The license gives only parcel id ${title(c.registered_address)}, which the Muni's geocoder cannot read. ` +
+        `This is the center of that parcel in the Muni's property records` +
+        `${c.place_parcel_land_use ? ` (${c.place_parcel_land_use})` : ''}.`
+      );
+    case 'geocoder':
+      return "The Muni geocoder's match for the address on the license.";
+    case 'layer': {
+      const when = c.layer_date == null ? '' : ` on ${longDate(c.layer_date)}`;
+      const sameAddress = title(c.layer_address).toLowerCase() === title(c.registered_address).toLowerCase();
+      return (
+        `The Muni's geocoder found no match for the address on the license. This is where the Muni's registration ` +
+        `map layer placed the registration${when}` +
+        `${c.layer_address && !sameAddress ? `, when it gave the address as ${quoted(c.layer_address)}` : ''}.`
+      );
+    }
+    default:
+      return 'The Muni has not placed this address.';
+  }
+}
+
 const registeredAs = (c: Case) =>
-  `${c.registration_id} is registered${c.business_name ? ` to ${quoted(c.business_name)}` : ''} at ${street(c.registered_address)}`;
+  `${c.registration_id} is registered${c.business_name ? ` to ${quoted(c.business_name)}` : ''} at ${registeredPlace(c)}`;
 
 const describeSuggestion = (r: Suggestion) =>
   `${r.registration_id}, registered to ${quoted(r.business_name)} at ${street(r.address)}, ` +
@@ -238,7 +277,7 @@ export function caseText(c: Case): string {
     case 'wrong-id': {
       const opening =
         `The listing ${quoted(c.listing_name)} shows ${c.registration_id}, which is registered` +
-        `${c.business_name ? ` to ${quoted(c.business_name)}` : ''} at ${street(c.registered_address)}, ${distance(c.distance_m)} away.`;
+        `${c.business_name ? ` to ${quoted(c.business_name)}` : ''} at ${registeredPlace(c)}, ${distance(c.distance_m)} away.`;
       return (
         opening +
         suggestionText(s) +
@@ -282,7 +321,7 @@ export function caseText(c: Case): string {
     case 'lapsed':
       return (
         `The listing ${quoted(c.listing_name)} shows ${c.registration_id}, registered` +
-        `${c.business_name ? ` to ${quoted(c.business_name)}` : ''} at ${street(c.registered_address)}, ` +
+        `${c.business_name ? ` to ${quoted(c.business_name)}` : ''} at ${registeredPlace(c)}, ` +
         `whose STR Certificate's status is ${c.registration_status ?? 'not Active'}.`
       );
   }

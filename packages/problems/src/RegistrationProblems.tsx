@@ -3,7 +3,7 @@ import 'leaflet/dist/leaflet.css';
 import { useEffect, useMemo, useRef, useState, type FC } from 'react';
 import { int, isoDate, longDate } from './format';
 import { useRow, useRows } from './db';
-import { caseText, classify, distance, PROBLEM_FIX, PROBLEM_LABEL, PROBLEMS, sortCases, title, type Case, type Problem } from './problems';
+import { caseText, classify, distance, placeNote, PROBLEM_FIX, PROBLEM_LABEL, registeredPlace, PROBLEMS, sortCases, title, type Case, type Problem } from './problems';
 import { CASES_SQL, FAR_METERS, NEAR_METERS, SUMMARY_SQL, type CaseRow, type SummaryRow } from './sql';
 import './problems.css';
 
@@ -218,7 +218,8 @@ const EXPORT_COLUMNS: [string, (c: Case, i: number) => unknown][] = [
   ['Registration status', (c) => c.registration_status],
   ['Registered business name', (c) => title(c.business_name)],
   ['Registered address', (c) => title(c.registered_address)],
-  ['Muni geocoded address', (c) => title(c.geocoded_address)],
+  ['Mapped at', (c) => title(c.place_address)],
+  ['Mapped from', (c) => c.place_source ?? ''],
   ['Registered lat', (c) => c.registered_lat],
   ['Registered lng', (c) => c.registered_lng],
   ['License page', (c) => c.license_url],
@@ -256,7 +257,7 @@ const CaseTable: FC<{
         ([c]) =>
           (problem === 'all' || c.problem === problem) &&
           (!needle ||
-            [c.listing_name, c.host_name, c.registration_id, c.business_name, c.registered_address, c.listing_id].some((v) =>
+            [c.listing_name, c.host_name, c.registration_id, c.business_name, c.registered_address, c.place_address, c.listing_id].some((v) =>
               v?.toLowerCase().includes(needle),
             )),
       );
@@ -385,10 +386,10 @@ const CaseTable: FC<{
                         {title(c.business_name)}
                       </>
                     )}
-                    {c.registered_address && (
+                    {(c.registered_address || c.place_address) && (
                       <>
                         <br />
-                        <span className="muted">{title(c.registered_address)}</span>
+                        <span className="muted">{registeredPlace(c)}</span>
                       </>
                     )}
                     {c.problem === 'not-on-file' && (
@@ -551,20 +552,28 @@ const Viewer: FC<{ cases: Case[]; index: number; onShow: (index: number) => void
                   <dd>{c.registration_status}</dd>
                   <dt>Business name</dt>
                   <dd>{title(c.business_name) || <span className="muted">none given</span>}</dd>
-                  <dt>Registered address</dt>
-                  <dd>{title(c.registered_address)}</dd>
-                  <dt>Geocoded as</dt>
+                  <dt>Address on license</dt>
+                  <dd>
+                    {title(c.registered_address) || <span className="muted">none given</span>}
+                    {c.place_source === 'parcel' && <span className="muted"> (a parcel id)</span>}
+                  </dd>
+                  <dt>Mapped at</dt>
                   <dd>
                     {c.registered_lat != null && c.registered_lng != null ? (
                       <a href={mapsLink(c.registered_lat, c.registered_lng)} target="_blank" rel="noreferrer">
-                        {title(c.geocoded_address) || 'map'}
+                        {title(c.place_address) || 'map'}
                       </a>
                     ) : (
                       <span className="muted">not placed</span>
                     )}
+                    <span className="place-note">{placeNote(c)}</span>
                   </dd>
-                  <dt>Community council</dt>
-                  <dd>{c.community_council}</dd>
+                  {c.community_council && (
+                    <>
+                      <dt>Community council</dt>
+                      <dd>{c.community_council}</dd>
+                    </>
+                  )}
                   <dt>Issued</dt>
                   <dd>{date(c.issued_date)}</dd>
                 </dl>
@@ -712,8 +721,8 @@ const CaseMap: FC<{ c: Case }> = ({ c }) => {
       }
       L.marker(registeredLL, { icon: pin('pin-registered', 'R', 24), zIndexOffset: 1000 })
         .bindPopup(
-          `<b>Registered address of ${esc(c.registration_id)}</b><br>${esc(title(c.registered_address))}` +
-            `<br><span class="muted">Geocoded as ${esc(title(c.geocoded_address))}</span>`,
+          `<b>Registered address of ${esc(c.registration_id)}</b><br>${esc(registeredPlace(c))}` +
+            `<br><span class="muted">${esc(placeNote(c))}</span>`,
         )
         .addTo(g);
     } else {
