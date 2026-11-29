@@ -338,6 +338,47 @@ describe('listing-page fields', () => {
     ).toEqual([{ page_fetch_ok: false, location_is_exact: null }]);
   });
 
+  it('keep the registration text and mark an exemption claim', async () => {
+    const { db } = await freshDb();
+    await observe(
+      db,
+      '2026-08-26',
+      [makeListing(1, 'Cabin A'), makeListing(2, 'Hotel B'), makeListing(3, 'Cabin C')],
+      [page('1', { registration: 'STR 20260001' }), page('2', { registration: 'Exempt' }), page('3')],
+    );
+
+    expect(
+      await db.rows(
+        'SELECT listing_id, registration_text FROM airbnb_listing_observations ORDER BY listing_id',
+      ),
+    ).toEqual([
+      { listing_id: '1', registration_text: 'STR 20260001' },
+      { listing_id: '2', registration_text: 'Exempt' },
+      { listing_id: '3', registration_text: null },
+    ]);
+    expect(
+      await db.rows('SELECT listing_id, registration_id, claims_exempt FROM listings ORDER BY listing_id'),
+    ).toEqual([
+      { listing_id: '1', registration_id: 'STR20260001', claims_exempt: false },
+      { listing_id: '2', registration_id: null, claims_exempt: true },
+      { listing_id: '3', registration_id: null, claims_exempt: false },
+    ]);
+  });
+
+  it('open a version when a listing starts claiming an exemption', async () => {
+    const { db } = await freshDb();
+    const parsed = [makeListing(1, 'Cabin A')];
+    await observe(db, '2026-08-26', parsed, [page('1')]);
+    await observe(db, '2026-08-27', parsed, [page('1', { registration: 'Exempt' })]);
+
+    expect(
+      await db.rows('SELECT valid_from, claims_exempt FROM listings ORDER BY valid_from'),
+    ).toEqual([
+      { valid_from: '2026-08-26', claims_exempt: false },
+      { valid_from: '2026-08-27', claims_exempt: true },
+    ]);
+  });
+
   it('do not resurrect a removed registration id after a later failure', async () => {
     // A failed fetch carries forward the last read ("no number"), not the
     // last non-null number.

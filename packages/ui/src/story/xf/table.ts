@@ -27,7 +27,7 @@ const MODEL_COLUMNS: Record<Model, { revenue: string; booked: string; occupancy:
 };
 
 /** Registration values, in the order charts list them. */
-export const REGISTRATION_VALUES = ['Registered', 'Lapsed', 'Number not on file', 'None shown'] as const;
+export const REGISTRATION_VALUES = ['Registered', 'Lapsed', 'Number not on file', 'Claims exempt', 'None shown'] as const;
 
 /** Whether the owner of record claims the property as their home, as `est_listings l` SQL. */
 export const LIVES_THERE_SQL = `CASE
@@ -71,6 +71,7 @@ export const buildXfTableSql = (table: string, month: string, model: Model) => {
     coalesce(h.host_name, '(unknown)') AS "host",
     count(*) OVER (PARTITION BY l.host_id) AS "host's listings",
     CASE
+      WHEN l.claims_exempt THEN 'Claims exempt'
       WHEN l.registration_id IS NULL THEN 'None shown'
       WHEN l.registration_is_active IS NULL THEN 'Number not on file'
       WHEN NOT l.registration_is_active THEN 'Lapsed'
