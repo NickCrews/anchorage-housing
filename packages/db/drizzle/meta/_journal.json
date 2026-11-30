@@ -71,6 +71,13 @@
       "when": 1795819680639,
       "tag": "0009_airbnb_dlp_values",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1795937821671,
+      "tag": "0010_registration_text",
+      "breakpoints": true
     }
   ]
 }

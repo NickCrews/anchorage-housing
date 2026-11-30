@@ -18,7 +18,10 @@ For how the sources fit together, see [methodology.md](methodology.md).
   displayed total, rounded to the dollar. A stay Airbnb would not quote has
   its check-in and nights with a NULL total. `price_hint_per_night` and
   `price_nights` are search's price: the nightly rate of a stay of
-  `price_nights` nights that Airbnb picks.
+  `price_nights` nights that Airbnb picks. `registration_text` is the
+  listing page's "Registration Details" text as written, which
+  `registration_id` is parsed from; it is `''` when the page shows none, and
+  NULL when the page was not read or the row is from before it was stored.
 - `airbnb_calendar_status`: nightly availability and minimum stay, stored
   change-only with `valid_from`/`valid_to`. The calendar has no prices.
 - `airbnb_listing_first_reviews`: one row per listing whose reviews have been read,
@@ -46,6 +49,9 @@ For how the sources fit together, see [methodology.md](methodology.md).
   - `bedrooms` and `bathrooms`: the listing page's text, as written:
     `2 bedrooms`, `Studio`; `1.5 baths`, `Shared bathroom`, `Half-bath`.
     Private and shared rooms usually have no bedroom line.
+  - `claims_exempt`: the listing shows `Exempt` in place of a registration
+    id. NULL on a version whose observations are all from before
+    `registration_text` was stored.
   - These, like `host_id`, come from the listing page: a change opens a new
     version, and a failed page fetch carries the previous value forward.
 - `airbnb_host_observations`: one row per host per scrape date for every host with
@@ -167,8 +173,8 @@ stored as published:
   columns: active or not, business name, address, parcel id and type,
   community council, issue and expiry dates, the license description, and
   how many active listings cite it. `registration_found` is false when the
-  listing shows no id, or one not in the registry, which includes ids
-  issued since the last license scrape. See
+  listing shows no id, claims an exemption, or shows an id not in the
+  registry, which includes ids issued since the last license scrape. See
   [methodology.md](methodology.md#how-a-listing-gets-an-address-a-parcel-and-an-owner).
 - `source_freshness` *(view)*: one row per upstream source (`airbnb`,
   `muni_licenses`, `property_parcels`) with the date and finish time of its

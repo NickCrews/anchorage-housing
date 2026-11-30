@@ -170,6 +170,12 @@ export const airbnbListingObservations = pgTable(
     // From the listing page, and part of its version key: BUILDING_TYPES,
     // Airbnb's propertyType. NULL on rows from before it was read.
     buildingType: varchar('building_type', { enum: BUILDING_TYPES }),
+
+    // From the listing page: the host's "Registration Details" text,
+    // verbatim ('STR20260309', 'Exempt'); `registration_id` is parsed from
+    // it. '' when the page shows none; NULL when the page was not read, and
+    // on rows from before it was stored.
+    registrationText: varchar('registration_text'),
   },
   (t) => [primaryKey({ columns: [t.listingId, t.scrapeDate] })],
 );

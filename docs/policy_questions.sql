@@ -135,7 +135,8 @@ ORDER BY
     location_is_exact DESC NULLS LAST;
 
 -- ============================================================
--- Q: Which listings don't display a municipal STR registration id?
+-- Q: Which listings display neither a municipal STR registration id nor an
+-- exemption claim?
 -- AO 2025-115(S-2) requires the number in listings from 2026-07-31. Hosts
 -- type it in, so a number is a claim of registration, not a verification.
 -- ============================================================
@@ -150,6 +151,7 @@ WHERE
     is_active
     AND page_seen_date IS NOT NULL
     AND registration_id IS NULL
+    AND claims_exempt IS NOT TRUE
 ORDER BY
     first_seen_date;
 
@@ -291,8 +293,9 @@ LIMIT
     25;
 
 -- ============================================================
--- Q: Nearest parcel for unregistered listings with an exact location.
--- Only for listings whose page shows no registered id: the rest get their
+-- Q: Nearest parcel for listings with no registered id and an exact location.
+-- Only for listings whose page shows no registered id, including exemption
+-- claims: the rest get their
 -- parcel from the registration. Prefilters to parcels within roughly
 -- 100 m, then keeps the nearest centroid under 60 m (roughly the same lot).
 -- Needs DuckDB's spatial extension.

@@ -182,8 +182,9 @@ _Avoid_: the city, Anchorage, MOA, the municipality
 One STR Certificate number on a Short-Term Rentals license page, identified
 by `registration_id`. Required to operate a short-term rental; a listing
 prints its id on the listing page, which is the only link between the two
-sources. Registrations the archived registration layer holds and no license
-page shows are registrations too, and are not active.
+sources, or an **exemption claim** in its place. Registrations the archived
+registration layer holds and no license page shows are registrations too,
+and are not active.
 _Avoid_: permit, certificate, license, registration number, STR number
 
 **What a registration covers** has no fixed grain, so do not treat any tuple
@@ -316,6 +317,43 @@ count operators.
 **`registration_id`**:
 `STR20260309`. On a registration it is the Clerk's; on a listing it is what
 the listing page prints, which may match no registration.
+
+**Exemption claim**:
+A listing whose "Registration Details" reads `Exempt` in place of a number,
+flagged by `claims_exempt`. It is the host's claim: no Muni record says which
+listings are exempt. A listing claiming an exemption is not one that shows no
+id. Unrelated to a parcel's property tax exemptions (`exemption_types_all`).
+_Avoid_: exempt listing, exemption (alone)
+
+**Exempt lodging**:
+A rental that need not register, and so has no registration id to show. AMC
+10.90 has no exemption clause; the exemption comes from what is not a
+short-term rental:
+
+- **Other visitor accommodations.** Title 21 (AMC 21.05.050J, as amended by
+  [AO 2025-115(S-2)][ao-2025-115-s2]) classifies short-term rental as its own
+  use type, "a furnished dwelling unit, or portion thereof", and the hotel,
+  inn and extended-stay definitions each "do not include short-term rental".
+  The [Clerk's program page][clerk-str] (read 2026-11-30) lists as exempt
+  roominghouses, extended-stay lodgings, hostels, hotels/motels, inns and
+  recreational/vacation camps, and says the list is not complete. By Title
+  21's definitions a hotel/motel has 20 or more guestrooms, an inn 6 to 19
+  (or up to 60 pillows), extended-stay lodging 6 or more guest rooms with
+  kitchens, a roominghouse 4 or more guestrooms; a hostel rents beds rather
+  than rooms.
+- **Rentals of 30 days or more.** AMC 10.90.010 defines a short-term rental
+  as available "for fewer than 30 consecutive days".
+
+Bed and breakfasts are not exempt: the ordinance folded them into short-term
+rental and their permits ended on 2026-05-01. Owner-occupied, seasonal and
+single-bedroom rentals are not exempt either. Airbnb's `building_type`
+(`HOTEL`, `BOUTIQUE_HOTEL`, `HOSTEL`) is the host's choice, not Title 21's
+classification: a listing typed `HOTEL` in a building of three rooms is a
+short-term rental.
+_Avoid_: exempt rental, exempt listing
+
+[ao-2025-115-s2]: https://www.muni.org/Documents/Departments/Muncipal%20Clerk/Licensing/Licensing%20Short%20Term%20Rental%20Registration%20Program/AO%202025-115(S-2),%20As%20Corrected.pdf
+[clerk-str]: https://www.muni.org/str
 
 ### Where a thing is
 

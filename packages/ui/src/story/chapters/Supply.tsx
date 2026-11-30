@@ -15,12 +15,13 @@ import { XfSide } from '../xf/XfSide';
 type Top = 'trend' | 'registration' | 'mix';
 
 export const Supply: FC = () => {
-  const { row: s } = useRow<{ active: number; entire: number; registered: number; noId: number; registrations: number; regsNotOnAirbnb: number }>(
+  const { row: s } = useRow<{ active: number; entire: number; registered: number; noId: number; exempt: number; registrations: number; regsNotOnAirbnb: number }>(
     `SELECT
        count(*)::INT AS active,
        count(*) FILTER (WHERE listing_kind = 'Entire home')::INT AS entire,
        count(*) FILTER (WHERE registration_is_active)::INT AS registered,
-       count(*) FILTER (WHERE registration_id IS NULL)::INT AS "noId",
+       count(*) FILTER (WHERE registration_id IS NULL AND claims_exempt IS NOT TRUE)::INT AS "noId",
+       count(*) FILTER (WHERE claims_exempt)::INT AS exempt,
        (SELECT count(*) FROM registrations_active)::INT AS registrations,
        (SELECT count(*) FROM registrations_active WHERE airbnb_listings_active = 0)::INT AS "regsNotOnAirbnb"
      FROM est_listings l WHERE is_active`,
@@ -48,8 +49,9 @@ export const Supply: FC = () => {
         </>,
         <>
           Since July 31, 2026, the Muni has required every short-term rental listing to show its registration
-          number. <N>{pct1(s && s.registered / s.active)}</N> show a current registration, and <N>{int(s?.noId)}</N>{' '}
-          show none at all. Click a bar to see those listings on the map, or see every listing with a{' '}
+          number. <N>{pct1(s && s.registered / s.active)}</N> show a current registration, <N>{int(s?.exempt)}</N> say
+          they are exempt instead, and <N>{int(s?.noId)}</N> show nothing at all. Click a bar to see those listings on
+          the map, or see every listing with a{' '}
           <a className="underline" href={PROBLEMS_URL}>
             registration problem
           </a>
@@ -93,7 +95,7 @@ const Visual: FC<{ step: number; focusMonth: string }> = ({ step, focusMonth }) 
         chart={state.top === 'trend' ? <Trend /> : state.top === 'registration' ? <Registration /> : <Mix />}
         caption={
           state.top === 'registration'
-            ? "Click a bar to filter. 'Number not on file' can be a typo, or a registration newer than our last check of the Muni's records."
+            ? "Click a bar to filter. 'Number not on file' can be a typo, or a registration newer than our last check of the Muni's records. 'Claims exempt' is what the listing says; no Muni record confirms it."
             : 'Listings on Airbnb each day, as filtered below.'
         }
         side={<XfSide mapColor={{ field: 'registration', type: 'categorical', scheme: 'Set1', title: 'Registration' }} columns={TABLE_COLUMNS.supply} />}
