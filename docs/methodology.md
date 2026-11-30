@@ -101,12 +101,19 @@ An "id not in the registry" may be a typo, an id on a license whose page is
 hidden, or one issued since the license scrape last read new ids, so it is
 not proof the listing is unregistered.
 
-An exemption claim is the word `Exempt` where the id would be. It is the
-host's claim, and the Muni publishes no list of exempt rentals to check it
-against. The 88 come from 35 hosts: 49 are listings Airbnb types as `HOTEL`,
-`BOUTIQUE_HOTEL` or `HOSTEL`, and the rest are houses, apartments and
-cabins. The 32 that show nothing have no Registration Details section on
-their page at all; every one is a private room Airbnb types as `HOTEL`.
+An exemption claim is the word `Exempt` where the id would be. Hotels,
+motels, inns, hostels, roominghouses, extended-stay lodgings and
+recreational camps need not register, nor do rentals of 30 days or more;
+bed and breakfasts must (see **Exempt lodging** in
+[TERMINOLOGY.md](./TERMINOLOGY.md)). The Muni publishes no list of exempt
+rentals, so a claim can only be judged by what the listing is. The 88 come
+from 35 hosts: 48 are listings Airbnb types as `HOTEL`, `BOUTIQUE_HOTEL` or
+`HOSTEL`, where the claim is plausible if the building is large enough to be
+one in Title 21's terms. The other 40 are houses, apartments, cabins and the
+like, where it is not: none takes only stays of 30 nights or more (the
+longest minimum stay among them is 3 nights). The 32 that show nothing have
+no Registration Details section on their page at all; every one is a private
+room Airbnb types as `HOTEL`.
 
 ### The id is a claim
 

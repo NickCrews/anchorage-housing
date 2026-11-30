@@ -576,10 +576,10 @@ With several records per dwelling, most attributes have more than one value:
 
 <!-- Sources. -->
 
-[ao-2025-115-s2]: https://www.muni.org/Departments/Assembly/SiteAssets/Pages/FOCUS-Housing/AO%202025-115%28S-2%29%2c%20As%20Corrected.pdf
+[ao-2025-115-s2]: https://www.muni.org/Documents/Departments/Muncipal%20Clerk/Licensing/Licensing%20Short%20Term%20Rental%20Registration%20Program/AO%202025-115(S-2),%20As%20Corrected.pdf
 [ao-2025-115]: https://www.muni.org/Departments/Assembly/SiteAssets/Pages/FOCUS-Housing/AO_2025-115_1_87524____AO_SHORT_TERM_RENTALS_9.19.25.ONBASE.REV.DOCX.pdf
 [t21-ch15]: https://www.muni.org/departments/ocpd/planning/projects/t21/documents/chapter%2015.pdf
-[clerk-str]: https://www.muni.org/Departments/Assembly/Clerk/Licensing/Pages/Short-Term-Rental-Registration-Program.aspx
+[clerk-str]: https://www.muni.org/str
 [mismatch]: ../registration-location-mismatch/README.md
 [issue-38]: https://github.com/NickCrews/anchorage-str-db/issues/38
 [issue-39]: https://github.com/NickCrews/anchorage-str-db/issues/39
