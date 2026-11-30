@@ -16,19 +16,25 @@ Each active listing gets the first problem that applies:
 
 | Problem | Test |
 | --- | --- |
-| No id shown | the listing shows no registration id |
+| No id shown | the listing shows no registration id, does not claim an exemption, and is not lodging on Airbnb |
+| Doubtful exemption claim | the listing claims an exemption and is not lodging on Airbnb |
 | Id not on file | no registration has the id |
 | Registration lapsed | the registration is not active |
-| Likely the wrong id | more than 500 m from the registration's geocoded coordinate, and a registration within 200 m of the listing has a matching business name, host name or title |
-| One id, two places | more than 500 m from it, and another listing with the id is within 500 m of it |
-| Not at the registered address | more than 500 m from it, and neither of the above |
+| Should show a different id | more than 500 m from the registration's geocoded coordinate, and a registration within 200 m of the listing has a matching business name, host name or title |
+| Id reused for another rental | more than 500 m from it, and another listing with the id is within 500 m of it |
+| Addresses don't match | more than 500 m from it, and neither of the above |
 
-A listing whose Registration Details reads "Exempt" (`listings.claims_exempt`)
-is listed as "Claims exempt", apart from the problems. Its case says whether
-Airbnb's building type supports the claim: hotels, boutique hotels and hostels
-may be exempt lodging, and other types are dwellings. A database from before
-`claims_exempt` existed gets the column as NULL from
-[`src/db.ts`](src/db.ts), and those listings count as "No id shown".
+Hotels, hostels and similar lodging don't register, so a listing with no id is
+a problem only when Airbnb's type for it is known and is not lodging. Lodging
+is a building type of `HOTEL`, `BOUTIQUE_HOTEL`, `HOSTEL` or
+`SERVICED_APARTMENT`, or a listing type of `hotel_room`. A listing claims an
+exemption when its Registration Details reads "Exempt"
+(`listings.claims_exempt`). A database without `claims_exempt` or
+`building_type` gets the column as NULL from [`src/db.ts`](src/db.ts): without
+the first, exemption claims count as "No id shown", and without the second, no
+listing without an id is a problem.
+
+The page does not mention a problem that no listing has.
 
 ## How it works
 

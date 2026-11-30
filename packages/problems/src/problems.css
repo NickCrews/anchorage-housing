@@ -40,7 +40,7 @@ body { margin: 0; }
 .report .f-no-id { background: #fbefff; color: #6639ba; }
 .report .f-not-on-file { background: #ddf4ff; color: #0a3069; }
 .report .f-lapsed { background: #eaeef2; color: #424a53; }
-.report .f-claims-exempt { background: #fff8c5; color: #6b4b00; }
+.report .f-doubtful-exemption { background: #fff8c5; color: #6b4b00; }
 
 .report .kinds { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
 .report .kind { border: 1px solid var(--line); border-top: 5px solid var(--ink); border-radius: 8px; padding: 14px 16px; background: var(--paper); color: var(--ink); display: flex; flex-direction: column; text-align: left; font: inherit; }
@@ -53,14 +53,14 @@ body { margin: 0; }
 .report .kind.f-no-id { border-top-color: var(--violet); }
 .report .kind.f-not-on-file { border-top-color: var(--listing); }
 .report .kind.f-lapsed { border-top-color: var(--other); }
-.report .kind.f-claims-exempt { border-top-color: var(--amber); border-top-style: dashed; }
+.report .kind.f-doubtful-exemption { border-top-color: var(--amber); }
 .report .kind h3 { margin: 4px 0 8px; font-size: 1.1rem; }
 .report .kind p { font-size: 0.93rem; }
 .report .kind-count { color: var(--muted); font-size: 0.9rem; }
 .report .kind-count b { color: var(--ink); font-size: 1.6rem; margin-right: 4px; }
 .report .kind .example { background: var(--soft); border-radius: 6px; padding: 10px 12px; margin: auto 0 0; }
 .report .kind .fix { margin: 10px 0 0; }
-.report .kind .spacer { margin-top: auto; }
+.report .kind h4 { margin: 4px 0; font-size: 0.85rem; color: var(--muted); }
 
 .report .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0 12px; }
 .report button,
@@ -109,7 +109,7 @@ body { margin: 0; }
 .report .finding.f-no-id { border-color: var(--violet); }
 .report .finding.f-not-on-file { border-color: var(--listing); }
 .report .finding.f-lapsed { border-color: var(--other); }
-.report .finding.f-claims-exempt { border-color: var(--amber); }
+.report .finding.f-doubtful-exemption { border-color: var(--amber); }
 .report .case-grid { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 16px; align-items: start; }
 .report .small { font-size: 0.82rem; }
 
@@ -139,6 +139,9 @@ body { margin: 0; }
 .report .ecard dt { font-size: 0.78rem; padding-top: 1px; }
 .report .ecard .note { font-size: 0.82rem; color: var(--muted); margin: 6px 0 0; }
 .report .ecard .note.matches { color: var(--match); }
+.report .ecard .claims { font-size: 0.84rem; margin: 0 0 6px; }
+.report .ecard .host-listings { max-height: 16rem; overflow-y: auto; margin: 0; padding-left: 1.1em; font-size: 0.82rem; }
+.report .ecard .claims-exempt { color: var(--amber); font-weight: 600; }
 .report .ecard dd.linked b { padding: 0 4px; border-radius: 4px; background: var(--soft); border: 1px dotted var(--muted); }
 .report .diagram.hovering .ecard:not(.hl) { opacity: 0.55; }
 .report .ecard.hl { box-shadow: 0 0 0 3px #ffd33d; }

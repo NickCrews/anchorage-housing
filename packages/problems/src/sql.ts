@@ -68,10 +68,26 @@ export const FAR_METERS = 500;
 export const NEAR_METERS = 200;
 
 /**
- * Every active listing whose id is missing, not on file or lapsed, or whose
- * registration is more than `FAR_METERS` away. `base_problem` is `no-id`,
- * `not-on-file`, `lapsed` or `far`. Airbnb listing and host ids exceed 2^53,
- * so they are text.
+ * Airbnb building types that fit lodging Title 21 keeps out of short-term
+ * rental, so a listing of one need not show an id. Serviced apartments fit
+ * its extended-stay lodging. See Exempt lodging in docs/TERMINOLOGY.md.
+ */
+const LODGING_BUILDING_TYPES = ['HOTEL', 'BOUTIQUE_HOTEL', 'HOSTEL', 'SERVICED_APARTMENT'];
+
+/**
+ * Whether Airbnb describes the listing as lodging: by its building type, or
+ * by a `hotel_room` listing type. NULL when the building type is not known
+ * and the listing type does not settle it.
+ */
+const IS_LODGING = `(listing_type IS NOT DISTINCT FROM 'hotel_room' OR building_type IN (${LODGING_BUILDING_TYPES.map((t) => `'${t}'`).join(', ')}))`;
+
+/**
+ * Every active listing whose id is missing, not on file or lapsed, whose
+ * exemption claim is doubtful, or whose registration is more than `FAR_METERS`
+ * away. `base_problem` is `no-id`, `doubtful-exemption`, `not-on-file`,
+ * `lapsed` or `far`. A listing with no id, whether or not it claims an
+ * exemption, is a case only when Airbnb's type for it is known and is not
+ * lodging. Airbnb listing and host ids exceed 2^53, so they are text.
  */
 export const CASES_SQL = `
 WITH ${REGISTRATION_PLACE},
@@ -93,8 +109,9 @@ problem AS (
   SELECT
     *,
     CASE
-      WHEN registration_id IS NULL AND claims_exempt THEN 'claims-exempt'
-      WHEN registration_id IS NULL THEN 'no-id'
+      WHEN registration_id IS NULL AND NOT ${IS_LODGING} AND claims_exempt THEN 'doubtful-exemption'
+      WHEN registration_id IS NULL AND NOT ${IS_LODGING} THEN 'no-id'
+      WHEN registration_id IS NULL THEN NULL
       WHEN NOT on_file THEN 'not-on-file'
       WHEN NOT registration_is_active THEN 'lapsed'
       WHEN meters > ${FAR_METERS} THEN 'far'
@@ -123,15 +140,20 @@ SELECT
   p.host_name,
   p.claims_exempt,
   p.building_type,
-  -- A rough room count for an exemption claim: the host's active listings
-  -- around this one. Title 21 sets the size of each exempt lodging type.
+  -- For a doubtful exemption claim: every active listing the host has in the
+  -- Municipality, this one first, so the claim can be read against the rest.
   (
-    SELECT count(*)
+    SELECT list({
+      'listing_id': o.listing_id::VARCHAR,
+      'name': o.name,
+      'url': o.url,
+      'registration_id': o.registration_id,
+      'claims_exempt': o.claims_exempt,
+      'building_type': o.building_type
+    } ORDER BY o.listing_id <> p.listing_id, o.claims_exempt DESC NULLS LAST, o.name)
     FROM listing o
-    WHERE o.host_id = p.host_id
-      AND abs(o.lat - p.lat) < 0.01
-      AND ${metersSql('p.lat', 'p.lng', 'o.lat', 'o.lng')} < ${NEAR_METERS}
-  )::INT AS host_listings_nearby,
+    WHERE p.base_problem = 'doubtful-exemption' AND o.host_id = p.host_id
+  ) AS host_listings,
   p.page_seen_date AS listing_seen_date,
   ph.photo_urls[1] AS photo_url,
   round(p.meters)::INT AS distance_m,
@@ -160,6 +182,7 @@ SELECT
       'lat': o.lat,
       'lng': o.lng,
       'pin_is_exact': coalesce(o.pin_is_exact, false),
+      'host_id': o.host_id::VARCHAR,
       'host_name': o.host_name,
       'distance_m': round(o.meters)::INT
     } ORDER BY o.meters)
@@ -210,7 +233,7 @@ SELECT
 FROM linked
 `;
 
-export type BaseProblem = 'claims-exempt' | 'no-id' | 'not-on-file' | 'lapsed' | 'far';
+export type BaseProblem = 'no-id' | 'doubtful-exemption' | 'not-on-file' | 'lapsed' | 'far';
 
 export type ListingOnRegistration = {
   listing_id: string;
@@ -219,8 +242,18 @@ export type ListingOnRegistration = {
   lat: number;
   lng: number;
   pin_is_exact: boolean;
+  host_id: string | null;
   host_name: string | null;
   distance_m: number | null;
+};
+
+export type HostListing = {
+  listing_id: string;
+  name: string | null;
+  url: string | null;
+  registration_id: string | null;
+  claims_exempt: boolean | null;
+  building_type: string | null;
 };
 
 export type NearbyRegistration = {
@@ -250,7 +283,8 @@ export type CaseRow = {
   claims_exempt: boolean | null;
   /** Airbnb's building type, chosen by the host: 'HOTEL', 'HOUSE', ... */
   building_type: string | null;
-  host_listings_nearby: number;
+  /** For a doubtful exemption claim only; see the query. */
+  host_listings: HostListing[] | null;
   listing_seen_date: number | null;
   photo_url: string | null;
   distance_m: number | null;

@@ -5,7 +5,7 @@ import { date, int, isoDate, pinLabel } from './format';
 import { useRow, useRows } from './db';
 import { caseText, classify, distance, placeNote, PROBLEM_FIX, PROBLEM_LABEL, registeredPlace, PROBLEMS, sortCases, title, type Case, type Problem } from './problems';
 import { CASES_SQL, FAR_METERS, NEAR_METERS, SUMMARY_SQL, type CaseRow, type SummaryRow } from './sql';
-import { CaseDiagram } from './CaseDiagram';
+import { CaseDiagram, HostLink } from './CaseDiagram';
 import { highlighted, listingKey, parcelKey, regKey } from './keys';
 import './problems.css';
 
@@ -44,24 +44,37 @@ const Report: FC = () => {
     if (scroll) viewerRef.current?.scrollIntoView({ behavior: 'smooth' });
   };
 
-  const exemptCount = cases.filter((c) => c.problem === 'claims-exempt').length;
-  const problemCount = cases.length - exemptCount;
+  // The page only mentions kinds that have listings, so none until the cases load.
+  const present = new Set(cases.map((c) => c.problem));
+  const has = (...kinds: Problem[]) => kinds.some((k) => present.has(k));
+  const shownKinds = PROBLEMS.filter((p) => present.has(p.key));
+  const hasFar = has('wrong-id', 'second-place', 'not-at-address');
+  const hasNoIdKind = has('no-id', 'doubtful-exemption');
+  const suggestsFor = [
+    ...(has('no-id') ? ['no id'] : []),
+    ...(has('doubtful-exemption') ? ['a doubtful exemption claim'] : []),
+    ...(has('not-on-file') ? ['an id not on file'] : []),
+  ];
 
   /** A card per kind of case: its count, meaning, an example and the suggested fix. */
   const kindCards = (kinds: typeof PROBLEMS) => (
     <div className="kinds">
       {kinds.map((p) => {
         const matching = cases.filter((c) => c.problem === p.key);
-        const example = matching.find((c) => c.registration_id === p.example) ?? (p.example ? matching[0] : undefined);
+        const example = matching.find((c) => p.example && c.registration_id === p.example) ?? matching[0];
         return (
           <article key={p.key} className={`kind f-${p.key}`}>
             <div className="kind-count">
-              <b>{isLoading ? <Skeleton width="1.6em" /> : int(matching.length)}</b>
+              <b>{int(matching.length)}</b>
               {matching.length === 1 ? 'listing' : 'listings'}
             </div>
             <h3>{p.label}</h3>
-            <p>{p.description}</p>
-            {example ? (
+            <p>
+              <strong>Likely cause:</strong> {p.story}
+            </p>
+            <h4>How we detect it</h4>
+            <p>{p.detection}</p>
+            {example && (
               <p className="example">
                 <strong>Example:</strong> {caseText(example)}{' '}
                 <a
@@ -74,8 +87,6 @@ const Report: FC = () => {
                   See it on the map
                 </a>
               </p>
-            ) : (
-              <span className="spacer" />
             )}
             <p className="fix">
               <strong>Suggested fix:</strong> {p.fix}
@@ -92,37 +103,37 @@ const Report: FC = () => {
     <main>
       <h1>Airbnb listings with a registration problem</h1>
       <p className="dateline">
-        Airbnb listings as of {date(summary?.listing_date) || <Skeleton width="8em" />}. Registrations as of the Municipal Clerk's license
-        pages read {date(summary?.license_date) || <Skeleton width="8em" />}.
+        Airbnb listings as of {date(summary?.listing_date) || <Skeleton width="8em" />}. Registrations as of{' '}
+        {date(summary?.license_date) || <Skeleton width="8em" />}.
       </p>
 
       <section>
         <p>
-          Since July 31, 2026, every short-term rental in the Municipality must show its STR Registration Number on
-          its listings. Each registration records the street address of the rental (AMC 10.90.020), so the id on a
-          listing should lead to the place being rented.
+          Since July 31, 2026, every short-term rental in the Municipality must show its registration id on its
+          listings. Each registration records the rental's street address (AMC 10.90.020).
         </p>
         <p>
           {isLoading || !summary
             ? <SkeletonLines lines={3} />
-            : `On ${date(summary.listing_date)}, ${int(problemCount)} of ${int(summary.active)} active Airbnb listings had a registration problem: ` +
-              `no id, an id the Muni has no record of, a lapsed registration, or a registration more than ${distance(FAR_METERS)} from the listing. ` +
-              `Airbnb blurs map locations by up to about 200 m, so a listing that far from its registered address is somewhere else.` +
-              (exemptCount > 0
-                ? ` Another ${int(exemptCount)} say they are exempt instead of showing an id; they are listed separately below.`
-                : '')}
+            : `On ${date(summary.listing_date)}, ${int(cases.length)} of ${int(summary.active)} active Airbnb listings had a problem` +
+              (cases.length > 0
+                ? `: ${orList([
+                    ...(has('no-id') ? ['no id'] : []),
+                    ...(has('doubtful-exemption') ? ['a doubtful exemption claim'] : []),
+                    ...(has('not-on-file') ? ['an id not on file'] : []),
+                    ...(has('lapsed') ? ['a lapsed registration'] : []),
+                    ...(hasFar ? [`a registered address more than ${distance(FAR_METERS)} away`] : []),
+                  ])}.`
+                : '.')}
         </p>
         <p>
-          Each case is a lead to check, not a finding: a listing can be right in ways this data cannot see. Every case
-          below links to the Airbnb listing and the registration's license page, and shows both on a map.
+          Check each case before acting on it, since the data can be wrong or incomplete.
         </p>
       </section>
 
       <section>
-        <h2>Six kinds of problem</h2>
-        {kindCards(PROBLEMS.filter((p) => !p.notAProblem))}
-        <h3>Not counted as a problem</h3>
-        {kindCards(PROBLEMS.filter((p) => p.notAProblem))}
+        <h2>Problems</h2>
+        {isLoading ? <SkeletonLines lines={6} /> : kindCards(shownKinds)}
       </section>
 
       <CaseTable cases={cases} current={index} isLoading={isLoading} onPick={(i) => show(i, true)} listingDate={summary?.listing_date ?? null} />
@@ -133,91 +144,93 @@ const Report: FC = () => {
       </section>
 
       <section>
-        <h2>How the cases were found</h2>
+        <h2>Method</h2>
         <p>
-          <strong>Sources.</strong> Airbnb listings are read daily from Airbnb's public search and listing pages, most
-          recently on {date(summary?.listing_date) || <Skeleton width="8em" />}. Each listing page shows the registration id the host
-          entered and a map location. Registrations come from the Municipal Clerk's public license pages, read{' '}
-          {date(summary?.license_date) || <Skeleton width="8em" />}, and each registered address is placed by the Muni's geocoder.
+          <strong>Sources.</strong> Listings, their registration ids and their map pins come from Airbnb's public search
+          and listing pages, read daily. Registrations come from the Municipal Clerk's public license pages, and the
+          Muni's geocoder places their addresses on the map.
         </p>
+        {hasFar && (
+          <p>
+            <strong>Distance.</strong> We measure from each listing's map pin to its registered address. Airbnb offsets
+            most pins by up to about 200 m to hide the exact address.
+            {summary &&
+              ` Of ${int(summary.compared)} listings compared, ${int(summary.within_200_m)} are within 200 m, ` +
+                `${int(summary.from_200_to_500_m)} from 200 m to 500 m, ${int(summary.from_500_m_to_1_km)} from 500 m to 1 km, ` +
+                `and ${int(summary.over_1_km)} over 1 km away.`}
+          </p>
+        )}
         <p>
-          <strong>Distance.</strong> For each active listing that shows the id of an active, geocoded registration, we
-          measured the distance from Airbnb's map location to the registered address's geocoded point. Airbnb moves
-          most pins by up to about 200 m to hide the exact address; some pins are exact.
-          {summary &&
-            ` Of the ${int(summary.compared)} listings compared, ${int(summary.within_200_m)} are within 200 m, ` +
-              `${int(summary.from_200_to_500_m)} are between 200 m and 500 m, ${int(summary.from_500_m_to_1_km)} are between 500 m and 1 km, ` +
-              `and ${int(summary.over_1_km)} are more than 1 km away.`}{' '}
-          A listing more than {distance(FAR_METERS)} from its registered address is not explained by Airbnb's offset.
-        </p>
-        <p>
-          <strong>Problems.</strong> Each listing is given the first of these that applies:
+          <strong>Order.</strong> A listing that fits several problems gets the first of these that applies:
         </p>
         <ol>
-          <li>
-            <Tag problem="no-id" /> The listing shows no registration id.
-          </li>
-          <li>
-            <Tag problem="not-on-file" /> No license page the Muni publishes holds the id.
-          </li>
-          <li>
-            <Tag problem="lapsed" /> The registration's STR Certificate is not Active.
-          </li>
-          <li>
-            <Tag problem="wrong-id" /> The listing is more than {distance(FAR_METERS)} from its registered address, and a
-            different registration within {NEAR_METERS} m of the listing has a business name that matches the shown
-            registration's business name, the Airbnb host's name, or the start of the listing's title. Names are
-            compared ignoring case, punctuation and "LLC". A street named in the title, or an id one digit off from the
-            shown one, is noted as extra evidence but is not enough by itself.
-          </li>
-          <li>
-            <Tag problem="second-place" /> The listing is more than {distance(FAR_METERS)} from its registered address, and
-            another listing showing the same id is within {distance(FAR_METERS)} of it.
-          </li>
-          <li>
-            <Tag problem="not-at-address" /> The listing is more than {distance(FAR_METERS)} from its registered address,
-            and neither of the above.
-          </li>
+          {TEST_ORDER.filter((k) => has(k)).map((k) => (
+            <li key={k}>
+              <Tag problem={k} />
+            </li>
+          ))}
         </ol>
+        {(has('wrong-id') || suggestsFor.length > 0) && (
+          <p>
+            <strong>Matching.</strong> Names match ignoring case, punctuation and words like "LLC". A listing's title
+            matches when it starts like the business name. A matching street name or an id one digit off is supporting
+            evidence only.
+          </p>
+        )}
+        {hasNoIdKind && (
+          <p>
+            Lodging means a listing Airbnb types as a hotel, boutique hotel, hostel, serviced apartment or hotel room.
+          </p>
+        )}
+        {suggestsFor.length > 0 && (
+          <p>
+            For listings with {orList(suggestsFor)}, the table's last column suggests any registration within{' '}
+            {NEAR_METERS} m whose business name matches the host's name or the listing's title.
+          </p>
+        )}
         <p>
-          The same name match suggests a registration for listings with no id or an id not on file, in the table's
-          last column.
+          <strong>Limits.</strong> Airbnb pins and geocoded addresses can be wrong, and name matches need checking.{' '}
+          {hasFar &&
+            `Listings ${NEAR_METERS} m to ${distance(FAR_METERS)} from their registered address are not flagged for distance, nor are those whose address could not be mapped. `}
+          {hasNoIdKind &&
+            'Listings without an id are left out when Airbnb types them as lodging or their type is unknown. Hosts choose the type, so some of those may be short-term rentals.'}
         </p>
         <p>
-          <strong>Limits.</strong> A host can place an Airbnb pin incorrectly, and the Muni's geocoder can place a
-          typed address incorrectly; the registered and geocoded addresses are both shown for each case. Name matches
-          are suggestions for review, not confirmations. Listings between 200 m and {distance(FAR_METERS)} from their
-          registration, and listings whose registration the geocoder could not place, are not included.
-        </p>
-        <p>
-          <strong>Reporting.</strong> The Muni takes complaints about a rental through{' '}
+          <strong>Reporting.</strong> Report a rental to the Muni through{' '}
           <a href={ANCWORKS_URL} target="_blank" rel="noreferrer">
             ANCWorks
           </a>{' '}
-          (the "Other" option) or the Code Enforcement Hotline (907-343-4141), and registration questions at
-          MuniLicenses@anchorageak.gov (907-343-4311).
+          (choose "Other") or the Code Enforcement Hotline, 907-343-4141. For registration questions, contact
+          MuniLicenses@anchorageak.gov or 907-343-4311.
         </p>
       </section>
 
       <footer>
         <p>
-          Requirements quoted from the Municipal Clerk's{' '}
+          Requirements are from the Municipal Clerk's{' '}
           <a href={PROGRAM_URL} target="_blank" rel="noreferrer">
             Short Term Rental Registration Program
-          </a>{' '}
-          page. The code and the full database behind this page are public on{' '}
+          </a>
+          . The code and data are on{' '}
           <a href={REPO_URL} target="_blank" rel="noreferrer">
             GitHub
           </a>
           . Maps and imagery © Esri and its data providers.
         </p>
         <p>
-          Contact Nick Crews with questions, <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>
+          Contact: Nick Crews, <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>
         </p>
       </footer>
     </main>
   );
 };
+
+/** The order the problems are tested in. */
+const TEST_ORDER: Problem[] = ['no-id', 'doubtful-exemption', 'not-on-file', 'lapsed', 'wrong-id', 'second-place', 'not-at-address'];
+
+/** 'a, b, or c'. */
+const orList = (items: string[]) =>
+  items.length > 2 ? `${items.slice(0, -1).join(', ')}, or ${items.at(-1)}` : items.join(' or ');
 
 const Tag: FC<{ problem: Problem }> = ({ problem }) => (
   <span className={`finding-tag f-${problem}`}>{PROBLEM_LABEL[problem]}</span>
@@ -245,6 +258,8 @@ const EXPORT_COLUMNS: [string, (c: Case, i: number) => unknown][] = [
   ['Airbnb lng', (c) => c.listing_lng],
   ['Distance (m)', (c) => c.distance_m],
   ['Listings showing this id', (c) => (c.registration_id ? c.listings_on_registration.length : '')],
+  ["Host's Anchorage listings", (c) => c.host_listings.length || ''],
+  ["Host's listings claiming an exemption", (c) => (c.host_listings.length ? c.host_listings.filter((o) => o.claims_exempt).length : '')],
   ['Matching registrations near the listing', (c) => c.suggested_registrations.map((r) => `${r.registration_id} ${title(r.business_name)}`).join('; ')],
   ['Explanation', (c) => caseText(c)],
   ['Suggested fix', (c) => PROBLEM_FIX[c.problem]],
@@ -308,11 +323,11 @@ const CaseTable: FC<{
   return (
     <section>
       <h2>All cases</h2>
-      <p className="muted">One row per Airbnb listing. Select a row to see it on the map below.</p>
+      <p className="muted">Select a row to see it on the map below.</p>
       <div className="toolbar">
         <select value={problem} onChange={(e) => setProblem(e.target.value as Problem | 'all')} aria-label="Problem">
           <option value="all">Every problem</option>
-          {PROBLEMS.map((p) => (
+          {PROBLEMS.filter((p) => cases.some((c) => c.problem === p.key)).map((p) => (
             <option key={p.key} value={p.key}>
               {p.label}
             </option>
@@ -341,26 +356,25 @@ const CaseTable: FC<{
           <thead>
             <tr>
               <th>#</th>
-              <th>Registration shown</th>
+              <th>Id shown</th>
               <th>Airbnb listing</th>
-              <th>Airbnb host</th>
               <th>Distance</th>
               <th>Problem</th>
               <th>Suggested fix</th>
-              <th>Registration near the listing that matches it</th>
+              <th>Matching registration nearby</th>
             </tr>
           </thead>
           <tbody>
             {isLoading ? (
               <>
                 <tr>
-                  <td colSpan={8} className="muted">
-                    Loading the listings and registrations…
+                  <td colSpan={7} className="muted">
+                    Loading…
                   </td>
                 </tr>
                 {Array.from({ length: 8 }, (_, i) => (
                   <tr key={i} aria-hidden>
-                    {Array.from({ length: 8 }, (_, j) => (
+                    {Array.from({ length: 7 }, (_, j) => (
                       <td key={j}>
                         <Skeleton width={j === 0 ? '1.5em' : '80%'} />
                       </td>
@@ -417,8 +431,11 @@ const CaseTable: FC<{
                     </a>
                     <br />
                     {title(c.listing_name)}
+                    <br />
+                    <span className="muted">
+                      Host: <HostLink id={c.host_id} name={c.host_name} />
+                    </span>
                   </td>
-                  <td>{title(c.host_name)}</td>
                   <td className="num">{distance(c.distance_m)}</td>
                   <td>
                     <Tag problem={c.problem} />
@@ -503,8 +520,8 @@ const Viewer: FC<{ cases: Case[]; index: number; onShow: (index: number) => void
       </div>
       {others.length > 0 && (
         <>
-          <h3>Other registrations within {NEAR_METERS} m of this listing</h3>
-          <p className="muted small">None of these matches the listing by name. They are the gray squares on the map.</p>
+          <h3>Other registrations within {NEAR_METERS} m</h3>
+          <p className="muted small">Gray squares on the map. None matches the listing by name.</p>
           <ul className="mini-list">
             {others.slice(0, 8).map((r) => (
               <li key={r.registration_id}>
@@ -688,7 +705,7 @@ const CaseMap: FC<{ c: Case; hovered: string | null; onHover: (key: string | nul
       <div className="legend">
         <span>
           <i className="swatch" style={{ background: 'var(--listing)', borderRadius: '50%' }} />
-          This listing on Airbnb
+          This listing
         </span>
         <span>
           <i className="swatch" style={{ background: 'var(--registered)', borderRadius: 2 }} />
@@ -696,20 +713,19 @@ const CaseMap: FC<{ c: Case; hovered: string | null; onHover: (key: string | nul
         </span>
         <span>
           <i className="swatch" style={{ background: '#7aa7e6', borderRadius: '50%' }} />
-          Other listings that show the same id
+          Other listings with this id
         </span>
         <span>
           <i className="swatch" style={{ background: 'var(--match)', borderRadius: 2 }} />
-          Nearby registration that matches the listing
+          Matching registration nearby
         </span>
         <span>
           <i className="swatch" style={{ background: 'var(--other)', borderRadius: 2 }} />
-          Other nearby registrations
+          Other registrations nearby
         </span>
       </div>
       <p className="muted" style={{ fontSize: '.82rem', margin: 0 }}>
-        The shaded circle is where the rental can be, given Airbnb's pin: 200 m for an approximate pin, 50 m for an
-        exact one.
+        The rental is somewhere in the shaded circle: within 200 m of an approximate pin, or 50 m of an exact one.
       </p>
     </div>
   );

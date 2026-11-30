@@ -1,6 +1,6 @@
 import { useCallback, useLayoutEffect, useRef, useState, type FC, type ReactNode } from 'react';
 import { date, mapsLink, pinLabel } from './format';
-import { distance, parcelId, placeNote, title, type Case, type Suggestion } from './problems';
+import { buildingLabel, distance, hostClaims, parcelId, placeNote, title, type Case, type Suggestion } from './problems';
 import { highlighted, listingKey, parcelKey, regKey } from './keys';
 import type { ListingOnRegistration } from './sql';
 
@@ -145,6 +145,7 @@ export const CaseDiagram: FC<{ c: Case; hovered: string | null; onHover: (key: s
           className={cardClass(me, 'listing')}
           {...hover(me)}
         />
+        {c.host_listings.length > 0 && <HostListingsCard c={c} />}
         {siblings.map((o) => {
           const key = listingKey(o.listing_id);
           return (
@@ -201,7 +202,7 @@ export const CaseDiagram: FC<{ c: Case; hovered: string | null; onHover: (key: s
                 </>
               )}
             </dl>
-            <p className="note">The registration is mapped at the center of this parcel.</p>
+            <p className="note">The registration is mapped to this parcel's center.</p>
           </Card>
         )}
         {suggestions.map((s) => {
@@ -248,6 +249,16 @@ const LinkedField: FC<{ fieldRef: (el: HTMLElement | null) => void; label: strin
   </>
 );
 
+/** The host's name, linked to their Airbnb profile. Plain text when the listing page has never been read. */
+export const HostLink: FC<{ id: string | null; name: string | null }> = ({ id, name }) =>
+  id ? (
+    <a href={`https://www.airbnb.com/users/show/${id}`} target="_blank" rel="noreferrer">
+      {title(name) || id}
+    </a>
+  ) : (
+    <span className="muted">{title(name) || 'unknown'}</span>
+  );
+
 const ListingCard: FC<CardProps & { c: Case; fieldRef: (field: string) => (el: HTMLElement | null) => void }> = ({
   c,
   fieldRef,
@@ -272,9 +283,7 @@ const ListingCard: FC<CardProps & { c: Case; fieldRef: (field: string) => (el: H
       </dd>
       <dt>Host</dt>
       <dd>
-        <a href={`https://www.airbnb.com/users/show/${c.host_id}`} target="_blank" rel="noreferrer">
-          {title(c.host_name) || c.host_id}
-        </a>
+        <HostLink id={c.host_id} name={c.host_name} />
       </dd>
       <dt>Type</dt>
       <dd>
@@ -310,13 +319,35 @@ const ListingCard: FC<CardProps & { c: Case; fieldRef: (field: string) => (el: H
   </Card>
 );
 
+/** Every active listing the host of a doubtful exemption claim has, and what each shows for an id. */
+const HostListingsCard: FC<{ c: Case }> = ({ c }) => (
+  <section className="ecard listing sibling">
+    <h4>The host's Anchorage listings</h4>
+    <p className="claims">{hostClaims(c)}</p>
+    <ul className="host-listings">
+      {c.host_listings.map((o) => (
+        <li key={o.listing_id}>
+          <a href={o.url ?? undefined} target="_blank" rel="noreferrer">
+            {title(o.name) || o.listing_id}
+          </a>{' '}
+          {o.listing_id === c.listing_id && <span className="muted">(this listing) </span>}
+          <span className={o.claims_exempt ? 'claims-exempt' : 'muted'}>
+            {o.registration_id ?? (o.claims_exempt ? 'Claims exemption' : o.claims_exempt === false ? 'Shows no id' : 'Not read yet')}
+            {o.building_type && `, ${buildingLabel(o.building_type)}`}
+          </span>
+        </li>
+      ))}
+    </ul>
+  </section>
+);
+
 const SiblingCard: FC<CardProps & { o: ListingOnRegistration; registrationId: string; fieldRef: (el: HTMLElement | null) => void }> = ({
   o,
   registrationId,
   fieldRef,
   ...card
 }) => (
-  <Card {...card} heading="Another listing with the same id">
+  <Card {...card} heading="Another listing with this id">
     <dl>
       <dt>Title</dt>
       <dd>
@@ -325,7 +356,9 @@ const SiblingCard: FC<CardProps & { o: ListingOnRegistration; registrationId: st
         </a>
       </dd>
       <dt>Host</dt>
-      <dd>{title(o.host_name)}</dd>
+      <dd>
+        <HostLink id={o.host_id} name={o.host_name} />
+      </dd>
       <dt>Map pin</dt>
       <dd>
         {pinLabel(o.pin_is_exact)}
@@ -343,8 +376,8 @@ const RegistrationCard: FC<CardProps & { c: Case; fieldRef: (el: HTMLElement | n
     return (
       <Card {...card} heading={`Registration ${c.registration_id}`}>
         <p className="note">
-          No license page the Muni publishes holds {c.registration_id}
-          {c.newer_than_newest ? ', and it is newer than any id on file: it may have been issued since the last read' : ''}.
+          {c.registration_id} is on no license page the Muni publishes
+          {c.newer_than_newest ? '. It is higher than any id on file, so it may be newer than our data' : ''}.
         </p>
       </Card>
     );
@@ -382,7 +415,7 @@ const RegistrationCard: FC<CardProps & { c: Case; fieldRef: (el: HTMLElement | n
                   {title(c.place_address) || 'map'}
                 </a>
               ) : (
-                <span className="muted">not placed</span>
+                <span className="muted">not mapped</span>
               )}
               <span className="place-note">{placeNote(c)}</span>
             </dd>
