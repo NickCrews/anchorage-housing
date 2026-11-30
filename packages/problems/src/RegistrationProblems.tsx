@@ -44,6 +44,48 @@ const Report: FC = () => {
     if (scroll) viewerRef.current?.scrollIntoView({ behavior: 'smooth' });
   };
 
+  const exemptCount = cases.filter((c) => c.problem === 'claims-exempt').length;
+  const problemCount = cases.length - exemptCount;
+
+  /** A card per kind of case: its count, meaning, an example and the suggested fix. */
+  const kindCards = (kinds: typeof PROBLEMS) => (
+    <div className="kinds">
+      {kinds.map((p) => {
+        const matching = cases.filter((c) => c.problem === p.key);
+        const example = matching.find((c) => c.registration_id === p.example) ?? (p.example ? matching[0] : undefined);
+        return (
+          <article key={p.key} className={`kind f-${p.key}`}>
+            <div className="kind-count">
+              <b>{isLoading ? <Skeleton width="1.6em" /> : int(matching.length)}</b>
+              {matching.length === 1 ? 'listing' : 'listings'}
+            </div>
+            <h3>{p.label}</h3>
+            <p>{p.description}</p>
+            {example ? (
+              <p className="example">
+                <strong>Example:</strong> {caseText(example)}{' '}
+                <a
+                  href={`#case-${cases.indexOf(example) + 1}`}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    show(cases.indexOf(example), true);
+                  }}
+                >
+                  See it on the map
+                </a>
+              </p>
+            ) : (
+              <span className="spacer" />
+            )}
+            <p className="fix">
+              <strong>Suggested fix:</strong> {p.fix}
+            </p>
+          </article>
+        );
+      })}
+    </div>
+  );
+
   if (error) return <pre className="muted">{error.message}</pre>;
 
   return (
@@ -63,9 +105,12 @@ const Report: FC = () => {
         <p>
           {isLoading || !summary
             ? <SkeletonLines lines={3} />
-            : `On ${date(summary.listing_date)}, ${int(cases.length)} of ${int(summary.active)} active Airbnb listings had a registration problem: ` +
+            : `On ${date(summary.listing_date)}, ${int(problemCount)} of ${int(summary.active)} active Airbnb listings had a registration problem: ` +
               `no id, an id the Muni has no record of, a lapsed registration, or a registration more than ${distance(FAR_METERS)} from the listing. ` +
-              `Airbnb blurs map locations by up to about 200 m, so a listing that far from its registered address is somewhere else.`}
+              `Airbnb blurs map locations by up to about 200 m, so a listing that far from its registered address is somewhere else.` +
+              (exemptCount > 0
+                ? ` Another ${int(exemptCount)} say they are exempt instead of showing an id; they are listed separately below.`
+                : '')}
         </p>
         <p>
           Each case is a lead to check, not a finding: a listing can be right in ways this data cannot see. Every case
@@ -75,41 +120,9 @@ const Report: FC = () => {
 
       <section>
         <h2>Six kinds of problem</h2>
-        <div className="kinds">
-          {PROBLEMS.map((p) => {
-            const matching = cases.filter((c) => c.problem === p.key);
-            const example = matching.find((c) => c.registration_id === p.example) ?? (p.example ? matching[0] : undefined);
-            return (
-              <article key={p.key} className={`kind f-${p.key}`}>
-                <div className="kind-count">
-                  <b>{isLoading ? <Skeleton width="1.6em" /> : int(matching.length)}</b>
-                  {matching.length === 1 ? 'listing' : 'listings'}
-                </div>
-                <h3>{p.label}</h3>
-                <p>{p.description}</p>
-                {example ? (
-                  <p className="example">
-                    <strong>Example:</strong> {caseText(example)}{' '}
-                    <a
-                      href={`#case-${cases.indexOf(example) + 1}`}
-                      onClick={(e) => {
-                        e.preventDefault();
-                        show(cases.indexOf(example), true);
-                      }}
-                    >
-                      See it on the map
-                    </a>
-                  </p>
-                ) : (
-                  <span className="spacer" />
-                )}
-                <p className="fix">
-                  <strong>Suggested fix:</strong> {p.fix}
-                </p>
-              </article>
-            );
-          })}
-        </div>
+        {kindCards(PROBLEMS.filter((p) => !p.notAProblem))}
+        <h3>Not counted as a problem</h3>
+        {kindCards(PROBLEMS.filter((p) => p.notAProblem))}
       </section>
 
       <CaseTable cases={cases} current={index} isLoading={isLoading} onPick={(i) => show(i, true)} listingDate={summary?.listing_date ?? null} />

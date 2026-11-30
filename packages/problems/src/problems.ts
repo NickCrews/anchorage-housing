@@ -5,7 +5,7 @@
 import { longDate } from './format';
 import { FAR_METERS, type CaseRow, type ListingOnRegistration, type NearbyRegistration } from './sql';
 
-export type Problem = 'no-id' | 'not-on-file' | 'lapsed' | 'wrong-id' | 'second-place' | 'not-at-address';
+export type Problem = 'no-id' | 'not-on-file' | 'lapsed' | 'wrong-id' | 'second-place' | 'not-at-address' | 'claims-exempt';
 
 export type Suggestion = NearbyRegistration & { reasons: string[] };
 
@@ -25,6 +25,8 @@ export const PROBLEMS: {
   fix: string;
   /** The registration whose case is the card's example, when it is still in the data. */
   example?: string;
+  /** A kind the page lists but does not count as a registration problem. */
+  notAProblem?: boolean;
 }[] = [
   {
     key: 'wrong-id',
@@ -70,7 +72,35 @@ export const PROBLEMS: {
     description: "The listing shows a registration whose STR Certificate is no longer Active.",
     fix: 'Ask the registrant to renew the registration, or the host to stop renting.',
   },
+  {
+    key: 'claims-exempt',
+    label: 'Claims exempt',
+    description:
+      "The listing's Registration Details reads \"Exempt\" instead of an id. Hotels, inns, hostels and similar lodging don't register, and neither do rentals of 30 days or more. A house, apartment or room rented for shorter stays is not exempt, and neither is a bed and breakfast. Each case says whether Airbnb's building type supports the claim.",
+    fix: "If the rental is a dwelling rented for under 30 days, ask the host to register it and show the id. If it is a hotel, inn or hostel of the size Title 21 sets, it needs nothing.",
+    notAProblem: true,
+  },
 ];
+
+/** Airbnb building types for lodging that Title 21 keeps out of short-term rental. */
+const LODGING_BUILDING_TYPES = new Set(['HOTEL', 'BOUTIQUE_HOTEL', 'HOSTEL']);
+
+/** 'BOUTIQUE_HOTEL' reads as 'boutique hotel'. */
+const buildingLabel = (type: string) => type.toLowerCase().replaceAll('_', ' ');
+
+/** 'a hotel', 'an apartment'. */
+const withArticle = (noun: string) => `${/^[aeiou]/.test(noun) ? 'an' : 'a'} ${noun}`;
+
+/**
+ * Whether Airbnb's building type supports an exemption claim: `lodging` for a
+ * hotel or hostel, `dwelling` for anything else, `unknown` when the database
+ * has no building type for the listing. The host picks the type, so even
+ * `lodging` needs the building checked against Title 21's sizes.
+ */
+export function exemptionSupport(c: Pick<Case, 'building_type'>): 'lodging' | 'dwelling' | 'unknown' {
+  if (!c.building_type) return 'unknown';
+  return LODGING_BUILDING_TYPES.has(c.building_type) ? 'lodging' : 'dwelling';
+}
 
 export const PROBLEM_LABEL = Object.fromEntries(PROBLEMS.map((p) => [p.key, p.label])) as Record<Problem, string>;
 export const PROBLEM_FIX = Object.fromEntries(PROBLEMS.map((p) => [p.key, p.fix])) as Record<Problem, string>;
@@ -300,9 +330,30 @@ export function caseText(c: Case): string {
       if (c.business_name_is_address) text += ` The registration's business name is itself a different street address.`;
       return `${text} The registration may have the wrong address.`;
     }
+    case 'claims-exempt': {
+      const opening = `The listing ${quoted(c.listing_name)} says it is exempt instead of showing a registration id.`;
+      const units = `The host has ${c.host_listings_nearby} active Airbnb ${c.host_listings_nearby === 1 ? 'listing' : 'listings'} within 200 m.`;
+      switch (exemptionSupport(c)) {
+        case 'lodging':
+          return (
+            `${opening} The host lists it on Airbnb as ${withArticle(buildingLabel(c.building_type!))}. ${units} ` +
+            'A hotel needs 20 or more guestrooms and an inn 6 to 19 to be exempt, so the claim is plausible if the building is that size.'
+          );
+        case 'dwelling':
+          return (
+            `${opening} The host lists it on Airbnb as ${withArticle(buildingLabel(c.building_type!))}, not as lodging. ${units} ` +
+            'A dwelling is exempt only if it takes no stays shorter than 30 days, so the claim is likely not supported.'
+          );
+        default:
+          return `${opening} ${units} The database has no Airbnb building type for it yet, so this page cannot say whether the claim is plausible.`;
+      }
+    }
     case 'no-id':
       return (
         `The listing ${quoted(c.listing_name)} shows no registration id.` +
+        (exemptionSupport(c) === 'lodging'
+          ? ` The host lists it on Airbnb as ${withArticle(buildingLabel(c.building_type!))}, so it may be exempt lodging that has no id to show.`
+          : '') +
         suggestionText(s) +
         (only
           ? ` It may be ${only.registration_id}.`

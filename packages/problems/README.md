@@ -23,6 +23,13 @@ Each active listing gets the first problem that applies:
 | One id, two places | more than 500 m from it, and another listing with the id is within 500 m of it |
 | Not at the registered address | more than 500 m from it, and neither of the above |
 
+A listing whose Registration Details reads "Exempt" (`listings.claims_exempt`)
+is listed as "Claims exempt", apart from the problems. Its case says whether
+Airbnb's building type supports the claim: hotels, boutique hotels and hostels
+may be exempt lodging, and other types are dwellings. A database from before
+`claims_exempt` existed gets the column as NULL from
+[`src/db.ts`](src/db.ts), and those listings count as "No id shown".
+
 ## How it works
 
 - [`worker/index.ts`](worker/index.ts) serves `/anchorage_str.duckdb` from the

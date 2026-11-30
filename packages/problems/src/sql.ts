@@ -79,7 +79,7 @@ listing AS (
   SELECT
     l.listing_id, l.name, l.url, l.listing_type, l.bedrooms, l.guest_capacity,
     l.location_lat AS lat, l.location_lng AS lng, l.location_is_exact AS pin_is_exact,
-    l.host_id, l.host_name, l.page_seen_date, l.registration_id,
+    l.host_id, l.host_name, l.page_seen_date, l.registration_id, l.claims_exempt, l.building_type,
     r.registration_id IS NOT NULL AS on_file,
     r.is_active AS registration_is_active,
     ${metersSql('l.location_lat', 'l.location_lng', 'r.place_lat', 'r.place_lng')} AS meters
@@ -93,6 +93,7 @@ problem AS (
   SELECT
     *,
     CASE
+      WHEN registration_id IS NULL AND claims_exempt THEN 'claims-exempt'
       WHEN registration_id IS NULL THEN 'no-id'
       WHEN NOT on_file THEN 'not-on-file'
       WHEN NOT registration_is_active THEN 'lapsed'
@@ -120,6 +121,17 @@ SELECT
   coalesce(p.pin_is_exact, false) AS listing_pin_is_exact,
   p.host_id::VARCHAR AS host_id,
   p.host_name,
+  p.claims_exempt,
+  p.building_type,
+  -- A rough room count for an exemption claim: the host's active listings
+  -- around this one. Title 21 sets the size of each exempt lodging type.
+  (
+    SELECT count(*)
+    FROM listing o
+    WHERE o.host_id = p.host_id
+      AND abs(o.lat - p.lat) < 0.01
+      AND ${metersSql('p.lat', 'p.lng', 'o.lat', 'o.lng')} < ${NEAR_METERS}
+  )::INT AS host_listings_nearby,
   p.page_seen_date AS listing_seen_date,
   ph.photo_urls[1] AS photo_url,
   round(p.meters)::INT AS distance_m,
@@ -198,7 +210,7 @@ SELECT
 FROM linked
 `;
 
-export type BaseProblem = 'no-id' | 'not-on-file' | 'lapsed' | 'far';
+export type BaseProblem = 'claims-exempt' | 'no-id' | 'not-on-file' | 'lapsed' | 'far';
 
 export type ListingOnRegistration = {
   listing_id: string;
@@ -234,6 +246,11 @@ export type CaseRow = {
   listing_pin_is_exact: boolean;
   host_id: string | null;
   host_name: string | null;
+  /** The listing's Registration Details reads `Exempt`; NULL before the database stored that text. */
+  claims_exempt: boolean | null;
+  /** Airbnb's building type, chosen by the host: 'HOTEL', 'HOUSE', ... */
+  building_type: string | null;
+  host_listings_nearby: number;
   listing_seen_date: number | null;
   photo_url: string | null;
   distance_m: number | null;
