@@ -129,7 +129,8 @@ stored as published:
   Short-Term Rentals license in `licenses`, plus the registrations only the
   archived layer holds.
   - `status`, `issued_date`, `expires_date` and `is_active` come from the
-    STR Certificate issuance; `is_active` means its status is `Active`.
+    STR Certificate issuance; `is_active` means its status is `Active`
+    or `Issued`.
     `registrations_active` filters to it.
   - `business_name` (NULL for the layer's `'None'`), `registered_address`
     (the license's `address`), `parcel_id` and the `license_*` columns come

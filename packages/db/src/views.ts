@@ -600,8 +600,8 @@ WHERE h.last_hidden_date IS NULL OR h.last_hidden_date < d.last_read_date;
 -- From the license page: the ids, business_name, registered_address (the
 -- license's address) and the license_* columns. From the STR Certificate
 -- issuance: status, issued_date, expires_date, and is_active (its status is
--- Active). first_seen_date and last_seen_date are the first and latest page
--- reads that show the number.
+-- Active or Issued). first_seen_date and last_seen_date are the first and
+-- latest page reads that show the number.
 --
 -- geocoded_* and community_council are the license's own geocode when the
 -- geocoder matched its address, else the registration's latest row in the
@@ -706,7 +706,7 @@ combined AS (
         c.issuances AS license_issuances,
         s.first_seen_date,
         s.last_seen_date,
-        c.issuance_status = 'Active' AS is_active
+        coalesce(c.issuance_status IN ${sqlList(ACTIVE_ISSUANCE_STATUSES)}, false) AS is_active
     FROM certificates c
     JOIN sightings s USING (registration_id)
     LEFT JOIN archived a USING (registration_id)
@@ -810,7 +810,7 @@ LEFT JOIN registrations r ON r.registration_id = l.registration_id;
 
 COMMENT ON VIEW latest_registry_date IS 'The latest license scrape that completed its writes (muni_license_scrape_runs with no error_summary).';
 COMMENT ON VIEW licenses IS 'One row per CityView license with a visible page, of any type (Short-Term Rentals, Business, Alcohol): its latest page read, first_read_date and last_read_date. Licenses whose latest read found the id hidden are left out. is_active means the most recent issuance''s status is Active or Issued. parcel__property_type (RESIDENTIAL, CONDO, ...) and parcel__total_living_units are from property_parcels for parcel_id. geocoded_* and community_council are the Muni geocoder''s match for address.';
-COMMENT ON VIEW registrations IS 'One row per STR registration: each STR Certificate number on a Short-Term Rentals license page, plus registrations only the archived registration layer holds. is_active means the STR Certificate''s status is Active; archive-only registrations are not active. geocoded_* and community_council are the license''s geocode, else the archived layer''s. parcel_type is property_parcels.property_type for the license''s parcel (RESIDENTIAL, CONDO, ...) when the parcel is there, else the archived layer''s ParcelType (Residential, Commercial); the two vocabularies differ. submitted_date comes from the archived layer.';
+COMMENT ON VIEW registrations IS 'One row per STR registration: each STR Certificate number on a Short-Term Rentals license page, plus registrations only the archived registration layer holds. is_active means the STR Certificate''s status is Active or Issued; archive-only registrations are not active. geocoded_* and community_council are the license''s geocode, else the archived layer''s. parcel_type is property_parcels.property_type for the license''s parcel (RESIDENTIAL, CONDO, ...) when the parcel is there, else the archived layer''s ParcelType (Residential, Commercial); the two vocabularies differ. submitted_date comes from the archived layer.';
 COMMENT ON VIEW listings_active_with_registration IS 'listings_active plus the Municipal registration matching registration_id. Registration columns are NULL when there is no match.';
 `;
 
