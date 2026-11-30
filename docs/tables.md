@@ -172,8 +172,8 @@ stored as published:
   columns: active or not, business name, address, parcel id and type,
   community council, issue and expiry dates, the license description, and
   how many active listings cite it. `registration_found` is false when the
-  listing shows no id, or one not in the registry, which includes ids
-  issued since the last license scrape. See
+  listing shows no id, claims an exemption, or shows an id not in the
+  registry, which includes ids issued since the last license scrape. See
   [methodology.md](methodology.md#how-a-listing-gets-an-address-a-parcel-and-an-owner).
 - `source_freshness` *(view)*: one row per upstream source (`airbnb`,
   `muni_licenses`, `property_parcels`) with the date and finish time of its

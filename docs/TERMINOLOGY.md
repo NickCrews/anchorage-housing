@@ -182,8 +182,9 @@ _Avoid_: the city, Anchorage, MOA, the municipality
 One STR Certificate number on a Short-Term Rentals license page, identified
 by `registration_id`. Required to operate a short-term rental; a listing
 prints its id on the listing page, which is the only link between the two
-sources. Registrations the archived registration layer holds and no license
-page shows are registrations too, and are not active.
+sources, or an **exemption claim** in its place. Registrations the archived
+registration layer holds and no license page shows are registrations too,
+and are not active.
 _Avoid_: permit, certificate, license, registration number, STR number
 
 **What a registration covers** has no fixed grain, so do not treat any tuple

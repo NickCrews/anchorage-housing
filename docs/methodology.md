@@ -23,10 +23,10 @@ the relationships do not.
 bands so no query paginates
 ([why](research/airbnb/search-pagination.md)), and keeps the listings whose
 coordinate falls inside the Muni's boundary. It then reads every listing's
-page (exact-location flag, registration id, host and host card, listing
-type, guest, bed, bedroom and bathroom counts, photos), its twelve-month
-calendar, the price of its earliest bookable stay, and, once per listing, the
-date of its oldest review.
+page (exact-location flag, registration id or exemption claim, host and host
+card, listing type, guest, bed, bedroom and bathroom counts, photos), its
+twelve-month calendar, the price of its earliest bookable stay, and, once per
+listing, the date of its oldest review.
 
 **Licenses.** CityView numbers every license of every type from one
 counter, and most ids are hidden. The license scrape reads new ids each
@@ -61,7 +61,8 @@ Host 1 ── * Listing * ── 0..1 Registration 1 ── 1 License * ── 0
 ```
 
 1. **Listing → registration**, on `registration_id`. The host types the id;
-   it is the only link between Airbnb and the Muni.
+   it is the only link between Airbnb and the Muni. A host can type
+   `Exempt` instead (`claims_exempt`), which links to nothing.
 2. **Registration → license** is one-to-one: they are the same record.
    The license supplies the registered address, its geocoded coordinate and
    community council, the registrant's business name and description.
@@ -74,19 +75,21 @@ Host 1 ── * Listing * ── 0..1 Registration 1 ── 1 License * ── 0
 `listings_active_with_registration` does steps 1–3; join its
 `registration_parcel_id` to `property_parcels.parcel_id` for step 4.
 
-Active listings by how far the chain reaches (Airbnb run of 2026-11-16,
-license scrape of 2026-11-25):
+Active listings by how far the chain reaches (Airbnb run of 2026-11-27,
+license scrape of 2026-11-28; the pages of the 120 listings with no id read
+again on 2026-11-29 to tell exemption claims from the rest):
 
 | Listing | Listings | Exact coordinate | What it gets |
 | --- | --- | --- | --- |
-| Registered, license names one parcel | 1,975 | 666 | address, community council, parcel, owner of record |
-| Registered, license names no single parcel | 143 | 58 | address, community council |
+| Registered, license names one parcel | 1,977 | 675 | address, community council, parcel, owner of record |
+| Registered, license names no single parcel | 144 | 61 | address, community council |
 | Shows an id not in the registry | 8 | 3 | Airbnb's coordinate only |
-| Shows no id | 144 | 93 | Airbnb's coordinate only |
-| **Total** | **2,270** | **820** | |
+| Claims an exemption | 88 | 41 | Airbnb's coordinate only |
+| Shows nothing | 32 | 32 | Airbnb's coordinate only |
+| **Total** | **2,249** | **812** | |
 
-So 93% of active listings have a street address and 87% an owner of record.
-For the other 152, the coordinate is all there is. Where it is exact, a
+So 94% of active listings have a street address and 88% an owner of record.
+For the other 128, the coordinate is all there is. Where it is exact, a
 nearest-parcel match is usually right
 ([`policy_questions.sql`](policy_questions.sql) has one); otherwise the
 address is unknown ([research](research/airbnb/address-deanonymization.md)).
@@ -98,13 +101,12 @@ An "id not in the registry" may be a typo, an id on a license whose page is
 hidden, or one issued since the license scrape last read new ids, so it is
 not proof the listing is unregistered.
 
-"Shows no id" mixes two kinds of listing. Of the 120 active listings with no
-id in the Airbnb run of 2026-11-27, 88 (73%) showed `Exempt` in place of a
-number (`claims_exempt`), and 32 showed no Registration Details at all, all
-of them private rooms Airbnb types as `HOTEL`. The 88 come from 35 hosts and
-are mostly hotel rooms: 49 are typed `HOTEL`, `BOUTIQUE_HOTEL` or `HOSTEL`,
-and the rest are houses, apartments and cabins. The claim is the host's; the
-Muni publishes no list of exempt rentals to check it against.
+An exemption claim is the word `Exempt` where the id would be. It is the
+host's claim, and the Muni publishes no list of exempt rentals to check it
+against. The 88 come from 35 hosts: 49 are listings Airbnb types as `HOTEL`,
+`BOUTIQUE_HOTEL` or `HOSTEL`, and the rest are houses, apartments and
+cabins. The 32 that show nothing have no Registration Details section on
+their page at all; every one is a private room Airbnb types as `HOTEL`.
 
 ### The id is a claim
 
@@ -122,21 +124,21 @@ applied.
 **Listing → registration: many-to-one, optional on both sides.** A listing
 shows at most one id. A registration can be cited by any number of
 listings. Active registrations by the active listings citing them
-(2026-11-16 / 2026-11-25):
+(2026-11-27 / 2026-11-28):
 
 | Listings citing it | Registrations |
 | --- | --- |
 | 0 | 885 |
-| 1 | 1,784 |
-| 2–18 | 125 |
+| 1 | 1,783 |
+| 2–18 | 126 |
 
 A registration cited by several listings can be private rooms in one house
 (STR20261701, the Ski Inn, 8 listings), several dwellings under one id
 (STR20261828, the 700 M St triplex), a combo listing and the component
 listings it covers, or an id reused on a dwelling it does not cover. The data
 does not tell these apart. A registration with no Airbnb listing may be
-listed on another platform, cited by a listing that shows no id, or not
-operating.
+listed on another platform, belong to a listing that shows no id or claims
+an exemption, or not be operating.
 
 **What a registration covers has no fixed grain.** One registration may
 cover many rooms or many dwellings, and one dwelling may hold several
@@ -229,7 +231,8 @@ browser, from the published tables:
 - **About two thirds of coordinates are jittered.** Filter
   `location_is_exact` before any spatial join, or match jittered ones within
   the box described in [research](research/airbnb/jitter/README.md).
-- **Unregistered listings have no address** (152 of 2,270 above), and a
+- **Listings without a registered id have no address** (128 of 2,249
+  above: an id not in the registry, an exemption claim, or nothing), and a
   registered listing's address is only as good as the id the host typed.
 - **No dwelling counts.** Listings and registrations are both many-to-many
   with dwellings, and nothing yet marks combo listings

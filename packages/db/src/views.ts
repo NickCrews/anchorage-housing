@@ -786,9 +786,10 @@ CREATE OR REPLACE VIEW registrations_active AS
 SELECT * FROM registrations WHERE is_active;
 
 -- \`listings_active\` plus the registration its page cites. The registration
--- columns are NULL when the listing shows no number or no license page read
--- shows it: a typo, a number on a license whose page is hidden, or one issued
--- since the license scrape last read new license ids.
+-- columns are NULL when the listing shows no number, \`claims_exempt\` ones
+-- included, or no license page read shows it: a typo, a number on a license
+-- whose page is hidden, or one issued since the license scrape last read new
+-- license ids.
 CREATE OR REPLACE VIEW listings_active_with_registration AS
 SELECT
     l.*,

@@ -153,7 +153,7 @@ const Panel: FC = () => {
           <li>Room tax is {pct1(ROOM_TAX_RATE)} of what guests pay, the Muni's rate for stays under 30 days.</li>
           <li>
             A listing's neighborhood and owner come from the Muni registration it displays. Listings that show no
-            registration have neither.
+            registration, including those that say they are exempt, have neither.
           </li>
           <li>
             "Owner lives there" means the owner claims the Muni's property-tax exemption for their primary
