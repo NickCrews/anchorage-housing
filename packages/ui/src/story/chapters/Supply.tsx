@@ -19,7 +19,7 @@ export const Supply: FC = () => {
        count(*)::INT AS active,
        count(*) FILTER (WHERE listing_kind = 'Entire home')::INT AS entire,
        count(*) FILTER (WHERE registration_is_active)::INT AS registered,
-       count(*) FILTER (WHERE registration_id IS NULL AND NOT claims_exempt)::INT AS "noId",
+       count(*) FILTER (WHERE registration_id IS NULL AND claims_exempt IS NOT TRUE)::INT AS "noId",
        count(*) FILTER (WHERE claims_exempt)::INT AS exempt,
        (SELECT count(*) FROM registrations_active)::INT AS registrations,
        (SELECT count(*) FROM registrations_active WHERE airbnb_listings_active = 0)::INT AS "regsNotOnAirbnb"

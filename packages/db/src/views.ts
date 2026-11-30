@@ -68,18 +68,15 @@ const VERSION_KEY_SQL = `{
     'page': page_attrs
 }`;
 
-/**
- * The listing-page fields of one observation. `registration_text` enters only
- * through `registration_id` and `claims_exempt`, so rows from before the text
- * was stored key the same as later ones; `claims_exempt` is false on those
- * rows.
- */
 const PAGE_ATTRS_SQL = `{
     'location_is_exact': location_is_exact,
     'location_exact_address': location_exact_address,
     'location_subtitle': location_subtitle,
     'location_verified': location_verified,
     'registration_id': registration_id,
+    -- False, not NULL, on rows from before registration_text was stored, so
+    -- they key the same as later rows; listing_versions makes it NULL on
+    -- versions with no such later row.
     'claims_exempt': coalesce(registration_id IS NULL AND trim(registration_text) ILIKE 'exempt', false),
     'host_id': host_id,
     'listing_type': listing_type,
@@ -134,16 +131,19 @@ WITH observed AS (
         -- Carrying the whole struct keeps "read the page, no registration
         -- id" (a struct holding a NULL) distinct from "page not read"
         -- (a NULL struct).
-        CASE WHEN page_fetch_ok THEN {page_attrs} END AS page_attrs
+        CASE WHEN page_fetch_ok THEN {page_attrs} END AS page_attrs,
+        -- Whether claims_exempt was read rather than defaulted; outside the
+        -- version key.
+        CASE WHEN page_fetch_ok THEN registration_text IS NOT NULL END AS registration_text_read
     FROM airbnb_listing_observations
 ),
 carried AS (
     SELECT * REPLACE (
-        last_value(page_attrs IGNORE NULLS) OVER (
-            PARTITION BY listing_id ORDER BY scrape_date
-        ) AS page_attrs
+        last_value(page_attrs IGNORE NULLS) OVER w AS page_attrs,
+        last_value(registration_text_read IGNORE NULLS) OVER w AS registration_text_read
     )
     FROM observed
+    WINDOW w AS (PARTITION BY listing_id ORDER BY scrape_date)
 ),
 keyed AS (
     SELECT *, {version_key} AS version_key FROM carried
@@ -173,18 +173,19 @@ aggregated AS (
         any_value(location_lng) AS location_lng,
         any_value(url) AS url,
         any_value(badges) AS badges,
-        any_value(page_attrs) AS page_attrs
+        any_value(page_attrs) AS page_attrs,
+        bool_or(registration_text_read) AS registration_text_read
     FROM numbered
     GROUP BY listing_id, version_no
 )
 SELECT
-    * EXCLUDE (page_attrs),
+    * EXCLUDE (page_attrs, registration_text_read),
     page_attrs.location_is_exact AS location_is_exact,
     page_attrs.location_exact_address AS location_exact_address,
     page_attrs.location_subtitle AS location_subtitle,
     page_attrs.location_verified AS location_verified,
     page_attrs.registration_id AS registration_id,
-    page_attrs.claims_exempt AS claims_exempt,
+    CASE WHEN registration_text_read THEN page_attrs.claims_exempt END AS claims_exempt,
     page_attrs.host_id AS host_id,
     page_attrs.listing_type AS listing_type,
     page_attrs.building_type AS building_type,

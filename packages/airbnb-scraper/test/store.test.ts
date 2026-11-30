@@ -354,7 +354,7 @@ describe('listing-page fields', () => {
     ).toEqual([
       { listing_id: '1', registration_text: 'STR 20260001' },
       { listing_id: '2', registration_text: 'Exempt' },
-      { listing_id: '3', registration_text: null },
+      { listing_id: '3', registration_text: '' },
     ]);
     expect(
       await db.rows('SELECT listing_id, registration_id, claims_exempt FROM listings ORDER BY listing_id'),
@@ -362,6 +362,23 @@ describe('listing-page fields', () => {
       { listing_id: '1', registration_id: 'STR20260001', claims_exempt: false },
       { listing_id: '2', registration_id: null, claims_exempt: true },
       { listing_id: '3', registration_id: null, claims_exempt: false },
+    ]);
+  });
+
+  it('leave claims_exempt unknown on versions from before the text was stored', async () => {
+    const { db } = await freshDb();
+    const parsed = [makeListing(1, 'Cabin A')];
+    await observe(db, '2026-08-26', [makeListing(1, 'Old name')], [page('1')]);
+    await observe(db, '2026-08-27', parsed, [page('1')]);
+    // Rows written before registration_text existed hold NULL.
+    await db.run("UPDATE airbnb_listing_observations SET registration_text = NULL WHERE scrape_date <= '2026-08-27'");
+    await observe(db, '2026-08-28', parsed, [page('1')]);
+
+    expect(
+      await db.rows('SELECT valid_from, valid_to, claims_exempt FROM listings ORDER BY valid_from'),
+    ).toEqual([
+      { valid_from: '2026-08-26', valid_to: '2026-08-27', claims_exempt: null },
+      { valid_from: '2026-08-27', valid_to: null, claims_exempt: false },
     ]);
   });
 

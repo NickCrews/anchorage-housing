@@ -173,8 +173,8 @@ export const airbnbListingObservations = pgTable(
 
     // From the listing page: the host's "Registration Details" text,
     // verbatim ('STR20260309', 'Exempt'); `registration_id` is parsed from
-    // it. NULL when the page shows none, and on rows from before it was
-    // stored.
+    // it. '' when the page shows none; NULL when the page was not read, and
+    // on rows from before it was stored.
     registrationText: varchar('registration_text'),
   },
   (t) => [primaryKey({ columns: [t.listingId, t.scrapeDate] })],
