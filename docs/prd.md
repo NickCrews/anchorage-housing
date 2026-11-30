@@ -73,7 +73,7 @@ So downstream repos can pull this data and join it against other sources
    registrant, address, parcel, community council, issue and expiry dates,
    and the license's own description of the business.
 10. MUST store every Muni parcel's current owner of record, mailing address,
-    property type, living units and exemptions, so a registered listing can be
+    parcel type, living units and exemptions, so a registered listing can be
     traced to its owner and whether the owner claims it as their primary
     residence.
 

@@ -49,7 +49,7 @@ LEFT JOIN property_parcels p ON p.parcel_id = l.registration_parcel_id;
   business name
 - `calendar_current`: nightly availability for each listing
 - `registrations`: one row per STR registration
-- `property_parcels`: every Muni parcel: property type, living units,
+- `property_parcels`: every Muni parcel: parcel type, living units,
   owner of record and mailing address, exemptions
 - `hosts`, `licenses`: Airbnb hosts, and every Muni license of any type
 - `source_freshness`: when each source last updated

@@ -189,7 +189,7 @@ export const ESTIMATE_STATEMENTS: [table: string, sql: string][] = [
          r.registered_address,
          r.community_council,
          r.geocoded_lat, r.geocoded_lng,
-         p.parcel_id, p.property_type AS parcel_property_type,
+         p.parcel_id, p.parcel_type,
          p.total_living_units, p.owner_name, p.owner_city, p.owner_state,
          p.exemption_types_all, p.appraised_total_value
        FROM latest l

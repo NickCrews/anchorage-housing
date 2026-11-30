@@ -479,9 +479,10 @@ export const propertyParcels = pgTable('property_parcels', {
   // The appraisal grouping, upper case: 'RESIDENTIAL', 'CONDO', 'VACANT
   // LAND', 'COMMERCIAL', 'APARTMENT', ... Not the archived registration
   // layer's 'Residential'/'Commercial'.
-  propertyType: varchar('property_type'),
+  // anchorage-property calls it property_type.
+  parcelType: varchar('parcel_type'),
   totalLivingUnits: integer('total_living_units'),
-  // Finer than property_type: 'Residential 1 Family', 'Condo (Fee simple)'.
+  // Finer than parcel_type: 'Residential 1 Family', 'Condo (Fee simple)'.
   landUse: varchar('land_use'),
   // The zoning district code: 'R1', 'R2M', 'GR2'.
   zoningDistrict: varchar('zoning_district'),

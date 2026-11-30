@@ -14,15 +14,16 @@ const SOURCE_ALIAS = 'anchorage_property';
 export const SOURCE_TABLE = 'parcels_current';
 
 /**
- * The columns read from `parcels_current`, with the type each is cast to:
- * those of `property_parcels`, in its order, without `scrape_date`.
- * `replaceParcels` names every column, so `scrape_date` sitting between
- * `valid_from` and the owner columns does not matter.
+ * The columns read from `parcels_current`, with the type each is cast to and,
+ * where it differs, the name `property_parcels` gives it: those of
+ * `property_parcels`, in its order, without `scrape_date`. `replaceParcels`
+ * names every column, so `scrape_date` sitting between `valid_from` and the
+ * owner columns does not matter.
  */
-const SOURCE_COLUMNS = [
+const SOURCE_COLUMNS: readonly (readonly [source: string, type: string, column?: string])[] = [
   ['parcel_id', 'VARCHAR'],
   ['parcel_address', 'VARCHAR'],
-  ['property_type', 'VARCHAR'],
+  ['property_type', 'VARCHAR', 'parcel_type'],
   ['total_living_units', 'INTEGER'],
   ['land_use', 'VARCHAR'],
   ['zoning_district', 'VARCHAR'],
@@ -36,7 +37,7 @@ const SOURCE_COLUMNS = [
   ['owner_zip', 'VARCHAR'],
   ['exemption_types_all', 'VARCHAR'],
   ['appraised_total_value', 'DOUBLE'],
-] as const;
+];
 
 /** The temporary table a read stages the source's parcels in. */
 export const STAGED_PARCELS = 'stg_property_parcels';
@@ -78,7 +79,7 @@ export async function readSource(db: Database, url: string): Promise<SourceRead>
     if (missingColumns.length === 0) {
       await db.run(
         `CREATE TEMP TABLE ${STAGED_PARCELS} AS SELECT ` +
-          SOURCE_COLUMNS.map(([name, type]) => `CAST(${name} AS ${type}) AS ${name}`).join(', ') +
+          SOURCE_COLUMNS.map(([source, type, column]) => `CAST(${source} AS ${type}) AS ${column ?? source}`).join(', ') +
           ` FROM ${SOURCE_ALIAS}.main.${SOURCE_TABLE}`,
       );
     }
@@ -114,7 +115,7 @@ async function newestIngestRun(db: Database): Promise<IngestRun | null> {
  * a DELETE of every row grew the file by about 2.5 MB a scrape.
  */
 export async function replaceParcels(db: Database, scrapeDate: IsoDate): Promise<number> {
-  const columns = [...SOURCE_COLUMNS.map(([name]) => name), 'scrape_date'].join(', ');
+  const columns = [...SOURCE_COLUMNS.map(([source, , column]) => column ?? source), 'scrape_date'].join(', ');
   const ddl = await db.value(
     'SELECT sql FROM duckdb_tables() ' +
       "WHERE database_name = current_database() AND schema_name = 'main' AND table_name = 'property_parcels'",

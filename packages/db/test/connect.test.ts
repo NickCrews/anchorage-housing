@@ -11,7 +11,7 @@ import { connect, LegacySchemaError } from '../src/connect.ts';
 import { Database } from '../src/database.ts';
 
 /** Migrations in `../drizzle`; every `connect` should end with exactly these applied. */
-const MIGRATION_COUNT = 11;
+const MIGRATION_COUNT = 12;
 
 const temporary: string[] = [];
 const open: Database[] = [];
@@ -204,7 +204,8 @@ describe('connect', () => {
         "VALUES ('2026-11-14', '2026-11-14 16:00:00', 98500)",
     );
     await seed.run(
-      "INSERT INTO property_parcels (parcel_id, imported_date) VALUES ('07606227000', '2026-11-14')",
+      "INSERT INTO property_parcels (parcel_id, property_type, imported_date) " +
+        "VALUES ('07606227000', 'RESIDENTIAL', '2026-11-14')",
     );
     seed.close();
 
@@ -218,6 +219,10 @@ describe('connect', () => {
     ]);
     expect(await db.rows('SELECT parcel_id, scrape_date FROM property_parcels')).toEqual([
       { parcel_id: '07606227000', scrape_date: '2026-11-14' },
+    ]);
+    // 0011: anchorage-property's property_type is our parcel_type.
+    expect(await db.rows('SELECT parcel_id, parcel_type FROM property_parcels')).toEqual([
+      { parcel_id: '07606227000', parcel_type: 'RESIDENTIAL' },
     ]);
     expect(await db.count('SELECT count(*) FROM drizzle.__drizzle_migrations')).toBe(MIGRATION_COUNT);
   });

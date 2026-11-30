@@ -220,8 +220,7 @@ ORDER BY
 -- Q: How many active registrations have no Airbnb listing showing them?
 -- They may be listed elsewhere (Vrbo, direct), listed without the number,
 -- or not operating. parcel_type is anchorage-property's (RESIDENTIAL,
--- CONDO, ...) where the license's parcel is in property_parcels, else the
--- archived layer's (Residential, Commercial).
+-- CONDO, ...), NULL where the license's parcel is not in property_parcels.
 -- ============================================================
 SELECT
     parcel_type,

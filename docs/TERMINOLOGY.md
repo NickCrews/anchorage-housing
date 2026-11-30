@@ -244,16 +244,20 @@ lists exactly one.
 _Avoid_: lot, property, tax record
 
 **Parcel type**:
-A registration's `parcel_type`, and a license's `parcel__property_type`: its
-parcel's appraisal grouping, anchorage-property's `property_type`
-(`RESIDENTIAL`, `CONDO`, `APARTMENT`, `VACANT LAND`, `COMMERCIAL`, ...). A
-registration whose
-license's parcel is not in `property_parcels` takes the archived
-registration layer's `ParcelType` instead (`Residential`, `Commercial`),
-which the Muni derived from the registered address. The two vocabularies
-differ, so compare values within one. A registration with neither has none.
-_Avoid_: property type (except quoting anchorage-property's column), land
-use, zoning, class
+A parcel's appraisal grouping, `parcel_type`, as anchorage-property publishes
+it: `RESIDENTIAL`, `CONDO`, `APARTMENT`, `VACANT LAND`, `COMMERCIAL`, ...
+`property_parcels`, `licenses` and `registrations` all name it
+`parcel_type`; it is NULL on a license or registration whose parcel is not
+in `property_parcels`. anchorage-property's own column is `property_type`,
+which the parcel scrape renames.
+_Avoid_: property type, land use, zoning, class
+
+**Layer parcel type**:
+A registration's `layer_parcel_type`: the archived registration layer's
+`ParcelType`, `Residential` or `Commercial`, which the Muni derived from the
+registered address. A different vocabulary from parcel type, so the two are
+never compared or merged. NULL for a registration the layer never held.
+_Avoid_: parcel type
 
 **anchorage-property**:
 A separate project,
@@ -285,6 +289,18 @@ _Avoid_: violation, offense, illegal listing
 Every identifier here is alphanumeric (`STR20260309`, `LC260500349`) or an
 opaque integer, so it is an id. Reserve `_number` for something countable.
 _Avoid_: `registration_number`, `application_number`, `licensee_number`
+
+**`_type`, `_kind`, and no bare "property"**:
+`<thing>_type` is a source's own classification of the thing, stored as the
+source gives it: `listing_type`, `building_type`, `license_type`,
+`parcel_type`, `layer_parcel_type`. `<thing>_kind` is our own grouping,
+derived in SQL: `listing_kind`, `owner_kind`. No column says "property" on
+its own: `property_` is only the table prefix for data from
+anchorage-property, as `airbnb_` and `muni_` are for theirs. A view column
+names a fact the same way in every view that has it, with no prefix for the
+table it came from, except where a view's prefix marks columns joined from
+another view (`listings_active_with_registration`'s `registration_`).
+_Avoid_: `property_type`, `parcel__` prefixes
 
 **Three ids, one license**:
 A registration, the license it was issued under, and that license's CityView

@@ -518,10 +518,10 @@ WHERE error_summary IS NULL;
 -- address: the Address location (a property record's address), else the
 -- first location that is not a parcel id, which is usually the text the
 -- licensee typed. parcel_id: the parcel id when the page names exactly one.
--- parcel__property_type ('RESIDENTIAL', 'CONDO', ...) and
--- parcel__total_living_units are property_parcels' columns for parcel_id,
--- NULL when the license names no single parcel or the parcel scrape has not
--- seen it. The parcel__ prefix marks them as coming from property_parcels.
+-- parcel_type ('RESIDENTIAL', 'CONDO', ...) and parcel_living_units are
+-- property_parcels' parcel_type and total_living_units for parcel_id, NULL
+-- when the license names no single parcel or the parcel scrape has not seen
+-- it.
 -- geocoded_* and community_council are the Muni geocoder's match for the
 -- address (muni_address_geocodes), NULL when it has none or has not been
 -- asked yet.
@@ -578,8 +578,8 @@ SELECT
     coalesce(i.issuance_status IN ${sqlList(ACTIVE_ISSUANCE_STATUSES)}, false) AS is_active,
     p.address,
     p.parcel_id,
-    pp.property_type AS parcel__property_type,
-    pp.total_living_units AS parcel__total_living_units,
+    pp.parcel_type,
+    pp.total_living_units AS parcel_living_units,
     g.matched_address AS geocoded_address,
     g.lat AS geocoded_lat,
     g.lng AS geocoded_lng,
@@ -605,13 +605,11 @@ WHERE h.last_hidden_date IS NULL OR h.last_hidden_date < d.last_read_date;
 --
 -- geocoded_* and community_council are the license's own geocode when the
 -- geocoder matched its address, else the registration's latest row in the
--- archived layer. parcel_type is the license's parcel's property_type in
--- property_parcels when the parcel is there, else the archived layer's
--- ParcelType. The two vocabularies differ: property_parcels has the
--- appraisal grouping in upper case ('RESIDENTIAL', 'CONDO', 'APARTMENT',
--- 'COMMERCIAL', ...), the layer only 'Residential' and 'Commercial'.
--- submitted_date comes from the archived layer alone. Each is NULL when its
--- source has nothing.
+-- archived layer. parcel_type is the license's parcel's appraisal grouping
+-- in property_parcels ('RESIDENTIAL', 'CONDO', 'APARTMENT', 'COMMERCIAL',
+-- ...). layer_parcel_type is the archived layer's ParcelType ('Residential',
+-- 'Commercial'), a different vocabulary. submitted_date comes from the
+-- archived layer alone. Each is NULL when its source has nothing.
 --
 -- A registration in the archive whose number no license in \`licenses\`
 -- shows keeps its layer row: is_active is false, the license_* columns are
@@ -688,8 +686,8 @@ combined AS (
         -- a coordinate and its council always come from one geocoding.
         CASE WHEN c.geocoded_address IS NOT NULL THEN c.community_council
              ELSE a.community_council END AS community_council,
-        CASE WHEN pp.parcel_id IS NOT NULL THEN pp.property_type
-             ELSE a.parcel_type END AS parcel_type,
+        pp.parcel_type,
+        a.parcel_type AS layer_parcel_type,
         coalesce(c.geocoded_address, a.geocoded_address) AS geocoded_address,
         CASE WHEN c.geocoded_address IS NOT NULL THEN c.geocoded_lat
              ELSE a.geocoded_lat END AS geocoded_lat,
@@ -723,7 +721,8 @@ combined AS (
         a.business_name,
         a.registered_address,
         a.community_council,
-        a.parcel_type,
+        NULL AS parcel_type,
+        a.parcel_type AS layer_parcel_type,
         a.geocoded_address,
         a.geocoded_lat,
         a.geocoded_lng,
@@ -754,6 +753,7 @@ SELECT
     r.registered_address,
     r.community_council,
     r.parcel_type,
+    r.layer_parcel_type,
     r.geocoded_address,
     -- NULL where the archive's geocoding found no match, instead of its
     -- placeholder coordinate.
@@ -809,8 +809,8 @@ FROM listings_active l
 LEFT JOIN registrations r ON r.registration_id = l.registration_id;
 
 COMMENT ON VIEW latest_registry_date IS 'The latest license scrape that completed its writes (muni_license_scrape_runs with no error_summary).';
-COMMENT ON VIEW licenses IS 'One row per CityView license with a visible page, of any type (Short-Term Rentals, Business, Alcohol): its latest page read, first_read_date and last_read_date. Licenses whose latest read found the id hidden are left out. is_active means the most recent issuance''s status is Active or Issued. parcel__property_type (RESIDENTIAL, CONDO, ...) and parcel__total_living_units are from property_parcels for parcel_id. geocoded_* and community_council are the Muni geocoder''s match for address.';
-COMMENT ON VIEW registrations IS 'One row per STR registration: each STR Certificate number on a Short-Term Rentals license page, plus registrations only the archived registration layer holds. is_active means the STR Certificate''s status is Active or Issued; archive-only registrations are not active. geocoded_* and community_council are the license''s geocode, else the archived layer''s. parcel_type is property_parcels.property_type for the license''s parcel (RESIDENTIAL, CONDO, ...) when the parcel is there, else the archived layer''s ParcelType (Residential, Commercial); the two vocabularies differ. submitted_date comes from the archived layer.';
+COMMENT ON VIEW licenses IS 'One row per CityView license with a visible page, of any type (Short-Term Rentals, Business, Alcohol): its latest page read, first_read_date and last_read_date. Licenses whose latest read found the id hidden are left out. is_active means the most recent issuance''s status is Active or Issued. parcel_type (RESIDENTIAL, CONDO, ...) and parcel_living_units are property_parcels.parcel_type and total_living_units for parcel_id. geocoded_* and community_council are the Muni geocoder''s match for address.';
+COMMENT ON VIEW registrations IS 'One row per STR registration: each STR Certificate number on a Short-Term Rentals license page, plus registrations only the archived registration layer holds. is_active means the STR Certificate''s status is Active or Issued; archive-only registrations are not active. geocoded_* and community_council are the license''s geocode, else the archived layer''s. parcel_type is property_parcels.parcel_type for the license''s parcel (RESIDENTIAL, CONDO, ...). layer_parcel_type is the archived layer''s ParcelType (Residential, Commercial). submitted_date comes from the archived layer.';
 COMMENT ON VIEW listings_active_with_registration IS 'listings_active plus the Municipal registration matching registration_id. Registration columns are NULL when there is no match.';
 `;
 
