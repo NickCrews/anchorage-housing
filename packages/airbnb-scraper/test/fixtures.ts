@@ -18,7 +18,6 @@ export function makeListing(
   return {
     id: String(id),
     name,
-    title: null,
     location: { lat: options.lat ?? 60.95, lng: -149.1 },
     rating: 4.9,
     reviewCount: 10,
