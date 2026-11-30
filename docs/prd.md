@@ -89,7 +89,8 @@ So downstream repos can pull this data and join it against other sources
 
 ## Follow-ups (not now)
 
-- **An address for listings that show no registration id.** See
+- **An address for listings that show no registration id,** including those
+  claiming an exemption. See
   [`research/airbnb/address-deanonymization.md`](research/airbnb/address-deanonymization.md)
   and [`research/registration-inference/`](research/registration-inference/README.md).
 - **Dwellings.** One row per dwelling and room across listings and

@@ -314,8 +314,9 @@ LIMIT
     25;
 
 -- ============================================================
--- Q: Nearest parcel for unregistered listings with an exact location.
--- Only for listings whose page shows no registered id: the rest get their
+-- Q: Nearest parcel for listings with no registered id and an exact location.
+-- Only for listings whose page shows no registered id, including exemption
+-- claims: the rest get their
 -- parcel from the registration. Prefilters to parcels within roughly
 -- 100 m, then keeps the nearest centroid under 60 m (roughly the same lot).
 -- Needs DuckDB's spatial extension.
