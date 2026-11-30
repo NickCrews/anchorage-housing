@@ -16,7 +16,7 @@ the relationships do not.
 | **Airbnb** | listings, their hosts, nightly availability, one price quote per listing | `pnpm scrape airbnb`, daily | `airbnb_*` |
 | **The Muni's CityView license portal** | every business license, including each Short-Term Rentals license and its STR Certificate (the registration): registrant, address, parcel id, description, issuances | `pnpm scrape licenses`, daily | `muni_license_*` |
 | **The Muni's geocoder** | a coordinate and community council for each license address | the license scrape's geocoding pass | `muni_address_geocodes` |
-| **anchorage-property** | every Muni parcel's current record: property type, living units, land use, zoning, owner of record, mailing address, exemptions, appraised value | `pnpm scrape parcels`, daily | `property_*` |
+| **anchorage-property** | every Muni parcel's current record: parcel type, living units, land use, zoning, owner of record, mailing address, exemptions, appraised value | `pnpm scrape parcels`, daily | `property_*` |
 | **The Clerk's registration layer** (archive) | registrations as the Municipal Clerk's ArcGIS layer published them, until it went private | nothing reads it now | `muni_str_*` |
 
 **Airbnb.** Each run searches the Muni's bounding box, split into price
@@ -69,7 +69,7 @@ Host 1 ── * Listing * ── 0..1 Registration 1 ── 1 License * ── 0
 3. **License → parcel**, on `parcel_id`, when the license page names exactly
    one property record.
 4. **Parcel → owner of record**: `property_parcels.owner_name` and the
-   owner's mailing address, with the parcel's property type, living units
+   owner's mailing address, with the parcel's parcel type, living units
    and exemptions.
 
 `listings_active_with_registration` does steps 1–3; join its
@@ -254,8 +254,4 @@ browser, from the published tables:
   gets a new `listing_id`.
 - **`first_available_date_est` can only be late.** It is the earlier of the
   first review and the first day we saw the listing.
-- **Two parcel-type vocabularies.** `registrations.parcel_type` is
-  anchorage-property's `property_type` (`RESIDENTIAL`, `CONDO`, ...) where the
-  parcel is known, else the archived layer's `Residential`/`Commercial`.
-  Compare values within one.
 - **The schema is not stable yet.**

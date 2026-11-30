@@ -291,10 +291,9 @@ transaction. A source with fewer than 90,000 parcels, a duplicate or missing
 `parcel_id`, or a missing column fails a check and leaves the table as it
 was. The table holds the current snapshot only; history stays in
 anchorage-property. `licenses` joins it on `parcel_id` for
-`parcel__property_type` (the parcel's `property_type`: `RESIDENTIAL`,
-`CONDO`, ...) and `parcel__total_living_units`, and `registrations` takes
-`parcel_type` from it,
-falling back to the archived layer's `Residential`/`Commercial`. See
+`parcel_type` (`RESIDENTIAL`, `CONDO`, ...) and `parcel_living_units`, and
+`registrations` takes `parcel_type` from it. The archived layer's
+`Residential`/`Commercial` is `registrations.layer_parcel_type`. See
 [`packages/parcels-scraper/README.md`](packages/parcels-scraper/README.md).
 
 ## Inspecting the database

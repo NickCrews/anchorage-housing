@@ -145,7 +145,7 @@ async function geocode(db: Database, rows: (typeof muniAddressGeocodes.$inferIns
 const ECHO_RIDGE_PARCEL: typeof propertyParcels.$inferInsert = {
   parcelId: '07606227000',
   parcelAddress: '257 ECHO RIDGE DR',
-  propertyType: 'RESIDENTIAL',
+  parcelType: 'RESIDENTIAL',
   totalLivingUnits: 1,
   landUse: 'Residential 1 Family',
   zoningDistrict: 'GR2',
@@ -293,7 +293,7 @@ describe('licenses view geocodes', () => {
 });
 
 describe('licenses view parcels', () => {
-  it("takes the parcel's property type and living units from property_parcels", async () => {
+  it("takes the parcel's type and living units from property_parcels", async () => {
     const db = await freshDb();
     await readPages(db, '2026-11-08', [
       strPage(13923, 'STR20260309'),
@@ -305,13 +305,13 @@ describe('licenses view parcels', () => {
     await parcels(db, [ECHO_RIDGE_PARCEL]);
 
     const rows = await db.rows(
-      'SELECT cityview_license_id, parcel_id, parcel__property_type, parcel__total_living_units FROM licenses ORDER BY 1',
+      'SELECT cityview_license_id, parcel_id, parcel_type, parcel_living_units FROM licenses ORDER BY 1',
     );
 
     expect(rows).toEqual([
-      { cityview_license_id: 13923, parcel_id: '07606227000', parcel__property_type: 'RESIDENTIAL', parcel__total_living_units: 1 },
-      { cityview_license_id: 13924, parcel_id: '00606148000', parcel__property_type: null, parcel__total_living_units: null },
-      { cityview_license_id: 16427, parcel_id: null, parcel__property_type: null, parcel__total_living_units: null },
+      { cityview_license_id: 13923, parcel_id: '07606227000', parcel_type: 'RESIDENTIAL', parcel_living_units: 1 },
+      { cityview_license_id: 13924, parcel_id: '00606148000', parcel_type: null, parcel_living_units: null },
+      { cityview_license_id: 16427, parcel_id: null, parcel_type: null, parcel_living_units: null },
     ]);
   });
 });
@@ -383,7 +383,7 @@ describe('registrations view', () => {
     await readPages(db, '2026-11-08', [strPage(13923, 'STR20260309'), strPage(16455, 'STR20262796')]);
 
     const rows = await db.rows(
-      'SELECT registration_id, submitted_date, community_council, parcel_type, geocoded_lat, ' +
+      'SELECT registration_id, submitted_date, community_council, layer_parcel_type, geocoded_lat, ' +
         'first_seen_date FROM registrations ORDER BY 1',
     );
 
@@ -392,7 +392,7 @@ describe('registrations view', () => {
         registration_id: 'STR20260309',
         submitted_date: '2026-05-01',
         community_council: 'Girdwood',
-        parcel_type: 'Residential',
+        layer_parcel_type: 'Residential',
         geocoded_lat: 60.96,
         first_seen_date: '2026-11-08',
       },
@@ -400,7 +400,7 @@ describe('registrations view', () => {
         registration_id: 'STR20262796',
         submitted_date: null,
         community_council: null,
-        parcel_type: null,
+        layer_parcel_type: null,
         geocoded_lat: null,
         first_seen_date: '2026-11-08',
       },
@@ -444,7 +444,7 @@ describe('registrations view', () => {
     ]);
 
     const rows = await db.rows(
-      'SELECT registration_id, geocoded_address, geocoded_lat, geocoded_lng, community_council, parcel_type ' +
+      'SELECT registration_id, geocoded_address, geocoded_lat, geocoded_lng, community_council, layer_parcel_type ' +
         'FROM registrations ORDER BY 1',
     );
 
@@ -455,7 +455,7 @@ describe('registrations view', () => {
         geocoded_lat: 60.951486,
         geocoded_lng: -149.120567,
         community_council: 'Girdwood',
-        parcel_type: 'Residential',
+        layer_parcel_type: 'Residential',
       },
       {
         registration_id: 'STR20260310',
@@ -463,12 +463,12 @@ describe('registrations view', () => {
         geocoded_lat: 61.220231,
         geocoded_lng: -149.739024,
         community_council: 'Northeast',
-        parcel_type: 'Commercial',
+        layer_parcel_type: 'Commercial',
       },
     ]);
   });
 
-  it("takes parcel_type from property_parcels when the license's parcel is there, else from the archive", async () => {
+  it("takes parcel_type from property_parcels only, and layer_parcel_type from the archive", async () => {
     const db = await freshDb();
     await archive(db, '2026-09-11', [
       archived('STR20260309', 13923, { parcelType: 'Residential' }),
@@ -481,22 +481,24 @@ describe('registrations view', () => {
       strPage(13924, 'STR20260310', {
         locations: [{ label: 'Property', value: '00606148000', link: null }],
       }),
-      // A parcel the scrape has, with no property type.
+      // A parcel the scrape has, with no parcel type.
       strPage(13925, 'STR20260311', {
         locations: [{ label: 'Property', value: '01234567000', link: null }],
       }),
     ]);
     await parcels(db, [
-      { ...ECHO_RIDGE_PARCEL, propertyType: 'CONDO' },
-      { ...ECHO_RIDGE_PARCEL, parcelId: '01234567000', propertyType: null },
+      { ...ECHO_RIDGE_PARCEL, parcelType: 'CONDO' },
+      { ...ECHO_RIDGE_PARCEL, parcelId: '01234567000', parcelType: null },
     ]);
 
-    const rows = await db.rows('SELECT registration_id, parcel_id, parcel_type FROM registrations ORDER BY 1');
+    const rows = await db.rows(
+      'SELECT registration_id, parcel_id, parcel_type, layer_parcel_type FROM registrations ORDER BY 1',
+    );
 
     expect(rows).toEqual([
-      { registration_id: 'STR20260309', parcel_id: '07606227000', parcel_type: 'CONDO' },
-      { registration_id: 'STR20260310', parcel_id: '00606148000', parcel_type: 'Commercial' },
-      { registration_id: 'STR20260311', parcel_id: '01234567000', parcel_type: null },
+      { registration_id: 'STR20260309', parcel_id: '07606227000', parcel_type: 'CONDO', layer_parcel_type: 'Residential' },
+      { registration_id: 'STR20260310', parcel_id: '00606148000', parcel_type: null, layer_parcel_type: 'Commercial' },
+      { registration_id: 'STR20260311', parcel_id: '01234567000', parcel_type: null, layer_parcel_type: 'Commercial' },
     ]);
   });
 

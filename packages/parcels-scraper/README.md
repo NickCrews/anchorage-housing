@@ -3,7 +3,7 @@
 The parcel scrape: copies the current parcels from
 [anchorage-property](https://github.com/NickCrews/anchorage-property)'s
 published DuckDB file into `property_parcels`, so `licenses` and
-`registrations` can join a license's parcel id to its property type and
+`registrations` can join a license's parcel id to its parcel type and
 living units, and the viewer to its owner of record, mailing address and
 exemptions. An app like `packages/licenses-scraper`, with no client
 package: DuckDB attaches the published file and copies its rows directly.
@@ -38,8 +38,9 @@ which one each scrape copied.
 ## What a scrape does
 
 1. Attaches the source, copies the columns of `property_parcels` from
-   `parcels_current` into a temporary table, reads the newest successful
-   run in `ingest_runs`, and detaches.
+   `parcels_current` into a temporary table (renaming `property_type` to
+   `parcel_type`), reads the newest successful run in `ingest_runs`, and
+   detaches.
 2. Runs the checks below on the copy.
 3. If every error-severity check passed, one transaction deletes every row
    of `property_parcels`, inserts the copy with `scrape_date` set to the

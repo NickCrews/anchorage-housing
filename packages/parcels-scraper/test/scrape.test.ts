@@ -119,7 +119,7 @@ describe('scrapeParcels', () => {
       {
         parcel_id: '00000000005',
         parcel_address: '5 ECHO RIDGE DR',
-        property_type: 'CONDO',
+        parcel_type: 'CONDO',
         total_living_units: 2,
         land_use: 'Residential 1 Family',
         zoning_district: 'R1',

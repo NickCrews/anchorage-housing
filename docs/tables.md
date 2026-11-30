@@ -120,8 +120,8 @@ stored as published:
   the page's Address location (a property record's address), else the first
   location that is not a parcel id, usually the licensee's typed text.
   `parcel_id` is set when the page names exactly one parcel, and
-  `parcel__property_type` and `parcel__total_living_units` are that
-  parcel's in `property_parcels`. The geocoded coordinate and
+  `parcel_type` and `parcel_living_units` are that parcel's `parcel_type`
+  and `total_living_units` in `property_parcels`. The geocoded coordinate and
   `community_council` are the geocoder's match for `address`, NULL when it
   has none or has not been asked yet. An id whose latest read is hidden is
   left out.
@@ -140,10 +140,10 @@ stored as published:
     when the geocoder matched its address, else the archived layer's; one
     row never mixes the two. They are NULL where the layer's geocoder found
     no match.
-  - `parcel_type` is the license's parcel's `property_type` in
-    `property_parcels` (`RESIDENTIAL`, `CONDO`, `APARTMENT`, ...), else the
-    archived layer's `Residential`/`Commercial`; the two vocabularies
-    differ.
+  - `parcel_type` is the license's parcel's in `property_parcels`
+    (`RESIDENTIAL`, `CONDO`, `APARTMENT`, ...), NULL when the parcel is not
+    there. `layer_parcel_type` is the archived layer's `ParcelType`
+    (`Residential`, `Commercial`).
   - `submitted_date` comes from the archived layer alone.
   - `airbnb_listings_active` counts the active Airbnb listings showing the
     id.
@@ -155,7 +155,7 @@ stored as published:
 
 - `property_parcels`: one row per parcel, copied whole from
   [anchorage-property](https://github.com/NickCrews/anchorage-property)'s
-  current parcels by each parcel scrape: `parcel_address`, `property_type`
+  current parcels by each parcel scrape: `parcel_address`, `parcel_type`
   (`RESIDENTIAL`, `CONDO`, ...), `total_living_units`, `land_use`,
   `zoning_district`, the parcel's centroid, `valid_from`, when
   anchorage-property last saw it change, the owner of record and mailing
