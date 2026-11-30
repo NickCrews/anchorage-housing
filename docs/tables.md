@@ -20,8 +20,8 @@ For how the sources fit together, see [methodology.md](methodology.md).
   `price_nights` are search's price: the nightly rate of a stay of
   `price_nights` nights that Airbnb picks. `registration_text` is the
   listing page's "Registration Details" text as written, which
-  `registration_id` is parsed from; it is NULL when the page shows none, and
-  on rows from before it was stored.
+  `registration_id` is parsed from; it is `''` when the page shows none, and
+  NULL when the page was not read or the row is from before it was stored.
 - `airbnb_calendar_status`: nightly availability and minimum stay, stored
   change-only with `valid_from`/`valid_to`. The calendar has no prices.
 - `airbnb_listing_first_reviews`: one row per listing whose reviews have been read,
@@ -50,7 +50,8 @@ For how the sources fit together, see [methodology.md](methodology.md).
     `2 bedrooms`, `Studio`; `1.5 baths`, `Shared bathroom`, `Half-bath`.
     Private and shared rooms usually have no bedroom line.
   - `claims_exempt`: the listing shows `Exempt` in place of a registration
-    id. False on observations from before `registration_text` was stored.
+    id. NULL on a version whose observations are all from before
+    `registration_text` was stored.
   - These, like `host_id`, come from the listing page: a change opens a new
     version, and a failed page fetch carries the previous value forward.
 - `airbnb_host_observations`: one row per host per scrape date for every host with

@@ -151,7 +151,7 @@ WHERE
     is_active
     AND page_seen_date IS NOT NULL
     AND registration_id IS NULL
-    AND NOT claims_exempt
+    AND claims_exempt IS NOT TRUE
 ORDER BY
     first_seen_date;
 
