@@ -156,27 +156,6 @@ ORDER BY
     first_seen_date;
 
 -- ============================================================
--- Q: Which listings claim an exemption instead of showing an id?
--- The listing page reads "Exempt" where the number would be. Nothing in the
--- Muni's records confirms or refutes the claim.
--- ============================================================
-SELECT
-    host_id,
-    building_type,
-    listing_type,
-    count(*) AS listings,
-    any_value(name) AS example_name
-FROM
-    listings
-WHERE
-    is_active
-    AND claims_exempt
-GROUP BY
-    ALL
-ORDER BY
-    listings DESC;
-
--- ============================================================
 -- Q: When did hosts start publishing registration ids?
 -- Counts listing versions that added a number, by the date first seen.
 -- ============================================================
