@@ -13,7 +13,7 @@ import { Supply } from './chapters/Supply';
 import { Tourism } from './chapters/Tourism';
 import { WhoEarns } from './chapters/WhoEarns';
 import { StoryProvider, useStory } from './context';
-import { Methodology, REPO_URL, PROBLEMS_URL } from './Methodology';
+import { Methodology, REPO_URL } from './Methodology';
 
 const CONTACT_EMAIL = 'nicholas.b.crews@gmail.com';
 
@@ -87,12 +87,6 @@ const Header: FC = () => (
         </a>
       ))}
     </nav>
-    <a
-      href={PROBLEMS_URL}
-      className="text-muted-foreground hover:text-foreground shrink-0 text-xs"
-    >
-      Registration problems
-    </a>
     <a
       href={REPO_URL}
       target="_blank"

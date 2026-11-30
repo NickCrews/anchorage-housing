@@ -7,9 +7,6 @@ import { MODELS, modelLabel } from './model';
 
 export const REPO_URL = 'https://github.com/NickCrews/anchorage-str-db';
 
-/** The registration problems site, `packages/problems`. */
-export const PROBLEMS_URL = 'https://anchorage-str-problems.nickcrews.workers.dev/';
-
 /**
  * The Methodology menu at the top left: how the numbers are made, what they
  * assume and miss, and the choice of model every chart follows. Closed, it

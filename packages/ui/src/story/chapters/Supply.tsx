@@ -4,7 +4,6 @@ import { int, pct1, shortDate } from '../../format';
 import { useRow, useRows } from '../../lib/query';
 import { Chapter, ChapterGrid, useStepState } from '../Chapter';
 import { useStory } from '../context';
-import { PROBLEMS_URL } from '../Methodology';
 import { axisProps, Caveat, CATEGORY, ChartBox, COLOR, N, Segmented, tooltipProps } from '../ui';
 import { selectedListingsSql, useXf } from '../xf/context';
 import { predicateWithout, selectedValue, toggleEqualsClause } from '../xf/clause';
@@ -51,11 +50,7 @@ export const Supply: FC = () => {
           Since July 31, 2026, the Muni has required every short-term rental listing to show its registration
           number. <N>{pct1(s && s.registered / s.active)}</N> show a current registration, <N>{int(s?.exempt)}</N> say
           they are exempt instead, and <N>{int(s?.noId)}</N> show nothing at all. Click a bar to see those listings on
-          the map, or see every listing with a{' '}
-          <a className="underline" href={PROBLEMS_URL}>
-            registration problem
-          </a>
-          .
+          the map.
         </>,
         <>
           The Muni has <N>{int(s?.registrations)}</N> current registrations. <N>{int(s?.regsNotOnAirbnb)}</N> of them
