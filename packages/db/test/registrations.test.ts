@@ -353,11 +353,18 @@ describe('registrations view', () => {
     ]);
   });
 
-  it('is active when the STR Certificate is Active', async () => {
+  it('is active when the STR Certificate is Active or Issued', async () => {
     const db = await freshDb();
     await readPages(db, '2026-11-08', [
       strPage(13923, 'STR20260309'),
       strPage(13924, 'STR20260310', { issuances: [certificate('STR20260310', { status: 'Expired' })] }),
+      // License 16103: the number reissued, newest first, as the page lists them.
+      strPage(16103, 'STR20262458', {
+        issuances: [
+          certificate('STR20262458', { issued_date: '2026-08-05', expires_date: '2027-04-30', status: 'Issued' }),
+          certificate('STR20262458', { issued_date: '2026-08-03', expires_date: '2026-08-05', status: 'Expired' }),
+        ],
+      }),
     ]);
 
     const rows = await db.rows('SELECT registration_id, status, is_active FROM registrations ORDER BY 1');
@@ -365,6 +372,7 @@ describe('registrations view', () => {
     expect(rows).toEqual([
       { registration_id: 'STR20260309', status: 'Active', is_active: true },
       { registration_id: 'STR20260310', status: 'Expired', is_active: false },
+      { registration_id: 'STR20262458', status: 'Issued', is_active: true },
     ]);
   });
 
