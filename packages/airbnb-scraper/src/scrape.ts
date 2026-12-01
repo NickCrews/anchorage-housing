@@ -5,11 +5,12 @@
  * checks.
  */
 
-import { createClient, type BBox, type Client } from 'airbnb-dlp';
+import { createClient, type BBox, type Client, type TraceEvent } from 'airbnb-dlp';
 import { connect } from '@anchorage-str-db/db/connect';
 import { report, type CheckResult } from '@anchorage-str-db/utils/checks';
 import { addDays, toSqlTimestamp, todayUtc, type IsoDate } from '@anchorage-str-db/utils/dates';
 import { describeError, log } from '@anchorage-str-db/utils/log';
+import { formatDuration } from '@anchorage-str-db/utils/progress';
 
 import {
   collectHostCards,
@@ -68,7 +69,7 @@ export async function scrapeAndCheck(options: ScrapeAirbnbOptions): Promise<Chec
   const startedAt = toSqlTimestamp(new Date());
   log.info(`=== anchorage-str-db Airbnb scrape: ${scrapeDate} ===`);
 
-  const client = options.client ?? createClient();
+  const client = options.client ?? createClient({ trace: logTrace });
   const db = await connect(options.dbPath);
   try {
     // ---- network phase ---------------------------------------------------
@@ -98,6 +99,10 @@ export async function scrapeAndCheck(options: ScrapeAirbnbOptions): Promise<Chec
     log.info(`host profiles: ${hostCards.size} distinct hosts read from ${pagePass.pages.size} listing pages`);
 
     const calendarPass = await fetchCalendars(client, listingIds);
+    log.info(
+      `calendars: ${calendarPass.attempted} fetched, ` +
+        `${calendarPass.attempted - calendarPass.calendars.size} failed`,
+    );
 
     // Needs the calendars, to choose a stay that can be booked.
     const quotePass = await fetchPriceQuotes(client, calendarPass.calendars, addDays(scrapeDate, 1));
@@ -116,6 +121,8 @@ export async function scrapeAndCheck(options: ScrapeAirbnbOptions): Promise<Chec
     );
 
     // ---- write phase -----------------------------------------------------
+    const writeStartedAt = Date.now();
+    log.info('writing the day to the database');
     const stats = await db.transaction(async () => {
       const listingStats = await recordObservations(
         db,
@@ -157,6 +164,8 @@ export async function scrapeAndCheck(options: ScrapeAirbnbOptions): Promise<Chec
       return { pageStats, quoteStats, searchIncomplete: search.incomplete };
     });
 
+    log.info(`wrote the day in ${formatDuration(Date.now() - writeStartedAt)}; running the quality checks`);
+
     // After commit, so the checks see what later queries will see.
     return await runChecks(db, scrapeDate, stats);
   } catch (err) {
@@ -167,6 +176,21 @@ export async function scrapeAndCheck(options: ScrapeAirbnbOptions): Promise<Chec
     throw err;
   } finally {
     db.close();
+  }
+}
+
+/**
+ * airbnb-dlp's rate-limit pauses as warnings and its retries as debug lines;
+ * its other events are left to the passes' progress lines.
+ */
+function logTrace(event: TraceEvent): void {
+  if (event.type === 'pace') {
+    log.warn(`Airbnb rate limit: every request paused for ${formatDuration(event.pauseMs)}`);
+  } else if (event.type === 'retry') {
+    log.debug(
+      `Airbnb request ${event.request} attempt ${event.attempt} failed (${event.category}); ` +
+        `retrying in ${formatDuration(event.delayMs)}`,
+    );
   }
 }
 

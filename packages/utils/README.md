@@ -12,6 +12,7 @@ third-party library belongs in the package that uses it.
 | `dates` | ISO `YYYY-MM-DD` dates, the representation used throughout |
 | `log` | leveled logging to stderr; `describeError` and `rootCause` for run logs |
 | `checks` | `CheckResult` and `report`: the data-quality checks a run ends with, logged, and whether any error-severity one failed |
+| `progress` | `Progress`: periodic `done/total, failed, elapsed, left` lines for a long pass; `formatDuration` |
 | `concurrency` | `mapWithConcurrency`: one job per item, at most N at a time |
 | `pace` | `TokenBucket` and `Pacer`: a request rate per remote service, with the service's failure policy: what counts as a rate limit and a timeout (`classify`), whether a rate limit slows down and waits or pauses every request (`rateLimit`), and whether a lowered rate recovers (`recoverAfter`) |
 | `retry` | `withRetries`: the paced attempt loop; each failure goes to the pacer, which applies its policy |
