@@ -79,36 +79,18 @@
  * whose tables differ. Add a column at the end of its table.
  */
 
-import { duckDbList } from '@duckdbfan/drizzle-duckdb';
 import {
-  bigint,
   boolean,
-  customType,
-  date,
   doublePrecision,
   integer,
   pgTable,
   primaryKey,
-  timestamp,
   varchar,
 } from 'drizzle-orm/pg-core';
 
 import { BUILDING_TYPES, LISTING_TYPES } from '@anchorage-str-db/utils/airbnbValues';
 
-/** A DuckDB `DATE`, read and written as `YYYY-MM-DD`. */
-const day = (name: string) => date(name, { mode: 'string' });
-
-/** A naive UTC DuckDB `TIMESTAMP`, read and written as `YYYY-MM-DD HH:MM:SS`. */
-const naiveTimestamp = (name: string) => timestamp(name, { mode: 'string' });
-
-const id = (name: string) => bigint(name, { mode: 'bigint' });
-
-const varcharList = (name: string) => duckDbList<string>(name, 'VARCHAR');
-
-/** A list of structs; `sqlType` is the full DuckDB type, e.g. `STRUCT(a VARCHAR)[]`. */
-function structList<T>(name: string, sqlType: string) {
-  return customType<{ data: T[] }>({ dataType: () => sqlType })(name);
-}
+import { bigint, day, naiveTimestamp, structList, varcharList } from './columns.ts';
 
 // --------------------------------------------------------------------------
 // Airbnb
@@ -116,7 +98,7 @@ function structList<T>(name: string, sqlType: string) {
 export const airbnbListingObservations = pgTable(
   'airbnb_listing_observations',
   {
-    listingId: id('listing_id').notNull(),
+    listingId: bigint('listing_id').notNull(),
     scrapeDate: day('scrape_date').notNull(),
 
     // From the search response; present for every observed listing.
@@ -144,7 +126,7 @@ export const airbnbListingObservations = pgTable(
     locationVerified: boolean('location_verified'),
     registrationId: varchar('registration_id'),
     // The primary host's Airbnb user id (airbnb.com/users/show/<host_id>).
-    hostId: id('host_id'),
+    hostId: bigint('host_id'),
     // LISTING_TYPES: airbnb-dlp's `roomType`.
     listingType: varchar('listing_type', { enum: LISTING_TYPES }),
     guestCapacity: integer('guest_capacity'),
@@ -181,7 +163,7 @@ export const airbnbListingObservations = pgTable(
 );
 
 export const airbnbCalendarStatus = pgTable('airbnb_calendar_status', {
-  listingId: id('listing_id').notNull(),
+  listingId: bigint('listing_id').notNull(),
   nightDate: day('night_date').notNull(),
   available: boolean('available').notNull(),
   minNights: integer('min_nights'),
@@ -199,7 +181,7 @@ export const airbnbCalendarStatus = pgTable('airbnb_calendar_status', {
 export const airbnbListingPhotos = pgTable(
   'airbnb_listing_photos',
   {
-    listingId: id('listing_id').notNull(),
+    listingId: bigint('listing_id').notNull(),
     validFrom: day('valid_from').notNull(),
     photoUrls: varcharList('photo_urls').notNull(),
   },
@@ -238,7 +220,7 @@ export const airbnbScrapeRuns = pgTable('airbnb_scrape_runs', {
  * the date only: no review text or reviewer.
  */
 export const airbnbListingFirstReviews = pgTable('airbnb_listing_first_reviews', {
-  listingId: id('listing_id').primaryKey(),
+  listingId: bigint('listing_id').primaryKey(),
   // UTC date of the listing's oldest review; NULL if it had no reviews.
   firstReviewDate: day('first_review_date'),
   // The scrape date of the run that read the reviews.
@@ -255,7 +237,7 @@ export const airbnbListingFirstReviews = pgTable('airbnb_listing_first_reviews',
 export const airbnbHostObservations = pgTable(
   'airbnb_host_observations',
   {
-    hostId: id('host_id').notNull(),
+    hostId: bigint('host_id').notNull(),
     scrapeDate: day('scrape_date').notNull(),
     profileReadOk: boolean('profile_read_ok').notNull(),
     // A first name or a business name. Airbnb shows no surnames.

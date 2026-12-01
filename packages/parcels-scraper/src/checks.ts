@@ -5,11 +5,14 @@
  * publishing.
  */
 
+import { sql } from 'drizzle-orm';
+
 import type { Database } from '@anchorage-str-db/db/database';
+import { countInt, qb, qualify } from '@anchorage-str-db/db/sql';
 import type { CheckResult, Severity } from '@anchorage-str-db/utils/checks';
 import { addDays, type IsoDate } from '@anchorage-str-db/utils/dates';
 
-import { STAGED_PARCELS, SOURCE_TABLE, type SourceRead } from './store.ts';
+import { SOURCE_TABLE, stagedParcels, type SourceRead } from './store.ts';
 
 /**
  * Fewer parcels than this fails the scrape. The Muni has about 98,500
@@ -45,7 +48,7 @@ export async function runSourceChecks(
   );
   if (missingColumns.length) return results;
 
-  const parcels = await db.count(`SELECT count(*) FROM ${STAGED_PARCELS}`);
+  const parcels = await db.orm.$count(stagedParcels);
   check(
     'parcel_count',
     'error',
@@ -54,12 +57,21 @@ export async function runSourceChecks(
   );
 
   // parcel_id keys property_parcels and every join to it.
-  const [ids] = await db.rows<{ missing: number; duplicated: number; examples: string[] }>(
-    'SELECT coalesce(sum(n) FILTER (WHERE parcel_id IS NULL), 0)::INTEGER AS missing, ' +
-      'count(*) FILTER (WHERE parcel_id IS NOT NULL AND n > 1)::INTEGER AS duplicated, ' +
-      'coalesce(list(parcel_id ORDER BY parcel_id) FILTER (WHERE parcel_id IS NOT NULL AND n > 1)[1:5], []) AS examples ' +
-      `FROM (SELECT parcel_id, count(*) AS n FROM ${STAGED_PARCELS} GROUP BY parcel_id)`,
+  const perId = qualify(
+    qb
+      .select({ parcelId: stagedParcels.parcelId, n: sql<number>`count(*)`.as('n') })
+      .from(stagedParcels)
+      .groupBy(stagedParcels.parcelId)
+      .as('per_id'),
   );
+  const duplicate = sql`${perId.parcelId} IS NOT NULL AND ${perId.n} > 1`;
+  const [ids] = await db.orm
+    .select({
+      missing: sql<number>`coalesce(sum(${perId.n}) FILTER (WHERE ${perId.parcelId} IS NULL), 0)::INTEGER`,
+      duplicated: countInt(duplicate),
+      examples: sql<string[]>`coalesce(list(${perId.parcelId} ORDER BY ${perId.parcelId}) FILTER (WHERE ${duplicate})[1:5], [])`,
+    })
+    .from(perId);
   const missing = ids?.missing ?? 0;
   const duplicated = ids?.duplicated ?? 0;
   check(

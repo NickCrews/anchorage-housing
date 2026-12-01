@@ -4,7 +4,16 @@
  * publishing.
  */
 
+import { and, desc, eq, isNotNull, sql } from 'drizzle-orm';
+
 import type { Database } from '@anchorage-str-db/db/database';
+import {
+  muniAddressGeocodes,
+  muniLicenseHiddenReads,
+  muniLicensePageReads,
+  muniLicenseScrapeRuns,
+} from '@anchorage-str-db/db/schema';
+import { countInt } from '@anchorage-str-db/db/sql';
 import type { LicensePage } from '@anchorage-str-db/licenses-client/licensePage';
 import { percent, type CheckResult, type Severity } from '@anchorage-str-db/utils/checks';
 import type { IsoDate } from '@anchorage-str-db/utils/dates';
@@ -54,27 +63,22 @@ export async function runChecks(
     results.push({ name, severity, passed, detail });
   };
 
-  const run = (
-    await db.rows<{
-      newest_cityview_license_id: number | null;
-      pages_attempted: number | null;
-      pages_failed: number | null;
-    }>(
-      'SELECT newest_cityview_license_id, pages_attempted, pages_failed FROM muni_license_scrape_runs ' +
-        'WHERE scrape_date = CAST(? AS DATE) AND pages_attempted IS NOT NULL ' +
-        'ORDER BY run_started_at DESC LIMIT 1',
-      [scrapeDate],
-    )
-  )[0];
+  const runs = muniLicenseScrapeRuns;
+  const [run] = await db.orm
+    .select()
+    .from(runs)
+    .where(and(eq(runs.scrapeDate, scrapeDate), isNotNull(runs.pagesAttempted)))
+    .orderBy(desc(runs.runStartedAt))
+    .limit(1);
   if (!run) {
     check('license_run_logged', 'error', false, `no completed muni_license_scrape_runs row for ${scrapeDate}`);
     return results;
   }
   check('license_run_logged', 'error', true, `muni_license_scrape_runs has a completed scrape for ${scrapeDate}`);
 
-  const attempted = run.pages_attempted ?? 0;
+  const attempted = run.pagesAttempted ?? 0;
   if (attempted) {
-    const failed = run.pages_failed ?? 0;
+    const failed = run.pagesFailed ?? 0;
     const rate = failed / attempted;
     check(
       'license_page_failure_rate',
@@ -118,13 +122,11 @@ export async function runChecks(
 
   // The newest license should be in the read history once the scrape has
   // caught up; a failed read of it is retried next scrape.
-  const newest = run.newest_cityview_license_id;
+  const newest = run.newestCityviewLicenseId;
   if (newest !== null) {
-    const found = await db.count(
-      'SELECT count(*) FROM (SELECT cityview_license_id FROM muni_license_page_reads ' +
-        'UNION ALL SELECT cityview_license_id FROM muni_license_hidden_reads) WHERE cityview_license_id = ?',
-      [newest],
-    );
+    const found =
+      (await db.orm.$count(muniLicensePageReads, eq(muniLicensePageReads.cityviewLicenseId, newest))) +
+      (await db.orm.$count(muniLicenseHiddenReads, eq(muniLicenseHiddenReads.cityviewLicenseId, newest)));
     check(
       'newest_license_read',
       'warn',
@@ -148,9 +150,10 @@ export async function runChecks(
   }
 
   // Over every address ever geocoded, so a day of retried misses doesn't trip it.
-  const [geocodes] = await db.rows<{ total: number; matched: number }>(
-    'SELECT count(*)::INTEGER AS total, count(matched_address)::INTEGER AS matched FROM muni_address_geocodes',
-  );
+  const g = muniAddressGeocodes;
+  const [geocodes] = await db.orm
+    .select({ total: countInt(), matched: sql<number>`count(${g.matchedAddress})::INTEGER` })
+    .from(g);
   if (geocodes?.total) {
     const share = geocodes.matched / geocodes.total;
     check(

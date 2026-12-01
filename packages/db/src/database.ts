@@ -78,27 +78,15 @@ export class Database {
    * each column's DuckDB type: `YYYY-MM-DD` strings for `DATE`, naive UTC
    * `YYYY-MM-DD HH:MM:SS` strings for `TIMESTAMP`, arrays for lists and
    * objects for structs.
-   *
-   * `into` names a temporary table to stage into instead. `columns` writes
-   * only those columns, still in declared order, for a staging table that
-   * holds just them.
    */
-  async appendRows<T extends PgTable, K extends keyof T['$inferInsert'] = keyof T['$inferInsert']>(
-    table: T,
-    rows: readonly Pick<T['$inferInsert'], K>[],
-    options: { into?: string; columns?: readonly K[] } = {},
-  ): Promise<void> {
+  async appendRows<T extends PgTable>(table: T, rows: readonly T['$inferInsert'][]): Promise<void> {
     if (rows.length === 0) return;
-    const into = options.into ?? getTableName(table);
-    const keys = Object.keys(getTableColumns(table)).filter(
-      (key) => options.columns === undefined || options.columns.includes(key as K),
-    );
-    const appender = await this.appender(into);
+    const name = getTableName(table);
+    const keys = Object.keys(getTableColumns(table));
+    const appender = await this.appender(name);
     if (appender.columnCount !== keys.length) {
       appender.closeSync();
-      throw new Error(
-        `\`${into}\` has ${appender.columnCount} columns; ${keys.length} are being appended`,
-      );
+      throw new Error(`\`${name}\` has ${appender.columnCount} columns; ${keys.length} are being appended`);
     }
     const types = keys.map((_, index) => appender.columnType(index));
     const converters = types.map(converterFor);
@@ -115,6 +103,18 @@ export class Database {
     }
     appender.flushSync();
     appender.closeSync();
+  }
+
+  /**
+   * Create `table` as an empty temporary table, replacing one of the same
+   * name: for a staging table declared with `pgTable` beside the statements
+   * that read it, which is not in `schema.ts` and has no migration.
+   */
+  async createTempTable(table: PgTable): Promise<void> {
+    const columns = Object.values(getTableColumns(table)).map(
+      (column) => `"${column.name}" ${column.getSQLType()}${column.notNull ? ' NOT NULL' : ''}`,
+    );
+    await this.run(`CREATE OR REPLACE TEMP TABLE "${getTableName(table)}" (${columns.join(', ')})`);
   }
 
   /**

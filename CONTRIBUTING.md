@@ -17,9 +17,9 @@ The workspace packages share the compiler options in `tsconfig.base.json`:
 | package | does | runtime dependencies |
 | --- | --- | --- |
 | `packages/cli` | the one command line, `anchorage-str-db scrape <airbnb\|licenses\|parcels>` | `airbnb-scraper`, `licenses-scraper`, `parcels-scraper`, `utils` |
-| `packages/airbnb-scraper` | the Airbnb scrape over [airbnb-dlp](https://github.com/NickCrews/airbnb-dlp): decides what is fetched and stored, writes, checks | `db`, `airbnb-dlp`, `utils` |
-| `packages/licenses-scraper` | the license scrape over `licenses-client` and `muni-gis-client`: chooses which license ids to read, geocodes, writes, checks | `db`, `licenses-client`, `muni-gis-client`, `utils` |
-| `packages/parcels-scraper` | the parcel scrape from anchorage-property's published database: reads it, checks it, replaces `property_parcels` | `db`, `utils` |
+| `packages/airbnb-scraper` | the Airbnb scrape over [airbnb-dlp](https://github.com/NickCrews/airbnb-dlp): decides what is fetched and stored, writes, checks | `db`, `airbnb-dlp`, `drizzle-orm`, `utils` |
+| `packages/licenses-scraper` | the license scrape over `licenses-client` and `muni-gis-client`: chooses which license ids to read, geocodes, writes, checks | `db`, `licenses-client`, `muni-gis-client`, `drizzle-orm`, `utils` |
+| `packages/parcels-scraper` | the parcel scrape from anchorage-property's published database: reads it, checks it, replaces `property_parcels` | `db`, `drizzle-orm`, `utils` |
 | `packages/db` | the DuckDB schema (Drizzle), its migrations, the views, and the connection | `utils`, `@duckdb/node-api`, `drizzle-orm`, `@duckdbfan/drizzle-duckdb` |
 | `packages/licenses-client` | fetches and parses the Muni's CityView license pages, and finds the newest license id | `utils` |
 | `packages/muni-gis-client` | queries the Muni's ArcGIS services: feature layers, the address geocoder, community councils | `utils` |
@@ -101,10 +101,25 @@ COLUMN` keeps each column's position, which `appendRows` depends on. Edit
 entry, and cover it the way `connect.test.ts` covers 0001: seed a database
 from `0000_baseline.sql` under the old names and assert the rows survive.
 
-Views are SQL in `packages/db/src/views.ts`. They need no migration. To
-**rename** one, add its old name to `DROPPED_VIEWS_SQL` there: `CREATE OR
-REPLACE VIEW` cannot remove a view, so the published database would keep
-answering queries under the old name from a definition nothing maintains.
+Views are Drizzle views in `packages/db/src/views.ts`, built with the query
+builder, so a query reading one is typed by the view's query (see
+`packages/db/README.md`). They need no migration: `connect` recreates them
+from `viewsSql()` on every open. A new view goes in `VIEWS` after the views it
+reads, and its selection keys are its column names in camelCase, which
+`views.test.ts` checks. To **rename** one, add its old name to
+`DROPPED_VIEWS` there: `CREATE OR REPLACE VIEW` cannot remove a view, so the
+published database would keep answering queries under the old name from a
+definition nothing maintains.
+
+### Queries
+
+The scrapers' writes, reads and checks are built with Drizzle through
+`db.orm`, from the tables in `schema.ts` and the views in `views.ts`, not
+written as SQL strings: a renamed or retyped column then fails the type
+check instead of a scrape. A staging table is declared with `pgTable` beside
+the statements that read it and created with `db.createTempTable`. Raw SQL is
+left for what the schema does not describe: the catalog, and the parcel
+scrape's reads of anchorage-property's database.
 
 ### Dependencies
 
@@ -383,8 +398,9 @@ Every run fails with `LegacySchemaError` until someone:
     derives first/last/page-seen dates.
 - **Add listing columns to `airbnb_listing_observations`, not `listings`.** If a
   change to the column should open a new version, also add it to
-  `VERSION_KEY_SQL` in `packages/db/src/views.ts`. Leave out values that move most days
-  (price, review count).
+  `PAGE_ATTRS` (or the version key in `listingVersions`) in
+  `packages/db/src/views.ts`. Leave out values that move most days (price,
+  review count).
 - **Hosts are stored the same way.** `airbnb_host_observations` is append-only with
   a `profile_read_ok` flag, and `hosts` rebuilds versions with the same
   gaps-and-islands and carry-forward as `listings`. Name and bio are the
@@ -519,7 +535,10 @@ pnpm typecheck
   anchorage-property's, offline: `scrapeParcels` takes the source as `sourceUrl`.
 - `db/test/connect.test.ts` checks that migrations apply once and that an
   incompatible file is rejected; `database.test.ts` checks how `appendRows`
-  converts values; `sourceFreshness.test.ts` covers `source_freshness`.
+  converts values; `sourceFreshness.test.ts` covers `source_freshness`;
+  `views.test.ts` checks that DuckDB builds each view with the columns its
+  Drizzle definition declares; `browserSafe.test.ts` that the modules a
+  browser would import reach nothing Node-only.
 
 Only `licenses-client/test/licensePage.test.ts` and the live tests in
 `muni-gis-client` need the network. Fetching is injected: `scrapeAirbnb`

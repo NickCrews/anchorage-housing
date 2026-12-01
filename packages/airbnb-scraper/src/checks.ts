@@ -3,11 +3,20 @@
  * check makes the run exit non-zero, which blocks publishing.
  */
 
-import { BUILDING_TYPES, LISTING_TYPES } from '@anchorage-str-db/utils/airbnbValues';
+import { and, countDistinct, desc, eq, gt, isNotNull, isNull, lt, notInArray, or, sql } from 'drizzle-orm';
+
 import type { Database } from '@anchorage-str-db/db/database';
+import { airbnbCalendarStatus, airbnbListingObservations, airbnbScrapeRuns } from '@anchorage-str-db/db/schema';
+import { countInt, fieldName, qb, qualify } from '@anchorage-str-db/db/sql';
+import {
+  hosts,
+  listings,
+  listingsActive,
+  listingsActiveWithRegistration,
+} from '@anchorage-str-db/db/views';
+import { BUILDING_TYPES, LISTING_TYPES } from '@anchorage-str-db/utils/airbnbValues';
 import { percent, type CheckResult, type Severity } from '@anchorage-str-db/utils/checks';
 import type { IsoDate } from '@anchorage-str-db/utils/dates';
-import { sqlList } from '@anchorage-str-db/utils/sql';
 import { inMunicipality } from '@anchorage-str-db/utils/muni_geography';
 
 import type { PageFetchStats, QuoteStats } from './store.ts';
@@ -109,7 +118,8 @@ export async function runChecks(
     `${inputs.searchIncomplete} parts of the search area were not covered completely`,
   );
 
-  const currentCount = await db.count('SELECT count(*) FROM listings WHERE is_active');
+  const active = listingsActive;
+  const currentCount = await db.orm.$count(active);
   const [lo, hi] = PLAUSIBLE_LISTING_COUNT;
   check(
     'listing_count_plausible',
@@ -119,9 +129,14 @@ export async function runChecks(
   );
 
   // This and the overlap check test the SCD2 logic in the `listings` view.
-  const dupes = await db.count(
-    'SELECT count(*) FROM (SELECT listing_id FROM listings WHERE is_active ' +
-      'GROUP BY listing_id HAVING count(*) > 1)',
+  const dupes = await db.orm.$count(
+    qb
+      .select({ listingId: listings.listingId })
+      .from(listings)
+      .where(eq(listings.isActive, true))
+      .groupBy(listings.listingId)
+      .having(gt(sql`count(*)`, 1))
+      .as('dupes'),
   );
   check(
     'no_duplicate_active_listings',
@@ -130,11 +145,17 @@ export async function runChecks(
     `${dupes} listing_ids with >1 active row`,
   );
 
-  const overlap = await db.count(`
-    SELECT count(*) FROM listings a JOIN listings b
-      ON a.listing_id = b.listing_id AND a.valid_from < b.valid_from
-    WHERE a.valid_to IS NULL OR a.valid_to > b.valid_from
-  `);
+  // Subqueries rather than aliases: Drizzle renders an aliased view in FROM
+  // by its alias alone.
+  const [earlier, later] = [qualify(qb.select().from(listings).as('earlier')), qualify(qb.select().from(listings).as('later'))];
+  const overlap = await db.orm.$count(
+    qb
+      .select({ listingId: earlier.listingId })
+      .from(earlier)
+      .innerJoin(later, and(eq(earlier.listingId, later.listingId), lt(earlier.validFrom, later.validFrom)))
+      .where(or(isNull(earlier.validTo), gt(earlier.validTo, later.validFrom)))
+      .as('overlap'),
+  );
   check(
     'no_overlapping_listing_versions',
     'error',
@@ -145,10 +166,10 @@ export async function runChecks(
   // The pipeline drops listings outside the boundary before storing them, so
   // this finds listings with no coordinates, and listings stored before the
   // boundary last changed that have not yet retired (RETIREMENT_GRACE_DAYS).
-  const coords = await db.rows<{ listing_id: string; lat: number | null; lng: number | null }>(
-    'SELECT listing_id, location_lat AS lat, location_lng AS lng FROM listings ' +
-      'WHERE is_active ORDER BY listing_id',
-  );
+  const coords = await db.orm
+    .select({ listingId: active.listingId, lat: active.locationLat, lng: active.locationLng })
+    .from(active)
+    .orderBy(active.listingId);
   const outside = coords.filter(
     ({ lat, lng }) => lat === null || lng === null || !inMunicipality(lat, lng),
   );
@@ -157,24 +178,18 @@ export async function runChecks(
     'warn',
     outside.length === 0,
     `${outside.length} active listings with no coordinates or outside the Municipality` +
-      (outside.length ? `; e.g. ${outside.slice(0, 5).map((row) => row.listing_id).join(', ')}` : ''),
+      (outside.length ? `; e.g. ${outside.slice(0, 5).map((row) => row.listingId).join(', ')}` : ''),
   );
 
-  const runs = await db.rows<{
-    calendar_fetch_attempted: number | null;
-    calendar_fetch_failed: number | null;
-    first_review_fetch_attempted: number | null;
-    first_review_fetch_failed: number | null;
-  }>(
-    'SELECT calendar_fetch_attempted, calendar_fetch_failed, ' +
-      'first_review_fetch_attempted, first_review_fetch_failed FROM airbnb_scrape_runs ' +
-      'WHERE scrape_date = CAST(? AS DATE) ORDER BY run_started_at DESC LIMIT 1',
-    [scrapeDate],
-  );
-  const run = runs[0];
+  const [run] = await db.orm
+    .select()
+    .from(airbnbScrapeRuns)
+    .where(eq(airbnbScrapeRuns.scrapeDate, scrapeDate))
+    .orderBy(desc(airbnbScrapeRuns.runStartedAt))
+    .limit(1);
   if (run) {
-    const attempted = run.calendar_fetch_attempted ?? 0;
-    const failed = run.calendar_fetch_failed ?? 0;
+    const attempted = run.calendarFetchAttempted ?? 0;
+    const failed = run.calendarFetchFailed ?? 0;
     const rate = attempted ? failed / attempted : 0;
     check(
       'calendar_failure_rate',
@@ -189,9 +204,9 @@ export async function runChecks(
   // A warning: a failed listing writes nothing and is retried next run, so
   // failing the run would withhold the day's calendar and listings, which
   // can't be re-scraped later, to protect review dates, which can.
-  const reviewsAttempted = run?.first_review_fetch_attempted ?? 0;
+  const reviewsAttempted = run?.firstReviewFetchAttempted ?? 0;
   if (reviewsAttempted) {
-    const failed = run?.first_review_fetch_failed ?? 0;
+    const failed = run?.firstReviewFetchFailed ?? 0;
     const rate = failed / reviewsAttempted;
     check(
       'first_review_failure_rate',
@@ -202,10 +217,8 @@ export async function runChecks(
     );
   }
 
-  const freshness = await db.count(
-    'SELECT count(*) FROM airbnb_listing_observations WHERE scrape_date = CAST(? AS DATE)',
-    [scrapeDate],
-  );
+  const o = airbnbListingObservations;
+  const freshness = await db.orm.$count(o, eq(o.scrapeDate, scrapeDate));
   check(
     'observations_written_today',
     'error',
@@ -252,24 +265,21 @@ export async function runChecks(
   // affected listing, and again when the parser is fixed. Failing the run
   // keeps that day out of the published archive.
   const minShare = MIN_PAGE_FIELD_SHARE;
-  const pageRead = await db.count(
-    'SELECT count(*) FROM listings WHERE is_active AND page_seen_date IS NOT NULL',
-  );
+  const pageWasRead = isNotNull(active.pageSeenDate);
+  const pageRead = await db.orm.$count(active, pageWasRead);
   if (pageRead) {
     const minimums = [
-      ['host_id', minShare],
-      ['listing_type', minShare],
-      ['building_type', minShare],
-      ['guest_capacity', minShare],
-      ['beds', minShare],
-      ['bedrooms', MIN_BEDROOMS_SHARE],
-      ['bathrooms', minShare],
+      [active.hostId, minShare],
+      [active.listingType, minShare],
+      [active.buildingType, minShare],
+      [active.guestCapacity, minShare],
+      [active.beds, minShare],
+      [active.bedrooms, MIN_BEDROOMS_SHARE],
+      [active.bathrooms, minShare],
     ] as const;
-    for (const [column, min] of minimums) {
-      const present = await db.count(
-        'SELECT count(*) FROM listings ' +
-          `WHERE is_active AND page_seen_date IS NOT NULL AND ${column} IS NOT NULL`,
-      );
+    for (const [field, min] of minimums) {
+      const column = fieldName(field);
+      const present = await db.orm.$count(active, and(pageWasRead, isNotNull(field)));
       const share = present / pageRead;
       check(
         `${column}_coverage`,
@@ -284,14 +294,18 @@ export async function runChecks(
   // Every stored value is in its closed set, which the UI's SQL and the
   // policy queries filter on. The scraper stores NULL for a value outside it,
   // so a failure means a row was written some other way.
-  for (const [column, values] of [
-    ['listing_type', LISTING_TYPES],
-    ['building_type', BUILDING_TYPES],
+  for (const [field, values] of [
+    [o.listingType, LISTING_TYPES],
+    [o.buildingType, BUILDING_TYPES],
   ] as const) {
-    const unknown = await db.rows<{ value: string; n: number }>(
-      `SELECT ${column} AS value, count(*)::INT AS n FROM airbnb_listing_observations ` +
-        `WHERE ${column} NOT IN ${sqlList(values)} GROUP BY ALL ORDER BY n DESC`,
-    );
+    const column = field.name;
+    const n = countInt();
+    const unknown = await db.orm
+      .select({ value: field, n })
+      .from(o)
+      .where(notInArray(field, [...values]))
+      .groupBy(field)
+      .orderBy(desc(n));
     check(
       `${column}_known`,
       'error',
@@ -330,17 +344,9 @@ export async function runChecks(
   // forward, so a day without fresh profiles is thinner, not wrong.
   // `listing_page_failure_rate` already errors when pages stop arriving, so
   // these isolate the host card's extraction breaking.
-  const hostRuns = await db.rows<{
-    host_profile_attempted: number | null;
-    host_profile_failed: number | null;
-  }>(
-    'SELECT host_profile_attempted, host_profile_failed FROM airbnb_scrape_runs ' +
-      'WHERE scrape_date = CAST(? AS DATE) ORDER BY run_started_at DESC LIMIT 1',
-    [scrapeDate],
-  );
-  const hostAttempted = hostRuns[0]?.host_profile_attempted ?? 0;
+  const hostAttempted = run?.hostProfileAttempted ?? 0;
   if (hostAttempted) {
-    const hostFailed = hostRuns[0]?.host_profile_failed ?? 0;
+    const hostFailed = run?.hostProfileFailed ?? 0;
     const rate = hostFailed / hostAttempted;
     check(
       'host_profile_failure_rate',
@@ -352,14 +358,15 @@ export async function runChecks(
   }
 
   // Listings with no host_id at all are `host_id_coverage`'s concern.
-  const owned = await db.count(
-    'SELECT count(*) FROM listings WHERE is_active AND host_id IS NOT NULL',
-  );
+  const owned = await db.orm.$count(active, isNotNull(active.hostId));
   if (owned) {
-    const resolved = await db.count(
-      'SELECT count(*) FROM listings l ' +
-        'JOIN hosts h ON h.host_id = l.host_id AND h.valid_to IS NULL ' +
-        'WHERE l.is_active AND h.profile_seen_date IS NOT NULL',
+    const resolved = await db.orm.$count(
+      qb
+        .select({ listingId: active.listingId })
+        .from(active)
+        .innerJoin(hosts, and(eq(hosts.hostId, active.hostId), isNull(hosts.validTo)))
+        .where(isNotNull(hosts.profileSeenDate))
+        .as('resolved'),
     );
     const share = resolved / owned;
     check(
@@ -374,11 +381,11 @@ export async function runChecks(
   // A hosting start date should never move. Month rounding is within the
   // threshold; beyond it is an account change or a parse reading the wrong
   // number.
-  const moved = await db.rows<{ host_id: string; spread: number }>(
-    'SELECT host_id, hosting_start_spread_days AS spread FROM hosts ' +
-      'WHERE is_active AND hosting_start_spread_days > ? ORDER BY spread DESC',
-    [HOST_START_MAX_SPREAD_DAYS],
-  );
+  const moved = await db.orm
+    .select({ hostId: hosts.hostId, spread: hosts.hostingStartSpreadDays })
+    .from(hosts)
+    .where(and(eq(hosts.isActive, true), gt(hosts.hostingStartSpreadDays, HOST_START_MAX_SPREAD_DAYS)))
+    .orderBy(desc(hosts.hostingStartSpreadDays));
   check(
     'host_start_date_stable',
     'warn',
@@ -386,24 +393,25 @@ export async function runChecks(
     `${moved.length} active hosts whose hosting start date moved by more than ` +
       `${HOST_START_MAX_SPREAD_DAYS} days between readings` +
       (moved.length
-        ? `; e.g. ${moved.slice(0, 5).map((row) => `${row.host_id} (${row.spread}d)`).join(', ')}`
+        ? `; e.g. ${moved.slice(0, 5).map((row) => `${row.hostId} (${row.spread}d)`).join(', ')}`
         : ''),
   );
 
   // Airbnb emits exact coordinates at 4 decimal places and jittered ones at
   // 5+ (41/41 measured; see docs/research/airbnb/pdp-location-payload.md).
   // This is undocumented, so a mismatch warns rather than fails.
-  const mismatched = await db.count(`
-    SELECT count(*) FROM listings
-    WHERE is_active AND location_is_exact IS NOT NULL AND location_lat IS NOT NULL
-      AND location_is_exact != (
-          length(split_part(abs(location_lat)::VARCHAR, '.', 2)) <= 4
-          AND length(split_part(abs(location_lng)::VARCHAR, '.', 2)) <= 4
-      )
-  `);
-  const located = await db.count(
-    'SELECT count(*) FROM listings WHERE is_active AND location_is_exact IS NOT NULL',
+  const flagged = isNotNull(active.locationIsExact);
+  const decimals = (coordinate: typeof active.locationLat) =>
+    sql`length(split_part(abs(${coordinate})::VARCHAR, '.', 2))`;
+  const mismatched = await db.orm.$count(
+    active,
+    and(
+      flagged,
+      isNotNull(active.locationLat),
+      sql`${active.locationIsExact} != (${decimals(active.locationLat)} <= 4 AND ${decimals(active.locationLng)} <= 4)`,
+    ),
   );
+  const located = await db.orm.$count(active, flagged);
   if (located) {
     check(
       'exact_flag_matches_coordinate_precision',
@@ -416,8 +424,9 @@ export async function runChecks(
 
   // A night before its own valid_from is an elapsed day that `nightsFrom`
   // should have dropped.
-  const backdated = await db.count(
-    'SELECT count(*) FROM airbnb_calendar_status WHERE night_date < valid_from',
+  const backdated = await db.orm.$count(
+    airbnbCalendarStatus,
+    lt(airbnbCalendarStatus.nightDate, airbnbCalendarStatus.validFrom),
   );
   check(
     'no_backdated_calendar_rows',
@@ -428,15 +437,16 @@ export async function runChecks(
 
   // A warning: a listing citing an unknown id is recorded either way, and
   // `registrations` lags the ids the Muni issues by up to a scrape.
-  const cited = await db.count(
-    'SELECT count(DISTINCT registration_id) FROM listings_active ' +
-      'WHERE registration_id IS NOT NULL',
-  );
+  const [{ cited } = { cited: 0 }] = await db.orm
+    .select({ cited: countDistinct(active.registrationId) })
+    .from(active)
+    .where(isNotNull(active.registrationId));
   if (cited) {
-    const matched = await db.count(
-      'SELECT count(DISTINCT registration_id) FROM listings_active_with_registration ' +
-        'WHERE registration_found',
-    );
+    const withRegistration = listingsActiveWithRegistration;
+    const [{ matched } = { matched: 0 }] = await db.orm
+      .select({ matched: countDistinct(withRegistration.registrationId) })
+      .from(withRegistration)
+      .where(eq(withRegistration.registrationFound, true));
     const share = matched / cited;
     check(
       'airbnb_registration_match',
