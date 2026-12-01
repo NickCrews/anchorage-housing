@@ -27,7 +27,7 @@ import {
   type ColumnsSelection,
   type SQLWrapper,
 } from 'drizzle-orm';
-import { PgDialect, QueryBuilder, customType, pgTable, pgView } from 'drizzle-orm/pg-core';
+import { PgDialect, QueryBuilder, pgTable, pgView, text, type PgColumn } from 'drizzle-orm/pg-core';
 import type { TypedQueryBuilder } from 'drizzle-orm/query-builders/query-builder';
 import type { SelectResultField } from 'drizzle-orm/query-builders/select.types';
 
@@ -111,7 +111,7 @@ export function structEntry<C extends Column>(value: SQLWrapper, column: C) {
  * `qualify` hands each such field out as a column of `source`, typed and
  * decoded as the field. `cte` and `view` apply it.
  */
-export function qualify<S extends Subquery | View>(source: S): S {
+export function qualify<S extends Subquery | View>(source: S): Qualified<S> {
   const name = is(source, View)
     ? (source as unknown as Record<symbol, { name: string }>)[ViewBaseConfig]!.name
     : source._.alias;
@@ -134,17 +134,58 @@ export function qualify<S extends Subquery | View>(source: S): S {
       }
       return Reflect.get(target, key, receiver);
     },
-  });
+  }) as Qualified<S>;
 }
 
-/** A column of relation `relation` holding `field`'s values. */
+/** The name a relation is referred to by. */
+type RelationName<S extends Subquery | View> = S extends View
+  ? S['_']['name']
+  : S extends Subquery<infer TAlias>
+    ? TAlias
+    : string;
+
+/** A column of relation `TRelation` standing for a `sql` field of type `T`. */
+export type FieldColumn<T, TRelation extends string> = PgColumn<
+  {
+    name: string;
+    tableName: TRelation;
+    dataType: 'custom';
+    columnType: 'PgText';
+    data: NonNullable<T>;
+    driverParam: unknown;
+    notNull: null extends T ? false : true;
+    hasDefault: false;
+    isPrimaryKey: false;
+    isAutoincrement: false;
+    hasRuntimeDefault: false;
+    enumValues: undefined;
+    baseColumn: never;
+    identity: undefined;
+    generated: undefined;
+  },
+  object,
+  object
+>;
+
+/** `S` with each of its `sql` fields typed as the column `qualify` hands out for it. */
+export type Qualified<S extends Subquery | View> = Omit<S, keyof S['_']['selectedFields']> & {
+  [K in keyof S['_']['selectedFields']]: S['_']['selectedFields'][K] extends SQL.Aliased<infer T>
+    ? FieldColumn<T, RelationName<S>>
+    : S['_']['selectedFields'][K];
+};
+
+/**
+ * A column of relation `relation` holding `field`'s values, decoded as
+ * `field` is. A `text` column rather than a custom type: drizzle-duckdb
+ * decodes an expression over a custom-type column, such as
+ * `count(DISTINCT column)`, with the column's decoder instead of the
+ * expression's own.
+ */
 function columnOf(relation: string, field: SQL.Aliased): Column {
+  const column = pgTable(relation, { column: text(field.fieldAlias) }).column;
   const decoder = decoderOf(field);
-  const builder = customType<{ data: unknown; driverData: unknown }>({
-    dataType: () => 'unknown',
-    fromDriver: (value) => (decoder === undefined ? value : decoder.mapFromDriverValue(value)),
-  })(field.fieldAlias);
-  return pgTable(relation, { column: builder }).column;
+  if (decoder !== undefined) column.mapFromDriverValue = (value) => decoder.mapFromDriverValue(value);
+  return column;
 }
 
 /** A CTE named `alias` over `query`, its fields qualified (see `qualify`). */

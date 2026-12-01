@@ -2,8 +2,10 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import { pgTable } from 'drizzle-orm/pg-core';
 import { afterEach, describe, expect, it } from 'vitest';
 
+import { bigint, day, varcharList } from '../src/columns.ts';
 import { connect } from '../src/connect.ts';
 import type { Database } from '../src/database.ts';
 import { muniLicensePageReads, airbnbListingPhotos, muniStrRegistryRuns } from '../src/schema.ts';
@@ -83,41 +85,48 @@ describe('appendRows', () => {
     ).toEqual([{ started: '2026-09-14 02:47:01', layer_data_edited_at: null }]);
   });
 
-  it('stages into a temporary table with the same columns', async () => {
-    const db = await freshDb();
-    await db.run('CREATE TEMP TABLE stg AS FROM airbnb_listing_photos LIMIT 0');
-    await db.appendRows(
-      airbnbListingPhotos,
-      [{ listingId: 1n, validFrom: '2026-09-14', photoUrls: ['a.jpg', 'b.jpg'] }],
-      { into: 'stg' },
-    );
-
-    expect(await db.rows('SELECT * FROM stg')).toEqual([
-      { listing_id: '1', valid_from: '2026-09-14', photo_urls: ['a.jpg', 'b.jpg'] },
-    ]);
-    expect(await db.count('SELECT count(*) FROM airbnb_listing_photos')).toBe(0);
-  });
-
-  it('appends a subset of columns', async () => {
-    const db = await freshDb();
-    await db.run('CREATE TEMP TABLE stg AS SELECT listing_id, photo_urls FROM airbnb_listing_photos LIMIT 0');
-    await db.appendRows(airbnbListingPhotos, [{ listingId: 1n, photoUrls: ['a.jpg'] }], {
-      into: 'stg',
-      columns: ['listingId', 'photoUrls'],
-    });
-
-    expect(await db.rows('SELECT * FROM stg')).toEqual([{ listing_id: '1', photo_urls: ['a.jpg'] }]);
-  });
-
   it('rejects a target with a different number of columns', async () => {
     const db = await freshDb();
-    await db.run('CREATE TEMP TABLE stg (listing_id BIGINT, photo_urls VARCHAR[])');
+    await db.run('DROP TABLE airbnb_listing_photos');
+    await db.run('CREATE TABLE airbnb_listing_photos (listing_id BIGINT, photo_urls VARCHAR[])');
 
     await expect(
-      db.appendRows(airbnbListingPhotos, [{ listingId: 1n, validFrom: '2026-09-14', photoUrls: [] }], {
-        into: 'stg',
-      }),
-    ).rejects.toThrow('`stg` has 2 columns; 3 are being appended');
+      db.appendRows(airbnbListingPhotos, [{ listingId: 1n, validFrom: '2026-09-14', photoUrls: [] }]),
+    ).rejects.toThrow('`airbnb_listing_photos` has 2 columns; 3 are being appended');
+  });
+});
+
+describe('createTempTable', () => {
+  const staged = pgTable('stg', {
+    listingId: bigint('listing_id').notNull(),
+    nightDate: day('night_date'),
+    urls: varcharList('urls'),
+  });
+
+  it('creates the declared columns, which appendRows and the query builder then use', async () => {
+    const db = await freshDb();
+    await db.createTempTable(staged);
+    await db.appendRows(staged, [{ listingId: 1n, nightDate: '2026-09-14', urls: ['a.jpg'] }]);
+
+    expect(
+      await db.rows("SELECT column_name, data_type, is_nullable FROM duckdb_columns() WHERE table_name = 'stg'"),
+    ).toEqual([
+      { column_name: 'listing_id', data_type: 'BIGINT', is_nullable: false },
+      { column_name: 'night_date', data_type: 'DATE', is_nullable: true },
+      { column_name: 'urls', data_type: 'VARCHAR[]', is_nullable: true },
+    ]);
+    expect(await db.orm.select().from(staged)).toEqual([
+      { listingId: 1n, nightDate: '2026-09-14', urls: ['a.jpg'] },
+    ]);
+  });
+
+  it('replaces an earlier table of the same name', async () => {
+    const db = await freshDb();
+    await db.createTempTable(staged);
+    await db.appendRows(staged, [{ listingId: 1n }]);
+    await db.createTempTable(staged);
+
+    expect(await db.orm.$count(staged)).toBe(0);
   });
 });
 

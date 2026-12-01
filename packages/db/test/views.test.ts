@@ -1,6 +1,6 @@
 /** The views as Drizzle builds them: their names, what DuckDB makes of them, and typed reads. */
 
-import { asc, eq } from 'drizzle-orm';
+import { asc, countDistinct, eq } from 'drizzle-orm';
 import { getViewConfig } from 'drizzle-orm/pg-core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -62,6 +62,13 @@ describe('a typed read', () => {
       { source: 'muni_licenses', lastSuccessDate: null, lastSuccessFinishedAt: null },
       { source: 'property_parcels', lastSuccessDate: null, lastSuccessFinishedAt: null },
     ]);
+  });
+
+  it('decodes an aggregate over a view column as the aggregate, not the column', async () => {
+    const [row] = await db.orm
+      .select({ sources: countDistinct(sourceFreshness.lastSuccessDate) })
+      .from(sourceFreshness);
+    expect(row).toEqual({ sources: 1 });
   });
 
   it('qualifies a view column in a join', () => {
