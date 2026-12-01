@@ -10,6 +10,7 @@
 import {
   bookableStays,
   type AirbnbError,
+  type Batch,
   type BBox,
   type Calendar,
   type Client,
@@ -26,6 +27,7 @@ import { isBuildingType, type BuildingType, type ListingType } from '@anchorage-
 import { epochDays, type IsoDate } from '@anchorage-str-db/utils/dates';
 import { inMunicipality, MUNICIPALITY_BOUNDING_BOX } from '@anchorage-str-db/utils/muni_geography';
 import { log } from '@anchorage-str-db/utils/log';
+import { Progress } from '@anchorage-str-db/utils/progress';
 
 /**
  * Milliseconds in a run during which listings' earliest reviews are read.
@@ -48,6 +50,29 @@ function throwIfEnded<I>(product: string, outcome: Outcome<I>): void {
       cause: outcome.error,
     });
   }
+}
+
+/**
+ * Every item of `batch` and its outcome, like `Batch.all`, writing progress
+ * lines as items arrive. `isFailure` marks the items counted as failed.
+ */
+async function drain<I, T>(
+  batch: Batch<I, T>,
+  label: string,
+  total: number | null,
+  isFailure: (item: T) => boolean = () => false,
+): Promise<{ items: T[]; outcome: Outcome<I> }> {
+  const progress = new Progress(label, { total });
+  const items: T[] = [];
+  for await (const item of batch.items()) {
+    items.push(item);
+    progress.tick(isFailure(item));
+  }
+  return { items, outcome: await batch.outcome() };
+}
+
+function isFailedResult<I, T>(item: Result<I, T>): boolean {
+  return !item.ok;
 }
 
 function warnFailures<I>(product: string, failures: ReadonlyArray<{ input: I; error: AirbnbError }>): void {
@@ -76,7 +101,7 @@ export interface SearchPass {
  * with no coordinates is kept, and `coords_within_municipality` reports it.
  */
 export async function searchMunicipality(client: Client, box: BBox = MUNICIPALITY_BBOX): Promise<SearchPass> {
-  const { items, outcome } = await client.search([{ area: { bbox: box } }]).all();
+  const { items, outcome } = await drain(client.search([{ area: { bbox: box } }]), 'search hits', null);
   throwIfEnded('search', outcome);
   const byId = new Map<ListingId, SearchListing>();
   for (const hit of items) byId.set(hit.listing.id, hit.listing);
@@ -95,7 +120,7 @@ export interface PagePass {
 }
 
 export async function fetchListingPages(client: Client, ids: readonly ListingId[]): Promise<PagePass> {
-  const { items, outcome } = await client.listings(ids).all();
+  const { items, outcome } = await drain(client.listings(ids), 'listing pages', ids.length, isFailedResult);
   throwIfEnded('listings', outcome);
   return { attempted: ids.length, pages: okValues(items, 'listing page') };
 }
@@ -208,7 +233,7 @@ export interface CalendarPass {
 }
 
 export async function fetchCalendars(client: Client, ids: readonly ListingId[]): Promise<CalendarPass> {
-  const { items, outcome } = await client.calendars(ids).all();
+  const { items, outcome } = await drain(client.calendars(ids), 'calendars', ids.length, isFailedResult);
   throwIfEnded('calendars', outcome);
   return { attempted: ids.length, calendars: okValues(items, 'calendar') };
 }
@@ -258,7 +283,12 @@ export async function fetchPriceQuotes(
       break;
     }
   }
-  const { items, outcome } = await client.priceQuotes(stays).all();
+  const { items, outcome } = await drain(
+    client.priceQuotes(stays),
+    'price quotes',
+    stays.length,
+    (item) => !item.ok && item.error.category !== 'StayUnavailable',
+  );
   throwIfEnded('priceQuotes', outcome);
   const quotes = new Map<ListingId, StayQuote>();
   const failures: Array<{ input: Stay; error: AirbnbError }> = [];
@@ -303,7 +333,12 @@ export async function fetchFirstReviews(
   ids: readonly ListingId[],
   budgetMs: number = FIRST_REVIEW_BUDGET_MS,
 ): Promise<FirstReviewPass> {
-  const { items, outcome } = await client.reviews(ids, { maxDurationMs: budgetMs }).all();
+  const { items, outcome } = await drain(
+    client.reviews(ids, { maxDurationMs: budgetMs }),
+    'first reviews',
+    ids.length,
+    (item) => !item.ok && item.error.category !== 'BudgetExhausted',
+  );
   throwIfEnded('reviews', outcome);
   const resolved: FirstReview[] = [];
   const failures: Array<{ input: ListingId; error: AirbnbError }> = [];
