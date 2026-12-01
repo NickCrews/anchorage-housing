@@ -16,7 +16,8 @@
   "dependencies": {
     "@anchorage-str-db/db": "workspace:*",
     "@anchorage-str-db/utils": "workspace:*",
-    "airbnb-dlp": "^2.0.3"
+    "airbnb-dlp": "^2.0.3",
+    "drizzle-orm": "0.45.2"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",

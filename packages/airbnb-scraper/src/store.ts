@@ -4,6 +4,10 @@
  * `@anchorage-str-db/db/views`.
  */
 
+import { and, desc, eq, inArray, isNotNull, isNull, lt, ne, or, sql } from 'drizzle-orm';
+import { alias, boolean, integer, pgTable, varchar } from 'drizzle-orm/pg-core';
+
+import { bigint, day } from '@anchorage-str-db/db/columns';
 import type { Database } from '@anchorage-str-db/db/database';
 import {
   airbnbCalendarStatus,
@@ -13,7 +17,14 @@ import {
   airbnbListingPhotos,
   airbnbScrapeRuns,
 } from '@anchorage-str-db/db/schema';
-import { RETIREMENT_GRACE_DAYS } from '@anchorage-str-db/db/views';
+import { qb } from '@anchorage-str-db/db/sql';
+import {
+  RETIREMENT_GRACE_DAYS,
+  hostVersions,
+  listingActivity,
+  listingVersions,
+  listings,
+} from '@anchorage-str-db/db/views';
 import { listingUrl, type Calendar, type Listing, type ListingId, type SearchListing } from 'airbnb-dlp';
 import { addDays, type IsoDate } from '@anchorage-str-db/utils/dates';
 
@@ -56,20 +67,16 @@ export async function recordObservations(
   quotes: ReadonlyMap<ListingId, StayQuote> = new Map(),
 ): Promise<ObservationStats> {
 
-  await db.run('DELETE FROM airbnb_listing_observations WHERE scrape_date = CAST(? AS DATE)', [scrapeDate]);
+  const o = airbnbListingObservations;
+  await db.orm.delete(o).where(eq(o.scrapeDate, scrapeDate));
   // After the delete, so a re-run doesn't count its own earlier rows as
-  // history. `BIGINT` reads back as a decimal string, which `BigInt` parses
-  // exactly.
+  // history.
   const previouslySeen = new Set(
-    (
-      await db.rows<{ listing_id: string }>(
-        'SELECT DISTINCT listing_id FROM airbnb_listing_observations',
-      )
-    ).map((row) => BigInt(row.listing_id)),
+    (await db.orm.selectDistinct({ listingId: o.listingId }).from(o)).map((row) => row.listingId),
   );
 
   await db.appendRows(
-    airbnbListingObservations,
+    o,
     listings.map((listing) => {
       const page = pages.get(listing.id);
       const quoted = quotes.get(listing.id);
@@ -119,10 +126,7 @@ export async function recordObservations(
   return {
     seen: listings.length,
     new: listings.filter((listing) => !previouslySeen.has(BigInt(listing.id))).length,
-    changed: await db.count(
-      'SELECT count(*) FROM listing_versions WHERE valid_from = CAST(? AS DATE)',
-      [scrapeDate],
-    ),
+    changed: await db.orm.$count(listingVersions, eq(listingVersions.validFrom, scrapeDate)),
     retired: await countNewlyRetired(db, scrapeDate, RETIREMENT_GRACE_DAYS),
   };
 }
@@ -140,32 +144,29 @@ async function recordPhotos(
   scrapeDate: IsoDate,
   sets: ReadonlyArray<{ listingId: bigint; urls: readonly string[] }>,
 ): Promise<void> {
-  await db.run('DELETE FROM airbnb_listing_photos WHERE valid_from = CAST(? AS DATE)', [scrapeDate]);
+  const p = airbnbListingPhotos;
+  await db.orm.delete(p).where(eq(p.validFrom, scrapeDate));
   if (sets.length === 0) return;
 
-  await db.run('CREATE OR REPLACE TEMP TABLE stg_photos AS FROM airbnb_listing_photos LIMIT 0');
+  const previous = new Map(
+    (
+      await db.orm
+        .selectDistinctOn([p.listingId], { listingId: p.listingId, photoUrls: p.photoUrls })
+        .from(p)
+        .where(lt(p.validFrom, scrapeDate))
+        .orderBy(p.listingId, desc(p.validFrom))
+    ).map((row) => [row.listingId, row.photoUrls]),
+  );
+  const sorted = (urls: readonly string[]) => JSON.stringify([...urls].sort());
   await db.appendRows(
-    airbnbListingPhotos,
-    sets.map((set) => ({ listingId: set.listingId, validFrom: scrapeDate, photoUrls: [...set.urls] })),
-    { into: 'stg_photos' },
+    p,
+    sets
+      .filter((set) => {
+        const before = previous.get(set.listingId);
+        return before === undefined || before[0] !== set.urls[0] || sorted(before) !== sorted(set.urls);
+      })
+      .map((set) => ({ listingId: set.listingId, validFrom: scrapeDate, photoUrls: [...set.urls] })),
   );
-
-  await db.run(
-    `
-    INSERT INTO airbnb_listing_photos
-    SELECT s.*
-    FROM stg_photos s
-    LEFT JOIN (
-        SELECT listing_id, photo_urls FROM airbnb_listing_photos
-        WHERE valid_from < CAST(? AS DATE)
-        QUALIFY row_number() OVER (PARTITION BY listing_id ORDER BY valid_from DESC) = 1
-    ) prev USING (listing_id)
-    WHERE prev.photo_urls[1] IS DISTINCT FROM s.photo_urls[1]
-       OR list_sort(prev.photo_urls) IS DISTINCT FROM list_sort(s.photo_urls)
-    `,
-    [scrapeDate],
-  );
-  await db.run('DROP TABLE stg_photos');
 }
 
 /**
@@ -180,11 +181,7 @@ export async function countNewlyRetired(
   scrapeDate: IsoDate,
   graceDays: number,
 ): Promise<number> {
-  return db.count(
-    'SELECT count(*) FROM (SELECT listing_id FROM airbnb_listing_observations ' +
-      'GROUP BY listing_id HAVING max(scrape_date) = CAST(? AS DATE))',
-    [addDays(scrapeDate, -(graceDays + 1))],
-  );
+  return db.orm.$count(listingActivity, eq(listingActivity.lastSeenDate, addDays(scrapeDate, -(graceDays + 1))));
 }
 
 // --------------------------------------------------------------------------
@@ -274,23 +271,21 @@ export async function recordHostObservations(
   scrapeDate: IsoDate,
   cards: ReadonlyMap<string, HostCard>,
 ): Promise<HostProfileStats> {
-  await db.run('DELETE FROM airbnb_host_observations WHERE scrape_date = CAST(? AS DATE)', [scrapeDate]);
+  const h = airbnbHostObservations;
+  await db.orm.delete(h).where(eq(h.scrapeDate, scrapeDate));
   const previouslySeen = new Set(
-    (
-      await db.rows<{ host_id: string }>('SELECT DISTINCT host_id FROM airbnb_host_observations')
-    ).map((row) => row.host_id),
+    (await db.orm.selectDistinct({ hostId: h.hostId }).from(h)).map((row) => String(row.hostId)),
   );
   const owners = (
-    await db.rows<{ host_id: string }>(
-      'SELECT DISTINCT host_id FROM listings ' +
-        'WHERE valid_to IS NULL AND last_seen_date = CAST(? AS DATE) AND host_id IS NOT NULL',
-      [scrapeDate],
-    )
-  ).map((row) => row.host_id);
+    await db.orm
+      .selectDistinct({ hostId: listings.hostId })
+      .from(listings)
+      .where(and(isNull(listings.validTo), eq(listings.lastSeenDate, scrapeDate), isNotNull(listings.hostId)))
+  ).map((row) => String(row.hostId));
   const hostIds = [...new Set([...owners, ...cards.keys()])];
 
   await db.appendRows(
-    airbnbHostObservations,
+    h,
     hostIds.map((hostId) => {
       const card = cards.get(hostId);
       return {
@@ -309,10 +304,7 @@ export async function recordHostObservations(
     attempted: hostIds.length,
     failed: hostIds.filter((hostId) => !cards.has(hostId)).length,
     new: hostIds.filter((hostId) => !previouslySeen.has(hostId)).length,
-    changed: await db.count(
-      'SELECT count(*) FROM host_versions WHERE valid_from = CAST(? AS DATE)',
-      [scrapeDate],
-    ),
+    changed: await db.orm.$count(hostVersions, eq(hostVersions.validFrom, scrapeDate)),
   };
 }
 
@@ -343,12 +335,9 @@ export async function mergeCalendar(
   }));
   if (!usable.some((result) => result.nights.length > 0)) return stats;
 
-  await db.run(
-    'CREATE OR REPLACE TEMP TABLE stg_calendar AS ' +
-      'SELECT listing_id, night_date, available, min_nights FROM airbnb_calendar_status LIMIT 0',
-  );
+  await db.createTempTable(stagedNights);
   await db.appendRows(
-    airbnbCalendarStatus,
+    stagedNights,
     usable.flatMap((result) =>
       result.nights.map((night) => ({
         listingId: BigInt(result.listingId),
@@ -357,51 +346,77 @@ export async function mergeCalendar(
         minNights: night.minNights,
       })),
     ),
-    { into: 'stg_calendar', columns: ['listingId', 'nightDate', 'available', 'minNights'] },
   );
 
-  await db.run('ALTER TABLE stg_calendar ADD COLUMN status_hash VARCHAR');
+  const s = stagedNights;
   // The trailing '|' is part of the hash format of every stored row. Changing
   // the format would re-version every current night on the next run.
-  await db.run(
-    "UPDATE stg_calendar SET status_hash = md5(available::VARCHAR || '|' || " +
-      "coalesce(min_nights::VARCHAR,'') || '|')",
-  );
+  await db.orm.update(s).set({
+    statusHash: sql`md5(${s.available}::VARCHAR || '|' || coalesce(${s.minNights}::VARCHAR, '') || '|')`,
+  });
 
-  stats.nightsChanged = await db.count(
-    'SELECT count(*) FROM stg_calendar s ' +
-      'LEFT JOIN airbnb_calendar_status c ' +
-      '  ON c.listing_id = s.listing_id AND c.night_date = s.night_date AND c.is_current ' +
-      'WHERE c.listing_id IS NULL OR c.status_hash != s.status_hash',
+  const c = airbnbCalendarStatus;
+  const current = alias(c, 'current');
+  const currentNight = and(
+    eq(current.listingId, s.listingId),
+    eq(current.nightDate, s.nightDate),
+    eq(current.isCurrent, true),
+  );
+  stats.nightsChanged = await db.orm.$count(
+    qb
+      .select({ listingId: s.listingId })
+      .from(s)
+      .leftJoin(current, currentNight)
+      .where(or(isNull(current.listingId), ne(current.statusHash, s.statusHash)))
+      .as('changed'),
   );
   if (stats.nightsChanged === 0) return stats;
 
-  await db.run(
-    `
-    UPDATE airbnb_calendar_status SET valid_to = CAST(? AS DATE), is_current = false
-    WHERE is_current AND (listing_id, night_date) IN (
-        SELECT s.listing_id, s.night_date FROM stg_calendar s
-        JOIN airbnb_calendar_status c
-          ON c.listing_id = s.listing_id AND c.night_date = s.night_date AND c.is_current
-        WHERE c.status_hash != s.status_hash
-    )
-    `,
-    [scrapeDate],
-  );
+  await db.orm
+    .update(c)
+    .set({ validTo: scrapeDate, isCurrent: false })
+    .where(
+      and(
+        eq(c.isCurrent, true),
+        inArray(
+          sql`(${c.listingId}, ${c.nightDate})`,
+          qb
+            .select({ listingId: s.listingId, nightDate: s.nightDate })
+            .from(s)
+            .innerJoin(current, currentNight)
+            .where(ne(current.statusHash, s.statusHash)),
+        ),
+      ),
+    );
   // Changed nights no longer have a current row, so this inserts exactly
   // the new and changed ones.
-  await db.run(
-    'INSERT INTO airbnb_calendar_status ' +
-      'SELECT s.listing_id, s.night_date, s.available, s.min_nights, s.status_hash, ' +
-      '  CAST(? AS DATE), NULL, true ' +
-      'FROM stg_calendar s ' +
-      'LEFT JOIN airbnb_calendar_status c ' +
-      '  ON c.listing_id = s.listing_id AND c.night_date = s.night_date AND c.is_current ' +
-      'WHERE c.listing_id IS NULL',
-    [scrapeDate],
+  await db.orm.insert(c).select(
+    qb
+      .select({
+        listingId: s.listingId,
+        nightDate: s.nightDate,
+        available: s.available,
+        minNights: s.minNights,
+        statusHash: sql<string>`${s.statusHash}`.as('status_hash'),
+        validFrom: sql<string>`CAST(${scrapeDate} AS DATE)`.as('valid_from'),
+        validTo: sql<string | null>`NULL`.as('valid_to'),
+        isCurrent: sql<boolean>`true`.as('is_current'),
+      })
+      .from(s)
+      .leftJoin(current, currentNight)
+      .where(isNull(current.listingId)),
   );
   return stats;
 }
+
+/** One run's calendar nights, staged for `mergeCalendar`. */
+const stagedNights = pgTable('stg_calendar', {
+  listingId: bigint('listing_id').notNull(),
+  nightDate: day('night_date').notNull(),
+  available: boolean('available').notNull(),
+  minNights: integer('min_nights'),
+  statusHash: varchar('status_hash'),
+});
 
 // --------------------------------------------------------------------------
 // first reviews
@@ -415,10 +430,9 @@ export async function pendingFirstReviews(
   db: Database,
   listings: readonly SearchListing[],
 ): Promise<ListingId[]> {
+  const r = airbnbListingFirstReviews;
   const resolved = new Set(
-    (
-      await db.rows<{ listing_id: string }>('SELECT listing_id FROM airbnb_listing_first_reviews')
-    ).map((row) => BigInt(row.listing_id)),
+    (await db.orm.select({ listingId: r.listingId }).from(r)).map((row) => row.listingId),
   );
   return listings
     .map((listing) => BigInt(listing.id))
