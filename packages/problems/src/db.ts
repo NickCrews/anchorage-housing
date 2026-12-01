@@ -26,37 +26,7 @@ async function open(): Promise<duckdb.AsyncDuckDBConnection> {
   const connection = await db.connect();
   await connection.query(`ATTACH '${DB_FILE}' AS str (READ_ONLY)`);
   await connection.query('USE str');
-  await shimMissingColumns(connection);
   return connection;
-}
-
-/**
- * Columns the queries read that a database from an older scraper lacks, as
- * [view, column, SQL type]. Each missing one is added as NULL by a temporary
- * view of the same name, which shadows the attached view.
- */
-const NEWER_COLUMNS: [string, string, string][] = [
-  ['listings_active_with_host', 'claims_exempt', 'BOOLEAN'],
-  ['listings_active_with_host', 'building_type', 'VARCHAR'],
-];
-
-async function shimMissingColumns(connection: duckdb.AsyncDuckDBConnection) {
-  const present = new Set(
-    (
-      await connection.query(
-        "SELECT table_name || '.' || column_name AS name FROM duckdb_columns() WHERE database_name = 'str'",
-      )
-    )
-      .toArray()
-      .map((row) => String(row.toJSON().name)),
-  );
-  const missing = new Map<string, string[]>();
-  for (const [view, column, type] of NEWER_COLUMNS) {
-    if (!present.has(`${view}.${column}`)) missing.set(view, [...(missing.get(view) ?? []), `NULL::${type} AS ${column}`]);
-  }
-  for (const [view, columns] of missing) {
-    await connection.query(`CREATE TEMP VIEW ${view} AS SELECT *, ${columns.join(', ')} FROM str.main.${view}`);
-  }
 }
 
 let connection: Promise<duckdb.AsyncDuckDBConnection> | undefined;

@@ -24,7 +24,8 @@ The workspace packages share the compiler options in `tsconfig.base.json`:
 | `packages/licenses-client` | fetches and parses the Muni's CityView license pages, and finds the newest license id | `utils` |
 | `packages/muni-gis-client` | queries the Muni's ArcGIS services: feature layers, the address geocoder, community councils | `utils` |
 | `packages/utils` | dates, logging, check results, concurrency, request pacing and retries, `fetch`, the Municipality boundary | none |
-| `packages/ui` | the browser story and its estimates | |
+| `packages/ui` | the browser story and its estimates, on GitHub Pages | `utils`, SQLRooms (DuckDB-WASM, Mosaic, deck.gl), Recharts, React |
+| `packages/problems` | the registration problems site, on a Cloudflare Worker | `@duckdb/duckdb-wasm`, Leaflet, React |
 
 Each source is split in two. A client works in memory: it returns typed
 records and never touches DuckDB, so it can be tested and debugged without a

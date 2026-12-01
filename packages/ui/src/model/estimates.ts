@@ -225,6 +225,3 @@ export const ESTIMATE_STATEMENTS: [table: string, sql: string][] = [
   ],
   FREHM_STATEMENT,
 ];
-
-/** The tables the story reads, for the error message when one is missing. */
-export const ESTIMATE_TABLES = ESTIMATE_STATEMENTS.map(([table]) => table);

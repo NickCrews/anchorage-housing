@@ -33,8 +33,6 @@ export const monthName = (epochMs: number) =>
 /** `YYYY-MM-DD` for a SQL DATE literal. */
 export const isoDate = (epochMs: number) => new Date(epochMs).toISOString().slice(0, 10);
 
-export const pct = (n: number, d: number) => (d ? `${Math.round((100 * n) / d)}%` : '—');
-
 export const pct1 = (share: number | null | undefined) =>
   share == null || Number.isNaN(share) ? '—' : `${Math.round(100 * share)}%`;
 
