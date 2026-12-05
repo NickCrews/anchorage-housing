@@ -1,21 +1,21 @@
 #!/usr/bin/env node
-/** `anchorage-str-db scrape <airbnb|licenses|parcels> [--db PATH] [--date YYYY-MM-DD] [-v] [source options]` */
+/** `anchorage-housing scrape <airbnb|licenses|parcels> [--db PATH] [--date YYYY-MM-DD] [-v] [source options]` */
 
 import { mkdir } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 
-import { scrapeAirbnb } from '@anchorage-str-db/airbnb-scraper/scrape';
-import { GEOCODE_BUDGET_MS } from '@anchorage-str-db/licenses-scraper/geocode';
-import { LICENSE_READ_BUDGET_MS, scrapeLicenses } from '@anchorage-str-db/licenses-scraper/scrape';
-import { ANCHORAGE_PROPERTY_URL, scrapeParcels } from '@anchorage-str-db/parcels-scraper/scrape';
-import { parseIsoDate, type IsoDate } from '@anchorage-str-db/utils/dates';
-import { describeError, log, setLevel } from '@anchorage-str-db/utils/log';
+import { scrapeAirbnb } from '@anchorage-housing/airbnb-scraper/scrape';
+import { GEOCODE_BUDGET_MS } from '@anchorage-housing/licenses-scraper/geocode';
+import { LICENSE_READ_BUDGET_MS, scrapeLicenses } from '@anchorage-housing/licenses-scraper/scrape';
+import { ANCHORAGE_PROPERTY_URL, scrapeParcels } from '@anchorage-housing/parcels-scraper/scrape';
+import { parseIsoDate, type IsoDate } from '@anchorage-housing/utils/dates';
+import { describeError, log, setLevel } from '@anchorage-housing/utils/log';
 
-/** The repo's `data/anchorage_str.duckdb`, from any working directory. */
+/** The repo's `data/anchorage_housing.duckdb`, from any working directory. */
 const DEFAULT_DB_PATH = fileURLToPath(
-  new URL('../../../data/anchorage_str.duckdb', import.meta.url),
+  new URL('../../../data/anchorage_housing.duckdb', import.meta.url),
 );
 
 export const SOURCES = ['airbnb', 'licenses', 'parcels'] as const;
@@ -38,7 +38,7 @@ export type Scrapers = Record<Source, (options: ScrapeOptions) => Promise<boolea
 
 const SCRAPERS: Scrapers = { airbnb: scrapeAirbnb, licenses: scrapeLicenses, parcels: scrapeParcels };
 
-const USAGE = `usage: anchorage-str-db scrape <source> [options]
+const USAGE = `usage: anchorage-housing scrape <source> [options]
 
 sources:
   airbnb      search Anchorage, fetch each listing's calendar and page, merge,

@@ -1,5 +1,5 @@
 // Builds report.html from the database:
-//   node docs/research/registration-location-mismatch/build.mjs [path/to/anchorage_str.duckdb]
+//   node docs/research/registration-location-mismatch/build.mjs [path/to/anchorage_housing.duckdb]
 // Needs the duckdb CLI on PATH.
 
 import { execFileSync } from 'node:child_process';
@@ -8,7 +8,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const dbPath = process.argv[2] ?? join(here, '../../../data/anchorage_str.duckdb');
+const dbPath = process.argv[2] ?? join(here, '../../../data/anchorage_housing.duckdb');
 
 const query = (file) =>
   JSON.parse(

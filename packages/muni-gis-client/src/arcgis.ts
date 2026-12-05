@@ -9,9 +9,9 @@
  * a thrown error.
  */
 
-import { fetchText } from '@anchorage-str-db/utils/http';
-import { Pacer } from '@anchorage-str-db/utils/pace';
-import { withRetries } from '@anchorage-str-db/utils/retry';
+import { fetchText } from '@anchorage-housing/utils/http';
+import { Pacer } from '@anchorage-housing/utils/pace';
+import { withRetries } from '@anchorage-housing/utils/retry';
 
 export interface ArcgisFeature {
   attributes: Record<string, unknown>;

@@ -1,7 +1,7 @@
 # Dwellings and rooms across Airbnb and the Muni registry
 
 As of the 2026-09-26 daily run and registry run in
-`data/anchorage_str.duckdb` (the registry layer was last edited
+`data/anchorage_housing.duckdb` (the registry layer was last edited
 2026-09-21). All listings are inside the Muni. Every count and example comes
 from a query in [queries.sql](queries.sql). Registration ids link to the
 Muni's license page, listing names and ids to Airbnb.
@@ -581,9 +581,9 @@ With several records per dwelling, most attributes have more than one value:
 [t21-ch15]: https://www.muni.org/departments/ocpd/planning/projects/t21/documents/chapter%2015.pdf
 [clerk-str]: https://www.muni.org/str
 [mismatch]: ../registration-location-mismatch/README.md
-[issue-38]: https://github.com/NickCrews/anchorage-str-db/issues/38
-[issue-39]: https://github.com/NickCrews/anchorage-str-db/issues/39
-[issue-40]: https://github.com/NickCrews/anchorage-str-db/issues/40
+[issue-38]: https://github.com/NickCrews/anchorage-housing/issues/38
+[issue-39]: https://github.com/NickCrews/anchorage-housing/issues/39
+[issue-40]: https://github.com/NickCrews/anchorage-housing/issues/40
 
 <!-- Muni CityView license pages, `registrations.status_url`. -->
 

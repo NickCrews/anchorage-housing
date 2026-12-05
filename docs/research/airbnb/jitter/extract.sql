@@ -1,6 +1,6 @@
 -- Writes the CSVs the notebook reads, from the published database.
 -- Run from the repo root:
---   duckdb anchorage_str.duckdb -c ".read docs/research/airbnb/jitter/extract.sql"
+--   duckdb anchorage_housing.duckdb -c ".read docs/research/airbnb/jitter/extract.sql"
 
 -- Every active listing with a coordinate: Airbnb's pin, whether it is exact,
 -- and the registration id it prints. Coordinates are written at full

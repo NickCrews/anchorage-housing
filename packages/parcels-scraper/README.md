@@ -1,4 +1,4 @@
-# `@anchorage-str-db/parcels-scraper`
+# `@anchorage-housing/parcels-scraper`
 
 The parcel scrape: copies the current parcels from
 [anchorage-property](https://github.com/NickCrews/anchorage-property)'s

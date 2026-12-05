@@ -25,7 +25,7 @@ jobs:
       issues: write # to open an issue when a backup fails
     env:
       GH_TOKEN: ${{ github.token }}
-      DB_PATH: data/anchorage_str.duckdb
+      DB_PATH: data/anchorage_housing.duckdb
     steps:
       # For the outage-issue action.
       - uses: actions/checkout@v7

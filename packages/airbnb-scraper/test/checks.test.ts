@@ -4,11 +4,11 @@ import { join } from 'node:path';
 
 import { afterEach, expect, it } from 'vitest';
 
-import { connect } from '@anchorage-str-db/db/connect';
-import type { Database } from '@anchorage-str-db/db/database';
+import { connect } from '@anchorage-housing/db/connect';
+import type { Database } from '@anchorage-housing/db/database';
 import type { SearchListing } from 'airbnb-dlp';
-import { report, type CheckResult } from '@anchorage-str-db/utils/checks';
-import type { IsoDate } from '@anchorage-str-db/utils/dates';
+import { report, type CheckResult } from '@anchorage-housing/utils/checks';
+import type { IsoDate } from '@anchorage-housing/utils/dates';
 
 import { collectHostCards } from '../src/airbnb.ts';
 import { PLAUSIBLE_LISTING_COUNT, runChecks } from '../src/checks.ts';
@@ -58,7 +58,7 @@ async function seedMinimal(
   firstReviews: { attempted: number; failed: number } = { attempted: 0, failed: 0 },
   extra: readonly SearchListing[] = [],
 ): Promise<Database> {
-  const dir = await mkdtemp(join(tmpdir(), 'anchorage-str-'));
+  const dir = await mkdtemp(join(tmpdir(), 'anchorage-housing-'));
   temporary.push(dir);
   const db = await connect(join(dir, 't.duckdb'));
   open.push(db);

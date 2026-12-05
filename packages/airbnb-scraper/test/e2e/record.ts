@@ -14,7 +14,7 @@ import { createClient, type Transport } from 'airbnb-dlp';
 import { recordingTransport } from 'airbnb-dlp/testing';
 import { Impit } from 'impit';
 
-import { todayUtc } from '@anchorage-str-db/utils/dates';
+import { todayUtc } from '@anchorage-housing/utils/dates';
 
 import { scrapeAirbnb } from '../../src/scrape.ts';
 import { E2E_BOX, type E2eRecording } from './box.ts';
@@ -39,7 +39,7 @@ function impitTransport(): Transport {
 const transport = recordingTransport(impitTransport());
 const startedAtMs = Date.now();
 const scrapeDate = todayUtc();
-const dir = await mkdtemp(join(tmpdir(), 'anchorage-str-e2e-'));
+const dir = await mkdtemp(join(tmpdir(), 'anchorage-housing-e2e-'));
 try {
   await scrapeAirbnb({
     dbPath: join(dir, 'record.duckdb'),

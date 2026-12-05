@@ -32,8 +32,8 @@ export const LAKE_TABLES = [
   'property_parcels',
 ] as const;
 
-const DB_FILE_URL = `${import.meta.env.BASE_URL}anchorage_str.duckdb`;
-const DB_FILE_NAME = 'anchorage_str.duckdb';
+const DB_FILE_URL = `${import.meta.env.BASE_URL}anchorage_housing.duckdb`;
+const DB_FILE_NAME = 'anchorage_housing.duckdb';
 const ATTACHED_SCHEMA = 'str';
 
 export type DataInitSliceState = {
@@ -46,7 +46,7 @@ export type DataInitSliceState = {
 };
 
 /**
- * Fetches `anchorage_str.duckdb`, which `vite.config.ts` serves from the
+ * Fetches `anchorage_housing.duckdb`, which `vite.config.ts` serves from the
  * repo's `data/`, attaches it read-only, creates a main-schema view for
  * each name in `LAKE_TABLES`, then builds the story's `est_*` tables
  * (`model/estimates.ts`) in memory.
@@ -75,7 +75,7 @@ export function createDataInitSlice(): StateCreator<
           if (!response.ok) {
             throw new Error(
               `Could not fetch ${DB_FILE_URL} (${response.status}). ` +
-              `The viewer serves data/anchorage_str.duckdb; run a scrape or ` +
+              `The viewer serves data/anchorage_housing.duckdb; run a scrape or ` +
               `download the latest-data release there first.`,
             );
           }

@@ -2,8 +2,8 @@ import * as duckdb from '@duckdb/duckdb-wasm';
 import { useEffect, useState } from 'react';
 
 /** Served by `vite.config.ts` in dev and by the Worker in production. */
-const DB_URL = '/anchorage_str.duckdb';
-const DB_FILE = 'anchorage_str.duckdb';
+const DB_URL = '/anchorage_housing.duckdb';
+const DB_FILE = 'anchorage_housing.duckdb';
 
 /**
  * Starts DuckDB in a web worker, fetches the database and attaches it

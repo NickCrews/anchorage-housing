@@ -1,5 +1,5 @@
 {
-  "name": "@anchorage-str-db/ui",
+  "name": "@anchorage-housing/ui",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -11,7 +11,7 @@
     "typecheck": "tsc -b"
   },
   "dependencies": {
-    "@anchorage-str-db/utils": "workspace:*",
+    "@anchorage-housing/utils": "workspace:*",
     "@sqlrooms/color-scales": "0.29.0-rc.10",
     "@sqlrooms/deck": "0.29.0-rc.10",
     "@sqlrooms/duckdb": "0.29.0-rc.10",

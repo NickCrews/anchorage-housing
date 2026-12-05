@@ -1,4 +1,4 @@
-# @anchorage-str-db/problems
+# @anchorage-housing/problems
 
 A site listing every active Airbnb listing in Anchorage with a registration
 problem, served by a Cloudflare Worker at
@@ -38,7 +38,7 @@ The page does not mention a problem that no listing has.
 
 ## How it works
 
-- [`worker/index.ts`](worker/index.ts) serves `/anchorage_str.duckdb` from the
+- [`worker/index.ts`](worker/index.ts) serves `/anchorage_housing.duckdb` from the
   repo's `latest-data` release. The page always reads the newest published
   data, so a scrape needs no redeploy. Every other path is a static file from
   `vite build`.
@@ -53,23 +53,23 @@ The page does not mention a problem that no listing has.
 
 ## Running locally
 
-`vite dev` serves the repo's `data/anchorage_str.duckdb`. From the repo root:
+`vite dev` serves the repo's `data/anchorage_housing.duckdb`. From the repo root:
 
 ```sh
 # Only without a local database: download the latest published one.
 mkdir -p data
-gh release download latest-data --repo NickCrews/anchorage-str-db -O data/anchorage_str.duckdb
+gh release download latest-data --repo NickCrews/anchorage-housing -O data/anchorage_housing.duckdb
 
-pnpm --filter @anchorage-str-db/problems dev
+pnpm --filter @anchorage-housing/problems dev
 ```
 
-`pnpm --filter @anchorage-str-db/problems run preview` builds the page and
+`pnpm --filter @anchorage-housing/problems run preview` builds the page and
 runs the Worker in `wrangler dev`, reading the database from the release.
 
 ## Deploying
 
 ```sh
-pnpm --filter @anchorage-str-db/problems run deploy
+pnpm --filter @anchorage-housing/problems run deploy
 ```
 
 This builds the page and runs `wrangler deploy` with the account `wrangler

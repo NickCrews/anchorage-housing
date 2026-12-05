@@ -9,15 +9,15 @@
  * spatial extension (the browser viewer's DuckDB would have to load one).
  */
 
-import type { Database } from '@anchorage-str-db/db/database';
-import { councilAt, fetchCommunityCouncils, type CouncilPolygon } from '@anchorage-str-db/muni-gis-client/councils';
+import type { Database } from '@anchorage-housing/db/database';
+import { councilAt, fetchCommunityCouncils, type CouncilPolygon } from '@anchorage-housing/muni-gis-client/councils';
 import {
   geocodeAddresses,
   isAddressMatch,
   type GeocodeOne,
-} from '@anchorage-str-db/muni-gis-client/geocoder';
-import { addDays, type IsoDate } from '@anchorage-str-db/utils/dates';
-import { log } from '@anchorage-str-db/utils/log';
+} from '@anchorage-housing/muni-gis-client/geocoder';
+import { addDays, type IsoDate } from '@anchorage-housing/utils/dates';
+import { log } from '@anchorage-housing/utils/log';
 
 import { addressesToGeocode, recordGeocodes, type AddressGeocodeRow } from './store.ts';
 

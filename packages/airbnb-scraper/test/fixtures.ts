@@ -1,7 +1,7 @@
 /** Builders for airbnb-dlp results, in the shapes `store.ts` takes. */
 
 import type { Calendar, CalendarDay, Listing, ListingId, PriceQuote, RoomType, SearchListing } from 'airbnb-dlp';
-import type { IsoDate } from '@anchorage-str-db/utils/dates';
+import type { IsoDate } from '@anchorage-housing/utils/dates';
 
 import type { HostCard, StayQuote } from '../src/airbnb.ts';
 

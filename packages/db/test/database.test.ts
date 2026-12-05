@@ -17,7 +17,7 @@ afterEach(async () => {
 });
 
 async function freshDb(): Promise<Database> {
-  const dir = await mkdtemp(join(tmpdir(), 'anchorage-str-db-'));
+  const dir = await mkdtemp(join(tmpdir(), 'anchorage-housing-'));
   temporary.push(dir);
   const db = await connect(join(dir, 't.duckdb'));
   open.push(db);

@@ -68,7 +68,7 @@ For how the sources fit together, see [methodology.md](methodology.md).
   `listings_ever_seen`: each host's Anchorage listing portfolio. Counts only
   listings inside the Municipality, so a host with 2 here and 40 elsewhere
   reads as 2 — their true portfolio is not in this database
-  ([#34](https://github.com/NickCrews/anchorage-str-db/issues/34)). No threshold marking
+  ([#34](https://github.com/NickCrews/anchorage-housing/issues/34)). No threshold marking
   where a casual host ends and a commercial one begins is stored.
 - `listings_active_with_host` *(view)*: `listings_active` plus the host's
   name, years hosting, and portfolio counts as of the latest run

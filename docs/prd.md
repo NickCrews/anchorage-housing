@@ -1,4 +1,4 @@
-# Product Requirement Document for Anchorage STR DB
+# Product Requirement Document for Anchorage Housing
 
 Three main users:
 a. housing researchers and experts
@@ -94,11 +94,11 @@ So downstream repos can pull this data and join it against other sources
   [`research/airbnb/address-deanonymization.md`](research/airbnb/address-deanonymization.md)
   and [`research/registration-inference/`](research/registration-inference/README.md).
 - **Dwellings.** One row per dwelling and room across listings and
-  registrations ([#40](https://github.com/NickCrews/anchorage-str-db/issues/40)),
+  registrations ([#40](https://github.com/NickCrews/anchorage-housing/issues/40)),
   with combo listings marked
-  ([#38](https://github.com/NickCrews/anchorage-str-db/issues/38)).
+  ([#38](https://github.com/NickCrews/anchorage-housing/issues/38)).
 - **A host's whole portfolio**, not just their listings inside the Muni
-  ([#34](https://github.com/NickCrews/anchorage-str-db/issues/34)).
+  ([#34](https://github.com/NickCrews/anchorage-housing/issues/34)).
 - **Relisting.** Detect a host deleting a listing and relisting it under a
   new `listing_id` to shed bad reviews or dodge registration.
 

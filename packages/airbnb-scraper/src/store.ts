@@ -1,10 +1,10 @@
 /**
  * Writes for the daily Airbnb run. The tables are defined in
- * `@anchorage-str-db/db/schema` and the views that read them in
- * `@anchorage-str-db/db/views`.
+ * `@anchorage-housing/db/schema` and the views that read them in
+ * `@anchorage-housing/db/views`.
  */
 
-import type { Database } from '@anchorage-str-db/db/database';
+import type { Database } from '@anchorage-housing/db/database';
 import {
   airbnbCalendarStatus,
   airbnbHostObservations,
@@ -12,10 +12,10 @@ import {
   airbnbListingObservations,
   airbnbListingPhotos,
   airbnbScrapeRuns,
-} from '@anchorage-str-db/db/schema';
-import { RETIREMENT_GRACE_DAYS } from '@anchorage-str-db/db/views';
+} from '@anchorage-housing/db/schema';
+import { RETIREMENT_GRACE_DAYS } from '@anchorage-housing/db/views';
 import { listingUrl, type Calendar, type Listing, type ListingId, type SearchListing } from 'airbnb-dlp';
-import { addDays, type IsoDate } from '@anchorage-str-db/utils/dates';
+import { addDays, type IsoDate } from '@anchorage-housing/utils/dates';
 
 import {
   buildingType,
@@ -325,7 +325,7 @@ export interface CalendarMergeStats {
   nightsChanged: number;
 }
 
-/** SCD2-merge one run's calendar. See `airbnbCalendarStatus` in `@anchorage-str-db/db/schema`. */
+/** SCD2-merge one run's calendar. See `airbnbCalendarStatus` in `@anchorage-housing/db/schema`. */
 export async function mergeCalendar(
   db: Database,
   scrapeDate: IsoDate,

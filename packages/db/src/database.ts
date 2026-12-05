@@ -22,7 +22,7 @@ import { drizzle, type DuckDBDatabase } from '@duckdbfan/drizzle-duckdb';
 import { getTableColumns, getTableName } from 'drizzle-orm';
 import type { PgTable } from 'drizzle-orm/pg-core';
 
-import { epochDays } from '@anchorage-str-db/utils/dates';
+import { epochDays } from '@anchorage-housing/utils/dates';
 
 import * as schema from './schema.ts';
 

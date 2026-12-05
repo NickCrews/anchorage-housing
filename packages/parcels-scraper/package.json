@@ -1,5 +1,5 @@
 {
-  "name": "@anchorage-str-db/parcels-scraper",
+  "name": "@anchorage-housing/parcels-scraper",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -14,8 +14,8 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
-    "@anchorage-str-db/db": "workspace:*",
-    "@anchorage-str-db/utils": "workspace:*"
+    "@anchorage-housing/db": "workspace:*",
+    "@anchorage-housing/utils": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",

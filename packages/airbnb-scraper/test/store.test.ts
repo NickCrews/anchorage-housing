@@ -4,11 +4,11 @@ import { join } from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { connect } from '@anchorage-str-db/db/connect';
-import type { Database } from '@anchorage-str-db/db/database';
-import { RETIREMENT_GRACE_DAYS } from '@anchorage-str-db/db/views';
+import { connect } from '@anchorage-housing/db/connect';
+import type { Database } from '@anchorage-housing/db/database';
+import { RETIREMENT_GRACE_DAYS } from '@anchorage-housing/db/views';
 import type { Calendar, SearchListing } from 'airbnb-dlp';
-import { addDays, type IsoDate } from '@anchorage-str-db/utils/dates';
+import { addDays, type IsoDate } from '@anchorage-housing/utils/dates';
 
 import { collectHostCards, type HostCard } from '../src/airbnb.ts';
 
@@ -44,7 +44,7 @@ afterEach(async () => {
 
 /** A fresh on-disk database, so tests can reopen it to verify commits. */
 async function freshDb(name = 't.duckdb'): Promise<{ db: Database; path: string }> {
-  const dir = await mkdtemp(join(tmpdir(), 'anchorage-str-'));
+  const dir = await mkdtemp(join(tmpdir(), 'anchorage-housing-'));
   temporary.push(dir);
   const path = join(dir, name);
   const db = await connect(path);

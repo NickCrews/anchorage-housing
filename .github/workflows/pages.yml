@@ -35,15 +35,15 @@ jobs:
           node-version: "24"
           cache: pnpm
 
-      - run: pnpm install --frozen-lockfile --filter "@anchorage-str-db/ui..."
+      - run: pnpm install --frozen-lockfile --filter "@anchorage-housing/ui..."
 
-      # The build copies data/anchorage_str.duckdb into dist/ and fails
+      # The build copies data/anchorage_housing.duckdb into dist/ and fails
       # without it.
       - name: Download latest database
         run: |
           mkdir -p data
           gh release download latest-data --repo "$GITHUB_REPOSITORY" \
-            --pattern anchorage_str.duckdb --output data/anchorage_str.duckdb
+            --pattern anchorage_housing.duckdb --output data/anchorage_housing.duckdb
 
       - id: pages
         uses: actions/configure-pages@v6
@@ -54,8 +54,8 @@ jobs:
         env:
           BASE_PATH: ${{ steps.pages.outputs.base_path }}/
         run: |
-          pnpm --filter @anchorage-str-db/ui exec tsc -b
-          pnpm --filter @anchorage-str-db/ui exec vite build --base "$BASE_PATH"
+          pnpm --filter @anchorage-housing/ui exec tsc -b
+          pnpm --filter @anchorage-housing/ui exec vite build --base "$BASE_PATH"
 
       - uses: actions/upload-pages-artifact@v5
         with:

@@ -1,11 +1,11 @@
 # Registration inference: suggesting a registration for a listing whose id is missing or wrong
 
 As of the 2026-09-26 daily run and registry run in
-`data/anchorage_str.duckdb` (the registry layer was last edited 2026-09-21).
+`data/anchorage_housing.duckdb` (the registry layer was last edited 2026-09-21).
 Every count comes from a query in [queries.sql](queries.sql), in the order
 this README uses them. Registration ids link to the Muni's license page, listing
 names to Airbnb. Answers
-[#39](https://github.com/NickCrews/anchorage-str-db/issues/39).
+[#39](https://github.com/NickCrews/anchorage-housing/issues/39).
 
 **Goal:** for a listing that prints no id, an id the registry does not hold,
 or the id of a registration far away, suggest the registration it most

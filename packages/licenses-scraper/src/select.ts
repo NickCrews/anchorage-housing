@@ -3,7 +3,7 @@
  * scrape's only state: every id read, when, and whether it was hidden.
  */
 
-import { addDays, type IsoDate } from '@anchorage-str-db/utils/dates';
+import { addDays, type IsoDate } from '@anchorage-housing/utils/dates';
 
 /** A hidden license id among this many newest ids is re-read daily: a new license is often hidden at first. */
 export const RECENT_ID_WINDOW = 500;

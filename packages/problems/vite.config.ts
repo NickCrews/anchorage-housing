@@ -3,11 +3,11 @@ import {fileURLToPath} from 'node:url';
 import {defineConfig, type Plugin} from 'vite';
 import react from '@vitejs/plugin-react';
 
-const DB_FILE = 'anchorage_str.duckdb';
+const DB_FILE = 'anchorage_housing.duckdb';
 const DB_PATH = fileURLToPath(new URL(`../../data/${DB_FILE}`, import.meta.url));
 
 /**
- * Serves the repo's `data/anchorage_str.duckdb` at `/anchorage_str.duckdb` in
+ * Serves the repo's `data/anchorage_housing.duckdb` at `/anchorage_housing.duckdb` in
  * dev, read on every request so a reload shows the latest scrape. In
  * production the Worker serves that path from the `latest-data` release.
  */

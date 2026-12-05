@@ -4,12 +4,12 @@ import {defineConfig, type Plugin} from 'vite';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 
-const DB_FILE = 'anchorage_str.duckdb';
+const DB_FILE = 'anchorage_housing.duckdb';
 const DB_PATH = fileURLToPath(new URL(`../../data/${DB_FILE}`, import.meta.url));
 const MISSING_DB = `${DB_PATH} not found: run a scrape or download the latest-data release into data/`;
 
 /**
- * Serves the repo's `data/anchorage_str.duckdb` at `<base>anchorage_str.duckdb`
+ * Serves the repo's `data/anchorage_housing.duckdb` at `<base>anchorage_housing.duckdb`
  * in dev, read on every request so a reload shows the latest scrape, and
  * copies it into the build output. A build without it fails.
  */

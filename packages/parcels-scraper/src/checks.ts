@@ -5,9 +5,9 @@
  * publishing.
  */
 
-import type { Database } from '@anchorage-str-db/db/database';
-import type { CheckResult, Severity } from '@anchorage-str-db/utils/checks';
-import { addDays, type IsoDate } from '@anchorage-str-db/utils/dates';
+import type { Database } from '@anchorage-housing/db/database';
+import type { CheckResult, Severity } from '@anchorage-housing/utils/checks';
+import { addDays, type IsoDate } from '@anchorage-housing/utils/dates';
 
 import { STAGED_PARCELS, SOURCE_TABLE, type SourceRead } from './store.ts';
 

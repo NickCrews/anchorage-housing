@@ -1,5 +1,5 @@
-import type { ListingType } from '@anchorage-str-db/utils/airbnbValues';
-import { sqlList, sqlLiteral } from '@anchorage-str-db/utils/sql';
+import type { ListingType } from '@anchorage-housing/utils/airbnbValues';
+import { sqlList, sqlLiteral } from '@anchorage-housing/utils/sql';
 
 import { FREHM_STATEMENT } from './freh';
 

@@ -1,7 +1,7 @@
 -- Queries for common policy questions. Run with:
---   duckdb data/anchorage_str.duckdb
+--   duckdb data/anchorage_housing.duckdb
 -- or attach the published database read-only:
---   ATTACH 'anchorage_str.duckdb' AS str (READ_ONLY);
+--   ATTACH 'anchorage_housing.duckdb' AS str (READ_ONLY);
 -- ============================================================
 -- Q: How many listings had calendar data for a given night?
 -- Every row here is a night that was on the listing's calendar when it was

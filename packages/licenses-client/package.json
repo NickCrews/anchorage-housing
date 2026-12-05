@@ -1,5 +1,5 @@
 {
-  "name": "@anchorage-str-db/licenses-client",
+  "name": "@anchorage-housing/licenses-client",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -13,7 +13,7 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
-    "@anchorage-str-db/utils": "workspace:*",
+    "@anchorage-housing/utils": "workspace:*",
     "node-html-parser": "9.0.2"
   },
   "devDependencies": {

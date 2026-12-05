@@ -1,4 +1,4 @@
-# `@anchorage-str-db/db`
+# `@anchorage-housing/db`
 
 The DuckDB database, and the only package that uses DuckDB directly.
 
@@ -19,7 +19,7 @@ Drizzle has no DuckDB dialect, so the schema uses `drizzle-orm/pg-core` and
 runs it on DuckDB.
 
 ```sh
-pnpm --filter @anchorage-str-db/db generate --name <change>
+pnpm --filter @anchorage-housing/db generate --name <change>
 ```
 
 See [CONTRIBUTING.md](../../CONTRIBUTING.md#changing-the-schema) before

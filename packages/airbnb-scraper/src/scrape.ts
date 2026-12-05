@@ -6,11 +6,11 @@
  */
 
 import { createClient, type BBox, type Client, type TraceEvent } from 'airbnb-dlp';
-import { connect } from '@anchorage-str-db/db/connect';
-import { report, type CheckResult } from '@anchorage-str-db/utils/checks';
-import { addDays, toSqlTimestamp, todayUtc, type IsoDate } from '@anchorage-str-db/utils/dates';
-import { describeError, log } from '@anchorage-str-db/utils/log';
-import { formatDuration } from '@anchorage-str-db/utils/progress';
+import { connect } from '@anchorage-housing/db/connect';
+import { report, type CheckResult } from '@anchorage-housing/utils/checks';
+import { addDays, toSqlTimestamp, todayUtc, type IsoDate } from '@anchorage-housing/utils/dates';
+import { describeError, log } from '@anchorage-housing/utils/log';
+import { formatDuration } from '@anchorage-housing/utils/progress';
 
 import {
   collectHostCards,
@@ -58,7 +58,7 @@ export async function scrapeAirbnb(options: ScrapeAirbnbOptions): Promise<boolea
  * results.
  *
  * All fetches happen first, then all writes in one transaction (see
- * `Database.transaction` in `@anchorage-str-db/db`). One airbnb-dlp client
+ * `Database.transaction` in `@anchorage-housing/db`). One airbnb-dlp client
  * paces every request; if Airbnb blocks it, the run aborts.
  *
  * The page pass always runs. Skipping it would write rows with page fields
@@ -67,7 +67,7 @@ export async function scrapeAirbnb(options: ScrapeAirbnbOptions): Promise<boolea
 export async function scrapeAndCheck(options: ScrapeAirbnbOptions): Promise<CheckResult[]> {
   const scrapeDate = options.scrapeDate ?? todayUtc();
   const startedAt = toSqlTimestamp(new Date());
-  log.info(`=== anchorage-str-db Airbnb scrape: ${scrapeDate} ===`);
+  log.info(`=== anchorage-housing Airbnb scrape: ${scrapeDate} ===`);
 
   const client = options.client ?? createClient({ trace: logTrace });
   const db = await connect(options.dbPath);

@@ -243,13 +243,13 @@ browser, from the published tables:
   registered listing's address is only as good as the id the host typed.
 - **No dwelling counts.** Listings and registrations are both many-to-many
   with dwellings, and nothing yet marks combo listings
-  ([#38](https://github.com/NickCrews/anchorage-str-db/issues/38)) or builds a
-  dwelling table ([#40](https://github.com/NickCrews/anchorage-str-db/issues/40);
+  ([#38](https://github.com/NickCrews/anchorage-housing/issues/38)) or builds a
+  dwelling table ([#40](https://github.com/NickCrews/anchorage-housing/issues/40);
   [design](research/rental-units/README.md)). Count listings or
   registrations, and say which.
 - **Host portfolios count Anchorage only.** A host with 2 listings here and
   40 elsewhere reads as 2
-  ([#34](https://github.com/NickCrews/anchorage-str-db/issues/34)).
+  ([#34](https://github.com/NickCrews/anchorage-housing/issues/34)).
 - **Relisting is not detected.** A host who deletes a listing and relists it
   gets a new `listing_id`.
 - **`first_available_date_est` can only be late.** It is the earlier of the

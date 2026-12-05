@@ -29,7 +29,7 @@ jobs:
       contents: write # to upload the updated database as a release asset
       issues: write # to open an issue when a scrape fails
     env:
-      DB_PATH: data/anchorage_str.duckdb
+      DB_PATH: data/anchorage_housing.duckdb
       READ_BUDGET_SECONDS: 4500 # 75 minutes
       GEOCODE_BUDGET_SECONDS: 600 # 10 minutes
     steps:
@@ -46,7 +46,7 @@ jobs:
 
       # Node runs the TypeScript sources directly and ignores types, so check
       # them here. `...` includes the workspace packages the CLI imports.
-      - run: pnpm --filter "@anchorage-str-db/cli..." typecheck
+      - run: pnpm --filter "@anchorage-housing/cli..." typecheck
 
       # The runner starts clean, so restore the database from the release. A
       # missing database fails the scrape unless `start_fresh` is set.

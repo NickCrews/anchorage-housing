@@ -4,11 +4,11 @@ import { join } from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { connect } from '@anchorage-str-db/db/connect';
-import type { Database } from '@anchorage-str-db/db/database';
-import type { CouncilPolygon } from '@anchorage-str-db/muni-gis-client/councils';
-import type { GeocodeCandidate } from '@anchorage-str-db/muni-gis-client/geocoder';
-import type { HiddenLicensePage, LicensePage } from '@anchorage-str-db/licenses-client/licensePage';
+import { connect } from '@anchorage-housing/db/connect';
+import type { Database } from '@anchorage-housing/db/database';
+import type { CouncilPolygon } from '@anchorage-housing/muni-gis-client/councils';
+import type { GeocodeCandidate } from '@anchorage-housing/muni-gis-client/geocoder';
+import type { HiddenLicensePage, LicensePage } from '@anchorage-housing/licenses-client/licensePage';
 
 import type { GisClients } from '../src/geocode.ts';
 import { scrapeLicenses } from '../src/scrape.ts';
@@ -23,7 +23,7 @@ afterEach(async () => {
 });
 
 async function freshPath(): Promise<string> {
-  const dir = await mkdtemp(join(tmpdir(), 'anchorage-str-licenses-'));
+  const dir = await mkdtemp(join(tmpdir(), 'anchorage-housing-licenses-'));
   temporary.push(dir);
   return join(dir, 't.duckdb');
 }

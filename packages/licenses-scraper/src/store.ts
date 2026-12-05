@@ -1,17 +1,17 @@
 /**
  * Reads and writes for the license scrape. The tables are defined in
- * `@anchorage-str-db/db/schema`.
+ * `@anchorage-housing/db/schema`.
  */
 
-import type { Database } from '@anchorage-str-db/db/database';
+import type { Database } from '@anchorage-housing/db/database';
 import {
   muniAddressGeocodes,
   muniLicenseHiddenReads,
   muniLicensePageReads,
   muniLicenseScrapeRuns,
-} from '@anchorage-str-db/db/schema';
-import type { HiddenLicensePage, LicensePage } from '@anchorage-str-db/licenses-client/licensePage';
-import type { IsoDate } from '@anchorage-str-db/utils/dates';
+} from '@anchorage-housing/db/schema';
+import type { HiddenLicensePage, LicensePage } from '@anchorage-housing/licenses-client/licensePage';
+import type { IsoDate } from '@anchorage-housing/utils/dates';
 
 import { SHORT_TERM_RENTALS, type LatestRead } from './select.ts';
 

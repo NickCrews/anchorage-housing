@@ -23,7 +23,7 @@
  * migration.
  */
 
-import { sqlList } from '@anchorage-str-db/utils/sql';
+import { sqlList } from '@anchorage-housing/utils/sql';
 
 /**
  * Days a listing may be absent from search before `listings.is_active` goes

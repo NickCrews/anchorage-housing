@@ -1,4 +1,4 @@
-# `@anchorage-str-db/airbnb-scraper`
+# `@anchorage-housing/airbnb-scraper`
 
 Runs the Airbnb scraper and writes what it returns to the database defined in
 `packages/db`.

@@ -1,7 +1,7 @@
 # How Airbnb jitters a listing's coordinate
 
 Researched 2026-11-26 on the published database of 2026-11-16. Answers
-[#82](https://github.com/NickCrews/anchorage-str-db/issues/82).
+[#82](https://github.com/NickCrews/anchorage-housing/issues/82).
 
 **Summary:** When a listing's location is not exact, Airbnb offsets latitude
 and longitude independently, each by a random sign times a distance drawn
@@ -14,7 +14,7 @@ that region is equally likely.
 [notebook.py](notebook.py) is a [marimo](https://marimo.io) notebook with
 the method, every figure and table, and download buttons for the data. It
 runs in the browser, with nothing to install, at
-<https://marimo.app/?src=https://github.com/NickCrews/anchorage-str-db/blob/main/docs/research/airbnb/jitter/notebook.py>.
+<https://marimo.app/?src=https://github.com/NickCrews/anchorage-housing/blob/main/docs/research/airbnb/jitter/notebook.py>.
 Run locally, it reads `public/` beside it; in the browser it fetches
 `public/` from the `main` branch on GitHub.
 
@@ -31,8 +31,8 @@ Run locally, it reads `public/` beside it; in the browser it fetches
 ## Reproducing
 
 ```sh
-gh release download latest-data --repo NickCrews/anchorage-str-db -O anchorage_str.duckdb
-duckdb anchorage_str.duckdb -c ".read docs/research/airbnb/jitter/extract.sql"
+gh release download latest-data --repo NickCrews/anchorage-housing -O anchorage_housing.duckdb
+duckdb anchorage_housing.duckdb -c ".read docs/research/airbnb/jitter/extract.sql"
 uvx marimo edit --sandbox docs/research/airbnb/jitter/notebook.py
 ```
 

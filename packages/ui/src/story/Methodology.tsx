@@ -5,7 +5,7 @@ import { FREH_BOOKED_NIGHTS, FREH_OFFERED_NIGHTS, FREH_WINDOW_NIGHTS, FREHM_MIN_
 import { useStory } from './context';
 import { MODELS, modelLabel } from './model';
 
-export const REPO_URL = 'https://github.com/NickCrews/anchorage-str-db';
+export const REPO_URL = 'https://github.com/NickCrews/anchorage-housing';
 
 /**
  * The Methodology menu at the top left: how the numbers are made, what they

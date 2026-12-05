@@ -22,7 +22,7 @@ export const { roomStore, useRoomStore } = createRoomStore<RoomState>(
         initializationQuery: 'LOAD spatial;',
       }),
       config: {
-        title: 'Anchorage STR DB',
+        title: 'Anchorage Housing',
       },
     })(set, get, store),
 
