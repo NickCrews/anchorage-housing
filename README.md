@@ -10,6 +10,9 @@ registrations and other business licenses; and every Muni parcel with its
 owner of record. The Muni needs the rest of Anchorage as a baseline for any
 one neighborhood, so all of it is covered to the same depth.
 
+It is for housing researchers, policy makers such as the Girdwood Board of
+Supervisors, and the public.
+
 ## Questions
 
 Each question is asked per home or listing and per night, so it can be
@@ -116,7 +119,11 @@ What each question can answer today. The story site's chapters are at
   hosts and nightly availability; the Muni's STR registrations and other
   business licenses; and every Muni parcel with its owner of record.
   Listings that show a registration id link through it to a street
-  address, a parcel and an owner of record.
+  address, a parcel and an owner of record. The file records what the
+  sources publish and no estimates; the story site does the estimating
+  ([methodology](docs/methodology.md#what-the-database-leaves-to-analysis)).
+  Other projects can join it on the ids in
+  [tables.md](docs/tables.md#join-keys).
 - Example queries in [`docs/policy_questions.sql`](docs/policy_questions.sql)
 - A browser story at <https://nickcrews.github.io/anchorage-housing/>, one
   chapter per question, with earnings and occupancy estimated in the
@@ -194,7 +201,6 @@ To report a privacy problem with a specific record, email
   Read its limitations before quoting a number.
 - [Tables](docs/tables.md): every table and view, and how each is derived
 - [docs/TERMINOLOGY.md](docs/TERMINOLOGY.md): the vocabulary the tables and docs use
-- [Product requirements](docs/prd.md): who this is for and what it must do
 - [`docs/research/`](docs/research): dated investigations behind the
   design decisions
 

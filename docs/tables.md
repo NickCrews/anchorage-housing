@@ -7,6 +7,26 @@ CityView license pages), `muni_address_` (the Muni's geocoder), or
 
 For how the sources fit together, see [methodology.md](methodology.md).
 
+## Join keys
+
+Other projects can join these tables against their own sources, such as a
+voter file, on these columns:
+
+- `listing_id`: the id in the listing's Airbnb URL, stable for the life of
+  the listing.
+- `host_id`: the primary host's Airbnb user id, stable for the life of the
+  host account. It is on `listings`; a listing changing hands opens a new
+  version. Co-hosts are not recorded. `hosts` keeps each host's name and
+  bio, for matching a host to a person elsewhere.
+- `registration_id`: the Muni's STR registration id, on `registrations` and
+  on every listing that shows one.
+- `parcel_id`: the Muni's 11-digit Parcel_ID, on `registrations`,
+  `licenses` and `property_parcels`, and on a listing through its
+  registration.
+- A coordinate: a listing's `location_lat`/`location_lng`, with
+  `location_is_exact` saying whether it is exact or jittered; a
+  registration's geocoded coordinate.
+
 ## From Airbnb
 
 - `airbnb_listing_observations`: one row per listing per scrape date, including
