@@ -9,11 +9,13 @@ This will work for all of the Anchorage Muni, even though I need it just for
 Girdwood: we need the rest of Anchorage as a baseline, to the same full depth
 as Girdwood.
 
-This will help answer the basic questions
-- how are short-term rentals affecting the Girdwood housing market
-- how can we characterize these rentals
-- what policy levers could we pull and how would they affect them (ie conversion to long term rentals or owner-occupied)
-- How do these change over time, location, housing type, other sub-populations
+The scope is housing in the Muni: how each home is used, who owns it, what
+it earns, and how policy changes that. Short-term rentals come first because
+the Muni began registering them in 2026 and they are what Girdwood is
+deciding policy on. The questions, what each can answer today and the
+roadmap are in the [README](../README.md#questions). They are asked per home
+or listing and per night, from any source that has the data, so they can be
+summed to any area, operator or period.
 
 The database is feedstock: it records what the sources publish, with no
 opinions or estimates, and other repos/projects should be able to pull data
@@ -79,28 +81,16 @@ So downstream repos can pull this data and join it against other sources
 
 ## Non-goals
 
-- Measuring the rest of the housing market. Parcel history and the
-  non-STR housing stock belong to
-  [anchorage-property](https://github.com/NickCrews/anchorage-property);
-  this repo copies its current parcels.
-- Platforms other than Airbnb, for now.
+- Parcel history. [anchorage-property](https://github.com/NickCrews/anchorage-property)
+  publishes the Muni's parcel database with every parcel's history; this
+  repo copies its current parcels and asks it for history.
 - Retroactive backfill: history starts when collection started.
 - Schema stability. This is alpha; the schema may change at any time.
 
-## Follow-ups (not now)
+## Roadmap
 
-- **An address for listings that show no registration id,** including those
-  claiming an exemption. See
-  [`research/airbnb/address-deanonymization.md`](research/airbnb/address-deanonymization.md)
-  and [`research/registration-inference/`](research/registration-inference/README.md).
-- **Dwellings.** One row per dwelling and room across listings and
-  registrations ([#40](https://github.com/NickCrews/anchorage-housing/issues/40)),
-  with combo listings marked
-  ([#38](https://github.com/NickCrews/anchorage-housing/issues/38)).
-- **A host's whole portfolio**, not just their listings inside the Muni
-  ([#34](https://github.com/NickCrews/anchorage-housing/issues/34)).
-- **Relisting.** Detect a host deleting a listing and relisting it under a
-  new `listing_id` to shed bad reviews or dodge registration.
+What is still to build, and the data it waits on, is in the
+[README's roadmap](../README.md#roadmap).
 
 ## Privacy
 
@@ -108,4 +98,5 @@ This only scrapes and stores data that is already public: Airbnb's
 listing and host pages, the Muni's license pages, and the Muni's parcel
 records. We need to be able to store the names and addresses of hosts,
 registrants and owners of record so that our results can be verified.
-We don't do any voterfile linking in this repo.
+We don't do any voterfile linking in this repo. What is published, and why,
+is in the [README's privacy section](../README.md#privacy).
