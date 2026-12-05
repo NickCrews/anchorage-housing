@@ -1,4 +1,4 @@
-# `@anchorage-str-db/muni-gis-client`
+# `@anchorage-housing/muni-gis-client`
 
 Clients for the Muni's ArcGIS services, in memory: feature layers, the
 address geocoder and community councils. A client

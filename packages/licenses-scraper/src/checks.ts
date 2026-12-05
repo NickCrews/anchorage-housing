@@ -4,10 +4,10 @@
  * publishing.
  */
 
-import type { Database } from '@anchorage-str-db/db/database';
-import type { LicensePage } from '@anchorage-str-db/licenses-client/licensePage';
-import { percent, type CheckResult, type Severity } from '@anchorage-str-db/utils/checks';
-import type { IsoDate } from '@anchorage-str-db/utils/dates';
+import type { Database } from '@anchorage-housing/db/database';
+import type { LicensePage } from '@anchorage-housing/licenses-client/licensePage';
+import { percent, type CheckResult, type Severity } from '@anchorage-housing/utils/checks';
+import type { IsoDate } from '@anchorage-housing/utils/dates';
 
 import type { GeocodePassStats } from './geocode.ts';
 import { SHORT_TERM_RENTALS } from './select.ts';

@@ -1,4 +1,4 @@
-# Anchorage STR Database
+# Anchorage Housing
 
 Work in progress!
 
@@ -15,13 +15,13 @@ the parcels they sit on. For answering questions like:
 
 ## What you get
 
-- One DuckDB file, `anchorage_str.duckdb`, updated daily: Airbnb listings,
+- One DuckDB file, `anchorage_housing.duckdb`, updated daily: Airbnb listings,
   hosts and nightly availability; the Muni's STR registrations and other
   business licenses; and every Muni parcel with its owner of record.
   Listings that show a registration id link through it to a street
   address, a parcel and an owner of record.
 - Example queries in [`docs/policy_questions.sql`](docs/policy_questions.sql)
-- A browser story at <https://nickcrews.github.io/anchorage-str-db/>: one
+- A browser story at <https://nickcrews.github.io/anchorage-housing/>: one
   chapter per policy question (revenue, nightly rates, occupancy, room tax,
   who owns the dwellings), with revenue and occupancy estimated in the
   browser
@@ -29,8 +29,8 @@ the parcels they sit on. For answering questions like:
 ## Quick start
 
 ```sh
-gh release download latest-data --repo NickCrews/anchorage-str-db -O anchorage_str.duckdb
-duckdb anchorage_str.duckdb
+gh release download latest-data --repo NickCrews/anchorage-housing -O anchorage_housing.duckdb
+duckdb anchorage_housing.duckdb
 ```
 
 ```sql

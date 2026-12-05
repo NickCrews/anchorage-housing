@@ -1,5 +1,5 @@
--- Queries behind README.md. Run against data/anchorage_str.duckdb:
---   duckdb -readonly data/anchorage_str.duckdb < docs/research/registration-inference/queries.sql
+-- Queries behind README.md. Run against data/anchorage_housing.duckdb:
+--   duckdb -readonly data/anchorage_housing.duckdb < docs/research/registration-inference/queries.sql
 -- Results change with every run; README.md quotes the 2026-09-26 run.
 
 LOAD spatial;

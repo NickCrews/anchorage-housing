@@ -1,4 +1,4 @@
-# `@anchorage-str-db/licenses-client`
+# `@anchorage-housing/licenses-client`
 
 Fetches and parses the Municipality of Anchorage's CityView license status
 pages, in memory. `packages/licenses-scraper` chooses which to read and stores them.

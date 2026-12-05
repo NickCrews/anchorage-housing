@@ -13,9 +13,9 @@ import { afterAll, beforeAll, expect, it } from 'vitest';
 
 import { createClient, type Clock } from 'airbnb-dlp';
 import { replayTransport } from 'airbnb-dlp/testing';
-import { connect } from '@anchorage-str-db/db/connect';
-import type { Database } from '@anchorage-str-db/db/database';
-import type { CheckResult } from '@anchorage-str-db/utils/checks';
+import { connect } from '@anchorage-housing/db/connect';
+import type { Database } from '@anchorage-housing/db/database';
+import type { CheckResult } from '@anchorage-housing/utils/checks';
 
 import { scrapeAndCheck } from '../../src/scrape.ts';
 import { E2E_BOX, type E2eRecording } from './box.ts';
@@ -43,7 +43,7 @@ let checks: CheckResult[];
 
 beforeAll(async () => {
   run = JSON.parse(gunzipSync(await readFile(new URL('./run.json.gz', import.meta.url))).toString());
-  dir = await mkdtemp(join(tmpdir(), 'anchorage-str-e2e-'));
+  dir = await mkdtemp(join(tmpdir(), 'anchorage-housing-e2e-'));
   const dbPath = join(dir, 'e2e.duckdb');
   checks = await scrapeAndCheck({
     dbPath,

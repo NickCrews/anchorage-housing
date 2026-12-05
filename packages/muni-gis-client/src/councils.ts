@@ -10,7 +10,7 @@
  * so a coordinate can be in none.
  */
 
-import { inRings, type Ring } from '@anchorage-str-db/utils/muni_geography';
+import { inRings, type Ring } from '@anchorage-housing/utils/muni_geography';
 
 import { fetchLayer, liveMuniArcgisFetcher, MUNI_ARCGIS_SERVICES, type FetchJson } from './arcgis.ts';
 

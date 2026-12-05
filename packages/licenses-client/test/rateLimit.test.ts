@@ -5,7 +5,7 @@
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { Pacer } from '@anchorage-str-db/utils/pace';
+import { Pacer } from '@anchorage-housing/utils/pace';
 
 import { fetchLicensePages, liveLicensePageFetcher } from '../src/licensePage.ts';
 

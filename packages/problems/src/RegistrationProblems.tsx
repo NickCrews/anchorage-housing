@@ -9,7 +9,7 @@ import { CaseDiagram, HostLink } from './CaseDiagram';
 import { highlighted, listingKey, parcelKey, regKey } from './keys';
 import './problems.css';
 
-const REPO_URL = 'https://github.com/NickCrews/anchorage-str-db';
+const REPO_URL = 'https://github.com/NickCrews/anchorage-housing';
 const CONTACT_EMAIL = 'nicholas.b.crews@gmail.com';
 const PROGRAM_URL = 'https://www.muni.org/Departments/Assembly/Clerk/Licensing/Pages/Short-Term-Rental-Registration-Program.aspx';
 const ANCWORKS_URL = 'https://www.muni.org/anchorageworks/CRM/ServiceRequest/ServiceRequestCategory';

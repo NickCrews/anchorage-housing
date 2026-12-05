@@ -1,9 +1,9 @@
 # Combo listings: which listings cover other listings
 
-As of the 2026-09-26 daily run in `data/anchorage_str.duckdb`. Every count
+As of the 2026-09-26 daily run in `data/anchorage_housing.duckdb`. Every count
 and example comes from a query in [queries.sql](queries.sql). Registration
 ids link to the Muni's license page, listing names to Airbnb. Answers
-[#38](https://github.com/NickCrews/anchorage-str-db/issues/38).
+[#38](https://github.com/NickCrews/anchorage-housing/issues/38).
 
 **Goal:** find the listings that combine other listings, link each to the
 listings it covers, and say how reliable the link is.

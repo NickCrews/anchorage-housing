@@ -1,4 +1,4 @@
-# `@anchorage-str-db/licenses-scraper`
+# `@anchorage-housing/licenses-scraper`
 
 The license scrape: records every license the Muni's CityView portal
 publishes, by reading license pages by id, and writes them to the database

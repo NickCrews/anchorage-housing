@@ -1,12 +1,12 @@
 /**
- * Serves `/anchorage_str.duckdb` from the repo's `latest-data` release. The
+ * Serves `/anchorage_housing.duckdb` from the repo's `latest-data` release. The
  * file is too big to deploy as a static asset (over 50 MB, against a 25 MiB limit),
  * and GitHub's release downloads send no CORS headers, so the page fetches it
  * through this Worker. Every other path is a static asset and never reaches
  * this code (`run_worker_first` in wrangler.jsonc).
  */
 
-const RELEASE_URL = 'https://github.com/NickCrews/anchorage-str-db/releases/download/latest-data/anchorage_str.duckdb';
+const RELEASE_URL = 'https://github.com/NickCrews/anchorage-housing/releases/download/latest-data/anchorage_housing.duckdb';
 
 /** The scrapers publish once a day, so an hour-old copy is current enough. */
 const MAX_AGE_SECONDS = 3600;

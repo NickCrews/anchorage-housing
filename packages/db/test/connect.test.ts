@@ -22,7 +22,7 @@ afterEach(async () => {
 });
 
 async function tempPath(): Promise<string> {
-  const dir = await mkdtemp(join(tmpdir(), 'anchorage-str-db-'));
+  const dir = await mkdtemp(join(tmpdir(), 'anchorage-housing-'));
   temporary.push(dir);
   return join(dir, 't.duckdb');
 }
@@ -183,7 +183,7 @@ describe('connect', () => {
 
   it('renames the run logs to <source>_scrape_runs and keeps the rows', async () => {
     // A database migrated through 0006, as the published one was before 0007.
-    const folder = join(await mkdtemp(join(tmpdir(), 'anchorage-str-migrations-')), 'drizzle');
+    const folder = join(await mkdtemp(join(tmpdir(), 'anchorage-housing-migrations-')), 'drizzle');
     temporary.push(dirname(folder));
     await cp(fileURLToPath(new URL('../drizzle', import.meta.url)), folder, { recursive: true });
     const journalPath = join(folder, 'meta', '_journal.json');

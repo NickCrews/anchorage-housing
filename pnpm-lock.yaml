@@ -14,10 +14,10 @@ importers:
 
   packages/airbnb-scraper:
     dependencies:
-      '@anchorage-str-db/db':
+      '@anchorage-housing/db':
         specifier: workspace:*
         version: link:../db
-      '@anchorage-str-db/utils':
+      '@anchorage-housing/utils':
         specifier: workspace:*
         version: link:../utils
       airbnb-dlp:
@@ -39,16 +39,16 @@ importers:
 
   packages/cli:
     dependencies:
-      '@anchorage-str-db/airbnb-scraper':
+      '@anchorage-housing/airbnb-scraper':
         specifier: workspace:*
         version: link:../airbnb-scraper
-      '@anchorage-str-db/licenses-scraper':
+      '@anchorage-housing/licenses-scraper':
         specifier: workspace:*
         version: link:../licenses-scraper
-      '@anchorage-str-db/parcels-scraper':
+      '@anchorage-housing/parcels-scraper':
         specifier: workspace:*
         version: link:../parcels-scraper
-      '@anchorage-str-db/utils':
+      '@anchorage-housing/utils':
         specifier: workspace:*
         version: link:../utils
     devDependencies:
@@ -64,7 +64,7 @@ importers:
 
   packages/db:
     dependencies:
-      '@anchorage-str-db/utils':
+      '@anchorage-housing/utils':
         specifier: workspace:*
         version: link:../utils
       '@duckdb/node-api':
@@ -92,7 +92,7 @@ importers:
 
   packages/licenses-client:
     dependencies:
-      '@anchorage-str-db/utils':
+      '@anchorage-housing/utils':
         specifier: workspace:*
         version: link:../utils
       node-html-parser:
@@ -111,16 +111,16 @@ importers:
 
   packages/licenses-scraper:
     dependencies:
-      '@anchorage-str-db/db':
+      '@anchorage-housing/db':
         specifier: workspace:*
         version: link:../db
-      '@anchorage-str-db/licenses-client':
+      '@anchorage-housing/licenses-client':
         specifier: workspace:*
         version: link:../licenses-client
-      '@anchorage-str-db/muni-gis-client':
+      '@anchorage-housing/muni-gis-client':
         specifier: workspace:*
         version: link:../muni-gis-client
-      '@anchorage-str-db/utils':
+      '@anchorage-housing/utils':
         specifier: workspace:*
         version: link:../utils
     devDependencies:
@@ -136,7 +136,7 @@ importers:
 
   packages/muni-gis-client:
     dependencies:
-      '@anchorage-str-db/utils':
+      '@anchorage-housing/utils':
         specifier: workspace:*
         version: link:../utils
     devDependencies:
@@ -152,10 +152,10 @@ importers:
 
   packages/parcels-scraper:
     dependencies:
-      '@anchorage-str-db/db':
+      '@anchorage-housing/db':
         specifier: workspace:*
         version: link:../db
-      '@anchorage-str-db/utils':
+      '@anchorage-housing/utils':
         specifier: workspace:*
         version: link:../utils
     devDependencies:
@@ -232,7 +232,7 @@ importers:
 
   packages/ui:
     dependencies:
-      '@anchorage-str-db/utils':
+      '@anchorage-housing/utils':
         specifier: workspace:*
         version: link:../utils
       '@sqlrooms/color-scales':

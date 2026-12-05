@@ -1,4 +1,4 @@
-# `@anchorage-str-db/cli`
+# `@anchorage-housing/cli`
 
 The one command line for every scraper. It parses the options and calls a
 `*-scraper` package's run; it holds no logic of its own.

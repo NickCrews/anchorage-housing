@@ -29,7 +29,7 @@ jobs:
       contents: write # to upload the updated database as a release asset
       issues: write # to open an issue when a run fails
     env:
-      DB_PATH: data/anchorage_str.duckdb
+      DB_PATH: data/anchorage_housing.duckdb
     steps:
       - uses: actions/checkout@v7
 
@@ -45,7 +45,7 @@ jobs:
       # Node runs the TypeScript sources directly and ignores types, so check
       # them here; a type error then fails before the scrape instead of
       # mid-run. `...` includes the workspace packages the CLI imports.
-      - run: pnpm --filter "@anchorage-str-db/cli..." typecheck
+      - run: pnpm --filter "@anchorage-housing/cli..." typecheck
 
       # The runner starts clean, so restore the database from the release. A
       # missing database fails the run unless `start_fresh` is set.

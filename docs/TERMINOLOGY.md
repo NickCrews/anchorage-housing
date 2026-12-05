@@ -1,4 +1,4 @@
-# Anchorage STR
+# Anchorage Housing
 
 A daily record of short-term rentals in the Municipality of Anchorage, built
 from Airbnb's public pages, the Municipality's STR registrations, and the
@@ -30,7 +30,7 @@ rental, or owner-occupied, and nothing here sees the ones that are not STRs.
 The cross-source concept: a dwelling may have listings on several platforms,
 a registration, both, or neither. No table holds dwellings yet; see
 [rental-units](./research/rental-units/README.md) for the design
-([#40](https://github.com/NickCrews/anchorage-str-db/issues/40)).
+([#40](https://github.com/NickCrews/anchorage-housing/issues/40)).
 _Avoid_: unit, property, rental, home, STR
 
 **Room**:
@@ -80,7 +80,7 @@ The 700 M St triplex (STR20261828), by bedroom count:
 
 The three atomic listings are the triplex's three dwellings. The 3BR Combo
 is both a combo and a component. Nothing in the data marks a combo yet
-([#38](https://github.com/NickCrews/anchorage-str-db/issues/38)); the sixth
+([#38](https://github.com/NickCrews/anchorage-housing/issues/38)); the sixth
 listing at the address, Bootleggers Landing Villa, fits none of these slots
 and is undecided.
 _Avoid_: parent/child listing, bundle, package, divisible
@@ -163,7 +163,7 @@ operator is stored — that line is drawn downstream.
 `host_listing_portfolios` does not yet hold that number. It counts only the
 listings we scrape, which are the ones inside the Municipality, because
 nothing Airbnb publishes to us carries a host's total — see
-[#34](https://github.com/NickCrews/anchorage-str-db/issues/34). That is a gap
+[#34](https://github.com/NickCrews/anchorage-housing/issues/34). That is a gap
 to close, not what the word means: until it closes, call what the view holds
 an **Anchorage host listing portfolio** and never a portfolio unqualified.
 _Avoid_: empire, holdings, inventory, tycoon

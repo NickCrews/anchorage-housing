@@ -5,8 +5,8 @@
  * database loads. `docs/TERMINOLOGY.md` defines both terms.
  */
 
-import type { ListingType } from '@anchorage-str-db/utils/airbnbValues';
-import { sqlLiteral } from '@anchorage-str-db/utils/sql';
+import type { ListingType } from '@anchorage-housing/utils/airbnbValues';
+import { sqlLiteral } from '@anchorage-housing/utils/sql';
 
 /**
  * FREH, a Frequently Rented Entire-Home listing: over 365 nights, an

@@ -9,8 +9,8 @@ import { join } from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { connect } from '@anchorage-str-db/db/connect';
-import { Database } from '@anchorage-str-db/db/database';
+import { connect } from '@anchorage-housing/db/connect';
+import { Database } from '@anchorage-housing/db/database';
 
 import { MIN_PARCELS } from '../src/checks.ts';
 import { scrapeParcels } from '../src/scrape.ts';
@@ -24,7 +24,7 @@ afterEach(async () => {
 });
 
 async function tempDir(): Promise<string> {
-  const dir = await mkdtemp(join(tmpdir(), 'anchorage-str-parcels-'));
+  const dir = await mkdtemp(join(tmpdir(), 'anchorage-housing-parcels-'));
   temporary.push(dir);
   return dir;
 }

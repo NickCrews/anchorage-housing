@@ -16,7 +16,7 @@ The workspace packages share the compiler options in `tsconfig.base.json`:
 
 | package | does | runtime dependencies |
 | --- | --- | --- |
-| `packages/cli` | the one command line, `anchorage-str-db scrape <airbnb\|licenses\|parcels>` | `airbnb-scraper`, `licenses-scraper`, `parcels-scraper`, `utils` |
+| `packages/cli` | the one command line, `anchorage-housing scrape <airbnb\|licenses\|parcels>` | `airbnb-scraper`, `licenses-scraper`, `parcels-scraper`, `utils` |
 | `packages/airbnb-scraper` | the Airbnb scrape over [airbnb-dlp](https://github.com/NickCrews/airbnb-dlp): decides what is fetched and stored, writes, checks | `db`, `airbnb-dlp`, `utils` |
 | `packages/licenses-scraper` | the license scrape over `licenses-client` and `muni-gis-client`: chooses which license ids to read, geocodes, writes, checks | `db`, `licenses-client`, `muni-gis-client`, `utils` |
 | `packages/parcels-scraper` | the parcel scrape from anchorage-property's published database: reads it, checks it, replaces `property_parcels` | `db`, `utils` |
@@ -40,7 +40,7 @@ rows directly.
 
 Nothing is compiled. Each package exports its sources
 (`"exports": {"./*": "./src/*.ts"}`, imported as
-`@anchorage-str-db/utils/dates`), relative imports use their real `.ts`
+`@anchorage-housing/utils/dates`), relative imports use their real `.ts`
 extension, and Node strips the types when it runs them. For the same reason
 `erasableSyntaxOnly` is on: no enums, namespaces, or parameter properties.
 `pnpm typecheck` is the only type check.
@@ -48,7 +48,7 @@ extension, and Node strips the types when it runs them. For the same reason
 ## Running
 
 ```sh
-pnpm scrape airbnb         # Airbnb; writes data/anchorage_str.duckdb
+pnpm scrape airbnb         # Airbnb; writes data/anchorage_housing.duckdb
 pnpm scrape airbnb --verbose --db /tmp/scratch.duckdb
 pnpm scrape licenses       # the Muni's license pages, same database
 pnpm scrape licenses --read-budget-seconds 60 --geocode-budget-seconds 30 --db /tmp/scratch.duckdb
@@ -58,7 +58,7 @@ pnpm scrape --help         # every source's options
 ```
 
 The default `--db` is resolved from the CLI's source file, so it is the repo's
-`data/anchorage_str.duckdb` from any working directory.
+`data/anchorage_housing.duckdb` from any working directory.
 
 An Airbnb run searches the Anchorage bounding box, keeps the listings inside the
 Municipality's boundary (`utils/src/muni_geography`), fetches every listing's
@@ -84,7 +84,7 @@ To change a table:
 
 1. Edit `schema.ts`. Add a column at the end of its table: `appendRows`
    writes values in declared order.
-2. Run `pnpm --filter @anchorage-str-db/db generate --name <change>`.
+2. Run `pnpm --filter @anchorage-housing/db generate --name <change>`.
 3. Read the generated SQL. drizzle-kit writes Postgres DDL, which DuckDB
    mostly accepts; it quotes a struct type (`"STRUCT(a VARCHAR)"[]`), which
    DuckDB reads as a type name, so remove those quotes.
@@ -300,7 +300,7 @@ anchorage-property. `licenses` joins it on `parcel_id` for
 ## Inspecting the database
 
 ```sh
-duckdb data/anchorage_str.duckdb
+duckdb data/anchorage_housing.duckdb
 ```
 
 or run queries from [`docs/policy_questions.sql`](docs/policy_questions.sql).
@@ -364,7 +364,7 @@ Every run fails with `LegacySchemaError` until someone:
 
 1. Copies the `latest-data` asset to its own release, named for the schema
    it holds (e.g. `archive-<date>`).
-2. Deletes it: `gh release delete-asset latest-data anchorage_str.duckdb`
+2. Deletes it: `gh release delete-asset latest-data anchorage_housing.duckdb`
 3. Starts over: `gh workflow run airbnb.yml -f start_fresh=true`
 
 ## Design decisions

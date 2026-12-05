@@ -19,7 +19,7 @@ afterEach(async () => {
 });
 
 async function dbPath(): Promise<string> {
-  const dir = await mkdtemp(join(tmpdir(), 'anchorage-str-cli-'));
+  const dir = await mkdtemp(join(tmpdir(), 'anchorage-housing-cli-'));
   temporary.push(dir);
   return join(dir, 'nested', 'test.duckdb');
 }

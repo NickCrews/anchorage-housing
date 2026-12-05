@@ -1,11 +1,11 @@
 /**
  * Reads from anchorage-property's published database, and writes for the
- * parcel scrape. The tables are defined in `@anchorage-str-db/db/schema`.
+ * parcel scrape. The tables are defined in `@anchorage-housing/db/schema`.
  */
 
-import type { Database } from '@anchorage-str-db/db/database';
-import { propertyParcelScrapeRuns } from '@anchorage-str-db/db/schema';
-import type { IsoDate } from '@anchorage-str-db/utils/dates';
+import type { Database } from '@anchorage-housing/db/database';
+import { propertyParcelScrapeRuns } from '@anchorage-housing/db/schema';
+import type { IsoDate } from '@anchorage-housing/utils/dates';
 
 /** The name the source is attached under while it is read. */
 const SOURCE_ALIAS = 'anchorage_property';

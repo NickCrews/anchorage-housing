@@ -8,10 +8,10 @@
  * parcels it joins licenses to.
  */
 
-import { connect } from '@anchorage-str-db/db/connect';
-import { report } from '@anchorage-str-db/utils/checks';
-import { toSqlTimestamp, todayUtc, type IsoDate } from '@anchorage-str-db/utils/dates';
-import { describeError, log } from '@anchorage-str-db/utils/log';
+import { connect } from '@anchorage-housing/db/connect';
+import { report } from '@anchorage-housing/utils/checks';
+import { toSqlTimestamp, todayUtc, type IsoDate } from '@anchorage-housing/utils/dates';
+import { describeError, log } from '@anchorage-housing/utils/log';
 
 import { runSourceChecks } from './checks.ts';
 import { logRun, readSource, replaceParcels, type RunRow } from './store.ts';
@@ -39,7 +39,7 @@ export async function scrapeParcels(options: ScrapeParcelsOptions): Promise<bool
   const scrapeDate = options.scrapeDate ?? todayUtc();
   const sourceUrl = options.sourceUrl ?? ANCHORAGE_PROPERTY_URL;
   const startedAt = toSqlTimestamp(new Date());
-  log.info(`=== anchorage-str-db parcel scrape: ${scrapeDate} ===`);
+  log.info(`=== anchorage-housing parcel scrape: ${scrapeDate} ===`);
 
   const db = await connect(options.dbPath);
   try {

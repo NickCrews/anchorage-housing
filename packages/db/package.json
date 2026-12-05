@@ -1,5 +1,5 @@
 {
-  "name": "@anchorage-str-db/db",
+  "name": "@anchorage-housing/db",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -14,7 +14,7 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
-    "@anchorage-str-db/utils": "workspace:*",
+    "@anchorage-housing/utils": "workspace:*",
     "@duckdb/node-api": "1.5.5-r.4",
     "@duckdbfan/drizzle-duckdb": "1.5.4-12",
     "drizzle-orm": "0.45.2"

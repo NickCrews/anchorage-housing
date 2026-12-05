@@ -10,9 +10,9 @@ import { join } from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { connect } from '@anchorage-str-db/db/connect';
-import type { Database } from '@anchorage-str-db/db/database';
-import { muniLicensePageReads } from '@anchorage-str-db/db/schema';
+import { connect } from '@anchorage-housing/db/connect';
+import type { Database } from '@anchorage-housing/db/database';
+import { muniLicensePageReads } from '@anchorage-housing/db/schema';
 
 import { recordObservations } from '../src/store.ts';
 import { makeListing, page, pageMap } from './fixtures.ts';
@@ -28,7 +28,7 @@ afterEach(async () => {
 });
 
 async function freshDb(): Promise<Database> {
-  const dir = await mkdtemp(join(tmpdir(), 'anchorage-str-registry-'));
+  const dir = await mkdtemp(join(tmpdir(), 'anchorage-housing-registry-'));
   temporary.push(dir);
   const db = await connect(join(dir, 't.duckdb'));
   open.push(db);

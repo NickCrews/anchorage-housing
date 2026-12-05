@@ -1,5 +1,5 @@
--- Queries behind README.md. Run against data/anchorage_str.duckdb:
---   duckdb -readonly data/anchorage_str.duckdb < docs/research/rental-units/queries.sql
+-- Queries behind README.md. Run against data/anchorage_housing.duckdb:
+--   duckdb -readonly data/anchorage_housing.duckdb < docs/research/rental-units/queries.sql
 -- Results change with every run; README.md quotes the 2026-09-26 daily run
 -- and the 2026-09-26 registry run (layer last edited 2026-09-21).
 

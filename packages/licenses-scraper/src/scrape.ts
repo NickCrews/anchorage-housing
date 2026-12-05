@@ -10,17 +10,17 @@
  * failure in it leaves them written.
  */
 
-import { connect } from '@anchorage-str-db/db/connect';
+import { connect } from '@anchorage-housing/db/connect';
 import {
   fetchLicensePages,
   fetchNewestCityviewLicenseId,
   type FetchOneLicensePage,
   type HiddenLicensePage,
   type LicensePage,
-} from '@anchorage-str-db/licenses-client/licensePage';
-import { report } from '@anchorage-str-db/utils/checks';
-import { toSqlTimestamp, todayUtc, type IsoDate } from '@anchorage-str-db/utils/dates';
-import { describeError, log } from '@anchorage-str-db/utils/log';
+} from '@anchorage-housing/licenses-client/licensePage';
+import { report } from '@anchorage-housing/utils/checks';
+import { toSqlTimestamp, todayUtc, type IsoDate } from '@anchorage-housing/utils/dates';
+import { describeError, log } from '@anchorage-housing/utils/log';
 
 import { runChecks } from './checks.ts';
 import { runGeocodePass, type GeocodePassStats, type GisClients } from './geocode.ts';
@@ -52,7 +52,7 @@ export interface ScrapeLicensesOptions {
 export async function scrapeLicenses(options: ScrapeLicensesOptions): Promise<boolean> {
   const scrapeDate = options.scrapeDate ?? todayUtc();
   const startedAt = toSqlTimestamp(new Date());
-  log.info(`=== anchorage-str-db license scrape: ${scrapeDate} ===`);
+  log.info(`=== anchorage-housing license scrape: ${scrapeDate} ===`);
 
   const db = await connect(options.dbPath);
   try {

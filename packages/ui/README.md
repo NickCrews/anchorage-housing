@@ -1,7 +1,7 @@
-# Anchorage STR DB viewer
+# Anchorage Housing viewer
 
 A scrolling story about short-term rentals in the Muni, built on
-`anchorage_str.duckdb`. Queries run in the browser with
+`anchorage_housing.duckdb`. Queries run in the browser with
 [DuckDB-WASM](https://duckdb.org/docs/api/wasm/overview), through
 [SQLRooms](https://sqlrooms.org)' DuckDB connector, and cross-filter with
 [Mosaic](https://idl.uw.edu/mosaic/); there is no server.
@@ -97,21 +97,21 @@ The Methodology menu explains them to readers.
 
 [`.github/workflows/pages.yml`](../../.github/workflows/pages.yml) builds the
 viewer with the `latest-data` database and deploys it to GitHub Pages at
-<https://nickcrews.github.io/anchorage-str-db/> on every push to `main` and
+<https://nickcrews.github.io/anchorage-housing/> on every push to `main` and
 after each source workflow (Airbnb scrape, license scrape, parcel scrape)
 publishes. The repo's Pages source must be set to "GitHub
 Actions" (Settings → Pages).
 
 ## Running locally
 
-The viewer reads the repo's `data/anchorage_str.duckdb`. From the repo root:
+The viewer reads the repo's `data/anchorage_housing.duckdb`. From the repo root:
 
 ```sh
 # Only without a local database: download the latest published one.
 mkdir -p data
-gh release download latest-data --repo NickCrews/anchorage-str-db -O data/anchorage_str.duckdb
+gh release download latest-data --repo NickCrews/anchorage-housing -O data/anchorage_housing.duckdb
 
-pnpm --filter @anchorage-str-db/ui dev
+pnpm --filter @anchorage-housing/ui dev
 ```
 
 Open the printed `localhost` URL. After a scrape, reload the page to see the
@@ -121,7 +121,7 @@ database whose last parcel scrape predates them needs `pnpm scrape parcels` firs
 ## Data loading
 
 The `serveDatabase` plugin in [`vite.config.ts`](vite.config.ts) serves
-`data/anchorage_str.duckdb` at `/anchorage_str.duckdb` in dev and copies it
+`data/anchorage_housing.duckdb` at `/anchorage_housing.duckdb` in dev and copies it
 into `dist/` on build; a build without it fails. On startup,
 [`src/dataInitSlice.ts`](src/dataInitSlice.ts) fetches that file, attaches it
 read-only, creates a view in the main schema for each name in `LAKE_TABLES`,
