@@ -101,14 +101,16 @@ def _(
                 *mills*: dollars per \$1,000 of value. The **GVSA** (5.34 mills) pays
                 for Girdwood's own services. **Muni areawide** (0.42 mills) goes to
                 the whole Muni. The school tax (6.32 mills) is never waived here. A
-                \$600,000 home pays \$3,204 a year to the GVSA and \$252 areawide.
+                \$600,000 parcel pays \$3,204 a year to the GVSA and \$252 areawide.
 
                 **Share exempt.** 100% waives the chosen taxes on the rental's whole
                 value; 50% waives half.
 
-                **Cap.** The most value per rental the break covers. With a
-                \$300,000 cap, a \$900,000 rental is still taxed on \$600,000.
-                0 means no cap.
+                **Cap.** The most value per parcel the break covers, for all its
+                qualifying rentals together. A cap puts more of the break, as a share
+                of the tax bill, on lower-value parcels: with a \$500,000 cap, a
+                \$400,000 rental is fully exempt, while a \$1,000,000 one is still
+                taxed on \$500,000. 0 means no cap.
                 """
             ),
             mo.md("---\n**3. Short-term rental income**"),
@@ -193,7 +195,7 @@ def _(cost_per_10, econ, eligible, mo, summary):
                             f"Every 10 rentals that switch ({10 / _qualify:.0%} of those that qualify)"
                             if _qualify else "Every 10 rentals that switch"
                         ),
-                        caption="add this a year to the median Girdwood home's tax bill",
+                        caption="add this a year to the median owner-occupied Girdwood parcel's tax bill",
                         bordered=True,
                     ),
                 ],
@@ -348,7 +350,7 @@ def _(
     data_downloads,
     gvsa_levy,
     gvsa_taxable_value,
-    median_home_taxable,
+    median_parcel_taxable,
     mo,
 ):
     details = {
@@ -369,8 +371,8 @@ def _(
             That gives Girdwood **\${gvsa_taxable_value / 1e9:,.2f} billion** of
             taxable value and a GVSA levy of **\${gvsa_levy / 1e6:,.2f} million**,
             within a few percent of the \$5.4 to \$5.7 million in the 2026 budget
-            documents. "The median home" is the median owner-occupied
-            single-family home, taxable on \${median_home_taxable:,.0f}.
+            documents. "The median parcel" is the median owner-occupied
+            single-family parcel, taxable on \${median_parcel_taxable:,.0f}.
 
             A break doesn't change what the GVSA needs to raise, so the cost falls
             on everyone else: the rate rises to collect the same dollars from a
@@ -415,8 +417,11 @@ def _(
         ),
         "From listings to rentals (dwellings)": mo.md(
             r"""
-            A break would be granted per home: a house, condo, apartment or
-            accessory unit. Each short-term rental registration stands for the
+            The Muni taxes parcels, so the break would be applied to a parcel's
+            bill: it exempts the share of the parcel's value made up by its
+            qualifying rentals, up to the cap. Most parcels hold one rental, and
+            each condo unit is its own parcel; a house with a rented ADU is one
+            parcel with two homes on it. Each short-term rental registration stands for the
             homes it covers. A registration advertised by several whole-home
             listings is one home per listing, unless one listing has at least as
             many bedrooms as the rest together: that one rents them all at once
@@ -539,7 +544,7 @@ def _(np, parcels):
     parcels_taxed = parcels.assign(taxable_value=taxable_value(parcels))
     gvsa_taxable_value = parcels_taxed.taxable_value.sum()
     gvsa_levy = gvsa_taxable_value * MILLS["GVSA"] / 1000
-    median_home_taxable = parcels_taxed[
+    median_parcel_taxable = parcels_taxed[
         parcels_taxed.owner_occupied & (parcels_taxed.land_use == "Residential 1 Family")
     ].taxable_value.median()
     return (
@@ -548,7 +553,7 @@ def _(np, parcels):
         MUNI_TAXABLE_VALUE,
         gvsa_levy,
         gvsa_taxable_value,
-        median_home_taxable,
+        median_parcel_taxable,
         parcels_taxed,
     )
 
@@ -748,11 +753,11 @@ def _(mo):
         label="Taxes waived",
     )
     exempt_pct = mo.ui.slider(
-        0, 100, step=5, value=100, label="Share of the home's value exempt (%)", show_value=True
+        0, 100, step=5, value=100, label="Share of the rental's value exempt (%)", show_value=True
     )
     exempt_cap = mo.ui.number(
-        start=0, stop=5_000_000, step=25_000, value=0,
-        label="Cap on exempt value per home ($, 0 = none)",
+        start=0, stop=5_000_000, step=25_000, value=500_000,
+        label="Cap on exempt value per parcel ($, 0 = none)",
     )
 
     include_adus = mo.ui.switch(
@@ -930,7 +935,12 @@ def _(
         d["tax_now"] = d.dwelling_value * sum(MILLS.values()) / 1000
         exempt_value = d.dwelling_value * exempt_pct.value / 100
         if exempt_cap.value > 0:
-            exempt_value = np.minimum(exempt_value, exempt_cap.value)
+            # The cap covers all of a parcel's qualifying rentals together; a
+            # parcel over it has each rental's exempt value cut in proportion.
+            parcel = d.parcel_id.fillna(d.registration_id)
+            on_parcel = exempt_value.where(d.eligible, 0).groupby(parcel).transform("sum")
+            on_parcel = on_parcel.where(d.eligible, exempt_value)
+            exempt_value = exempt_value * np.minimum(1, exempt_cap.value / on_parcel.where(on_parcel > 0, 1))
         d["exempt_value"] = exempt_value
         d["saving"] = exempt_value * exempt_mills / 1000
         d["saving_gvsa"] = exempt_value * MILLS["GVSA"] / 1000 if "GVSA" in levies.value else 0.0
@@ -961,7 +971,7 @@ def _(
     eligible,
     gvsa_levy,
     gvsa_taxable_value,
-    median_home_taxable,
+    median_parcel_taxable,
     np,
     pd,
 ):
@@ -990,15 +1000,15 @@ def _(
             ),
             "GVSA mills": new_gvsa,
             "Over the 6.00 cap": new_gvsa > GVSA_CAP_MILLS,
-            "Added to median home bill ($/yr)": (
+            "Added to median parcel bill ($/yr)": (
                 (new_gvsa - MILLS["GVSA"]) + (new_areawide - MILLS["Muni areawide"])
-            ) * median_home_taxable / 1000,
+            ) * median_parcel_taxable / 1000,
             "Room tax no longer collected ($/yr)": n * mean_revenue * ROOM_TAX_RATE,
         }
 
     _total = int(eligible.dwellings.sum())
     cost_curve = pd.DataFrame([_cost(n) for n in np.arange(0, _total + 1)])
-    cost_per_10 = _cost(min(10, _total))["Added to median home bill ($/yr)"]
+    cost_per_10 = _cost(min(10, _total))["Added to median parcel bill ($/yr)"]
     return cost_curve, cost_per_10
 
 
@@ -1277,7 +1287,7 @@ def _(MILLS, alt, domain, eligible, levies, mo, scatter_grid):
               **{pct:.0%}** of its earnings (the dashed lines mark 5% and 10%). This chart rests on the fewest
               assumptions: only the earnings estimate.
             - **Taxable value vs. earnings.** A break tied to value goes furthest for
-              the most valuable homes. Value and earnings are only
+              the most valuable rentals. Value and earnings are only
               {"closely" if rho > 0.7 else ("loosely" if rho > 0.3 else "barely")}
               related (rank correlation {rho:.2f}). The quarter of rentals that earn
               the most have a median break of **\${top.saving.median():,.0f}**, against
@@ -1303,7 +1313,7 @@ def _(
     alt,
     cost_curve,
     gvsa_levy,
-    median_home_taxable,
+    median_parcel_taxable,
     mo,
     pd,
 ):
@@ -1333,11 +1343,11 @@ def _(
             .mark_line(color="#2a9d8f")
             .encode(
                 x_switch,
-                alt.Y("Added to median home bill ($/yr):Q", title="Added to the median home's bill a year", axis=MONEY),
+                alt.Y("Added to median parcel bill ($/yr):Q", title="Added to the median parcel's bill a year", axis=MONEY),
                 tooltip=[
                     "Rentals switching:Q",
                     share_tip,
-                    alt.Tooltip("Added to median home bill ($/yr):Q", format="$,.0f"),
+                    alt.Tooltip("Added to median parcel bill ($/yr):Q", format="$,.0f"),
                 ],
             )
         )
@@ -1367,7 +1377,7 @@ def _(
         charts = alt.hconcat(
             gvsa_lost.properties(width=280, height=240, title="GVSA tax the switched rentals stop paying"),
             (mills + cap).properties(width=280, height=240, title="GVSA rate (dashed: the 6.00 cap)"),
-            added.properties(width=280, height=240, title="Cost to the median Girdwood home"),
+            added.properties(width=280, height=240, title="Cost to the median owner-occupied parcel"),
         ).resolve_scale(color="independent")
         rows = []
         for n in [k for k in [10, 25, 50, 100, 200] if k < qualify]:
@@ -1376,7 +1386,7 @@ def _(
                 {
                     "Rentals that switch": f"{int(r['Rentals switching'])} ({r['Share of qualifying']:.0%})",
                     "GVSA mills": f"{r['GVSA mills']:.2f}" + (" (over cap)" if r["Over the 6.00 cap"] else ""),
-                    "Added to the median home a year": f"${r['Added to median home bill ($/yr)']:,.0f}",
+                    "Added to the median parcel a year": f"${r['Added to median parcel bill ($/yr)']:,.0f}",
                     "GVSA tax waived a year": f"${r['GVSA tax waived ($/yr)']:,.0f}",
                     "All tax waived a year": f"${r['Tax waived per year ($)']:,.0f}",
                     "Room tax lost a year": f"${r['Room tax no longer collected ($/yr)']:,.0f}",
@@ -1404,14 +1414,14 @@ def _(
             any number, assuming the ones that do have the average (mean) value and
             earnings of those that qualify.
             The break doesn't change what the GVSA needs to raise, so its rate rises
-            and everyone else pays the difference. "The median home" is the median
-            owner-occupied house, taxable on \${median_home_taxable:,.0f}.
+            and everyone else pays the difference. "The median parcel" is the median
+            owner-occupied single-family parcel, taxable on \${median_parcel_taxable:,.0f}.
 
             Every 10 rentals that switch ({10 / qualify:.0%} of the {qualify} that
             qualify) stop paying about **\${per_10['GVSA tax waived ($/yr)']:,.0f}** a
             year of the GVSA's \${gvsa_levy:,.0f} levy, which adds about
-            **\${per_10['Added to median home bill ($/yr)']:,.0f}** a year to the median
-            home. {cap_text} Switching rentals also stop paying room tax (12%), which
+            **\${per_10['Added to median parcel bill ($/yr)']:,.0f}** a year to the median
+            parcel. {cap_text} Switching rentals also stop paying room tax (12%), which
             goes to the Muni and Visit Anchorage, not the GVSA.
             """
         )
