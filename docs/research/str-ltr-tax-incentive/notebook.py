@@ -83,8 +83,8 @@ def _(
 
                 **No Airbnb listing.** Registered with the Muni but not on Airbnb:
                 maybe on Vrbo, rented direct, or no longer rented. We can't tell what
-                they earn, so they count only toward the cost if every rental
-                switched.
+                they earn, so they count toward the rentals that qualify and the
+                average cost of a switch, but have no earnings estimate.
 
                 **Owner must live.** Limits the break to owners whose tax bill is
                 mailed to Girdwood, the Muni or Alaska. The mailing address is the
@@ -206,7 +206,7 @@ def _(cost_per_10, econ, eligible, mo, summary):
 
 
 @app.cell(hide_code=True)
-def _(cost_all, eligible):
+def _(eligible):
     def _summary():
         k = eligible[eligible.has_earnings]
         if not len(k):
@@ -236,11 +236,6 @@ def _(cost_all, eligible):
             "risk of a tenant they can't remove, so these figures size the break against "
             "the money involved; they don't predict who would switch."
         )
-        if cost_all["Over the 6.00 cap"]:
-            lines.append(
-                f"If every qualifying rental did switch, the GVSA would need "
-                f"{cost_all['GVSA mills']:.2f} mills to keep its budget, above its 6.00 cap."
-            )
         return " ".join(lines)
 
     summary = _summary()
@@ -428,8 +423,8 @@ def _(
             and is dropped, since its bookings already show on the others'
             calendars. A registration with only room listings is one set of
             rooms. A registration with no Airbnb listing may be on Vrbo, rented
-            direct, or lapsed: it counts toward the cost if every rental
-            switches, but has no earnings estimate.
+            direct, or lapsed: it counts toward the rentals that qualify and the
+            average cost of a switch, but has no earnings estimate.
 
             A home's value is its parcel's appraised value split evenly among the
             parcel's living units. That treats an accessory unit as worth as much
@@ -1003,9 +998,8 @@ def _(
 
     _total = int(eligible.dwellings.sum())
     cost_curve = pd.DataFrame([_cost(n) for n in np.arange(0, _total + 1)])
-    cost_all = _cost(_total)
     cost_per_10 = _cost(min(10, _total))["Added to median home bill ($/yr)"]
-    return cost_all, cost_curve, cost_per_10
+    return cost_curve, cost_per_10
 
 
 @app.cell(hide_code=True)
@@ -1058,7 +1052,9 @@ def _(alt):
         """A scatter matrix: one row and one column per variable in `variables`
         [(field, title, domain), ...], with a histogram of each variable on the
         diagonal, counting `dwellings` and giving each count as a share of
-        `qualify`, the rentals that qualify. Every scatter shares `brush` (a box drawn on any of them) and
+        `qualify`, the rentals that qualify. Each histogram marks the selected
+        rentals' median with a line and gives it, with how many are selected,
+        in its corner. Every scatter shares `brush` (a box drawn on any of them) and
         `owners` (owner groups picked in the legend). Rentals outside the
         selection are grayed out in the scatters and drop out of the colored
         histogram bars.
@@ -1144,6 +1140,35 @@ def _(alt):
             everyone = within.mark_bar(color=MUTED, opacity=0.5, binSpacing=1).encode(*enc)
             chosen = within.transform_filter(picked).mark_bar(binSpacing=1).encode(*enc, owner_color())
 
+            # The selected rentals' median, as a line and in the corner with
+            # how many are selected.
+            # Names carry the field: Vega-Lite merges same-named summaries across
+            # cells, which would give every cell the same median.
+            med, n, label_field = f"{field}_median", f"{field}_n", f"{field}_label"
+            summary = (
+                base.transform_filter(picked)
+                .transform_aggregate(**{med: f"median({field})", n: "sum(dwellings)"})
+                .transform_calculate(
+                    **{
+                        label_field: (
+                            f"[datum.{n} + ' rentals (' + format(datum.{n} / {qualify}, '.0%') + ')', "
+                            f"'median ' + format(datum.{med}, '$,.0f')]"
+                        )
+                    }
+                )
+            )
+            median_line = summary.mark_rule(color="white", strokeWidth=1.5).encode(
+                alt.X(f"{med}:Q"), y=alt.value(0), y2=alt.value(cell)
+            )
+            corner = dict(
+                align="right", baseline="top", fontSize=11, fontWeight="bold", lineHeight=13
+            )
+            at_corner = dict(x=alt.value(cell - 3), y=alt.value(3), text=f"{label_field}:N")
+            label_halo = summary.mark_text(
+                **corner, color=CHART_BG, stroke=CHART_BG, strokeWidth=4, strokeJoin="round"
+            ).encode(**at_corner)
+            label = summary.mark_text(**corner, color="white").encode(**at_corner)
+
             # An invisible rectangle over each whole column carries the tooltip: the
             # column's total, then the selected rentals in each owner group.
             groups = {f"g{k}": g for k, g in enumerate(OWNER_GROUPS)}
@@ -1172,7 +1197,7 @@ def _(alt):
                     *[alt.Tooltip(f"{k}_text:N", title=f"  {g}") for k, g in groups.items()],
                 ],
             )
-            return everyone + chosen + target
+            return everyone + chosen + median_line + label_halo + label + target
 
         rows = []
         for i, yv in enumerate(variables):
@@ -1223,44 +1248,15 @@ def _(MILLS, alt, domain, eligible, levies, mo, scatter_grid):
             ],
         )
 
-        # 4. The selected rentals, summarized.
-        stats = (
-            base.transform_filter(picked)
-            .transform_aggregate(
-                n="sum(dwellings)",
-                saving="median(saving)",
-                revenue="median(revenue)",
-                value="median(dwelling_value)",
-                gap="median(gap)",
-                total="sum(saving)",
-            )
-            .transform_calculate(
-                l1=f"datum.n + ' rentals selected (' + format(datum.n / {qualify}, '.0%') + ' of the {qualify} that qualify)'",
-                l2="'Median tax break: ' + format(datum.saving, '$,.0f') + ' a year'",
-                l3="'Median earnings from guests: ' + format(datum.revenue, '$,.0f')",
-                l4="'Median taxable value: ' + format(datum.value, '$,.0f')",
-                l5="'Median: short-term pays ' + format(datum.gap, '$,.0f') + ' more'",
-                l6="'Tax waived if all switched: ' + format(datum.total, '$,.0f') + ' a year'",
-            )
-            .transform_fold(["l1", "l2", "l3", "l4", "l5", "l6"], as_=["line", "text"])
-            .mark_text(align="left", x=0, fontSize=13, color="#dddddd")
-            .encode(
-                alt.Y("line:N", axis=None, sort=["l1", "l2", "l3", "l4", "l5", "l6"]),
-                text="text:N",
-            )
-            .properties(width=420, height=120, title="Selected rentals")
-        )
-
         chart = (
-            alt.vconcat(stats, grid, spacing=20)
-            .configure_view(stroke=None)
+            grid.configure_view(stroke=None)
             .configure_title(anchor="start", fontSize=14)
         )
 
         pct = (df.saving / df.revenue).median()
         rho = df.dwelling_value.rank().corr(df.revenue.rank())
         top = df[df.revenue >= df.revenue.quantile(0.75)]
-        top_share = top.saving.sum() / df.saving.sum() if df.saving.sum() else 0
+        rest = df[df.revenue < df.revenue.quantile(0.75)]
         below_local = df[df.gap <= df.dwelling_value * local / 1000].dwellings.sum()
         above_whole = df[df.gap > df.dwelling_value * whole / 1000].dwellings.sum()
         waived = " and ".join(levies.value) or "no"
@@ -1270,9 +1266,10 @@ def _(MILLS, alt, domain, eligible, levies, mo, scatter_grid):
             rental, the same rentals in every chart, and the charts above and below
             the diagonal are mirror images. The diagonal counts rentals for that
             variable: gray for all, colored for the selection; hover a bar for its
-            counts by owner group. **Drag a box** on any chart to select rentals:
-            they stay colored everywhere else and the summary above the charts
-            updates. **Click an owner group** in the legend to pick it (shift-click
+            counts by owner group. The white line is the selected rentals' median,
+            given in the corner with how many rentals are selected and their share
+            of those that qualify. **Drag a box** on any chart to select rentals:
+            they stay colored everywhere else and the counts and medians update. **Click an owner group** in the legend to pick it (shift-click
             for more). Double-click to clear.
 
             - **Tax break vs. earnings.** Waiving the {waived} tax, the median break
@@ -1282,8 +1279,9 @@ def _(MILLS, alt, domain, eligible, levies, mo, scatter_grid):
             - **Taxable value vs. earnings.** A break tied to value goes furthest for
               the most valuable homes. Value and earnings are only
               {"closely" if rho > 0.7 else ("loosely" if rho > 0.3 else "barely")}
-              related (rank correlation {rho:.2f}); the quarter of rentals that earn
-              the most would get **{top_share:.0%}** of the tax waived.
+              related (rank correlation {rho:.2f}). The quarter of rentals that earn
+              the most have a median break of **\${top.saving.median():,.0f}**, against
+              \${rest.saving.median():,.0f} for the rest.
             - **Taxable value vs. how much more short-term pays.** Money only, at the earnings and rents
               in the panel. Below the blue line, waiving all GVSA and areawide tax
               would cover the difference: {share(below_local)}. Above
@@ -1303,7 +1301,6 @@ def _(
     GVSA_CAP_MILLS,
     MONEY,
     alt,
-    cost_all,
     cost_curve,
     gvsa_levy,
     median_home_taxable,
@@ -1373,7 +1370,7 @@ def _(
             added.properties(width=280, height=240, title="Cost to the median Girdwood home"),
         ).resolve_scale(color="independent")
         rows = []
-        for n in [10, 25, 50, 100, qualify]:
+        for n in [k for k in [10, 25, 50, 100, 200] if k < qualify]:
             r = df[df["Rentals switching"] == min(n, df["Rentals switching"].max())].iloc[0]
             rows.append(
                 {
@@ -1389,13 +1386,18 @@ def _(
             pd.DataFrame(rows).drop_duplicates(), selection=None,
             show_column_summaries=False, show_download=False,
         )
-        shortfall = cost_all["GVSA shortfall at the cap ($/yr)"]
-        cap_note = (
-            rf" (above its 6.00 cap: held at the cap, the GVSA would collect"
-            rf" \${shortfall:,.0f} less, and services would be cut)"
-            if cost_all["Over the 6.00 cap"]
-            else ""
-        )
+        per_10 = df[df["Rentals switching"] == min(10, qualify)].iloc[0]
+        over = df[df["Over the 6.00 cap"]]
+        if len(over):
+            n_cap = int(over["Rentals switching"].min())
+            cap_text = (
+                f"The GVSA rate passes its 6.00 cap once about **{n_cap} rentals** "
+                f"({n_cap / qualify:.0%} of those that qualify) switch. Past that, held at "
+                f"the cap, the GVSA would collect less than it needs (the red line) and "
+                f"would have to cut services."
+            )
+        else:
+            cap_text = "The GVSA rate stays under its 6.00 cap however many switch."
         text = mo.md(
             rf"""
             Nobody can say how many owners would switch, so this shows the cost for
@@ -1405,14 +1407,12 @@ def _(
             and everyone else pays the difference. "The median home" is the median
             owner-occupied house, taxable on \${median_home_taxable:,.0f}.
 
-            The table gives each number of rentals as a share of the {qualify} that
-            qualify. If all {qualify} switched, they would stop paying
-            **\${cost_all['GVSA tax waived ($/yr)']:,.0f}** a year to the GVSA, out of a
-            levy of \${gvsa_levy:,.0f}. The GVSA rate would reach
-            **{cost_all['GVSA mills']:.2f} mills**{cap_note}
-            and the median home would pay **\${cost_all['Added to median home bill ($/yr)']:,.0f}**
-            more a year. Switching rentals also stop paying room tax (12%), which goes
-            to the Muni and Visit Anchorage, not the GVSA.
+            Every 10 rentals that switch ({10 / qualify:.0%} of the {qualify} that
+            qualify) stop paying about **\${per_10['GVSA tax waived ($/yr)']:,.0f}** a
+            year of the GVSA's \${gvsa_levy:,.0f} levy, which adds about
+            **\${per_10['Added to median home bill ($/yr)']:,.0f}** a year to the median
+            home. {cap_text} Switching rentals also stop paying room tax (12%), which
+            goes to the Muni and Visit Anchorage, not the GVSA.
             """
         )
         return mo.vstack([text, charts, table])
@@ -1465,17 +1465,16 @@ def _(eligible, mo):
     def _who_tab():
         t = (
             eligible.groupby(["owner_mailing", "owner_kind"])
-            .agg(rentals=("dwellings", "sum"), saving=("saving", "sum"))
+            .agg(rentals=("dwellings", "sum"), saving=("saving", "median"))
             .reset_index()
-            .sort_values("saving", ascending=False)
+            .sort_values("rentals", ascending=False)
         )
         t["rentals_share"] = (t.rentals / t.rentals.sum()).map("{:.0%}".format)
-        t["share"] = (t.saving / t.saving.sum()).map("{:.0%}".format)
         t["saving"] = t.saving.map("${:,.0f}".format)
-        t = t[["owner_mailing", "owner_kind", "rentals", "rentals_share", "saving", "share"]]
+        t = t[["owner_mailing", "owner_kind", "rentals", "rentals_share", "saving"]]
         t.columns = [
             "Owner's tax bill goes to", "Owner is", "Rentals", "Share of qualifying rentals",
-            "Most they could save a year", "Share of the tax waived",
+            "Median break a year",
         ]
         return mo.vstack(
             [
