@@ -180,20 +180,20 @@ def _(cost_per_10, eligible, mo):
                     ),
                     mo.stat(
                         f"${eligible.saving.median():,.0f}",
-                        label="Typical yearly tax break",
-                        caption=f"about {_pct:.0%} of what the rental earns from guests",
+                        label="Median yearly tax break",
+                        caption=f"median rental saves about {_pct:.0%} of what it earns from guests",
                         bordered=True,
                     ),
                     mo.stat(
                         f"${_gap.gap.median():,.0f}" if len(_gap) else "-",
-                        label="How much more short-term pays",
-                        caption="a typical rental, a year, at the rents in the panel",
+                        label="Median: how much more short-term pays",
+                        caption="a year, at the earnings and rents in the panel",
                         bordered=True,
                     ),
                     mo.stat(
                         f"+${cost_per_10:,.0f}",
                         label="Every 10 rentals that switch",
-                        caption="add this a year to a typical Girdwood home's tax bill",
+                        caption="add this a year to the median Girdwood home's tax bill",
                         bordered=True,
                     ),
                 ],
@@ -215,16 +215,18 @@ def _(cost_all, eligible):
         pct = (k.saving / k.revenue.where(k.revenue > 0)).median()
         more = k[k.gap > 0]
         lines = [
-            f"The typical qualifying rental would save **\\${eligible.saving.median():,.0f}** "
-            f"a year, about **{pct:.0%}** of what it earns from guests."
+            f"The median tax break is **\\${eligible.saving.median():,.0f}** a year. "
+            f"As a share of each rental's own guest earnings, the break has a median "
+            f"of **{pct:.0%}**."
         ]
         if len(more):
             ratio = (more.gap / more.saving.where(more.saving > 0)).median()
             beyond = (more.gap > more.tax_now).sum()
             lines.append(
-                f"Counting money alone, short-term renting pays the typical owner "
-                f"**\\${more.gap.median():,.0f}** a year more than a long-term tenant would, "
-                f"about **{ratio:.0f} times** the break. For {beyond} of {len(k)} rentals "
+                f"Counting money alone, the median rental earns "
+                f"**\\${more.gap.median():,.0f}** a year more short-term than from a long-term "
+                f"tenant. Divided by each rental's own break, that difference has a median "
+                f"of **{ratio:.0f} to 1**. For {beyond} of {len(k)} rentals "
                 f"that difference is larger than the whole property tax bill."
             )
         lines.append(
@@ -364,7 +366,7 @@ def _(MILLS, MUNI_TAXABLE_VALUE, data_downloads, gvsa_levy, gvsa_taxable_value, 
             That gives Girdwood **\${gvsa_taxable_value / 1e9:,.2f} billion** of
             taxable value and a GVSA levy of **\${gvsa_levy / 1e6:,.2f} million**,
             within a few percent of the \$5.4 to \$5.7 million in the 2026 budget
-            documents. The "typical home" is the median owner-occupied
+            documents. "The median home" is the median owner-occupied
             single-family home, taxable on \${median_home_taxable:,.0f}.
 
             A break doesn't change what the GVSA needs to raise, so the cost falls
@@ -609,7 +611,7 @@ def _(EarningsModel, mo, pd):
     rate_times_occupancy = EarningsModel(
         name="Nightly price × share of nights booked",
         short=(
-            "Each listing's typical nightly price times the share of the year's "
+            "Each listing's median quoted nightly price times the share of the year's "
             "nights it is booked. Off-season occupancy was 17–21%."
         ),
         params=_params,
@@ -972,7 +974,7 @@ def _(
     ROOM_TAX_RATE = 0.12
 
     def _cost(n):
-        """What it costs when `n` typical qualifying rentals switch to long-term."""
+        """What it costs when `n` qualifying rentals of average (mean) value and earnings switch."""
         per = eligible.dwellings.sum()
         share = n / per if per else 0
         gvsa_exempt = share * eligible.saving_gvsa.sum() / MILLS["GVSA"] * 1000
@@ -1110,10 +1112,10 @@ def _(domain, eligible, levies, margin_scatter, mo, ref_line):
             rf"""
             Each dot is one qualifying rental: what it earns from guests in a year
             against the tax break it would get. This uses the fewest assumptions:
-            only the earnings estimate. Waiving the {waived} tax, the typical rental
+            only the earnings estimate. Waiving the {waived} tax, the median rental
             would save **\${eligible.saving.median():,.0f}** a year, the largest
-            \${eligible.saving.max():,.0f}. That is **{pct.median():.0%}** of what a
-            typical rental earns. Dots below the lower dashed line would save less
+            \${eligible.saving.max():,.0f}. For the median rental the break is
+            **{pct.median():.0%}** of what it earns. Dots below the lower dashed line would save less
             than 5% of their earnings. The bars on the edges count rentals.
             """
         )
@@ -1226,7 +1228,7 @@ def _(GVSA_CAP_MILLS, MONEY, alt, cost_all, cost_curve, median_home_taxable, mo,
             .mark_line(color="#2a9d8f")
             .encode(
                 alt.X("Rentals switching:Q", title="Rentals that switch"),
-                alt.Y("Added to median home bill ($/yr):Q", title="Added to a typical home's bill a year", axis=MONEY),
+                alt.Y("Added to median home bill ($/yr):Q", title="Added to the median home's bill a year", axis=MONEY),
                 tooltip=[
                     "Rentals switching:Q",
                     alt.Tooltip("Added to median home bill ($/yr):Q", format="$,.0f"),
@@ -1235,7 +1237,7 @@ def _(GVSA_CAP_MILLS, MONEY, alt, cost_all, cost_curve, median_home_taxable, mo,
         )
         charts = alt.hconcat(
             (mills + cap).properties(width=320, height=240, title="GVSA rate (dashed: the 6.00 cap)"),
-            added.properties(width=320, height=240, title="Cost to a typical Girdwood home"),
+            added.properties(width=320, height=240, title="Cost to the median Girdwood home"),
         )
         rows = []
         for n in [10, 25, 50, 100, int(df["Rentals switching"].max())]:
@@ -1244,7 +1246,7 @@ def _(GVSA_CAP_MILLS, MONEY, alt, cost_all, cost_curve, median_home_taxable, mo,
                 {
                     "Rentals that switch": int(r["Rentals switching"]),
                     "GVSA mills": f"{r['GVSA mills']:.2f}" + (" (over cap)" if r["Over the 6.00 cap"] else ""),
-                    "Added to a typical home a year": f"${r['Added to median home bill ($/yr)']:,.0f}",
+                    "Added to the median home a year": f"${r['Added to median home bill ($/yr)']:,.0f}",
                     "Tax waived a year": f"${r['Tax waived per year ($)']:,.0f}",
                     f"Tax waived over {years.value} years": f"${r['Tax waived over the term ($)']:,.0f}",
                     "Room tax lost a year": f"${r['Room tax no longer collected ($/yr)']:,.0f}",
@@ -1257,14 +1259,15 @@ def _(GVSA_CAP_MILLS, MONEY, alt, cost_all, cost_curve, median_home_taxable, mo,
         text = mo.md(
             rf"""
             Nobody can say how many owners would switch, so this shows the cost for
-            any number, assuming the ones that do are typical of those that qualify.
+            any number, assuming the ones that do have the average (mean) value and
+            earnings of those that qualify.
             The break doesn't change what the GVSA needs to raise, so its rate rises
-            and everyone else pays the difference. A typical home here is the median
+            and everyone else pays the difference. "The median home" is the median
             owner-occupied house, taxable on \${median_home_taxable:,.0f}.
 
             If all {cost_all['Rentals switching']} switched, the GVSA rate would reach
             **{cost_all['GVSA mills']:.2f} mills**{" (above its 6.00 cap, so services would be cut)" if cost_all['Over the 6.00 cap'] else ""}
-            and a typical home would pay **\${cost_all['Added to median home bill ($/yr)']:,.0f}**
+            and the median home would pay **\${cost_all['Added to median home bill ($/yr)']:,.0f}**
             more a year. Switching rentals also stop paying room tax (12%), which goes
             to the Muni and Visit Anchorage, not the GVSA.
             """
@@ -1297,7 +1300,7 @@ def _(eligible, ltr_cost, mo, pd, str_cost):
             [
                 mo.md(
                     """
-                    How much more short-term renting pays a typical rental each year,
+                    How much more short-term renting pays the median rental each year,
                     and in brackets the share of that the break would cover, if
                     earnings or rents were higher or lower than in the panel.
                     Higher Girdwood rents or a slower year for short-term rentals
