@@ -34,14 +34,17 @@ figure moves with every assumption.
   dwelling.
 - Exempting the GVSA and areawide levies would save the median dwelling
   about $3,000 a year, about 5% of what it grosses from guests.
-- The exemption tips 3 of 203 dwellings with an earnings estimate. For most
-  of the rest, the difference between short-term and long-term income is
-  larger than the dwelling's entire property tax bill. If short-term earnings
-  are half the default, the exemption tips about one dwelling in five, so
-  the answer depends on the earnings model.
-- If every qualifying dwelling converted, the GVSA rate would rise from 5.34
-  to 6.30 mills, over the 6.00-mill cap in AMC 27.30.020: about $570 a year
-  on the median owner-occupied home.
+- Counting money alone, short-term renting pays the typical owner about
+  $20,000 a year more than a long-term tenant at HUD rents, about 7 times
+  the exemption. For 189 of 198 dwellings with an earnings estimate, that
+  difference is larger than the dwelling's entire property tax bill. The
+  notebook does not predict how many owners would switch: owners weigh more
+  than money, and the difference shrinks quickly with higher Girdwood rents
+  or lower earnings.
+- Every 10 dwellings that switch add about $17 a year to the median
+  owner-occupied home's bill. If all qualifying dwellings switched, the GVSA
+  rate would rise from 5.34 to 6.30 mills, over the 6.00-mill cap in AMC
+  27.30.020: about $570 a year on that home.
 
 ## Open questions
 

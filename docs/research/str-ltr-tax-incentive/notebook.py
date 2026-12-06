@@ -31,9 +31,9 @@ def _(mo):
 
     Suppose the Muni stopped charging property tax on a short-term rental for
     as long as its owner rents it to a long-term tenant instead. How many
-    rentals would qualify, how much would each owner save, would that be
-    enough to change their minds, and what would it cost everyone else in
-    the Girdwood Valley Service Area (GVSA)?
+    rentals would qualify, how much would each owner save, how does that
+    compare with what the rental earns, and what would it cost everyone else
+    in the Girdwood Valley Service Area (GVSA)?
 
     **Change the assumptions in the panel on the left** and every number
     below updates. How the numbers are made, and what they can't tell you,
@@ -60,43 +60,113 @@ def _(
     str_cost,
     years,
 ):
+    def _help(text):
+        """A collapsed "what do these mean?" note under a group of controls."""
+        return mo.accordion({"ⓘ What these mean": mo.md(text)})
+
     mo.sidebar(
         [
             mo.md("### Assumptions"),
-            mo.md("**What a short-term rental earns**"),
-            model_picker,
-            mo.md(f"<small>{earnings_model.short}</small>"),
-            *model_params.values(),
-            mo.md("---\n**The tax break**"),
-            levies,
-            exempt_pct,
-            exempt_cap,
-            years,
-            mo.md("---\n**Who qualifies**"),
+            mo.md("**1. Who qualifies**"),
             include_adus,
             include_rooms,
             include_unlisted,
             owner_rule,
-            mo.md("---\n**Long-term rent, per month**"),
-            *rent_inputs.values(),
-            mo.md("---\n**Running costs**"),
+            _help(
+                r"""
+                **ADUs and apartments.** On: a rental on the same property as the
+                owner's own home (a basement apartment, an accessory unit, the other
+                side of a duplex) can qualify. Off: any property where the owner
+                lives is out. A rental that *is* the owner's home never qualifies,
+                since the owner would have to move out.
+
+                **Rooms.** A room in a home, rented on Airbnb. On: renting it to a
+                year-round roommate counts as long-term.
+
+                **No Airbnb listing.** Registered with the Muni but not on Airbnb:
+                maybe on Vrbo, rented direct, or no longer rented. We can't tell what
+                they earn, so they count only toward the cost if every rental
+                switched.
+
+                **Owner must live.** Limits the break to owners whose tax bill is
+                mailed to Girdwood, the Muni or Alaska. The mailing address is the
+                only clue to residency in the public records.
+                """
+            ),
+            mo.md("---\n**2. The tax break**"),
+            levies,
+            exempt_pct,
+            exempt_cap,
+            years,
+            _help(
+                r"""
+                **Taxes waived.** A Girdwood property tax bill has three parts, in
+                *mills*: dollars per \$1,000 of value. The **GVSA** (5.34 mills) pays
+                for Girdwood's own services. **Muni areawide** (0.42 mills) goes to
+                the whole Muni. The school tax (6.32 mills) is never waived here. A
+                \$600,000 home pays \$3,204 a year to the GVSA and \$252 areawide.
+
+                **Share exempt.** 100% waives the chosen taxes on the rental's whole
+                value; 50% waives half.
+
+                **Cap.** The most value per rental the break covers. With a
+                \$300,000 cap, a \$900,000 rental is still taxed on \$600,000.
+                0 means no cap.
+
+                **Years.** How long the break lasts. Changes only the total cost over
+                the term, under *Cost to other taxpayers*.
+                """
+            ),
+            mo.md("---\n**3. Short-term rental income**"),
+            model_picker,
+            mo.md(f"<small>{earnings_model.short}</small>"),
+            *model_params.values(),
             str_cost,
+            _help(
+                r"""
+                **How earnings are estimated.** We know which nights each Airbnb
+                listing is booked and its nightly price, but only since late
+                September, Girdwood's slowest season. Each choice turns that into a
+                year's earnings from guests a different way, and they disagree a
+                lot, so try each:
+
+                - *Nightly price × share of nights booked*: you set the share.
+                - *Earnings so far, scaled to a year*: you set how much of a year's
+                  earnings those slow weeks make.
+                - *Bookings already made*: the least a rental will earn.
+                - *A set amount per bedroom*: enter figures from a market report.
+
+                **Running costs.** The share of guest earnings spent on cleaning,
+                supplies, Airbnb's fee and a manager. Costs an owner pays either way
+                (mortgage, insurance, HOA dues) cancel out and are left out.
+                Property tax is subtracted separately.
+                """
+            ),
+            mo.md("---\n**4. Long-term rental income**"),
+            *rent_inputs.values(),
             ltr_cost,
+            _help(
+                r"""
+                **Rent.** The monthly rent a year-round tenant would pay, by the
+                rental's bedrooms. The defaults are HUD's 2026 fair market rents for
+                the Anchorage area; Girdwood rents are likely higher, so enter
+                local figures if you know them.
+
+                **Running costs.** The share of rent lost to empty months between
+                tenants, a property manager and turnover repairs.
+                """
+            ),
         ],
-        width="22rem",
+        width="24rem",
     )
     return
 
 
 @app.cell(hide_code=True)
-def _(cost, eligible, mo):
+def _(cost_per_10, eligible, mo):
     _known = eligible[eligible.has_earnings]
-    _counts = _known.groupby("outcome").dwellings.sum()
-    _switch = int(_counts.get("The break makes long-term pay more", 0))
-    _already = int(_counts.get("Already better off long-term", 0))
-    _total = int(_known.dwellings.sum())
     _pct = (eligible.saving / eligible.revenue.where(eligible.revenue > 0)).median()
-    _max = cost.iloc[0]
+    _gap = _known[_known.gap > 0]
 
     mo.vstack(
         [
@@ -110,85 +180,85 @@ def _(cost, eligible, mo):
                     ),
                     mo.stat(
                         f"${eligible.saving.median():,.0f}",
-                        label="Typical yearly tax saving",
-                        caption=f"about {_pct:.0%} of what the rental earns",
+                        label="Typical yearly tax break",
+                        caption=f"about {_pct:.0%} of what the rental earns from guests",
                         bordered=True,
                     ),
                     mo.stat(
-                        f"{_switch} of {_total}",
-                        label="Owners the break would win over",
-                        caption=f"{_already} already earn more long-term",
+                        f"${_gap.gap.median():,.0f}" if len(_gap) else "-",
+                        label="How much more short-term pays",
+                        caption="a typical rental, a year, at the rents in the panel",
                         bordered=True,
                     ),
                     mo.stat(
-                        f"+${_max['Added to median home bill ($/yr)']:,.0f}",
-                        label="On a typical Girdwood home's bill",
-                        caption=f"if every one switched; GVSA rate to {_max['GVSA mills']:.2f} mills",
+                        f"+${cost_per_10:,.0f}",
+                        label="Every 10 rentals that switch",
+                        caption="add this a year to a typical Girdwood home's tax bill",
                         bordered=True,
                     ),
                 ],
                 wrap=True,
                 gap=1,
             ),
-            mo.md(verdict),
+            mo.md(summary),
         ]
     )
     return
 
 
 @app.cell(hide_code=True)
-def _(cost, eligible):
-    def _verdict():
+def _(cost_all, eligible):
+    def _summary():
         k = eligible[eligible.has_earnings]
         if not len(k):
             return "No qualifying rental has an earnings estimate under these settings."
-        n = k.dwellings.sum()
-        share = lambda o: k[k.outcome == o].dwellings.sum() / n
-        switch, already = (
-            share("The break makes long-term pay more"),
-            share("Already better off long-term"),
+        pct = (k.saving / k.revenue.where(k.revenue > 0)).median()
+        more = k[k.gap > 0]
+        lines = [
+            f"The typical qualifying rental would save **\\${eligible.saving.median():,.0f}** "
+            f"a year, about **{pct:.0%}** of what it earns from guests."
+        ]
+        if len(more):
+            ratio = (more.gap / more.saving.where(more.saving > 0)).median()
+            beyond = (more.gap > more.tax_now).sum()
+            lines.append(
+                f"Counting money alone, short-term renting pays the typical owner "
+                f"**\\${more.gap.median():,.0f}** a year more than a long-term tenant would, "
+                f"about **{ratio:.0f} times** the break. For {beyond} of {len(k)} rentals "
+                f"that difference is larger than the whole property tax bill."
+            )
+        lines.append(
+            "Owners also weigh using the home themselves, flexibility, wear and the "
+            "risk of a tenant they can't remove, so these figures size the break against "
+            "the money involved; they don't predict who would switch."
         )
-        still = k[k.outcome == "Short-term still pays more"]
-        beyond = (still.gap > still.tax_now).sum() / n
-        lines = []
-        if switch < 0.1:
+        if cost_all["Over the 6.00 cap"]:
             lines.append(
-                f"**Under these assumptions the break would change few owners' minds: "
-                f"{switch:.0%} of qualifying rentals.**"
-            )
-        else:
-            lines.append(
-                f"**Under these assumptions the break would win over {switch:.0%} "
-                f"of qualifying rentals.**"
-            )
-        if beyond > 0.25:
-            lines.append(
-                f"For {beyond:.0%}, short-term renting earns more than long-term by more "
-                f"than the owner's *entire* property tax bill, so no property tax break "
-                f"could close the difference."
-            )
-        if already > 0.1:
-            lines.append(
-                f"{already:.0%} would already earn more renting long-term; the break "
-                f"would pay those owners for something they might do anyway."
-            )
-        if cost.iloc[0]["Over the 6.00 cap"]:
-            lines.append(
-                "If every qualifying rental switched, the GVSA would need a mill rate "
-                "above its 6.00 cap to keep its budget, so services would be cut instead."
+                f"If every qualifying rental did switch, the GVSA would need "
+                f"{cost_all['GVSA mills']:.2f} mills to keep its budget, above its 6.00 cap."
             )
         return " ".join(lines)
 
-    verdict = _verdict()
-    return (verdict,)
+    summary = _summary()
+    return (summary,)
 
 
 @app.cell(hide_code=True)
-def _(choice_tab, cost_tab, qualify_tab, savings_tab, sensitivity_tab, who_tab, mo):
+def _(
+    cost_tab,
+    mo,
+    needed_tab,
+    qualify_tab,
+    savings_tab,
+    sensitivity_tab,
+    value_tab,
+    who_tab,
+):
     mo.ui.tabs(
         {
-            "Would owners switch?": choice_tab,
-            "Savings vs. earnings": savings_tab,
+            "Break vs. earnings": savings_tab,
+            "Value vs. earnings": value_tab,
+            "Break vs. the income difference": needed_tab,
             "Cost to other taxpayers": cost_tab,
             "If earnings or rents differ": sensitivity_tab,
             "Who gets the break": who_tab,
@@ -231,8 +301,8 @@ def _(mo):
     and Vail's InDEED pay owners a set amount to rent to locals or to
     deed-restrict a home. They can target the payment, require local
     tenants, and are paid from a budget rather than by raising other owners'
-    rates. Compare their cost with the "cost per rental won over" under
-    *Cost to other taxpayers*.
+    rates. Compare what they pay per home with the yearly break per rental
+    here.
     """)
     return
 
@@ -258,8 +328,9 @@ def _(mo):
     **Other limits.** Rents default to HUD's fair market rents for the
     Anchorage area, likely lower than Girdwood's; enter local rents if you
     have them. Owners weigh more than money: using the home themselves,
-    wear, and the risk of a tenant they can't remove. So "would win over" is
-    the most the break could do, not a forecast. 20 Girdwood listings show a
+    wear, and the risk of a tenant they can't remove. So the notebook sets the
+    break against the money involved and does not predict how many owners
+    would switch. 20 Girdwood listings show a
     registration number that matches no Girdwood parcel and are left out.
 
     The details are below for anyone who wants to check the work.
@@ -366,8 +437,8 @@ def _(MILLS, MUNI_TAXABLE_VALUE, data_downloads, gvsa_levy, gvsa_taxable_value, 
             \$900. Short-term running costs (cleaning, supplies, platform fee,
             management) default to 30% of earnings, the story site's figure;
             long-term (vacancy, management, turnover) to 10% of rent. Property tax
-            is subtracted from both. The break is worth having only if it is
-            larger than how much more short-term renting pays.
+            is subtracted from both. The difference between the two is how much
+            more short-term renting pays, which the break can be set against.
             """
         ),
         "Download the data": data_downloads,
@@ -620,7 +691,7 @@ def _(EarningsModel, mo, pd):
         return {
             "per_bedroom": mo.ui.number(
                 start=0, stop=200_000, step=1000, value=15_000,
-                label="Per bedroom per year ($)",
+                label="Earnings per bedroom per year ($)",
             ),
             "studio": mo.ui.number(
                 start=0, stop=200_000, step=1000, value=20_000,
@@ -717,9 +788,9 @@ def _(mo):
         }
     )
     str_cost = mo.ui.slider(
-        0, 60, step=1, value=30, label="Short-term (% of earnings)", show_value=True
+        0, 60, step=1, value=30, label="Running costs (% of guest earnings)", show_value=True
     )
-    ltr_cost = mo.ui.slider(0, 40, step=1, value=10, label="Long-term (% of rent)", show_value=True)
+    ltr_cost = mo.ui.slider(0, 40, step=1, value=10, label="Running costs (% of rent)", show_value=True)
     return (
         exempt_cap,
         exempt_pct,
@@ -816,12 +887,6 @@ def _(
     rent_inputs,
     str_cost,
 ):
-    OUTCOMES = [
-        "Already better off long-term",
-        "The break makes long-term pay more",
-        "Short-term still pays more",
-    ]
-
     def _rent(bedrooms_list, rooms):
         r = rent_inputs.value
         total = 0.0
@@ -884,16 +949,11 @@ def _(
         d["ltr_net"] = (d.rent * 12 * (1 - ltr_cost.value / 100) - d.tax_now).where(has_earnings)
         # How much more short-term pays than long-term, before any break.
         d["gap"] = d.str_net - d.ltr_net
-        d["outcome"] = np.select(
-            [~has_earnings, d.gap <= 0, d.gap <= d.saving],
-            ["No earnings estimate", *OUTCOMES[:2]],
-            default=OUTCOMES[2],
-        )
         return d
 
     econ = _economics()
     eligible = econ[econ.eligible]
-    return OUTCOMES, econ, eligible
+    return econ, eligible
 
 
 @app.cell(hide_code=True)
@@ -905,188 +965,311 @@ def _(
     gvsa_levy,
     gvsa_taxable_value,
     median_home_taxable,
+    np,
     pd,
     years,
 ):
     ROOM_TAX_RATE = 0.12
 
-    def _scenario(name, d):
-        gvsa_exempt = d.saving_gvsa.sum() / MILLS["GVSA"] * 1000
-        areawide_exempt = d.saving_areawide.sum() / MILLS["Muni areawide"] * 1000
+    def _cost(n):
+        """What it costs when `n` typical qualifying rentals switch to long-term."""
+        per = eligible.dwellings.sum()
+        share = n / per if per else 0
+        gvsa_exempt = share * eligible.saving_gvsa.sum() / MILLS["GVSA"] * 1000
+        areawide_exempt = share * eligible.saving_areawide.sum() / MILLS["Muni areawide"] * 1000
         new_gvsa = gvsa_levy / (gvsa_taxable_value - gvsa_exempt) * 1000
         new_areawide = (
             MILLS["Muni areawide"] * MUNI_TAXABLE_VALUE / (MUNI_TAXABLE_VALUE - areawide_exempt)
         )
-        won = d[d.outcome == "The break makes long-term pay more"].dwellings.sum()
-        annual = d.saving.sum()
+        earning = eligible[eligible.has_earnings]
+        mean_revenue = (earning.revenue.sum() / earning.dwellings.sum()) if len(earning) else 0
+        waived = share * eligible.saving.sum()
         return {
-            "Scenario": name,
-            "Rentals switching": int(d.dwellings.sum()),
-            "Of those, won over by the break": int(won),
-            "Tax waived per year ($)": round(annual),
-            "Tax waived over the term ($)": round(annual * years.value),
-            "GVSA mills": round(new_gvsa, 3),
+            "Rentals switching": int(n),
+            "Tax waived per year ($)": waived,
+            "Tax waived over the term ($)": waived * years.value,
+            "GVSA mills": new_gvsa,
             "Over the 6.00 cap": new_gvsa > GVSA_CAP_MILLS,
-            "Added GVSA tax per $100k of value ($/yr)": round((new_gvsa - MILLS["GVSA"]) * 100, 2),
-            "Added to median home bill ($/yr)": round(
-                ((new_gvsa - MILLS["GVSA"]) + (new_areawide - MILLS["Muni areawide"]))
-                * median_home_taxable / 1000,
-                2,
-            ),
-            "Room tax no longer collected ($/yr)": round(d.revenue.fillna(0).sum() * ROOM_TAX_RATE),
-            "Cost per rental won over ($/yr)": round(annual / won) if won else None,
+            "Added to median home bill ($/yr)": (
+                (new_gvsa - MILLS["GVSA"]) + (new_areawide - MILLS["Muni areawide"])
+            ) * median_home_taxable / 1000,
+            "Room tax no longer collected ($/yr)": n * mean_revenue * ROOM_TAX_RATE,
         }
 
-    _gain = eligible[
-        eligible.outcome.isin(["Already better off long-term", "The break makes long-term pay more"])
-    ]
-    cost = pd.DataFrame(
-        [
-            _scenario("Every qualifying rental switches", eligible),
-            _scenario("Only owners who come out ahead switch", _gain),
-        ]
+    _total = int(eligible.dwellings.sum())
+    cost_curve = pd.DataFrame([_cost(n) for n in np.arange(0, _total + 1)])
+    cost_all = _cost(_total)
+    cost_per_10 = _cost(min(10, _total))["Added to median home bill ($/yr)"]
+    return cost_all, cost_curve, cost_per_10
+
+
+@app.cell(hide_code=True)
+def _(alt):
+    OWNER_GROUPS = ["Girdwood", "Rest of the Muni", "Elsewhere in Alaska", "Outside Alaska", "Unknown"]
+    OWNER_COLORS = alt.Scale(
+        domain=OWNER_GROUPS, range=["#2a9d8f", "#8ab17d", "#e9c46a", "#e76f51", "#999999"]
     )
-    return (cost,)
 
+    TOOLTIP = [
+        alt.Tooltip("registration_id:N", title="Registration"),
+        alt.Tooltip("owner_mailing:N", title="Owner's tax bill goes to"),
+        alt.Tooltip("revenue:Q", format="$,.0f", title="Earns from guests a year"),
+        alt.Tooltip("dwelling_value:Q", format="$,.0f", title="Taxable value"),
+        alt.Tooltip("saving:Q", format="$,.0f", title="Tax break a year"),
+        alt.Tooltip("str_net:Q", format="$,.0f", title="Short-term, after costs"),
+        alt.Tooltip("ltr_net:Q", format="$,.0f", title="Long-term, after costs"),
+        alt.Tooltip("gap:Q", format="$,.0f", title="How much more short-term pays"),
+    ]
+    MONEY = alt.Axis(format="$.2~s")
 
-@app.cell(hide_code=True)
-def _(OUTCOMES, alt, eligible, mo):
-    def _choice_tab():
-        df = eligible[eligible.has_earnings].copy()
-        counts = df.groupby("outcome").dwellings.sum().reindex(OUTCOMES, fill_value=0)
-        n = max(counts.sum(), 1)
-        df["ltr_with"] = df.ltr_net + df.saving
-        # Clip at the 98th percentile so a few very large homes don't flatten the rest.
-        top = max(df.str_net.quantile(0.98), df.ltr_with.quantile(0.98), 1)
-        low = min(0, df.ltr_net.quantile(0.02), df.str_net.quantile(0.02))
-        scatter = (
-            alt.Chart(df)
-            .mark_circle(size=50, opacity=0.8, clip=True)
+    def domain(*series, low_q=0.0, high_q=0.98, floor=None):
+        """An axis range that leaves out the top 2% so a few outliers don't flatten the rest."""
+        lo = min(s.quantile(low_q) for s in series)
+        hi = max(s.quantile(high_q) for s in series)
+        if floor is not None:
+            lo = min(lo, floor)
+        return [float(lo), float(hi) if hi > lo else float(lo) + 1]
+
+    def margin_scatter(df, x, y, x_title, y_title, x_domain, y_domain, layers=()):
+        """A scatter of rentals colored by where the owner lives, with histograms on both margins."""
+        color = alt.Color(
+            "owner_mailing:N", sort=OWNER_GROUPS, scale=OWNER_COLORS,
+            title="Owner's tax bill goes to",
+            legend=alt.Legend(orient="bottom", direction="horizontal"),
+        )
+        xs, ys = alt.Scale(domain=x_domain), alt.Scale(domain=y_domain)
+        base = alt.Chart(df)
+        main = base.mark_circle(size=45, opacity=0.8, clip=True).encode(
+            alt.X(f"{x}:Q", title=x_title, scale=xs, axis=MONEY),
+            alt.Y(f"{y}:Q", title=y_title, scale=ys, axis=MONEY),
+            color,
+            tooltip=TOOLTIP,
+        )
+        for layer in layers:
+            main = main + layer
+        main = main.properties(width=520, height=380)
+        top = (
+            base.transform_filter(alt.FieldRangePredicate(field=x, range=x_domain))
+            .mark_bar(opacity=0.85)
             .encode(
-                alt.X("ltr_with:Q", title="Long-term, with the break ($ a year, after costs)", scale=alt.Scale(domain=[low, top])),
-                alt.Y("str_net:Q", title="Short-term ($ a year, after costs)", scale=alt.Scale(domain=[low, top])),
-                alt.Color(
-                    "outcome:N", sort=OUTCOMES, title=None, legend=alt.Legend(orient="bottom"),
-                    scale=alt.Scale(domain=OUTCOMES, range=["#2a9d8f", "#e9c46a", "#e76f51"]),
-                ),
-                tooltip=[
-                    alt.Tooltip("registration_id", title="Registration"),
-                    alt.Tooltip("revenue:Q", format="$,.0f", title="Earns from guests"),
-                    alt.Tooltip("str_net:Q", format="$,.0f", title="Short-term, after costs"),
-                    alt.Tooltip("ltr_net:Q", format="$,.0f", title="Long-term, after costs"),
-                    alt.Tooltip("saving:Q", format="$,.0f", title="Tax break"),
-                ],
+                alt.X(f"{x}:Q", bin=alt.Bin(maxbins=40, extent=x_domain), scale=xs, axis=None),
+                alt.Y("count():Q", axis=None, stack=True),
+                color,
             )
+            .properties(width=520, height=70)
         )
-        line = (
-            alt.Chart({"values": [{"x": low, "y": low}, {"x": top, "y": top}]})
-            .mark_line(strokeDash=[4, 4], color="gray")
-            .encode(x="x:Q", y="y:Q")
+        right = (
+            base.transform_filter(alt.FieldRangePredicate(field=y, range=y_domain))
+            .mark_bar(opacity=0.85)
+            .encode(
+                alt.Y(f"{y}:Q", bin=alt.Bin(maxbins=40, extent=y_domain), scale=ys, axis=None),
+                alt.X("count():Q", axis=None, stack=True),
+                color,
+            )
+            .properties(width=70, height=380)
         )
-        still = df[df.outcome == OUTCOMES[2]]
-        text = mo.md(
-            rf"""
-            Each dot is one qualifying rental. Dots **above the dashed line** still
-            earn more as short-term rentals even with the break.
+        return (
+            alt.vconcat(top, alt.hconcat(main, right, spacing=4), spacing=4)
+            .configure_view(stroke=None)
+        )
 
-            - **{counts.iloc[0]}** ({counts.iloc[0] / n:.0%}) already earn more long-term.
-            - **{counts.iloc[1]}** ({counts.iloc[1] / n:.0%}) earn more short-term, but
-              the break makes long-term pay more.
-            - **{counts.iloc[2]}** ({counts.iloc[2] / n:.0%}) still earn more short-term.
-              Typically by **\${still.gap.median() if len(still) else 0:,.0f}** a year,
-              against a typical break of \${still.saving.median() if len(still) else 0:,.0f}.
-            """
+    def ref_line(points, label, color="gray"):
+        """A dashed reference line through `points` [(x, y), ...], labeled near its end."""
+        data = alt.Data(values=[{"x": a, "y": b} for a, b in points])
+        line = alt.Chart(data).mark_line(strokeDash=[4, 4], color=color, clip=True).encode(
+            x="x:Q", y="y:Q"
         )
-        return mo.vstack([text, (scatter + line).properties(height=420, width="container")])
+        end = alt.Data(values=[{"x": points[-1][0], "y": points[-1][1], "t": label}])
+        text = alt.Chart(end).mark_text(
+            align="right", baseline="bottom", dx=-6, dy=-4, color=color, clip=True
+        ).encode(x="x:Q", y="y:Q", text="t:N")
+        return line + text
 
-    choice_tab = _choice_tab()
-    return (choice_tab,)
+    return MONEY, domain, margin_scatter, ref_line
 
 
 @app.cell(hide_code=True)
-def _(alt, eligible, levies, mo):
+def _(domain, eligible, levies, margin_scatter, mo, ref_line):
     def _savings_tab():
-        df = eligible[eligible.has_earnings].copy()
-        df["saving_pct"] = (100 * df.saving / df.revenue.where(df.revenue > 0)).clip(upper=50)
-        hist = (
-            alt.Chart(eligible)
-            .mark_bar()
-            .encode(
-                alt.X("saving:Q", bin=alt.Bin(maxbins=30), title="Yearly tax saving ($)"),
-                alt.Y("count():Q", title="Rentals"),
-            )
-            .properties(height=220, width="container", title="How much each would save")
-        )
-        pct = (
-            alt.Chart(df.dropna(subset=["saving_pct"]))
-            .mark_bar()
-            .encode(
-                alt.X("saving_pct:Q", bin=alt.Bin(step=1), title="Saving as % of what it earns from guests"),
-                alt.Y("count():Q", title="Rentals"),
-            )
-            .properties(height=220, width="container", title="Saving compared with earnings")
+        df = eligible[eligible.has_earnings & (eligible.revenue > 0)].copy()
+        pct = df.saving / df.revenue
+        dx = domain(df.revenue, floor=0)
+        dy = domain(df.saving, floor=0)
+        lines = [
+            ref_line([(0, 0), (min(dx[1], dy[1] / f), min(dx[1], dy[1] / f) * f)], f"break = {f:.0%} of earnings")
+            for f in (0.05, 0.10)
+        ]
+        chart = margin_scatter(
+            df, "revenue", "saving",
+            "Earnings from guests (a year, before costs)",
+            "Tax break (a year)",
+            dx, dy, layers=lines,
         )
         waived = " and ".join(levies.value) or "no"
         text = mo.md(
             rf"""
-            Waiving the {waived} tax, the typical qualifying rental would save
-            **\${eligible.saving.median():,.0f}** a year; the largest
-            \${eligible.saving.max():,.0f}. That is about
-            **{df.saving_pct.median():.0f}%** of what a typical rental earns from
-            guests.
+            Each dot is one qualifying rental: what it earns from guests in a year
+            against the tax break it would get. This uses the fewest assumptions:
+            only the earnings estimate. Waiving the {waived} tax, the typical rental
+            would save **\${eligible.saving.median():,.0f}** a year, the largest
+            \${eligible.saving.max():,.0f}. That is **{pct.median():.0%}** of what a
+            typical rental earns. Dots below the lower dashed line would save less
+            than 5% of their earnings. The bars on the edges count rentals.
             """
         )
-        return mo.vstack([text, mo.hstack([hist, pct], widths="equal")])
+        return mo.vstack([text, chart])
 
     savings_tab = _savings_tab()
     return (savings_tab,)
 
 
 @app.cell(hide_code=True)
-def _(cost, median_home_taxable, mo):
-    def _fmt(v):
-        if isinstance(v, bool) or v is None:
-            return "Yes" if v is True else ("No" if v is False else "-")
-        if isinstance(v, float) and abs(v) < 10:
-            return f"{v:.3g}"
-        return f"{v:,.0f}"
+def _(domain, eligible, margin_scatter, mo):
+    def _value_tab():
+        df = eligible[eligible.has_earnings & (eligible.revenue > 0)].copy()
+        # Spearman rank correlation, computed with ranks so scipy is not needed.
+        rho = df.dwelling_value.rank().corr(df.revenue.rank())
+        top = df[df.revenue >= df.revenue.quantile(0.75)]
+        top_share = top.saving.sum() / df.saving.sum() if df.saving.sum() else 0
+        chart = margin_scatter(
+            df, "dwelling_value", "revenue",
+            "Taxable value of the rental",
+            "Earnings from guests (a year, before costs)",
+            domain(df.dwelling_value, floor=0), domain(df.revenue, floor=0),
+        )
+        strength = "closely" if rho > 0.7 else ("loosely" if rho > 0.3 else "hardly")
+        text = mo.md(
+            rf"""
+            A break tied to property value goes furthest for the most valuable
+            homes. Do those also earn the most? Here, value and earnings are
+            **{strength}** related (rank correlation {rho:.2f}). The quarter of rentals
+            that earn the most from guests would receive **{top_share:.0%}** of all
+            the tax waived. They are also the rentals that give up the most by
+            leaving short-term renting.
+            """
+        )
+        return mo.vstack([text, chart])
 
+    value_tab = _value_tab()
+    return (value_tab,)
+
+
+@app.cell(hide_code=True)
+def _(MILLS, domain, eligible, margin_scatter, mo, ref_line):
+    def _needed_tab():
+        df = eligible[eligible.has_earnings].copy()
+        local = sum(MILLS[l] for l in ("GVSA", "Muni areawide"))
+        whole = sum(MILLS.values())
+        dx = domain(df.dwelling_value, floor=0)
+        dy = domain(df.gap, low_q=0.02, floor=0)
+        def _to_edge(mills):
+            """The line y = value × mills, cut where it leaves the plot."""
+            x_end = min(dx[1], dy[1] / (mills / 1000))
+            return [(0, 0), (x_end, x_end * mills / 1000)]
+
+        lines = [
+            ref_line(_to_edge(local), "all GVSA + areawide tax", color="#2a9d8f"),
+            ref_line(_to_edge(whole), "the whole tax bill", color="#aaaaaa"),
+        ]
+        chart = margin_scatter(
+            df, "dwelling_value", "gap",
+            "Taxable value of the rental",
+            "How much more short-term pays (a year)",
+            dx, dy, layers=lines,
+        )
+        below_local = (df.gap <= df.dwelling_value * local / 1000).sum()
+        above_whole = (df.gap > df.dwelling_value * whole / 1000).sum()
+        text = mo.md(
+            rf"""
+            Each dot's height is how much more the rental earns from guests than
+            it would from a long-term tenant, after running costs, at the rents and
+            earnings in the panel. Its position across is its taxable value, which
+            sets how big a break it could get.
+
+            - Below the **green line**, waiving all GVSA and areawide tax
+              ({local:.2f} mills) would match or exceed the difference: **{below_local}**
+              of {len(df)} rentals.
+            - Above the **gray line**, the difference is larger than the owner's whole
+              tax bill, schools included ({whole:.2f} mills): **{above_whole}** rentals.
+              No property tax break could make up that money.
+
+            This is money only. A break that covers the difference doesn't mean an
+            owner would switch, and one that falls short doesn't mean they wouldn't.
+            """
+        )
+        return mo.vstack([text, chart])
+
+    needed_tab = _needed_tab()
+    return (needed_tab,)
+
+
+@app.cell(hide_code=True)
+def _(GVSA_CAP_MILLS, MONEY, alt, cost_all, cost_curve, median_home_taxable, mo, pd, years):
     def _cost_tab():
-        a, b = cost.iloc[0], cost.iloc[1]
-        cap = ", **above the 6.00 cap**" if a["Over the 6.00 cap"] else ""
-        n_anyway = b["Rentals switching"] - b["Of those, won over by the break"]
-        anyway = (
-            f"{n_anyway} of those {b['Rentals switching']} would have switched without the break."
-            if n_anyway
-            else ""
+        df = cost_curve
+        mills = (
+            alt.Chart(df)
+            .mark_line(color="#e76f51")
+            .encode(
+                alt.X("Rentals switching:Q", title="Rentals that switch"),
+                alt.Y("GVSA mills:Q", title="GVSA mill rate", scale=alt.Scale(zero=False)),
+                tooltip=["Rentals switching:Q", alt.Tooltip("GVSA mills:Q", format=".2f")],
+            )
+        )
+        cap = (
+            alt.Chart(pd.DataFrame({"y": [GVSA_CAP_MILLS]}))
+            .mark_rule(strokeDash=[4, 4], color="gray")
+            .encode(y="y:Q")
+        )
+        added = (
+            alt.Chart(df)
+            .mark_line(color="#2a9d8f")
+            .encode(
+                alt.X("Rentals switching:Q", title="Rentals that switch"),
+                alt.Y("Added to median home bill ($/yr):Q", title="Added to a typical home's bill a year", axis=MONEY),
+                tooltip=[
+                    "Rentals switching:Q",
+                    alt.Tooltip("Added to median home bill ($/yr):Q", format="$,.0f"),
+                ],
+            )
+        )
+        charts = alt.hconcat(
+            (mills + cap).properties(width=320, height=240, title="GVSA rate (dashed: the 6.00 cap)"),
+            added.properties(width=320, height=240, title="Cost to a typical Girdwood home"),
+        )
+        rows = []
+        for n in [10, 25, 50, 100, int(df["Rentals switching"].max())]:
+            r = df[df["Rentals switching"] == min(n, df["Rentals switching"].max())].iloc[0]
+            rows.append(
+                {
+                    "Rentals that switch": int(r["Rentals switching"]),
+                    "GVSA mills": f"{r['GVSA mills']:.2f}" + (" (over cap)" if r["Over the 6.00 cap"] else ""),
+                    "Added to a typical home a year": f"${r['Added to median home bill ($/yr)']:,.0f}",
+                    "Tax waived a year": f"${r['Tax waived per year ($)']:,.0f}",
+                    f"Tax waived over {years.value} years": f"${r['Tax waived over the term ($)']:,.0f}",
+                    "Room tax lost a year": f"${r['Room tax no longer collected ($/yr)']:,.0f}",
+                }
+            )
+        table = mo.ui.table(
+            pd.DataFrame(rows).drop_duplicates(), selection=None,
+            show_column_summaries=False, show_download=False,
         )
         text = mo.md(
             rf"""
-            The break doesn't change what the GVSA needs to raise, so the rate
-            rises and everyone else pays the difference.
+            Nobody can say how many owners would switch, so this shows the cost for
+            any number, assuming the ones that do are typical of those that qualify.
+            The break doesn't change what the GVSA needs to raise, so its rate rises
+            and everyone else pays the difference. A typical home here is the median
+            owner-occupied house, taxable on \${median_home_taxable:,.0f}.
 
-            **If every qualifying rental switched**, the GVSA rate would go from
-            5.34 to **{a['GVSA mills']:.2f} mills**{cap}. A typical Girdwood home
-            (taxable on \${median_home_taxable:,.0f}) would pay
-            **\${a['Added to median home bill ($/yr)']:,.0f} more a year**, and the
-            Muni would collect about \${a['Room tax no longer collected ($/yr)']:,.0f}
-            less room tax a year.
-
-            **If only owners who come out ahead switched**, the rate would be
-            {b['GVSA mills']:.2f} mills, \${b['Added to median home bill ($/yr)']:,.0f}
-            more a year on a typical home. {anyway} Each rental actually won over
-            by the break costs **\${(b['Cost per rental won over ($/yr)'] or 0):,.0f} a year**
-            in waived tax.
+            If all {cost_all['Rentals switching']} switched, the GVSA rate would reach
+            **{cost_all['GVSA mills']:.2f} mills**{" (above its 6.00 cap, so services would be cut)" if cost_all['Over the 6.00 cap'] else ""}
+            and a typical home would pay **\${cost_all['Added to median home bill ($/yr)']:,.0f}**
+            more a year. Switching rentals also stop paying room tax (12%), which goes
+            to the Muni and Visit Anchorage, not the GVSA.
             """
         )
-        table = mo.ui.table(
-            cost.set_index("Scenario").T.map(_fmt).reset_index(names=""),
-            selection=None,
-            page_size=20,
-            show_column_summaries=False,
-            show_download=False,
-        )
-        return mo.vstack([text, table])
+        return mo.vstack([text, charts, table])
 
     cost_tab = _cost_tab()
     return (cost_tab,)
@@ -1104,18 +1287,21 @@ def _(eligible, ltr_cost, mo, pd, str_cost):
                     df.revenue * e * (1 - str_cost.value / 100)
                     - df.rent * r * 12 * (1 - ltr_cost.value / 100)
                 )
-                without = df.dwellings[gap <= 0].sum() / df.dwellings.sum()
-                with_ = df.dwellings[gap <= df.saving].sum() / df.dwellings.sum()
-                row[f"Rent ×{r:g}"] = f"{with_:.0%} ({without:.0%})"
+                more = gap > 0
+                if more.mean() < 0.5:
+                    row[f"Rent ×{r:g}"] = "most earn as much long-term"
+                else:
+                    row[f"Rent ×{r:g}"] = f"${gap[more].median():,.0f} ({(df.saving[more] / gap[more]).median():.0%})"
             rows.append(row)
         return mo.vstack(
             [
                 mo.md(
                     """
-                    The share of qualifying rentals that would earn more long-term
-                    **with the break**, and in brackets **without it**, if earnings
-                    or rents were higher or lower than the panel's settings. Where
-                    the two numbers are close, the break isn't what decides.
+                    How much more short-term renting pays a typical rental each year,
+                    and in brackets the share of that the break would cover, if
+                    earnings or rents were higher or lower than in the panel.
+                    Higher Girdwood rents or a slower year for short-term rentals
+                    shrink the difference fast.
                     """
                 ),
                 mo.ui.table(
@@ -1195,7 +1381,6 @@ def _(econ, eligible, listings, mo):
 
     qualify_tab = _qualify_tab()
     return (qualify_tab,)
-
 
 if __name__ == "__main__":
     app.run()
