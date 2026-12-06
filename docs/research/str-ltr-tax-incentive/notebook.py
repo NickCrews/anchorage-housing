@@ -5,7 +5,7 @@
 
 import marimo
 
-__generated_with = "0.26.0"
+__generated_with = "0.26.1"
 app = marimo.App(width="full", app_title="Girdwood STR-to-long-term tax break")
 
 
@@ -39,7 +39,6 @@ def _(mo):
     below updates. How the numbers are made, and what they can't tell you,
     is at the bottom of the page.
     """)
-    return
 
 
 @app.cell(hide_code=True)
@@ -58,7 +57,6 @@ def _(
     owner_rule,
     rent_inputs,
     str_cost,
-    years,
 ):
     def _help(text):
         """A collapsed "what do these mean?" note under a group of controls."""
@@ -97,7 +95,6 @@ def _(
             levies,
             exempt_pct,
             exempt_cap,
-            years,
             _help(
                 r"""
                 **Taxes waived.** A Girdwood property tax bill has three parts, in
@@ -112,9 +109,6 @@ def _(
                 **Cap.** The most value per rental the break covers. With a
                 \$300,000 cap, a \$900,000 rental is still taxed on \$600,000.
                 0 means no cap.
-
-                **Years.** How long the break lasts. Changes only the total cost over
-                the term, under *Cost to other taxpayers*.
                 """
             ),
             mo.md("---\n**3. Short-term rental income**"),
@@ -159,11 +153,10 @@ def _(
         ],
         width="24rem",
     )
-    return
 
 
 @app.cell(hide_code=True)
-def _(cost_per_10, eligible, mo):
+def _(cost_per_10, eligible, mo, summary):
     _known = eligible[eligible.has_earnings]
     _pct = (eligible.saving / eligible.revenue.where(eligible.revenue > 0)).median()
     _gap = _known[_known.gap > 0]
@@ -203,7 +196,6 @@ def _(cost_per_10, eligible, mo):
             mo.md(summary),
         ]
     )
-    return
 
 
 @app.cell(hide_code=True)
@@ -267,7 +259,6 @@ def _(
             "Who qualifies": qualify_tab,
         }
     )
-    return
 
 
 @app.cell(hide_code=True)
@@ -293,6 +284,12 @@ def _(mo):
     A cutoff date (a registration issued before the ordinance was introduced)
     prevents that.
 
+    **How long should it last?** A longer break is worth more to an owner
+    weighing whether to sign a lease, but it commits other GVSA taxpayers to
+    a higher rate for longer. A short break renewed each year with proof of
+    a lease is easier to verify and easier to end, but owners may not give up
+    short-term renting for a break they could lose next year.
+
     **Checking up.** Who confirms each year that the tenant is still there,
     and does an owner who goes back to short-term renting repay the tax?
 
@@ -306,7 +303,6 @@ def _(mo):
     rates. Compare what they pay per home with the yearly break per rental
     here.
     """)
-    return
 
 
 @app.cell(hide_code=True)
@@ -337,17 +333,23 @@ def _(mo):
 
     The details are below for anyone who wants to check the work.
     """)
-    return
 
 
 @app.cell(hide_code=True)
 def _(details, mo):
     mo.accordion(details, multiple=True)
-    return
 
 
 @app.cell(hide_code=True)
-def _(MILLS, MUNI_TAXABLE_VALUE, data_downloads, gvsa_levy, gvsa_taxable_value, median_home_taxable, mo):
+def _(
+    MILLS,
+    MUNI_TAXABLE_VALUE,
+    data_downloads,
+    gvsa_levy,
+    gvsa_taxable_value,
+    median_home_taxable,
+    mo,
+):
     details = {
         "Property tax: rates, taxable value and the GVSA levy": mo.md(
             rf"""
@@ -454,7 +456,6 @@ def _(mo):
     ---
     *The cells below compute everything above.*
     """)
-    return
 
 
 @app.cell(hide_code=True)
@@ -757,7 +758,6 @@ def _(mo):
         start=0, stop=5_000_000, step=25_000, value=0,
         label="Cap on exempt value per home ($, 0 = none)",
     )
-    years = mo.ui.slider(1, 20, step=1, value=5, label="Years it lasts", show_value=True)
 
     include_adus = mo.ui.switch(
         value=True, label="ADUs and apartments where the owner lives on the property"
@@ -804,7 +804,6 @@ def _(mo):
         owner_rule,
         rent_inputs,
         str_cost,
-        years,
     )
 
 
@@ -969,7 +968,6 @@ def _(
     median_home_taxable,
     np,
     pd,
-    years,
 ):
     ROOM_TAX_RATE = 0.12
 
@@ -989,7 +987,6 @@ def _(
         return {
             "Rentals switching": int(n),
             "Tax waived per year ($)": waived,
-            "Tax waived over the term ($)": waived * years.value,
             "GVSA mills": new_gvsa,
             "Over the 6.00 cap": new_gvsa > GVSA_CAP_MILLS,
             "Added to median home bill ($/yr)": (
@@ -1206,7 +1203,16 @@ def _(MILLS, domain, eligible, margin_scatter, mo, ref_line):
 
 
 @app.cell(hide_code=True)
-def _(GVSA_CAP_MILLS, MONEY, alt, cost_all, cost_curve, median_home_taxable, mo, pd, years):
+def _(
+    GVSA_CAP_MILLS,
+    MONEY,
+    alt,
+    cost_all,
+    cost_curve,
+    median_home_taxable,
+    mo,
+    pd,
+):
     def _cost_tab():
         df = cost_curve
         mills = (
@@ -1248,7 +1254,6 @@ def _(GVSA_CAP_MILLS, MONEY, alt, cost_all, cost_curve, median_home_taxable, mo,
                     "GVSA mills": f"{r['GVSA mills']:.2f}" + (" (over cap)" if r["Over the 6.00 cap"] else ""),
                     "Added to the median home a year": f"${r['Added to median home bill ($/yr)']:,.0f}",
                     "Tax waived a year": f"${r['Tax waived per year ($)']:,.0f}",
-                    f"Tax waived over {years.value} years": f"${r['Tax waived over the term ($)']:,.0f}",
                     "Room tax lost a year": f"${r['Room tax no longer collected ($/yr)']:,.0f}",
                 }
             )
@@ -1384,6 +1389,7 @@ def _(econ, eligible, listings, mo):
 
     qualify_tab = _qualify_tab()
     return (qualify_tab,)
+
 
 if __name__ == "__main__":
     app.run()
