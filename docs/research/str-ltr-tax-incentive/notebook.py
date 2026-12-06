@@ -240,19 +240,15 @@ def _(cost_all, eligible):
 @app.cell(hide_code=True)
 def _(
     cost_tab,
+    explore_tab,
     mo,
-    needed_tab,
     qualify_tab,
-    savings_tab,
     sensitivity_tab,
-    value_tab,
     who_tab,
 ):
     mo.ui.tabs(
         {
-            "Break vs. earnings": savings_tab,
-            "Value vs. earnings": value_tab,
-            "Break vs. the income difference": needed_tab,
+            "Explore the rentals": explore_tab,
             "Cost to other taxpayers": cost_tab,
             "If earnings or rents differ": sensitivity_tab,
             "Who gets the break": who_tab,
@@ -987,6 +983,10 @@ def _(
         return {
             "Rentals switching": int(n),
             "Tax waived per year ($)": waived,
+            "GVSA tax waived ($/yr)": share * eligible.saving_gvsa.sum(),
+            "GVSA shortfall at the cap ($/yr)": max(
+                0.0, gvsa_levy - GVSA_CAP_MILLS / 1000 * (gvsa_taxable_value - gvsa_exempt)
+            ),
             "GVSA mills": new_gvsa,
             "Over the 6.00 cap": new_gvsa > GVSA_CAP_MILLS,
             "Added to median home bill ($/yr)": (
@@ -1007,6 +1007,13 @@ def _(alt):
     OWNER_GROUPS = ["Girdwood", "Rest of the Muni", "Elsewhere in Alaska", "Outside Alaska", "Unknown"]
     OWNER_COLORS = alt.Scale(
         domain=OWNER_GROUPS, range=["#2a9d8f", "#8ab17d", "#e9c46a", "#e76f51", "#999999"]
+    )
+    MUTED = "#5a5a5a"
+    # True for a rental inside the box and in a picked owner group (an empty
+    # selection picks everyone). Matches the `box` and `owners` params below.
+    SELECTED_EXPR = (
+        "(!length(data('box_store')) || vlSelectionTest('box_store', datum))"
+        " && (!length(data('owners_store')) || vlSelectionTest('owners_store', datum)) ? 1 : 0"
     )
 
     TOOLTIP = [
@@ -1029,177 +1036,221 @@ def _(alt):
             lo = min(lo, floor)
         return [float(lo), float(hi) if hi > lo else float(lo) + 1]
 
-    def margin_scatter(df, x, y, x_title, y_title, x_domain, y_domain, layers=()):
-        """A scatter of rentals colored by where the owner lives, with histograms on both margins."""
-        color = alt.Color(
+    def owner_color(legend=True):
+        return alt.Color(
             "owner_mailing:N", sort=OWNER_GROUPS, scale=OWNER_COLORS,
-            title="Owner's tax bill goes to",
-            legend=alt.Legend(orient="bottom", direction="horizontal"),
+            title="Owner's tax bill goes to (click to pick, shift-click for more)",
+            legend=alt.Legend(orient="bottom", direction="horizontal", titleLimit=0) if legend else None,
         )
-        xs, ys = alt.Scale(domain=x_domain), alt.Scale(domain=y_domain)
+
+    def scatter_grid(base, variables, brush, owners, ref_lines=(), cell=175):
+        """A scatter matrix: one row and one column per variable in `variables`
+        [(field, title, domain), ...], with a histogram of each variable on the
+        diagonal. Every scatter shares `brush` (a box drawn on any of them) and
+        `owners` (owner groups picked in the legend). Rentals outside the
+        selection are grayed out in the scatters and drop out of the colored
+        histogram bars.
+
+        `ref_lines` [(x_field, y_field, slope, label, color), ...] draws a dashed
+        line y = slope * x in that cell, and x = slope * y in its mirror cell."""
+        picked = brush & owners
+        lines = {}
+        for xf, yf, slope, label, color in ref_lines:
+            lines.setdefault((xf, yf), []).append((slope, label, color))
+            lines.setdefault((yf, xf), []).append((1 / slope, label, color))
+        last = len(variables) - 1
+
+        def _axis(title, show):
+            return alt.Axis(
+                format="$.2~s", title=title if show else None, labels=show, ticks=show,
+                tickCount=4, labelOverlap="greedy",
+            )
+
+        def _line(x_dom, y_dom, slope, label, color):
+            x_end = min(x_dom[1], y_dom[1] / slope)
+            data = alt.Data(values=[{"x": 0, "y": 0}, {"x": x_end, "y": x_end * slope, "t": label}])
+            enc = {"x": "x:Q", "y": "y:Q"}
+            line = alt.Chart(data).mark_line(strokeDash=[4, 4], color=color, clip=True).encode(**enc)
+            text = (
+                alt.Chart(data)
+                .transform_filter("datum.t")
+                .mark_text(align="right", baseline="bottom", dx=-4, dy=-3, color=color, fontSize=10, clip=True)
+                .encode(**enc, text="t:N")
+            )
+            return line + text
+
+        def _scatter(xv, yv, left, bottom):
+            (xf, xt, xd), (yf, yt, yd) = xv, yv
+            chart = (
+                base.mark_circle(size=25, clip=True)
+                .encode(
+                    alt.X(f"{xf}:Q", scale=alt.Scale(domain=xd, nice=False), axis=_axis(xt, bottom)),
+                    alt.Y(f"{yf}:Q", scale=alt.Scale(domain=yd, nice=False), axis=_axis(yt, left)),
+                    color=alt.condition(picked, owner_color(), alt.value(MUTED)),
+                    opacity=alt.condition(picked, alt.value(0.9), alt.value(0.2)),
+                    tooltip=TOOLTIP,
+                )
+                .add_params(brush, owners)
+            )
+            for args in lines.get((xf, yf), []):
+                chart = chart + _line(xd, yd, *args)
+            return chart
+
+        def _histogram(v, left, bottom):
+            field, title, dom = v
+            lo, hi = f"{field}_bin", f"{field}_bin_end"
+            within = base.transform_filter(
+                alt.FieldRangePredicate(field=field, range=dom)
+            ).transform_bin(lo, field, bin=alt.Bin(maxbins=25, extent=dom))
+            enc = [
+                alt.X(f"{lo}:Q", scale=alt.Scale(domain=dom, nice=False), axis=_axis(title, bottom)),
+                alt.X2(f"{hi}:Q"),
+                alt.Y("count():Q", stack=True, axis=alt.Axis(
+                    title=title if left else None, labels=False, ticks=False, domain=False, grid=False)),
+            ]
+            everyone = within.mark_bar(color=MUTED, opacity=0.5, binSpacing=1).encode(*enc)
+            chosen = within.transform_filter(picked).mark_bar(binSpacing=1).encode(*enc, owner_color())
+
+            # An invisible bar over each whole column carries the tooltip: the
+            # column's total, then the selected rentals in each owner group.
+            groups = {f"g{k}": g for k, g in enumerate(OWNER_GROUPS)}
+            counts = within.transform_calculate(
+                sel=SELECTED_EXPR,
+                **{k: f"datum.sel && datum.owner_mailing == '{g}' ? 1 : 0" for k, g in groups.items()},
+            ).transform_aggregate(
+                n="count()", n_sel="sum(sel)", **{k: f"sum({k})" for k in groups},
+                groupby=[lo, hi],
+            )
+            target = counts.mark_bar(opacity=0).encode(
+                alt.X(f"{lo}:Q"), alt.X2(f"{hi}:Q"), alt.Y("n:Q"),
+                tooltip=[
+                    alt.Tooltip(f"{lo}:Q", format="$,.0f", title=f"{title} from"),
+                    alt.Tooltip(f"{hi}:Q", format="$,.0f", title="to"),
+                    alt.Tooltip("n:Q", title="All rentals"),
+                    alt.Tooltip("n_sel:Q", title="Selected"),
+                    *[alt.Tooltip(f"{k}:Q", title=f"  {g}") for k, g in groups.items()],
+                ],
+            )
+            return everyone + chosen + target
+
+        rows = []
+        for i, yv in enumerate(variables):
+            row = []
+            for j, xv in enumerate(variables):
+                left, bottom = j == 0, i == last
+                c = _histogram(xv, left, bottom) if i == j else _scatter(xv, yv, left, bottom)
+                row.append(c.properties(width=cell, height=cell))
+            rows.append(alt.hconcat(*row, spacing=6))
+        return alt.vconcat(*rows, spacing=6)
+
+    return MONEY, domain, scatter_grid
+
+
+@app.cell(hide_code=True)
+def _(MILLS, alt, domain, eligible, levies, mo, scatter_grid):
+    def _explore_tab():
+        df = eligible[eligible.has_earnings & (eligible.revenue > 0)][
+            [
+                "registration_id", "owner_mailing", "revenue", "dwelling_value",
+                "saving", "str_net", "ltr_net", "gap", "tax_now",
+            ]
+        ].copy()
         base = alt.Chart(df)
-        main = base.mark_circle(size=45, opacity=0.8, clip=True).encode(
-            alt.X(f"{x}:Q", title=x_title, scale=xs, axis=MONEY),
-            alt.Y(f"{y}:Q", title=y_title, scale=ys, axis=MONEY),
-            color,
-            tooltip=TOOLTIP,
-        )
-        for layer in layers:
-            main = main + layer
-        main = main.properties(width=520, height=380)
-        top = (
-            base.transform_filter(alt.FieldRangePredicate(field=x, range=x_domain))
-            .mark_bar(opacity=0.85)
-            .encode(
-                alt.X(f"{x}:Q", bin=alt.Bin(maxbins=40, extent=x_domain), scale=xs, axis=None),
-                alt.Y("count():Q", axis=None, stack=True),
-                color,
-            )
-            .properties(width=520, height=70)
-        )
-        right = (
-            base.transform_filter(alt.FieldRangePredicate(field=y, range=y_domain))
-            .mark_bar(opacity=0.85)
-            .encode(
-                alt.Y(f"{y}:Q", bin=alt.Bin(maxbins=40, extent=y_domain), scale=ys, axis=None),
-                alt.X("count():Q", axis=None, stack=True),
-                color,
-            )
-            .properties(width=70, height=380)
-        )
-        return (
-            alt.vconcat(top, alt.hconcat(main, right, spacing=4), spacing=4)
-            .configure_view(stroke=None)
-        )
+        brush = alt.selection_interval(name="box", encodings=["x", "y"])
+        owners = alt.selection_point(name="owners", fields=["owner_mailing"], bind="legend")
+        picked = brush & owners
 
-    def ref_line(points, label, color="gray"):
-        """A dashed reference line through `points` [(x, y), ...], labeled near its end."""
-        data = alt.Data(values=[{"x": a, "y": b} for a, b in points])
-        line = alt.Chart(data).mark_line(strokeDash=[4, 4], color=color, clip=True).encode(
-            x="x:Q", y="y:Q"
-        )
-        end = alt.Data(values=[{"x": points[-1][0], "y": points[-1][1], "t": label}])
-        text = alt.Chart(end).mark_text(
-            align="right", baseline="bottom", dx=-6, dy=-4, color=color, clip=True
-        ).encode(x="x:Q", y="y:Q", text="t:N")
-        return line + text
-
-    return MONEY, domain, margin_scatter, ref_line
-
-
-@app.cell(hide_code=True)
-def _(domain, eligible, levies, margin_scatter, mo, ref_line):
-    def _savings_tab():
-        df = eligible[eligible.has_earnings & (eligible.revenue > 0)].copy()
-        pct = df.saving / df.revenue
-        dx = domain(df.revenue, floor=0)
-        dy = domain(df.saving, floor=0)
-        lines = [
-            ref_line([(0, 0), (min(dx[1], dy[1] / f), min(dx[1], dy[1] / f) * f)], f"break = {f:.0%} of earnings")
-            for f in (0.05, 0.10)
+        local = MILLS["GVSA"] + MILLS["Muni areawide"]
+        whole = sum(MILLS.values())
+        variables = [
+            ("revenue", "Earnings from guests", domain(df.revenue, floor=0)),
+            ("saving", "Tax break", domain(df.saving, floor=0)),
+            ("dwelling_value", "Taxable value", domain(df.dwelling_value, floor=0)),
+            ("gap", "Short-term pays more by", domain(df.gap, low_q=0.02, floor=0)),
         ]
-        chart = margin_scatter(
-            df, "revenue", "saving",
-            "Earnings from guests (a year, before costs)",
-            "Tax break (a year)",
-            dx, dy, layers=lines,
+        grid = scatter_grid(
+            base, variables, brush, owners,
+            ref_lines=[
+                ("revenue", "saving", 0.05, "5% of earnings", "#aaaaaa"),
+                ("revenue", "saving", 0.10, "10%", "#aaaaaa"),
+                ("dwelling_value", "gap", local / 1000, "GVSA + areawide", "#2a9d8f"),
+                ("dwelling_value", "gap", whole / 1000, "whole bill", "#aaaaaa"),
+            ],
         )
-        waived = " and ".join(levies.value) or "no"
-        text = mo.md(
-            rf"""
-            Each dot is one qualifying rental: what it earns from guests in a year
-            against the tax break it would get. This uses the fewest assumptions:
-            only the earnings estimate. Waiving the {waived} tax, the median rental
-            would save **\${eligible.saving.median():,.0f}** a year, the largest
-            \${eligible.saving.max():,.0f}. For the median rental the break is
-            **{pct.median():.0%}** of what it earns. Dots below the lower dashed line would save less
-            than 5% of their earnings. The bars on the edges count rentals.
-            """
+
+        # 4. The selected rentals, summarized.
+        stats = (
+            base.transform_filter(picked)
+            .transform_aggregate(
+                n="count()",
+                saving="median(saving)",
+                revenue="median(revenue)",
+                value="median(dwelling_value)",
+                gap="median(gap)",
+                total="sum(saving)",
+            )
+            .transform_calculate(
+                l1="datum.n + ' rentals selected'",
+                l2="'Median tax break: ' + format(datum.saving, '$,.0f') + ' a year'",
+                l3="'Median earnings from guests: ' + format(datum.revenue, '$,.0f')",
+                l4="'Median taxable value: ' + format(datum.value, '$,.0f')",
+                l5="'Median: short-term pays ' + format(datum.gap, '$,.0f') + ' more'",
+                l6="'Tax waived if all switched: ' + format(datum.total, '$,.0f') + ' a year'",
+            )
+            .transform_fold(["l1", "l2", "l3", "l4", "l5", "l6"], as_=["line", "text"])
+            .mark_text(align="left", x=0, fontSize=13, color="#dddddd")
+            .encode(
+                alt.Y("line:N", axis=None, sort=["l1", "l2", "l3", "l4", "l5", "l6"]),
+                text="text:N",
+            )
+            .properties(width=420, height=120, title="Selected rentals")
         )
-        return mo.vstack([text, chart])
 
-    savings_tab = _savings_tab()
-    return (savings_tab,)
+        chart = (
+            alt.vconcat(stats, grid, spacing=20)
+            .configure_view(stroke=None)
+            .configure_title(anchor="start", fontSize=14)
+        )
 
-
-@app.cell(hide_code=True)
-def _(domain, eligible, margin_scatter, mo):
-    def _value_tab():
-        df = eligible[eligible.has_earnings & (eligible.revenue > 0)].copy()
-        # Spearman rank correlation, computed with ranks so scipy is not needed.
+        pct = (df.saving / df.revenue).median()
         rho = df.dwelling_value.rank().corr(df.revenue.rank())
         top = df[df.revenue >= df.revenue.quantile(0.75)]
         top_share = top.saving.sum() / df.saving.sum() if df.saving.sum() else 0
-        chart = margin_scatter(
-            df, "dwelling_value", "revenue",
-            "Taxable value of the rental",
-            "Earnings from guests (a year, before costs)",
-            domain(df.dwelling_value, floor=0), domain(df.revenue, floor=0),
-        )
-        strength = "closely" if rho > 0.7 else ("loosely" if rho > 0.3 else "hardly")
-        text = mo.md(
-            rf"""
-            A break tied to property value goes furthest for the most valuable
-            homes. Do those also earn the most? Here, value and earnings are
-            **{strength}** related (rank correlation {rho:.2f}). The quarter of rentals
-            that earn the most from guests would receive **{top_share:.0%}** of all
-            the tax waived. They are also the rentals that give up the most by
-            leaving short-term renting.
-            """
-        )
-        return mo.vstack([text, chart])
-
-    value_tab = _value_tab()
-    return (value_tab,)
-
-
-@app.cell(hide_code=True)
-def _(MILLS, domain, eligible, margin_scatter, mo, ref_line):
-    def _needed_tab():
-        df = eligible[eligible.has_earnings].copy()
-        local = sum(MILLS[l] for l in ("GVSA", "Muni areawide"))
-        whole = sum(MILLS.values())
-        dx = domain(df.dwelling_value, floor=0)
-        dy = domain(df.gap, low_q=0.02, floor=0)
-        def _to_edge(mills):
-            """The line y = value × mills, cut where it leaves the plot."""
-            x_end = min(dx[1], dy[1] / (mills / 1000))
-            return [(0, 0), (x_end, x_end * mills / 1000)]
-
-        lines = [
-            ref_line(_to_edge(local), "all GVSA + areawide tax", color="#2a9d8f"),
-            ref_line(_to_edge(whole), "the whole tax bill", color="#aaaaaa"),
-        ]
-        chart = margin_scatter(
-            df, "dwelling_value", "gap",
-            "Taxable value of the rental",
-            "How much more short-term pays (a year)",
-            dx, dy, layers=lines,
-        )
         below_local = (df.gap <= df.dwelling_value * local / 1000).sum()
         above_whole = (df.gap > df.dwelling_value * whole / 1000).sum()
+        waived = " and ".join(levies.value) or "no"
         text = mo.md(
             rf"""
-            Each dot's height is how much more the rental earns from guests than
-            it would from a long-term tenant, after running costs, at the rents and
-            earnings in the panel. Its position across is its taxable value, which
-            sets how big a break it could get.
+            Each variable gets one row and one column. Each dot is one qualifying
+            rental, the same rentals in every chart, and the charts above and below
+            the diagonal are mirror images. The diagonal counts rentals for that
+            variable: gray for all, colored for the selection; hover a bar for its
+            counts by owner group. **Drag a box** on any chart to select rentals:
+            they stay colored everywhere else and the summary above the charts
+            updates. **Click an owner group** in the legend to pick it (shift-click
+            for more). Double-click to clear.
 
-            - Below the **green line**, waiving all GVSA and areawide tax
-              ({local:.2f} mills) would match or exceed the difference: **{below_local}**
-              of {len(df)} rentals.
-            - Above the **gray line**, the difference is larger than the owner's whole
-              tax bill, schools included ({whole:.2f} mills): **{above_whole}** rentals.
-              No property tax break could make up that money.
-
-            This is money only. A break that covers the difference doesn't mean an
-            owner would switch, and one that falls short doesn't mean they wouldn't.
+            - **Tax break vs. earnings.** Waiving the {waived} tax, the median break
+              is \${df.saving.median():,.0f} a year, and the median rental's break is
+              **{pct:.0%}** of its earnings (the gray lines mark 5% and 10%). This chart rests on the fewest
+              assumptions: only the earnings estimate.
+            - **Taxable value vs. earnings.** A break tied to value goes furthest for
+              the most valuable homes. Value and earnings are only
+              {"closely" if rho > 0.7 else ("loosely" if rho > 0.3 else "barely")}
+              related (rank correlation {rho:.2f}); the quarter of rentals that earn
+              the most would get **{top_share:.0%}** of the tax waived.
+            - **Taxable value vs. how much more short-term pays.** Money only, at the earnings and rents
+              in the panel. Below the green line, waiving all GVSA and areawide tax
+              would cover the difference ({below_local} of {len(df)} rentals). Above
+              the gray line, the difference exceeds the whole tax bill, schools
+              included ({above_whole} rentals). Covering the difference doesn't mean
+              an owner would switch, and falling short doesn't mean they wouldn't.
             """
         )
         return mo.vstack([text, chart])
 
-    needed_tab = _needed_tab()
-    return (needed_tab,)
+    explore_tab = _explore_tab()
+    return (explore_tab,)
 
 
 @app.cell(hide_code=True)
@@ -1209,6 +1260,7 @@ def _(
     alt,
     cost_all,
     cost_curve,
+    gvsa_levy,
     median_home_taxable,
     mo,
     pd,
@@ -1241,10 +1293,34 @@ def _(
                 ],
             )
         )
-        charts = alt.hconcat(
-            (mills + cap).properties(width=320, height=240, title="GVSA rate (dashed: the 6.00 cap)"),
-            added.properties(width=320, height=240, title="Cost to the median Girdwood home"),
+        gvsa_lost = (
+            alt.Chart(df)
+            .transform_fold(
+                ["GVSA tax waived ($/yr)", "GVSA shortfall at the cap ($/yr)"], as_=["what", "dollars"]
+            )
+            .mark_line()
+            .encode(
+                alt.X("Rentals switching:Q", title="Rentals that switch"),
+                alt.Y("dollars:Q", title="GVSA tax a year", axis=MONEY),
+                alt.Color(
+                    "what:N",
+                    scale=alt.Scale(
+                        domain=["GVSA tax waived ($/yr)", "GVSA shortfall at the cap ($/yr)"],
+                        range=["#e9c46a", "#e76f51"],
+                    ),
+                    legend=alt.Legend(
+                        orient="bottom", direction="vertical", title=None,
+                        labelExpr="datum.label == 'GVSA tax waived ($/yr)' ? 'Waived (others pay it)' : 'Not collected (rate at its cap)'",
+                    ),
+                ),
+                tooltip=["Rentals switching:Q", "what:N", alt.Tooltip("dollars:Q", format="$,.0f")],
+            )
         )
+        charts = alt.hconcat(
+            gvsa_lost.properties(width=280, height=240, title="GVSA tax the switched rentals stop paying"),
+            (mills + cap).properties(width=280, height=240, title="GVSA rate (dashed: the 6.00 cap)"),
+            added.properties(width=280, height=240, title="Cost to the median Girdwood home"),
+        ).resolve_scale(color="independent")
         rows = []
         for n in [10, 25, 50, 100, int(df["Rentals switching"].max())]:
             r = df[df["Rentals switching"] == min(n, df["Rentals switching"].max())].iloc[0]
@@ -1253,13 +1329,21 @@ def _(
                     "Rentals that switch": int(r["Rentals switching"]),
                     "GVSA mills": f"{r['GVSA mills']:.2f}" + (" (over cap)" if r["Over the 6.00 cap"] else ""),
                     "Added to the median home a year": f"${r['Added to median home bill ($/yr)']:,.0f}",
-                    "Tax waived a year": f"${r['Tax waived per year ($)']:,.0f}",
+                    "GVSA tax waived a year": f"${r['GVSA tax waived ($/yr)']:,.0f}",
+                    "All tax waived a year": f"${r['Tax waived per year ($)']:,.0f}",
                     "Room tax lost a year": f"${r['Room tax no longer collected ($/yr)']:,.0f}",
                 }
             )
         table = mo.ui.table(
             pd.DataFrame(rows).drop_duplicates(), selection=None,
             show_column_summaries=False, show_download=False,
+        )
+        shortfall = cost_all["GVSA shortfall at the cap ($/yr)"]
+        cap_note = (
+            rf" (above its 6.00 cap: held at the cap, the GVSA would collect"
+            rf" \${shortfall:,.0f} less, and services would be cut)"
+            if cost_all["Over the 6.00 cap"]
+            else ""
         )
         text = mo.md(
             rf"""
@@ -1270,8 +1354,10 @@ def _(
             and everyone else pays the difference. "The median home" is the median
             owner-occupied house, taxable on \${median_home_taxable:,.0f}.
 
-            If all {cost_all['Rentals switching']} switched, the GVSA rate would reach
-            **{cost_all['GVSA mills']:.2f} mills**{" (above its 6.00 cap, so services would be cut)" if cost_all['Over the 6.00 cap'] else ""}
+            If all {cost_all['Rentals switching']} switched, they would stop paying
+            **\${cost_all['GVSA tax waived ($/yr)']:,.0f}** a year to the GVSA, out of a
+            levy of \${gvsa_levy:,.0f}. The GVSA rate would reach
+            **{cost_all['GVSA mills']:.2f} mills**{cap_note}
             and the median home would pay **\${cost_all['Added to median home bill ($/yr)']:,.0f}**
             more a year. Switching rentals also stop paying room tax (12%), which goes
             to the Muni and Visit Anchorage, not the GVSA.
@@ -1389,7 +1475,6 @@ def _(econ, eligible, listings, mo):
 
     qualify_tab = _qualify_tab()
     return (qualify_tab,)
-
 
 if __name__ == "__main__":
     app.run()

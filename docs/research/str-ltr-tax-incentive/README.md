@@ -42,9 +42,11 @@ figure moves with every assumption.
   than money, and the difference shrinks quickly with higher Girdwood rents
   or lower earnings.
 - Every 10 dwellings that switch add about $17 a year to the median
-  owner-occupied home's bill. If all qualifying dwellings switched, the GVSA
+  owner-occupied home's bill. If all qualifying dwellings switched, they would
+  stop paying about $850,000 a year of the GVSA's $5.57 million levy. The GVSA
   rate would rise from 5.34 to 6.30 mills, over the 6.00-mill cap in AMC
-  27.30.020: about $570 a year on that home.
+  27.30.020, adding about $570 a year to that home; held at the cap, the
+  GVSA would collect about $265,000 less.
 
 ## Open questions
 
