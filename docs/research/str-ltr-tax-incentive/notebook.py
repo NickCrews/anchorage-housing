@@ -457,15 +457,10 @@ def _(
 
 
 @app.cell(hide_code=True)
-def _(mo):
-    mo.md(r"""
-    ---
-    *The cells below compute everything above.*
-    """)
-
-
-@app.cell(hide_code=True)
 def _(io, mo, pd, sys):
+    # This cell and the ones after it load the data and compute everything
+    # shown above. They have no output of their own.
+    #
     # On molab or in the browser the CSVs are read from main on GitHub; run
     # locally, from public/ beside the notebook. extract.sql writes them.
     DATA_URL = (
@@ -1015,11 +1010,16 @@ def _(
 
 @app.cell(hide_code=True)
 def _(alt):
+    import math
+
     OWNER_GROUPS = ["Girdwood", "Rest of the Muni", "Elsewhere in Alaska", "Outside Alaska", "Unknown"]
     OWNER_COLORS = alt.Scale(
         domain=OWNER_GROUPS, range=["#2a9d8f", "#8ab17d", "#e9c46a", "#e76f51", "#999999"]
     )
     MUTED = "#5a5a5a"
+    # Reference lines use a color no owner group uses.
+    LINE_BLUE = "#4cc9f0"
+    CHART_BG = "#333333"
     # True for a rental inside the box and in a picked owner group (an empty
     # selection picks everyone). Matches the `box` and `owners` params below.
     SELECTED_EXPR = (
@@ -1063,13 +1063,14 @@ def _(alt):
         selection are grayed out in the scatters and drop out of the colored
         histogram bars.
 
-        `ref_lines` [(x_field, y_field, slope, label, color), ...] draws a dashed
-        line y = slope * x in that cell, and x = slope * y in its mirror cell."""
+        `ref_lines` [(x_field, y_field, slope, label, color, dash), ...] draws a
+        dashed line y = slope * x in that cell, and x = slope * y in its mirror
+        cell."""
         picked = brush & owners
         lines = {}
-        for xf, yf, slope, label, color in ref_lines:
-            lines.setdefault((xf, yf), []).append((slope, label, color))
-            lines.setdefault((yf, xf), []).append((1 / slope, label, color))
+        for xf, yf, slope, label, color, dash in ref_lines:
+            lines.setdefault((xf, yf), []).append((slope, label, color, dash))
+            lines.setdefault((yf, xf), []).append((1 / slope, label, color, dash))
         last = len(variables) - 1
 
         def _axis(title, show):
@@ -1078,18 +1079,35 @@ def _(alt):
                 tickCount=4, labelOverlap="greedy",
             )
 
-        def _line(x_dom, y_dom, slope, label, color):
+        def _line(x_dom, y_dom, slope, label, color, dash, below=False):
+            """A dashed line y = slope * x from the origin to where it leaves the
+            cell, with its label written along it, above the line or `below` it,
+            just inside the cell."""
             x_end = min(x_dom[1], y_dom[1] / slope)
-            data = alt.Data(values=[{"x": 0, "y": 0}, {"x": x_end, "y": x_end * slope, "t": label}])
-            enc = {"x": "x:Q", "y": "y:Q"}
-            line = alt.Chart(data).mark_line(strokeDash=[4, 4], color=color, clip=True).encode(**enc)
-            text = (
-                alt.Chart(data)
-                .transform_filter("datum.t")
-                .mark_text(align="right", baseline="bottom", dx=-4, dy=-3, color=color, fontSize=10, clip=True)
-                .encode(**enc, text="t:N")
+            # Cells are square, so the line's angle on screen follows from how
+            # many dollars each axis spans.
+            on_screen = slope * (x_dom[1] - x_dom[0]) / (y_dom[1] - y_dom[0])
+            angle = (-math.degrees(math.atan(on_screen))) % 360
+            at = 0.97 * x_end
+            line = (
+                alt.Chart(alt.Data(values=[{"x": 0, "y": 0}, {"x": x_end, "y": x_end * slope}]))
+                .mark_line(strokeDash=dash, strokeWidth=1.5, color=color, clip=True)
+                .encode(x="x:Q", y="y:Q")
             )
-            return line + text
+            label_at = alt.Chart(alt.Data(values=[{"x": at, "y": at * slope, "t": label}]))
+            style = dict(
+                align="right", baseline="top" if below else "bottom", angle=angle,
+                fontSize=11, fontWeight="bold",
+                clip=True,
+            )
+            enc = dict(x="x:Q", y="y:Q", text="t:N")
+            # A thick outline in the chart's background color, under the label,
+            # keeps it readable over the dots.
+            halo = label_at.mark_text(
+                **style, color=CHART_BG, stroke=CHART_BG, strokeWidth=4, strokeJoin="round"
+            ).encode(**enc)
+            text = label_at.mark_text(**style, color=color).encode(**enc)
+            return line + halo + text
 
         def _scatter(xv, yv, left, bottom):
             (xf, xt, xd), (yf, yt, yd) = xv, yv
@@ -1104,8 +1122,11 @@ def _(alt):
                 )
                 .add_params(brush, owners)
             )
-            for args in lines.get((xf, yf), []):
-                chart = chart + _line(xd, yd, *args)
+            # Where a cell has two lines, the shallower one's label goes under
+            # it so the two labels don't stack.
+            here = sorted(lines.get((xf, yf), []), key=lambda args: args[0])
+            for k, args in enumerate(here):
+                chart = chart + _line(xd, yd, *args, below=len(here) > 1 and k == 0)
             return chart
 
         def _histogram(v, left, bottom):
@@ -1123,7 +1144,7 @@ def _(alt):
             everyone = within.mark_bar(color=MUTED, opacity=0.5, binSpacing=1).encode(*enc)
             chosen = within.transform_filter(picked).mark_bar(binSpacing=1).encode(*enc, owner_color())
 
-            # An invisible bar over each whole column carries the tooltip: the
+            # An invisible rectangle over each whole column carries the tooltip: the
             # column's total, then the selected rentals in each owner group.
             groups = {f"g{k}": g for k, g in enumerate(OWNER_GROUPS)}
             counts = within.transform_calculate(
@@ -1138,8 +1159,11 @@ def _(alt):
                     for k in ["n", "n_sel", *groups]
                 }
             )
-            target = counts.mark_bar(opacity=0).encode(
-                alt.X(f"{lo}:Q"), alt.X2(f"{hi}:Q"), alt.Y("n:Q"),
+            # The target spans the whole height of the cell, so hovering anywhere
+            # in a column works. A fully transparent mark isn't hit-tested
+            # reliably, hence the near-zero opacity.
+            target = counts.mark_rect(opacity=0.01, color="white").encode(
+                alt.X(f"{lo}:Q"), alt.X2(f"{hi}:Q"), y=alt.value(0), y2=alt.value(cell),
                 tooltip=[
                     alt.Tooltip(f"{lo}:Q", format="$,.0f", title=f"{title} from"),
                     alt.Tooltip(f"{hi}:Q", format="$,.0f", title="to"),
@@ -1192,10 +1216,10 @@ def _(MILLS, alt, domain, eligible, levies, mo, scatter_grid):
         grid = scatter_grid(
             base, variables, brush, owners, qualify,
             ref_lines=[
-                ("revenue", "saving", 0.05, "5% of earnings", "#aaaaaa"),
-                ("revenue", "saving", 0.10, "10%", "#aaaaaa"),
-                ("dwelling_value", "gap", local / 1000, "GVSA + areawide", "#2a9d8f"),
-                ("dwelling_value", "gap", whole / 1000, "whole bill", "#aaaaaa"),
+                ("revenue", "saving", 0.05, "break is 5% of earnings", "#cccccc", [5, 4]),
+                ("revenue", "saving", 0.10, "break is 10% of earnings", "#cccccc", [2, 3]),
+                ("dwelling_value", "gap", local / 1000, "all GVSA + areawide tax", LINE_BLUE, [5, 4]),
+                ("dwelling_value", "gap", whole / 1000, "whole tax bill", "#cccccc", [2, 3]),
             ],
         )
 
@@ -1253,7 +1277,7 @@ def _(MILLS, alt, domain, eligible, levies, mo, scatter_grid):
 
             - **Tax break vs. earnings.** Waiving the {waived} tax, the median break
               is \${df.saving.median():,.0f} a year, and the median rental's break is
-              **{pct:.0%}** of its earnings (the gray lines mark 5% and 10%). This chart rests on the fewest
+              **{pct:.0%}** of its earnings (the dashed lines mark 5% and 10%). This chart rests on the fewest
               assumptions: only the earnings estimate.
             - **Taxable value vs. earnings.** A break tied to value goes furthest for
               the most valuable homes. Value and earnings are only
@@ -1261,9 +1285,9 @@ def _(MILLS, alt, domain, eligible, levies, mo, scatter_grid):
               related (rank correlation {rho:.2f}); the quarter of rentals that earn
               the most would get **{top_share:.0%}** of the tax waived.
             - **Taxable value vs. how much more short-term pays.** Money only, at the earnings and rents
-              in the panel. Below the green line, waiving all GVSA and areawide tax
+              in the panel. Below the blue line, waiving all GVSA and areawide tax
               would cover the difference: {share(below_local)}. Above
-              the gray line, the difference exceeds the whole tax bill, schools
+              the dotted gray line, the difference exceeds the whole tax bill, schools
               included: {share(above_whole)}. Covering the difference doesn't mean
               an owner would switch, and falling short doesn't mean they wouldn't.
             """
