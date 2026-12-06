@@ -156,19 +156,23 @@ def _(
 
 
 @app.cell(hide_code=True)
-def _(cost_per_10, eligible, mo, summary):
+def _(cost_per_10, econ, eligible, mo, summary):
     _known = eligible[eligible.has_earnings]
     _pct = (eligible.saving / eligible.revenue.where(eligible.revenue > 0)).median()
     _gap = _known[_known.gap > 0]
+    _qualify = int(eligible.dwellings.sum())
 
     mo.vstack(
         [
             mo.hstack(
                 [
                     mo.stat(
-                        f"{int(eligible.dwellings.sum())}",
+                        f"{_qualify}",
                         label="Rentals that qualify",
-                        caption=f"on {eligible.parcel_id.nunique()} Girdwood parcels",
+                        caption=(
+                            f"on {eligible.parcel_id.nunique()} Girdwood parcels; "
+                            f"{_qualify / int(econ.dwellings.sum()):.0%} of all registered"
+                        ),
                         bordered=True,
                     ),
                     mo.stat(
@@ -185,7 +189,10 @@ def _(cost_per_10, eligible, mo, summary):
                     ),
                     mo.stat(
                         f"+${cost_per_10:,.0f}",
-                        label="Every 10 rentals that switch",
+                        label=(
+                            f"Every 10 rentals that switch ({10 / _qualify:.0%} of those that qualify)"
+                            if _qualify else "Every 10 rentals that switch"
+                        ),
                         caption="add this a year to the median Girdwood home's tax bill",
                         bordered=True,
                     ),
@@ -213,12 +220,15 @@ def _(cost_all, eligible):
         ]
         if len(more):
             ratio = (more.gap / more.saving.where(more.saving > 0)).median()
-            beyond = (more.gap > more.tax_now).sum()
+            beyond = more[more.gap > more.tax_now].dwellings.sum()
+            known = k.dwellings.sum()
+            qualify = eligible.dwellings.sum()
             lines.append(
                 f"Counting money alone, the median rental earns "
                 f"**\\${more.gap.median():,.0f}** a year more short-term than from a long-term "
                 f"tenant. Divided by each rental's own break, that difference has a median "
-                f"of **{ratio:.0f} to 1**. For {beyond} of {len(k)} rentals "
+                f"of **{ratio:.0f} to 1**. For {beyond} of the {known} rentals with an "
+                f"earnings estimate ({beyond / qualify:.0%} of the {qualify} that qualify), "
                 f"that difference is larger than the whole property tax bill."
             )
         lines.append(
@@ -982,6 +992,7 @@ def _(
         waived = share * eligible.saving.sum()
         return {
             "Rentals switching": int(n),
+            "Share of qualifying": share,
             "Tax waived per year ($)": waived,
             "GVSA tax waived ($/yr)": share * eligible.saving_gvsa.sum(),
             "GVSA shortfall at the cap ($/yr)": max(
@@ -1043,10 +1054,11 @@ def _(alt):
             legend=alt.Legend(orient="bottom", direction="horizontal", titleLimit=0) if legend else None,
         )
 
-    def scatter_grid(base, variables, brush, owners, ref_lines=(), cell=175):
+    def scatter_grid(base, variables, brush, owners, qualify, ref_lines=(), cell=175):
         """A scatter matrix: one row and one column per variable in `variables`
         [(field, title, domain), ...], with a histogram of each variable on the
-        diagonal. Every scatter shares `brush` (a box drawn on any of them) and
+        diagonal, counting `dwellings` and giving each count as a share of
+        `qualify`, the rentals that qualify. Every scatter shares `brush` (a box drawn on any of them) and
         `owners` (owner groups picked in the legend). Rentals outside the
         selection are grayed out in the scatters and drop out of the colored
         histogram bars.
@@ -1105,7 +1117,7 @@ def _(alt):
             enc = [
                 alt.X(f"{lo}:Q", scale=alt.Scale(domain=dom, nice=False), axis=_axis(title, bottom)),
                 alt.X2(f"{hi}:Q"),
-                alt.Y("count():Q", stack=True, axis=alt.Axis(
+                alt.Y("sum(dwellings):Q", stack=True, axis=alt.Axis(
                     title=title if left else None, labels=False, ticks=False, domain=False, grid=False)),
             ]
             everyone = within.mark_bar(color=MUTED, opacity=0.5, binSpacing=1).encode(*enc)
@@ -1115,20 +1127,25 @@ def _(alt):
             # column's total, then the selected rentals in each owner group.
             groups = {f"g{k}": g for k, g in enumerate(OWNER_GROUPS)}
             counts = within.transform_calculate(
-                sel=SELECTED_EXPR,
-                **{k: f"datum.sel && datum.owner_mailing == '{g}' ? 1 : 0" for k, g in groups.items()},
+                sel=f"({SELECTED_EXPR}) * datum.dwellings",
+                **{k: f"datum.owner_mailing == '{g}' ? datum.sel : 0" for k, g in groups.items()},
             ).transform_aggregate(
-                n="count()", n_sel="sum(sel)", **{k: f"sum({k})" for k in groups},
+                n="sum(dwellings)", n_sel="sum(sel)", **{k: f"sum({k})" for k in groups},
                 groupby=[lo, hi],
+            ).transform_calculate(
+                **{
+                    f"{k}_text": f"datum.{k} + ' (' + format(datum.{k} / {qualify}, '.0%') + ')'"
+                    for k in ["n", "n_sel", *groups]
+                }
             )
             target = counts.mark_bar(opacity=0).encode(
                 alt.X(f"{lo}:Q"), alt.X2(f"{hi}:Q"), alt.Y("n:Q"),
                 tooltip=[
                     alt.Tooltip(f"{lo}:Q", format="$,.0f", title=f"{title} from"),
                     alt.Tooltip(f"{hi}:Q", format="$,.0f", title="to"),
-                    alt.Tooltip("n:Q", title="All rentals"),
-                    alt.Tooltip("n_sel:Q", title="Selected"),
-                    *[alt.Tooltip(f"{k}:Q", title=f"  {g}") for k, g in groups.items()],
+                    alt.Tooltip("n_text:N", title=f"All rentals (% of {qualify} that qualify)"),
+                    alt.Tooltip("n_sel_text:N", title="Selected"),
+                    *[alt.Tooltip(f"{k}_text:N", title=f"  {g}") for k, g in groups.items()],
                 ],
             )
             return everyone + chosen + target
@@ -1151,10 +1168,14 @@ def _(MILLS, alt, domain, eligible, levies, mo, scatter_grid):
     def _explore_tab():
         df = eligible[eligible.has_earnings & (eligible.revenue > 0)][
             [
-                "registration_id", "owner_mailing", "revenue", "dwelling_value",
+                "registration_id", "dwellings", "owner_mailing", "revenue", "dwelling_value",
                 "saving", "str_net", "ltr_net", "gap", "tax_now",
             ]
         ].copy()
+        qualify = int(eligible.dwellings.sum())
+
+        def share(n):
+            return f"{n} rentals ({n / qualify:.0%} of the {qualify} that qualify)"
         base = alt.Chart(df)
         brush = alt.selection_interval(name="box", encodings=["x", "y"])
         owners = alt.selection_point(name="owners", fields=["owner_mailing"], bind="legend")
@@ -1169,7 +1190,7 @@ def _(MILLS, alt, domain, eligible, levies, mo, scatter_grid):
             ("gap", "Short-term pays more by", domain(df.gap, low_q=0.02, floor=0)),
         ]
         grid = scatter_grid(
-            base, variables, brush, owners,
+            base, variables, brush, owners, qualify,
             ref_lines=[
                 ("revenue", "saving", 0.05, "5% of earnings", "#aaaaaa"),
                 ("revenue", "saving", 0.10, "10%", "#aaaaaa"),
@@ -1182,7 +1203,7 @@ def _(MILLS, alt, domain, eligible, levies, mo, scatter_grid):
         stats = (
             base.transform_filter(picked)
             .transform_aggregate(
-                n="count()",
+                n="sum(dwellings)",
                 saving="median(saving)",
                 revenue="median(revenue)",
                 value="median(dwelling_value)",
@@ -1190,7 +1211,7 @@ def _(MILLS, alt, domain, eligible, levies, mo, scatter_grid):
                 total="sum(saving)",
             )
             .transform_calculate(
-                l1="datum.n + ' rentals selected'",
+                l1=f"datum.n + ' rentals selected (' + format(datum.n / {qualify}, '.0%') + ' of the {qualify} that qualify)'",
                 l2="'Median tax break: ' + format(datum.saving, '$,.0f') + ' a year'",
                 l3="'Median earnings from guests: ' + format(datum.revenue, '$,.0f')",
                 l4="'Median taxable value: ' + format(datum.value, '$,.0f')",
@@ -1216,8 +1237,8 @@ def _(MILLS, alt, domain, eligible, levies, mo, scatter_grid):
         rho = df.dwelling_value.rank().corr(df.revenue.rank())
         top = df[df.revenue >= df.revenue.quantile(0.75)]
         top_share = top.saving.sum() / df.saving.sum() if df.saving.sum() else 0
-        below_local = (df.gap <= df.dwelling_value * local / 1000).sum()
-        above_whole = (df.gap > df.dwelling_value * whole / 1000).sum()
+        below_local = df[df.gap <= df.dwelling_value * local / 1000].dwellings.sum()
+        above_whole = df[df.gap > df.dwelling_value * whole / 1000].dwellings.sum()
         waived = " and ".join(levies.value) or "no"
         text = mo.md(
             rf"""
@@ -1241,9 +1262,9 @@ def _(MILLS, alt, domain, eligible, levies, mo, scatter_grid):
               the most would get **{top_share:.0%}** of the tax waived.
             - **Taxable value vs. how much more short-term pays.** Money only, at the earnings and rents
               in the panel. Below the green line, waiving all GVSA and areawide tax
-              would cover the difference ({below_local} of {len(df)} rentals). Above
+              would cover the difference: {share(below_local)}. Above
               the gray line, the difference exceeds the whole tax bill, schools
-              included ({above_whole} rentals). Covering the difference doesn't mean
+              included: {share(above_whole)}. Covering the difference doesn't mean
               an owner would switch, and falling short doesn't mean they wouldn't.
             """
         )
@@ -1267,13 +1288,18 @@ def _(
 ):
     def _cost_tab():
         df = cost_curve
+        qualify = int(df["Rentals switching"].max())
+        x_switch = alt.X(
+            "Rentals switching:Q", title=f"Rentals that switch (of {qualify} that qualify)"
+        )
+        share_tip = alt.Tooltip("Share of qualifying:Q", format=".0%", title="Share of those that qualify")
         mills = (
             alt.Chart(df)
             .mark_line(color="#e76f51")
             .encode(
-                alt.X("Rentals switching:Q", title="Rentals that switch"),
+                x_switch,
                 alt.Y("GVSA mills:Q", title="GVSA mill rate", scale=alt.Scale(zero=False)),
-                tooltip=["Rentals switching:Q", alt.Tooltip("GVSA mills:Q", format=".2f")],
+                tooltip=["Rentals switching:Q", share_tip, alt.Tooltip("GVSA mills:Q", format=".2f")],
             )
         )
         cap = (
@@ -1285,10 +1311,11 @@ def _(
             alt.Chart(df)
             .mark_line(color="#2a9d8f")
             .encode(
-                alt.X("Rentals switching:Q", title="Rentals that switch"),
+                x_switch,
                 alt.Y("Added to median home bill ($/yr):Q", title="Added to the median home's bill a year", axis=MONEY),
                 tooltip=[
                     "Rentals switching:Q",
+                    share_tip,
                     alt.Tooltip("Added to median home bill ($/yr):Q", format="$,.0f"),
                 ],
             )
@@ -1300,7 +1327,7 @@ def _(
             )
             .mark_line()
             .encode(
-                alt.X("Rentals switching:Q", title="Rentals that switch"),
+                x_switch,
                 alt.Y("dollars:Q", title="GVSA tax a year", axis=MONEY),
                 alt.Color(
                     "what:N",
@@ -1313,7 +1340,7 @@ def _(
                         labelExpr="datum.label == 'GVSA tax waived ($/yr)' ? 'Waived (others pay it)' : 'Not collected (rate at its cap)'",
                     ),
                 ),
-                tooltip=["Rentals switching:Q", "what:N", alt.Tooltip("dollars:Q", format="$,.0f")],
+                tooltip=["Rentals switching:Q", share_tip, "what:N", alt.Tooltip("dollars:Q", format="$,.0f")],
             )
         )
         charts = alt.hconcat(
@@ -1322,11 +1349,11 @@ def _(
             added.properties(width=280, height=240, title="Cost to the median Girdwood home"),
         ).resolve_scale(color="independent")
         rows = []
-        for n in [10, 25, 50, 100, int(df["Rentals switching"].max())]:
+        for n in [10, 25, 50, 100, qualify]:
             r = df[df["Rentals switching"] == min(n, df["Rentals switching"].max())].iloc[0]
             rows.append(
                 {
-                    "Rentals that switch": int(r["Rentals switching"]),
+                    "Rentals that switch": f"{int(r['Rentals switching'])} ({r['Share of qualifying']:.0%})",
                     "GVSA mills": f"{r['GVSA mills']:.2f}" + (" (over cap)" if r["Over the 6.00 cap"] else ""),
                     "Added to the median home a year": f"${r['Added to median home bill ($/yr)']:,.0f}",
                     "GVSA tax waived a year": f"${r['GVSA tax waived ($/yr)']:,.0f}",
@@ -1354,7 +1381,8 @@ def _(
             and everyone else pays the difference. "The median home" is the median
             owner-occupied house, taxable on \${median_home_taxable:,.0f}.
 
-            If all {cost_all['Rentals switching']} switched, they would stop paying
+            The table gives each number of rentals as a share of the {qualify} that
+            qualify. If all {qualify} switched, they would stop paying
             **\${cost_all['GVSA tax waived ($/yr)']:,.0f}** a year to the GVSA, out of a
             levy of \${gvsa_levy:,.0f}. The GVSA rate would reach
             **{cost_all['GVSA mills']:.2f} mills**{cap_note}
@@ -1417,9 +1445,14 @@ def _(eligible, mo):
             .reset_index()
             .sort_values("saving", ascending=False)
         )
+        t["rentals_share"] = (t.rentals / t.rentals.sum()).map("{:.0%}".format)
         t["share"] = (t.saving / t.saving.sum()).map("{:.0%}".format)
         t["saving"] = t.saving.map("${:,.0f}".format)
-        t.columns = ["Owner's tax bill goes to", "Owner is", "Rentals", "Most they could save a year", "Share"]
+        t = t[["owner_mailing", "owner_kind", "rentals", "rentals_share", "saving", "share"]]
+        t.columns = [
+            "Owner's tax bill goes to", "Owner is", "Rentals", "Share of qualifying rentals",
+            "Most they could save a year", "Share of the tax waived",
+        ]
         return mo.vstack(
             [
                 mo.md("Where the owners of qualifying rentals live, by the address on their tax bill."),
@@ -1442,6 +1475,10 @@ def _(econ, eligible, listings, mo):
             .agg(registrations=("registration_id", "size"), rentals=("dwellings", "sum"), parcels=("parcel_id", "nunique"))
             .reset_index()
             .rename(columns={"kind": "Kind", "registrations": "Registrations", "rentals": "Rentals", "parcels": "Parcels"})
+        )
+        by_kind.insert(
+            3, "Share of qualifying rentals",
+            (by_kind.Rentals / by_kind.Rentals.sum()).map("{:.0%}".format),
         )
         reasons = (
             econ[~econ.eligible]

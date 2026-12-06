@@ -36,8 +36,9 @@ figure moves with every assumption.
   about $3,000 a year, about 5% of what it grosses from guests.
 - Counting money alone, short-term renting pays the typical owner about
   $20,000 a year more than a long-term tenant at HUD rents, about 7 times
-  the exemption. For 189 of 198 dwellings with an earnings estimate, that
-  difference is larger than the dwelling's entire property tax bill. The
+  the exemption. For 194 of the 203 dwellings with an earnings estimate (70%
+  of the 278 that qualify), that difference is larger than the dwelling's
+  entire property tax bill. The
   notebook does not predict how many owners would switch: owners weigh more
   than money, and the difference shrinks quickly with higher Girdwood rents
   or lower earnings.
