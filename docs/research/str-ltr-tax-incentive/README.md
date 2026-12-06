@@ -10,7 +10,7 @@ Open the notebook in the browser, no install needed:
 Or run it locally:
 
 ```sh
-uvx marimo edit --sandbox docs/research/str-ltr-tax-incentive/notebook.py
+uvx marimo run --sandbox docs/research/str-ltr-tax-incentive/notebook.py
 ```
 
 ## Files
