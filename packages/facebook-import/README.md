@@ -39,6 +39,10 @@ pnpm scrape facebook --no-geocode --db /tmp/scratch.duckdb
 | Street address | only on `for_rent` and `for_sale` offers, which are advertisements; never on a post by someone looking for a place |
 | Photo URLs | nothing |
 
+An **excerpt** is the published evidence for one value, since the text
+itself is not published. It is not a "quote", which in this repo is
+Airbnb's price for a stay.
+
 The HMAC key is `data/private/facebook/hash-key`, made by the first import,
 or `FACEBOOK_HASH_KEY`. Keep it: with a new key, the same author or text
 gets a different key, and authors and reposts stop matching across

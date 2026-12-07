@@ -11,8 +11,10 @@ code and exposes every setting.
 - `rows.ts`: the SQL the model reads, over `facebook_offers_located`,
   `facebook_offer_prices` and `hud_fair_market_rents`. Node and DuckDB-WASM
   run the same query.
-- `markets.ts`: which region an offer is in, from the place its post names
-  or its group's place.
+- `markets.ts`: an offer's **market**, the region whose prices are fitted
+  separately (`anchorage`, the Muni, or `mat_su`), from the place its post
+  names or its group's place. An **area** is finer: a community council or
+  named place, used as a feature inside a market.
 - `prepare.ts`: offers into examples: drops posts probably not about
   housing, prices out of range, other markets and old posts; treats values
   below `minFieldConfidence` as missing; keeps one copy of a repost (same
