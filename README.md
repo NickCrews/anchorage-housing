@@ -60,7 +60,7 @@ summed up to any neighborhood, operator, month or season.
 ## Status
 
 What each question can answer today. The story site's chapters are at
-<https://nickcrews.github.io/anchorage-housing/>.
+<https://anchoragehousing.info>.
 
 | # | Answered today | Missing |
 | --- | --- | --- |
@@ -125,7 +125,7 @@ What each question can answer today. The story site's chapters are at
   Other projects can join it on the ids in
   [tables.md](docs/tables.md#join-keys).
 - Example queries in [`docs/policy_questions.sql`](docs/policy_questions.sql)
-- A browser story at <https://nickcrews.github.io/anchorage-housing/>, one
+- A browser story at <https://anchoragehousing.info>, one
   chapter per question, with earnings and occupancy estimated in the
   browser
 - A registration problems site at

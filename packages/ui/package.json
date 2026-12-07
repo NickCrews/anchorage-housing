@@ -8,7 +8,8 @@
     "dev": "vite",
     "lint": "eslint .",
     "preview": "vite preview",
-    "typecheck": "tsc -b"
+    "typecheck": "tsc -b",
+    "deploy": "wrangler deploy"
   },
   "dependencies": {
     "@anchorage-housing/utils": "workspace:*",
@@ -25,6 +26,7 @@
     "zustand": "^5.0.15"
   },
   "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261128.1",
     "@eslint/js": "^9.36.0",
     "@tailwindcss/vite": "^4.1.18",
     "@types/node": "^24.0.0",
@@ -38,6 +40,7 @@
     "tailwindcss": "^4.1.18",
     "typescript": "5.9.2",
     "typescript-eslint": "^8.44.1",
-    "vite": "^8.0.5"
+    "vite": "^8.0.5",
+    "wrangler": "^4.169.0"
   }
 }

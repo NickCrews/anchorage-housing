@@ -24,7 +24,7 @@ The workspace packages share the compiler options in `tsconfig.base.json`:
 | `packages/licenses-client` | fetches and parses the Muni's CityView license pages, and finds the newest license id | `utils` |
 | `packages/muni-gis-client` | queries the Muni's ArcGIS services: feature layers, the address geocoder, community councils | `utils` |
 | `packages/utils` | dates, logging, check results, concurrency, request pacing and retries, `fetch`, the Municipality boundary | none |
-| `packages/ui` | the browser story and its estimates, on GitHub Pages | `utils`, SQLRooms (DuckDB-WASM, Mosaic, deck.gl), Recharts, React |
+| `packages/ui` | the browser story and its estimates, on a Cloudflare Worker | `utils`, SQLRooms (DuckDB-WASM, Mosaic, deck.gl), Recharts, React |
 | `packages/problems` | the registration problems site, on a Cloudflare Worker | `@duckdb/duckdb-wasm`, Leaflet, React |
 
 Each source is split in two. A client works in memory: it returns typed
@@ -330,9 +330,9 @@ queued one.
 
 Publishing is separate from fetching:
 
-- [`pages.yml`](.github/workflows/pages.yml) rebuilds the viewer with the
-  `latest-data` database after any source workflow succeeds, and on every
-  push to `main`. The Overview's "Last fetched" card reads the
+- [`deploy.yml`](.github/workflows/deploy.yml) rebuilds the viewer with the
+  `latest-data` database and deploys it to <https://anchoragehousing.info>
+  after any source workflow succeeds, and on every push to `main`. The Overview's "Last fetched" card reads the
   `source_freshness` view, which has each source's latest successful run.
 - [`backup.yml`](.github/workflows/backup.yml) runs daily at 06:00 UTC and
   copies `latest-data` to a `backup-YYYY-MM-DD` release when the newest

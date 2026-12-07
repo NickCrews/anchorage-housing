@@ -1,0 +1,30 @@
+// Serves the viewer at https://anchoragehousing.info. Static assets come from
+// the Vite build in dist/. The database is over the 25 MiB per-asset limit,
+// so it lives in R2 and worker/index.ts serves it; see "Published site" in
+// README.md.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "anchorage-housing",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-12-04",
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    // Every request goes through the Worker first, so it can redirect www.*
+    // on any path and serve the database from R2.
+    "run_worker_first": true,
+  },
+  "r2_buckets": [
+    {
+      "binding": "DB_BUCKET",
+      "bucket_name": "anchorage-housing",
+    },
+  ],
+  "routes": [
+    {"pattern": "anchoragehousing.info", "custom_domain": true},
+    {"pattern": "www.anchoragehousing.info", "custom_domain": true},
+  ],
+  "workers_dev": false,
+  "preview_urls": false,
+  "observability": {"enabled": true},
+}
