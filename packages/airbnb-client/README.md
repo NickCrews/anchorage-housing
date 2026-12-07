@@ -1,5 +1,8 @@
 # `@anchorage-str-db/airbnb-client`
 
+[TERMINOLOGY.md](./TERMINOLOGY.md) defines the Airbnb terms this package's
+records carry.
+
 Searches Airbnb for listings in the Municipality of Anchorage and fetches
 each listing's page, calendar, price quote and earliest review, in memory.
 `packages/airbnb-scraper` runs the passes and stores the results.

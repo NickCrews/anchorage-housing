@@ -34,7 +34,8 @@ run, re-reads Short-Term Rentals licenses weekly and others monthly
 ([order](../packages/licenses-scraper/README.md)). A Short-Term Rentals
 license holds exactly one STR Certificate, whose number is the
 `registration_id`, so a registration and its license are one record
-(see "Three ids, one license" in [TERMINOLOGY.md](./TERMINOLOGY.md)). The page
+(see "Three ids, one license" in the
+[license terminology](../packages/licenses-client/TERMINOLOGY.md)). The page
 carries the license's address, either a Muni property record's address or
 text the registrant typed, and a parcel id when the registrant picked a
 property record.

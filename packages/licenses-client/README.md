@@ -1,5 +1,8 @@
 # `@anchorage-str-db/licenses-client`
 
+[TERMINOLOGY.md](./TERMINOLOGY.md) defines the license page terms this package's
+records carry.
+
 Fetches and parses the Municipality of Anchorage's CityView license status
 pages, in memory. `packages/licenses-scraper` chooses which to read and stores them.
 

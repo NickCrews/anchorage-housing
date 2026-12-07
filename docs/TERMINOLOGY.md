@@ -9,13 +9,27 @@ listing prints on its page; a registration's license names its parcel. See
 This file is the vocabulary the whole repo uses: table and column names, code
 identifiers, comments, docs and UI copy. When a word here has an `_Avoid_`
 list, the alternatives are not synonyms to reach for on a second mention —
-they are wrong. Adding a concept means adding it here first.
+they are wrong. Adding a concept means adding it here, or in the package
+file it belongs to, first.
 
 One exception: a source's own label, quoted as the source writes it, stays
 verbatim — the ArcGIS field `RegistrationNumber`, the license page's
 "Licensee Number", the ordinance's "STR Registration Number", Airbnb's
 `Entire home/apt`. Name our column for the concept; quote theirs for the
 field.
+
+## Package terminology
+
+This file holds the terms that cross sources or name our own tables and
+views. A term only one source has — its own labels, and how its data
+behaves — is in the terminology file of the client package that reads that
+source:
+
+- [Airbnb](../packages/airbnb-client/TERMINOLOGY.md): listing type, night,
+  stay, exact and jittered, the states of a night
+- [License pages](../packages/licenses-client/TERMINOLOGY.md): license,
+  issuance, submittal, hidden license id, the three ids of one license, valid,
+  expired
 
 ## Language
 
@@ -84,27 +98,6 @@ is both a combo and a component. Nothing in the data marks a combo yet
 listing at the address, Bootleggers Landing Villa, fits none of these slots
 and is undecided.
 _Avoid_: parent/child listing, bundle, package, divisible
-
-**Listing type**:
-How much of a dwelling a listing covers, `listing_type`. The values are
-Airbnb's display text, stored verbatim: `Entire home/apt`, `Private room`,
-`Shared room`, `Hotel room`. Airbnb's own key is `roomType`, which is why the
-parser reads that word and nothing else does — the concept belongs to the
-listing, and it is Airbnb's alone. It is not the dwelling-or-room split: an
-`Entire home/apt` listing can be a combo over several dwellings, and Airbnb
-labels some apartments `Private room`.
-_Avoid_: room type, property type, rental type
-
-**Night**:
-One date on a listing's calendar, `night_date`. The grain of
-`airbnb_calendar_status`.
-_Avoid_: day, date
-
-**Stay**:
-Consecutive nights booked together. Airbnb prices a stay (e.g. "$450 for 3
-nights"), not per night, so the price data is a **quote**: `quote_total` for
-`quote_nights` nights from `quote_check_in`.
-_Avoid_: booking, reservation, trip
 
 ### Who is involved
 
@@ -195,34 +188,6 @@ Turpin St is the literal reading and the Ski Inn the exception; see
 On 2026-09-15, 115 (registrant, address) pairs held more than one of the
 2,564 active registrations in the registration layer, covering 293 of them.
 
-**License**:
-The Muni business license a registration is issued under, read from its
-CityView page. It carries what the registration layer lacks: the licensee's
-own description of the business, parcel ids, and every certificate issued.
-One license holds exactly one STR Certificate, so a license and a
-registration are the same thing seen from two systems — see **Three ids, one
-license** below. The portal publishes licenses of other types under the same
-ids — Business and Alcohol among them — and those hold no registration.
-_Avoid_: registration, permit, licence
-
-**Issuance**:
-One row of a license page's Issuances table: a certificate or license
-issued under the license, with its type (`STR Certificate`, `Business
-License`), dates, status and number. An STR Certificate's number is the
-`registration_id`.
-_Avoid_: certificate (except for the STR Certificate itself), permit
-
-**Submittal**:
-One row of a license page's Submittals table: something the licensee filed
-for the Muni to review, such as `1 Private Detective 10/13/2026`, `Pending`.
-_Avoid_: document, attachment, filing
-
-**Hidden license id**:
-A `cityview_license_id` whose page is the portal's "Invalid License" page
-("License Not Found"): never issued, or not public. Most ids are hidden. A
-hidden id is a result of reading it, not a failed read.
-_Avoid_: invalid license, missing license, deleted license
-
 **Parcel**:
 A Muni property record, identified by `parcel_id`: the Muni's 11-digit
 Parcel_ID (`07606227000`), which a license page's Property location holds.
@@ -266,34 +231,6 @@ Every identifier here is alphanumeric (`STR20260309`, `LC260500349`) or an
 opaque integer, so it is an id. Reserve `_number` for something countable.
 _Avoid_: `registration_number`, `application_number`, `licensee_number`
 
-**Three ids, one license**:
-A registration, the license it was issued under, and that license's CityView
-page are one record under three numbering systems. Echo Ridge Mountain
-Retreat, read 2026-09-15:
-
-| Id | Value | Where it comes from | Who sees it |
-| --- | --- | --- | --- |
-| `registration_id` | `STR20260309` | the STR Certificate issued under the license | printed on the Airbnb listing — the only one the public sees |
-| `license_id` | `LC260500349` | the license page's "Licensee Number", and the layer's `ApplicationNumber` | anyone opening the license page |
-| `cityview_license_id` | `13923` | the `licenseId` in that page's URL | nobody — CityView's internal row id |
-
-The three are one-to-one-to-one. That is about the three numbering systems
-and nothing else: it says these ids name one record, not that the record
-names one dwelling, one room, one listing or one registrant. What a registration covers is
-the question above, and the answer there is that it has no fixed grain.
-On 2026-09-15 the layer held 2,564
-registrations, 2,564 distinct `license_id`s and 2,564 distinct
-`cityview_license_id`s, with no value of any one shared across two of
-another, so joining on any of them is equivalent.
-
-**The `LC` id names the license, not the licensee**:
-Which is why it is `license_id` and not `licensee_id`, despite the portal
-labelling it "Licensee Number". Every one of the 312 business names holding
-more than one registration holds a separate one for each: SWITZER SUITES has
-STR20260008-11 under LC260500044-47 and CityView ids 13615-18 — four
-licenses, not one licensee with four registrations. Never group by it to
-count operators.
-
 **`registration_id`**:
 `STR20260309`. On a registration it is the Clerk's; on a listing it is what
 the listing page prints, which may match no registration.
@@ -314,14 +251,6 @@ record's or the licensee's typed text, and its registration carries it as
 when the host published one, which almost none do. A parcel's is
 `parcel_address`.
 _Avoid_: location, street, place
-
-**Exact and jittered**:
-Whether a listing's coordinate is its real position (`location_is_exact`) or
-one Airbnb has offset for privacy. A jittered coordinate is offset by
-0.0002° to 0.0012° on each axis
-([research](research/airbnb-jitter/README.md)).
-_Avoid_: for exact — precise, real, verified, unjittered; for jittered —
-fuzzed, blurred, approximate, obfuscated
 
 **Geocoded**:
 Of a license or registration: derived from its address by the Muni's
@@ -354,7 +283,8 @@ page. Of a license (`licenses.is_active`): its most recent issuance's status
 is `Active` or `Issued`.
 The word for "still out there" in schema and UI alike, at the grain of one
 record: a listing was active from June 2025, a dwelling is operating. Licenses
-are valid or expired instead; neither is a synonym for this.
+are [valid or expired](../packages/licenses-client/TERMINOLOGY.md)
+instead; neither is a synonym for this.
 _Avoid_: current, live, operating, open, in service
 
 **Inactive**:
@@ -368,23 +298,9 @@ _Avoid_: dead, gone, removed, delisted, expired
 Of a registration: not active. Its STR Certificate's status is something
 other than `Active`, or no license page shows its number and only the
 archived registration layer holds it. The Airbnb equivalent is inactive. Not
-the same as expired, which is a date test on the license term rather than
-the Muni's status.
+the same as [expired](../packages/licenses-client/TERMINOLOGY.md),
+which is a date test on the license term rather than the Muni's status.
 _Avoid_: departed, gone, expired, dropped, retired
-
-**Valid**:
-Of a license: today is on or before its `expires_date`. A date test, not a
-status — every STR license expires 2027-04-30 whatever month it was issued
-in, so a license issued in August is valid for nine months and one issued in
-May for twelve. The page's own `Active` text is the Muni's word, stored
-verbatim in `license_status`, and is not this one.
-_Avoid_: active, current, live, in force, good standing
-
-**Expired**:
-Of a license: past its `expires_date`. Says nothing about the
-certificate's status: expired is a date test, lapsed the Muni's status, and a
-registration can be either without the other until a renewal is observed.
-_Avoid_: lapsed, inactive, retired, dead, invalid
 
 **Version**:
 One run of unchanged attributes on a listing or host, `valid_from` to
@@ -429,24 +345,6 @@ _Avoid_: fetched, scraped, loaded, got
 
 ### Availability
 
-**The states of a night**:
-For one (listing, night) row, Airbnb publishes one bit, `available`, so there
-are two observed states and no third:
-
-| State | Meaning | Observable |
-| --- | --- | --- |
-| **Available** | bookable on the calendar we read | yes, `available` |
-| **Not available** | not bookable | yes, `NOT available` |
-| **Booked** | not available because a guest took it | no — an interpretation |
-| **Blocked** | not available because the host closed it off | no — an interpretation |
-
-Available and not available are exhaustive and mutually exclusive. Booked and
-blocked split "not available" and the calendar cannot tell them apart, so
-never report either as a count: say "not available", and caveat any occupancy
-figure derived from it.
-_Avoid_: for available — open, free, vacant, unbooked; for booked — reserved,
-occupied, sold
-
 **FREH**:
 Frequently rented entire-home: the housing-research test for an entire home
 probably being used mainly as a short-term rental, as opposed to someone's
@@ -456,7 +354,8 @@ housing. Over 365 past nights, an
 `Entire home/apt` listing open or booked at least 183 of them and booked at
 least 90. Only the industry-standard definition, at the full 365 nights;
 anything scaled or shortened is FREHM. "Booked" is an interpretation of not
-available (above), so FREH is an estimate. A test of listings, not
+available ([the states of a night](../packages/airbnb-client/TERMINOLOGY.md)),
+so FREH is an estimate. A test of listings, not
 dwellings: a dwelling with two listings counts twice, and a combo listing
 counts on top of its component listings. `est_listing_frehm.is_freh` in the
 viewer, NULL until a listing has 365 past nights on record.
