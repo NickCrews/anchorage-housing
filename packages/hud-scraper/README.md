@@ -9,18 +9,23 @@ fiscal year; HUD's fiscal year N starts October 1 of year N-1.
 
 The API needs a free token, from
 <https://www.huduser.gov/hudapi/public/register>, in `HUD_API_TOKEN`.
+`pnpm scrape` reads it from the repo's git-ignored `.env`:
+
+```sh
+printf 'HUD_API_TOKEN=%s\n' "$(pbpaste)" >> .env   # token on the clipboard
+```
+
 Without one the scrape logs a failed run and changes nothing. HUD's bulk
 spreadsheets sit behind a browser challenge, so the scrape does not read
 them.
 
 ```sh
-HUD_API_TOKEN=... pnpm scrape hud
+pnpm scrape hud
 ```
 
 Each scrape replaces the rows of the years it read, and logs itself in
 `hud_scrape_runs`. A rent outside $300 to $10,000 a month fails the scrape.
 
-TODO: the response shape (`data.basicdata` with `Efficiency` to
-`Four-Bedroom`) follows HUD's documentation and is unchecked against a live
-answer. With a token, run the scrape once and record an answer in
-`test/scrape.test.ts`.
+HUD's answer names the FMR area ("Anchorage, AK HUD Metro FMR Area") but
+gives no code for it, so `area_code` is the entity asked for,
+`0202099999`. `test/scrape.test.ts` holds a recorded answer.

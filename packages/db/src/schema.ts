@@ -747,7 +747,8 @@ export const hudFairMarketRents = pgTable(
   {
     // HUD's fiscal year, which starts October 1 of the year before.
     fiscalYear: integer('fiscal_year').notNull(),
-    // HUD's area code: 'METRO11260M11260' for Anchorage.
+    // The HUD API entity asked for: '0202099999', the Municipality of
+    // Anchorage's county FIPS with HUD's suffix.
     areaCode: varchar('area_code').notNull(),
     areaName: varchar('area_name').notNull(),
     // 0 for an efficiency, up to 4.
@@ -764,7 +765,7 @@ export const hudScrapeRuns = pgTable('hud_scrape_runs', {
   scrapeDate: day('scrape_date').notNull(),
   runStartedAt: naiveTimestamp('run_started_at').notNull(),
   runFinishedAt: naiveTimestamp('run_finished_at'),
-  // The HUD API dataset read: 'fmr/data/METRO11260M11260'.
+  // The HUD API dataset read: 'fmr/data/0202099999'.
   source: varchar('source'),
   rowsWritten: integer('rows_written'),
   errorSummary: varchar('error_summary'),

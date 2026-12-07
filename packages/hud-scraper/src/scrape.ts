@@ -8,9 +8,7 @@
  * read from `HUD_API_TOKEN`. HUD's bulk spreadsheets are behind a browser
  * challenge, so the scrape does not use them.
  *
- * TODO: the response shape follows HUD's API documentation (read
- * 2026-12-06) and is unchecked against a live answer; run with a token and
- * record one in test/ to confirm.
+ * `pnpm scrape` loads the token from the repo's git-ignored `.env`.
  */
 
 import { connect } from '@anchorage-housing/db/connect';
@@ -46,8 +44,9 @@ export function parseFmrResponse(body: unknown, fiscalYearAsked: number, scrapeD
   // A county in a metro area answers with that area's FMRs.
   const basic = (Array.isArray(data.basicdata) ? data.basicdata[0] : data.basicdata) as Record<string, unknown> | undefined;
   if (!basic) throw new Error('HUD answer has no basicdata');
+  // The answer names the FMR area but gives no code for it, so rows are keyed by the entity asked for.
   const areaName = String(data.area_name ?? data.metro_name ?? data.county_name ?? '');
-  const areaCode = String(data.area_code ?? data.metro_code ?? ANCHORAGE_ENTITY_ID);
+  const areaCode = ANCHORAGE_ENTITY_ID;
   return BEDROOM_KEYS.map((key, bedrooms) => {
     const value = Number(basic[key]);
     if (!Number.isFinite(value)) throw new Error(`HUD answer has no ${key} rent`);

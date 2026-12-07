@@ -61,7 +61,7 @@ pnpm scrape parcels        # anchorage-property's current parcels, same database
 pnpm scrape parcels --verbose --db /tmp/scratch.duckdb
 pnpm scrape facebook       # every export bundle in data/private/facebook/exports/
 pnpm scrape facebook --parser local --db /tmp/scratch.duckdb
-HUD_API_TOKEN=... pnpm scrape hud   # HUD's Fair Market Rents
+pnpm scrape hud            # HUD's Fair Market Rents; needs HUD_API_TOKEN in .env
 pnpm scrape --help         # every source's options
 pnpm model evaluate        # cross-validate the price model on the database
 ```
@@ -337,7 +337,7 @@ parses at most N new texts and leaves the rest to the rules.
 
 `pnpm scrape hud` reads HUD's Fair Market Rents for the Anchorage metro
 area, every fiscal year since FY2017, from the HUD User API, which needs a
-free token in `HUD_API_TOKEN`
+free token in `HUD_API_TOKEN`, read from the repo's git-ignored `.env`
 ([`packages/hud-scraper`](packages/hud-scraper/README.md)). It replaces
 `hud_fair_market_rents` and logs the run in `hud_scrape_runs`.
 

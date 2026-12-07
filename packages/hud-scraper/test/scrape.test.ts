@@ -1,13 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { checkRows, fiscalYear, parseFmrResponse } from '../src/scrape.ts';
 
-/** The shape HUD's API documents for a county in a metro area. Synthetic rents. */
+/** HUD's answer for fmr/data/0202099999?year=2026, recorded 2026-12-07. */
 const ANSWER = {
   data: {
-    county_name: 'Anchorage Municipality',
-    area_name: 'Anchorage, AK MSA',
-    area_code: 'METRO11260M11260',
-    basicdata: { 'Efficiency': 1100, 'One-Bedroom': 1250, 'Two-Bedroom': 1600, 'Three-Bedroom': 2250, 'Four-Bedroom': 2600, year: '2026' },
+    county_name: 'Anchorage Municipality, AK',
+    counties_msa: '',
+    town_name: '',
+    metro_status: '1.0',
+    metro_name: 'Anchorage, AK',
+    area_name: 'Anchorage, AK HUD Metro FMR Area',
+    basicdata: { 'Efficiency': 1152, 'One-Bedroom': 1243, 'Two-Bedroom': 1631, 'Three-Bedroom': 2268, 'Four-Bedroom': 2736, year: '2026' },
   },
 };
 
@@ -22,10 +25,10 @@ describe('HUD scrape', () => {
     expect(rows).toHaveLength(5);
     expect(rows[0]).toEqual({
       fiscalYear: 2026,
-      areaCode: 'METRO11260M11260',
-      areaName: 'Anchorage, AK MSA',
+      areaCode: '0202099999',
+      areaName: 'Anchorage, AK HUD Metro FMR Area',
       bedrooms: 0,
-      fairMarketRent: 1100,
+      fairMarketRent: 1152,
       scrapeDate: '2026-12-06',
     });
   });
