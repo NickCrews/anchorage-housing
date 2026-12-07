@@ -25,8 +25,8 @@ views. A term only one source has — its own labels, and how its data
 behaves — is in the terminology file of the client package that reads that
 source:
 
-- [Airbnb](../packages/airbnb-client/TERMINOLOGY.md): listing type, night,
-  stay, exact and jittered, the states of a night
+- [Airbnb](../packages/airbnb-client/TERMINOLOGY.md): listing status,
+  listing type, night, stay, exact and jittered, the states of a night
 - [License pages](../packages/licenses-client/TERMINOLOGY.md): license,
   issuance, submittal, hidden license id, the three ids of one license, valid,
   expired
@@ -291,8 +291,12 @@ _Avoid_: current, live, operating, open, in service
 Of a listing: no longer active. The Muni equivalent is lapsed. **Retire** is
 the transition into it, five days (`RETIREMENT_GRACE_DAYS`) after the last
 run that saw the listing; `airbnb_scrape_runs.listings_retired` counts the
-listings that went inactive on that run.
-_Avoid_: dead, gone, removed, delisted, expired
+listings that went inactive on that run. An observation, not Airbnb's
+[listing status](../packages/airbnb-client/TERMINOLOGY.md), which we never
+see: a host unlisting or removing a listing makes it inactive, and so does
+search no longer returning a listed one.
+_Avoid_: dead, gone, removed, unlisted, snoozed, deactivated, delisted,
+expired
 
 **Lapsed**:
 Of a registration: not active. Its STR Certificate's status is something
