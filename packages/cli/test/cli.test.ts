@@ -33,11 +33,34 @@ function recorders(ok = true): { scrapers: Scrapers; calls: [Source, ScrapeOptio
   };
   return {
     calls,
-    scrapers: { airbnb: recorder('airbnb'), licenses: recorder('licenses'), parcels: recorder('parcels') },
+    scrapers: {
+      airbnb: recorder('airbnb'),
+      licenses: recorder('licenses'),
+      parcels: recorder('parcels'),
+      facebook: recorder('facebook'),
+      hud: recorder('hud'),
+    },
   };
 }
 
 describe('main', () => {
+  it('passes the facebook options', async () => {
+    const { scrapers, calls } = recorders();
+    const db = await dbPath();
+    expect(await main(['scrape', 'facebook', '--db', db, '--parser', 'local', '--parse-limit', '10', '--no-geocode'], scrapers)).toBe(0);
+    expect(calls).toEqual([['facebook', { dbPath: db, parser: 'local', parseLimit: 10, skipGeocoding: true }]]);
+  });
+
+  it('rejects an unknown parser', async () => {
+    const { scrapers } = recorders();
+    expect(await main(['scrape', 'facebook', '--db', await dbPath(), '--parser', 'gpt'], scrapers)).toBe(2);
+  });
+
+  it('rejects a facebook option for another source', async () => {
+    const { scrapers } = recorders();
+    expect(await main(['scrape', 'parcels', '--db', await dbPath(), '--parser', 'rules'], scrapers)).toBe(2);
+  });
+
   it('runs the named source with the shared options', async () => {
     const { scrapers, calls } = recorders();
     const db = await dbPath();

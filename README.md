@@ -67,10 +67,10 @@ What each question can answer today. The story site's chapters are at
 | 1 | Short-term rentals only: listings and registrations, by area. Parcels carry living units and homeowner exemptions | Long-term rentals, owner-occupied and vacant homes as counts of homes |
 | 2 | Whole home or room for every listing; the owner's homeowner exemption on the property, for registered listings | Whether the owner lives on site, seasonality and past use: the Muni asks registrants all three but does not publish the answers |
 | 3 | Estimated nightly, shown by month, per listing and per host ("How much does a short-term rental earn?", "Who runs them, and how much do they make?") | Hosts' listings outside Anchorage ([#26](https://github.com/NickCrews/anchorage-housing/issues/26)) |
-| 4 | Each listing's asking price for its earliest open stay, every day ("What does a night cost?") | What guests actually paid: a booked night has no price |
+| 4 | Each listing's asking price for its earliest open stay, every day ("What does a night cost?"). Long-term asking rents and sale prices from Facebook posts, with a rent and sale estimate for any size, area or parcel (the story site's Prices page) | What guests actually paid: a booked night has no price. Signed rents and closed sales |
 | 5 | Open or closed for every listing and night; closed nights estimated as booked or owner-closed ("How often are they booked?") | Airbnb does not say why a night is closed, so booked nights are a range |
 | 6 | Owner kind and where their tax bill goes, for registered listings; hosts by number of listings ("Who earns the money?") | Owners of listings that show no registration |
-| 7 | One month of earnings against HUD fair market rent, per entire home ("Would owners earn more renting long-term?") | A full year of earnings; actual Anchorage rents |
+| 7 | One month of earnings against HUD fair market rent, per entire home ("Would owners earn more renting long-term?"). Asking rents from Facebook, and a rent estimate by bedrooms, building and area | A full year of earnings; signed Anchorage rents |
 | 8 | Entire homes by community council, and those whose owner has no homeowner exemption ("What do they take from neighborhoods?") | Counts of homes rather than listings ([#40](https://github.com/NickCrews/anchorage-housing/issues/40)) |
 | 9 | Guest nights and guest capacity per night ("How many visitors do they house?") | Hotel rooms and occupancy by night |
 | 10 | Estimated room tax by listing, and the share the busiest pay ("What do they pay the Muni in room tax?") | The room tax the Muni actually collected, to check the estimate |
@@ -105,7 +105,8 @@ What each question can answer today. The story site's chapters are at
 - Hotel and motel rooms and their occupancy, by night or month.
 - Room tax collected each month from hotels and from short-term rental
   platforms.
-- Anchorage rents by size and neighborhood.
+- Signed Anchorage rents by size and neighborhood. Facebook asking rents
+  stand in for them for now.
 
 **Time**
 
@@ -117,8 +118,9 @@ What each question can answer today. The story site's chapters are at
 
 - One DuckDB file, `anchorage_housing.duckdb`, updated daily: Airbnb listings,
   hosts and nightly availability; the Muni's STR registrations and other
-  business licenses; and every Muni parcel with its owner of record.
-  Listings that show a registration id link through it to a street
+  business licenses; every Muni parcel with its owner of record;
+  long-term rent and sale offers read from Facebook housing posts; and
+  HUD's Fair Market Rents. Listings that show a registration id link through it to a street
   address, a parcel and an owner of record. The file records what the
   sources publish and no estimates; the story site does the estimating
   ([methodology](docs/methodology.md#what-the-database-leaves-to-analysis)).
@@ -157,6 +159,10 @@ LEFT JOIN property_parcels p ON p.parcel_id = l.registration_parcel_id;
 - `property_parcels`: every Muni parcel: parcel type, living units,
   owner of record and mailing address, exemptions
 - `hosts`, `licenses`: Airbnb hosts, and every Muni license of any type
+- `facebook_offers_located`: each offer to rent, sell, or find housing
+  read from a Facebook post, with its asking prices in
+  `facebook_offer_prices`, and its parcel when the post gives an address
+- `hud_fair_market_rents`: HUD's Fair Market Rents by year and bedrooms
 - `source_freshness`: when each source last updated
 
 ## Privacy
@@ -189,7 +195,13 @@ What this repo does not do:
   calendar and names no one.
 - Link people to voter files or other personal records. Downstream projects
   that do so do it outside this repo.
-- Read anything that requires an account or is not public.
+- Read anything that requires an account or is not public, except
+  Facebook housing posts. Those are read by a separate scraper from a
+  logged-in browser and kept private; this repo publishes only what a
+  parser read from each post (kind of offer, size, prices, and the
+  address of an advertisement to rent or sell), with the author and text
+  replaced by keyed hashes and no names, photos, contact details or post
+  text ([what is published](packages/facebook-import/README.md#what-is-published)).
 
 To report a privacy problem with a specific record, email
 <nicholas.b.crews@gmail.com> rather than opening a public issue.

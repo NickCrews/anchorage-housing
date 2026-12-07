@@ -11,6 +11,11 @@ identifiers, comments, docs and UI copy. When a word here has an `_Avoid_`
 list, the alternatives are not synonyms to reach for on a second mention —
 they are wrong. Adding a concept means adding it here first.
 
+A source whose words reach no other source keeps them in its package's own
+TERMINOLOGY.md, which extends this one, and a package that uses them says
+so: [Facebook](../packages/facebook-parser/TERMINOLOGY.md) and
+[HUD](../packages/hud-scraper/TERMINOLOGY.md).
+
 One exception: a source's own label, quoted as the source writes it, stays
 verbatim — the ArcGIS field `RegistrationNumber`, the license page's
 "Licensee Number", the ordinance's "STR Registration Number", Airbnb's
@@ -542,3 +547,4 @@ last 365, with both thresholds scaled to that many nights. No answer below
 the viewer, one row per listing per model, with the counts the test reads
 and the reason in words (`frehm_reason`).
 _Avoid_: FREH (for this), provisional FREH, estimated FREH
+

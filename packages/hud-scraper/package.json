@@ -1,0 +1,24 @@
+{
+  "name": "@anchorage-housing/hud-scraper",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Reads HUD's Fair Market Rents for the Municipality of Anchorage from the HUD User API into hud_fair_market_rents",
+  "license": "MIT",
+  "exports": {
+    "./*": "./src/*.ts"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@anchorage-housing/db": "workspace:*",
+    "@anchorage-housing/utils": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "typescript": "5.9.2",
+    "vitest": "^4.1.11"
+  }
+}
