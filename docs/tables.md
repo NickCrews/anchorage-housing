@@ -2,8 +2,9 @@
 
 Each table name starts with its source: `airbnb_`, `muni_str_` (the
 Municipal Clerk's STR registration layer), `muni_license_` (the Muni's
-CityView license pages), `muni_address_` (the Muni's geocoder), or
-`property_` (anchorage-property's parcels). Views have no prefix.
+CityView license pages), `muni_address_` (the Muni's geocoder),
+`property_` (anchorage-property's parcels), `facebook_` (Facebook housing
+posts) or `hud_` (HUD's Fair Market Rents). Views have no prefix.
 
 For how the sources fit together, see [methodology.md](methodology.md).
 
@@ -26,6 +27,9 @@ voter file, on these columns:
 - A coordinate: a listing's `location_lat`/`location_lng`, with
   `location_is_exact` saying whether it is exact or jittered; a
   registration's geocoded coordinate.
+- `post_occurrence_id`, `url`, `source_post_id` and `source_listing_id`: a
+  Facebook post's own ids and link. `author_key` links one author's posts
+  without naming them.
 
 ## From Airbnb
 
@@ -187,6 +191,64 @@ stored as published:
 - `property_parcel_scrape_runs`: one row per parcel scrape, with the
   anchorage-property ingest run it copied
 
+## From Facebook
+
+Housing posts in Facebook groups and Marketplace, from private export
+bundles that are never published
+([facebook-export](../packages/facebook-export/README.md)). The Facebook
+import ([facebook-import](../packages/facebook-import/README.md)) rebuilds
+these tables whole from every bundle on each run, with no names, photos,
+contact details or post text. What a column holds is what the parser read
+from the text, with its confidence; nothing here is cleaned up for a model.
+
+- `facebook_posts`: one row per post occurrence, a post as seen in one
+  group or one Marketplace search, so a post shared to three groups is
+  three rows. `surface` is `group` or `marketplace`. The author is
+  `author_key` and the text is `text_key` and `normalized_text_key`: keyed
+  hashes that are equal for the same author, the same text, and the same
+  text up to case, spacing and punctuation (a repost). `housing_probability`
+  is the parser's probability that the post is about housing at all, and
+  `parser` names the parser and its version.
+- `facebook_offers`: one row per offer in a post, keyed by
+  (`post_occurrence_id`, `offer_index`). `offer_kind` is `for_rent`,
+  `room_for_rent`, `for_sale`, `wanted_to_rent` or `wanted_to_buy`;
+  `building_kind` is `house`, `apartment`, `condo`, `townhouse`,
+  `multiplex`, `manufactured_home`, `cabin`, `land` or `other`. `bedrooms`,
+  `bathrooms`, `sqft`, `address`, `furnished` and `utilities_included` are
+  NULL when the post does not say. Each read value has a `_confidence`
+  from 0 to 1. `address` is only published on `for_rent` and `for_sale`
+  offers. `place_hint` is a named place ("Spenard", "Eagle River") when the
+  post gives one.
+- `facebook_offer_prices`: every dollar amount in an offer, with its
+  `role` (`rent`, `sale`, `deposit`, `budget`) and, for rent, its `period`.
+- `facebook_offer_excerpts`: for each value in an offer (`field`), the text
+  it was read from, at most 40 characters, with every run of 7 or more
+  digits replaced by `#`.
+- `facebook_post_classifications`: for each question the parser asked of a
+  post (`is_housing`, `offer_kind`), its probability for each answer.
+- `facebook_groups`: each group read, with its name, size, and the place it
+  says it covers (`place_hint`).
+- `facebook_fetch_windows`: each stretch of a group or search that was
+  read, with its dates and why it stopped; a window that stopped early
+  read some of its posts and not others.
+- `facebook_import_runs`: one row per Facebook import, with the bundles
+  and parser used and counts.
+- `facebook_offers_located` *(view)*: `facebook_offers` plus the post's
+  ids, dates and group, the group's place, the Muni geocoder's match for
+  the offer's address (`geocoded_lat`, `geocoded_lng`,
+  `community_council`), and `parcel_id` with the parcel's type and
+  appraised value when exactly one parcel in `property_parcels` has the
+  matched address.
+
+## From HUD
+
+- `hud_fair_market_rents`: HUD's Fair Market Rents for the Anchorage area,
+  one row per (`fiscal_year`, `area_code`, `bedrooms`), from the HUD User
+  API. A Fair Market Rent is HUD's estimate of the 40th percentile gross
+  rent (rent plus utilities) of a standard-quality dwelling with that many
+  bedrooms.
+- `hud_scrape_runs`: one row per HUD scrape.
+
 ## Across sources
 
 - `listings_active_with_registration` *(view)*: `listings_active` plus
@@ -198,6 +260,6 @@ stored as published:
   registry, which includes ids issued since the last license scrape. See
   [methodology.md](methodology.md#how-a-listing-gets-an-address-a-parcel-and-an-owner).
 - `source_freshness` *(view)*: one row per upstream source (`airbnb`,
-  `muni_licenses`, `property_parcels`) with the date and finish time of its
+  `muni_licenses`, `property_parcels`, `facebook`, `hud`) with the date and finish time of its
   latest successful run. Each source runs on its own schedule, so the dates
   differ.

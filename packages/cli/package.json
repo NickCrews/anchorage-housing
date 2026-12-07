@@ -11,6 +11,8 @@
   },
   "dependencies": {
     "@anchorage-housing/airbnb-scraper": "workspace:*",
+    "@anchorage-housing/facebook-import": "workspace:*",
+    "@anchorage-housing/hud-scraper": "workspace:*",
     "@anchorage-housing/licenses-scraper": "workspace:*",
     "@anchorage-housing/parcels-scraper": "workspace:*",
     "@anchorage-housing/utils": "workspace:*"

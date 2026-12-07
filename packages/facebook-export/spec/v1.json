@@ -1,0 +1,67 @@
+{
+  "spec_version": 1,
+  "manifest": [
+    {"name": "spec_version", "type": "INTEGER", "nullable": false, "description": "1 for this spec."},
+    {"name": "bundle_id", "type": "VARCHAR", "nullable": false, "description": "Names this bundle, unique across every bundle ever sent: 'fb-2026-12-07'."},
+    {"name": "exported_at", "type": "TIMESTAMP", "nullable": false, "description": "When the bundle was written, UTC, ISO 8601."},
+    {"name": "scraper_name", "type": "VARCHAR", "nullable": false, "description": "The program that fetched the posts."},
+    {"name": "scraper_version", "type": "VARCHAR", "nullable": false, "description": "Its version or git commit."},
+    {"name": "notes", "type": "VARCHAR", "nullable": true, "description": "Anything a reader of this bundle should know, such as a pass that was cut short."}
+  ],
+  "tables": {
+    "posts": {
+      "file": "posts.parquet",
+      "description": "One row per post occurrence: a group post or a Marketplace listing, each time a fetch returned it.",
+      "columns": [
+        {"name": "post_occurrence_id", "type": "VARCHAR", "nullable": false, "description": "Unique across every bundle. The same occurrence sent again in a later bundle keeps its id, and the later bundle's row replaces it."},
+        {"name": "surface", "type": "VARCHAR", "nullable": false, "values": ["group", "marketplace"], "description": "Where the post was fetched."},
+        {"name": "group_id", "type": "VARCHAR", "nullable": true, "description": "The group's Facebook id, digits, as in facebook.com/groups/<id>. Set exactly when surface is 'group'; must be in groups."},
+        {"name": "marketplace_query", "type": "VARCHAR", "nullable": true, "description": "The Marketplace search that returned the listing: a name the scraper chose, such as 'anchorage-rent-1000-2000'. Set exactly when surface is 'marketplace'."},
+        {"name": "source_post_id", "type": "VARCHAR", "nullable": true, "description": "The group post's Facebook id, digits. Set when surface is 'group'."},
+        {"name": "source_listing_id", "type": "VARCHAR", "nullable": true, "description": "The Marketplace listing's Facebook id, digits. Set when surface is 'marketplace'."},
+        {"name": "url", "type": "VARCHAR", "nullable": false, "description": "The post's or listing's facebook.com URL, containing its id."},
+        {"name": "posted_at", "type": "TIMESTAMP", "nullable": true, "description": "When the post was published, UTC. NULL when Facebook showed only a month or a relative time the scraper could not resolve; posted_at_text keeps what it showed."},
+        {"name": "posted_at_text", "type": "VARCHAR", "nullable": true, "description": "The post time as Facebook showed it: '2026-06', '3d', 'December 2 at 4:15 PM'."},
+        {"name": "fetched_at", "type": "TIMESTAMP", "nullable": false, "description": "When this occurrence was fetched, UTC."},
+        {"name": "author_id", "type": "VARCHAR", "nullable": true, "description": "The poster's or seller's Facebook user id."},
+        {"name": "author_name", "type": "VARCHAR", "nullable": true, "description": "The poster's display name."},
+        {"name": "title", "type": "VARCHAR", "nullable": true, "description": "The Marketplace listing title, or a group post's title if it has one."},
+        {"name": "body", "type": "VARCHAR", "nullable": true, "description": "The full post or listing text, unedited."},
+        {"name": "price_text", "type": "VARCHAR", "nullable": true, "description": "A price Facebook shows apart from the text, as shown: '$2,200/mo'."},
+        {"name": "location_text", "type": "VARCHAR", "nullable": true, "description": "A location Facebook shows apart from the text, as shown: 'Girdwood, AK'."},
+        {"name": "listing_price", "type": "DOUBLE", "nullable": true, "description": "Marketplace's structured price, dollars."},
+        {"name": "listing_bedrooms", "type": "DOUBLE", "nullable": true, "description": "Marketplace's structured bedroom count."},
+        {"name": "listing_bathrooms", "type": "DOUBLE", "nullable": true, "description": "Marketplace's structured bathroom count."},
+        {"name": "listing_sqft", "type": "DOUBLE", "nullable": true, "description": "Marketplace's structured square feet."},
+        {"name": "listing_address", "type": "VARCHAR", "nullable": true, "description": "Marketplace's structured street address, as shown."},
+        {"name": "photo_urls", "type": "VARCHAR[]", "nullable": true, "description": "The post's photo URLs, in order. NULL when photos were not read; an empty list when it has none."}
+      ]
+    },
+    "groups": {
+      "file": "groups.parquet",
+      "description": "One row per Facebook group the scraper reads.",
+      "columns": [
+        {"name": "group_id", "type": "VARCHAR", "nullable": false, "description": "The group's Facebook id, digits."},
+        {"name": "name", "type": "VARCHAR", "nullable": false, "description": "The group's name, as shown."},
+        {"name": "url", "type": "VARCHAR", "nullable": false, "description": "facebook.com/groups/<group_id>."},
+        {"name": "visibility", "type": "VARCHAR", "nullable": true, "values": ["public", "private"], "description": "Whether anyone can see its posts, or only members."},
+        {"name": "member_count", "type": "INTEGER", "nullable": true, "description": "Members, as shown when checked."},
+        {"name": "place_hint", "type": "VARCHAR", "nullable": true, "description": "The place the group is about, in the scraper's words: 'girdwood', 'juneau'."},
+        {"name": "checked_at", "type": "TIMESTAMP", "nullable": true, "description": "When name, visibility and member_count were read, UTC."}
+      ]
+    },
+    "fetch_windows": {
+      "file": "fetch_windows.parquet",
+      "description": "One row per pass over one group or Marketplace query and one window of post times: what was fetched, so a quiet group can be told from one that was never read.",
+      "columns": [
+        {"name": "group_id", "type": "VARCHAR", "nullable": true, "description": "The group fetched. Exactly one of group_id and marketplace_query is set."},
+        {"name": "marketplace_query", "type": "VARCHAR", "nullable": true, "description": "The Marketplace query fetched."},
+        {"name": "window_start", "type": "TIMESTAMP", "nullable": false, "description": "The earliest post time the pass asked for, UTC."},
+        {"name": "window_end", "type": "TIMESTAMP", "nullable": false, "description": "The latest post time the pass asked for, UTC."},
+        {"name": "pages_fetched", "type": "INTEGER", "nullable": true, "description": "Pages of results read."},
+        {"name": "posts_returned", "type": "INTEGER", "nullable": true, "description": "Posts the pass returned."},
+        {"name": "stop_reason", "type": "VARCHAR", "nullable": false, "values": ["complete", "page_cap", "result_cap", "rate_limited", "error", "unknown"], "description": "Why the pass stopped: 'complete' means every post in the window was read."}
+      ]
+    }
+  }
+}

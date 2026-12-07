@@ -74,6 +74,31 @@
  *   `registrations` join it on `parcel_id`.
  * - `property_parcel_scrape_runs`: one row per parcel scrape.
  *
+ * Facebook housing posts, from the private export bundles described in
+ * `packages/facebook-export`, cleaned and stripped of personal information
+ * by the Facebook import. Each import replaces these tables whole, rebuilt
+ * from every bundle in the private archive:
+ *
+ * - `facebook_posts`: one row per post occurrence (a post as seen in one
+ *   group or Marketplace search), with keyed hashes in place of the author
+ *   and text.
+ * - `facebook_offers`: what each post offers or asks for, as the parser read
+ *   it, with the parser's confidence per field.
+ * - `facebook_offer_prices`: every dollar amount in an offer, with its role.
+ * - `facebook_offer_excerpts`: the short stretch of post text each value was
+ *   read from, as evidence, with long digit runs masked.
+ * - `facebook_post_classifications`: the parser's probability for each
+ *   answer to each classification question.
+ * - `facebook_groups`, `facebook_fetch_windows`: which groups and searches
+ *   were read, over what dates, and how completely.
+ * - `facebook_import_runs`: one row per Facebook import.
+ *
+ * HUD:
+ *
+ * - `hud_fair_market_rents`: HUD's Fair Market Rents for the Anchorage area,
+ *   one row per (fiscal year, area, bedrooms).
+ * - `hud_scrape_runs`: one row per HUD scrape.
+ *
  * Column order is the physical order: `appendRows` writes values in the
  * order the columns are declared here, and `connect` rejects a database
  * whose tables differ. Add a column at the end of its table.
@@ -435,15 +460,19 @@ export const muniStrRegistryRuns = pgTable('muni_str_registry_runs', {
 // Muni GIS
 
 /**
- * One row per address, as a license page shows it, sent to the Muni's
- * geocoder (`MOA_Multirole_Locator`). A row with no match is kept, so the
- * address is not asked about again until the license scrape's retry interval
+ * One row per address sent to the Muni's geocoder (`MOA_Multirole_Locator`):
+ * a license page's address, or the address of a Facebook offer to rent or
+ * sell a dwelling in the Muni. A row with no match is kept, so the address
+ * is not asked about again until the license scrape's retry interval
  * passes; the next answer replaces the row. A failed request writes no row.
  */
 export const muniAddressGeocodes = pgTable('muni_address_geocodes', {
-  // Verbatim from the license page, so it joins to licenses.address.
+  // Verbatim from the license page, so it joins to licenses.address, or
+  // from the post, so it joins to facebook_offers.address. A Facebook
+  // address is sent with ', Anchorage, AK' added.
   address: varchar('address').primaryKey(),
-  // The scrape date of the license scrape that asked.
+  // The scrape date of the license scrape, or the import date of the
+  // Facebook import, that asked.
   geocodedDate: day('geocoded_date').notNull(),
   // The geocoder's address for the match, in its own style:
   // '525 W 3rd Ave, #501, Anchorage, AK, 99501'. NULL when it found no
@@ -518,5 +547,225 @@ export const propertyParcelScrapeRuns = pgTable('property_parcel_scrape_runs', {
   // The run_id of anchorage-property's newest successful ingest run in the
   // source, '2026-11-13-d1a8fba8': which day's parcels were copied.
   sourceIngestRun: varchar('source_ingest_run'),
+  errorSummary: varchar('error_summary'),
+});
+
+// --------------------------------------------------------------------------
+// Facebook
+
+/**
+ * One row per post occurrence: a post as seen in one group or Marketplace
+ * search. The same post shared to two groups is two occurrences, which
+ * `text_key` links. The author's name, the post's text and its photos are
+ * not published; see `packages/facebook-import/README.md`.
+ */
+export const facebookPosts = pgTable('facebook_posts', {
+  // The export's id, e.g. 'tracker:R-0042'.
+  postOccurrenceId: varchar('post_occurrence_id').primaryKey(),
+  // 'group' or 'marketplace'.
+  surface: varchar('surface').notNull(),
+  groupId: varchar('group_id'),
+  // The Marketplace search that returned the post: 'anchorage-rentals'.
+  marketplaceQuery: varchar('marketplace_query'),
+  // Facebook's own ids for the post or Marketplace listing.
+  sourcePostId: varchar('source_post_id'),
+  sourceListingId: varchar('source_listing_id'),
+  url: varchar('url').notNull(),
+  // Naive UTC. posted_at is NULL when the export could not resolve
+  // Facebook's relative time ('3d').
+  postedAt: naiveTimestamp('posted_at'),
+  fetchedAt: naiveTimestamp('fetched_at').notNull(),
+  // HMAC-SHA256 of the author's Facebook id under the import's private key,
+  // first 16 hex digits: the same author has the same key across posts and
+  // imports, and the id cannot be recovered from it.
+  authorKey: varchar('author_key'),
+  // The same HMAC of the text the parser read; NULL for a post with no
+  // text. Equal keys mean identical text.
+  textKey: varchar('text_key'),
+  // The same HMAC of the text lowercased with digits, punctuation and
+  // spaces removed, so a repost with a changed price or date still matches.
+  normalizedTextKey: varchar('normalized_text_key'),
+  textLength: integer('text_length'),
+  photoCount: integer('photo_count'),
+  // The parser's probability that the post offers or seeks housing. NULL
+  // for a post with no text, which is not parsed.
+  housingProbability: doublePrecision('housing_probability'),
+  // The parser that read the text, 'rules+clef-flash@1.0.6'.
+  parser: varchar('parser'),
+  // The export bundle the row came from.
+  bundleId: varchar('bundle_id').notNull(),
+});
+
+/**
+ * One row per offer the parser read in a post. Each value has the parser's
+ * confidence beside it, 0 to 1, NULL when the parser gives none. Values are
+ * the post's claims, unchecked.
+ */
+export const facebookOffers = pgTable(
+  'facebook_offers',
+  {
+    postOccurrenceId: varchar('post_occurrence_id').notNull(),
+    // 0 for a post's first offer.
+    offerIndex: integer('offer_index').notNull(),
+    // 'for_rent', 'room_for_rent', 'for_sale', 'wanted_to_rent' or
+    // 'wanted_to_buy'.
+    offerKind: varchar('offer_kind').notNull(),
+    offerKindConfidence: doublePrecision('offer_kind_confidence'),
+    // 'house', 'apartment', 'condo', 'townhouse', 'multiplex',
+    // 'manufactured_home', 'cabin', 'land' or 'other'.
+    buildingKind: varchar('building_kind'),
+    buildingKindConfidence: doublePrecision('building_kind_confidence'),
+    // 0 for a studio.
+    bedrooms: doublePrecision('bedrooms'),
+    bedroomsConfidence: doublePrecision('bedrooms_confidence'),
+    bathrooms: doublePrecision('bathrooms'),
+    bathroomsConfidence: doublePrecision('bathrooms_confidence'),
+    sqft: doublePrecision('sqft'),
+    sqftConfidence: doublePrecision('sqft_confidence'),
+    // A street address as the post writes it. Published only for offers to
+    // rent or sell a dwelling; NULL otherwise.
+    address: varchar('address'),
+    addressConfidence: doublePrecision('address_confidence'),
+    // A town or neighborhood the post names, in the parser's spelling:
+    // 'Eagle River', 'Midtown'.
+    placeHint: varchar('place_hint'),
+    furnished: boolean('furnished'),
+    utilitiesIncluded: boolean('utilities_included'),
+  },
+  (t) => [primaryKey({ columns: [t.postOccurrenceId, t.offerIndex] })],
+);
+
+/** One row per dollar amount in an offer. */
+export const facebookOfferPrices = pgTable(
+  'facebook_offer_prices',
+  {
+    postOccurrenceId: varchar('post_occurrence_id').notNull(),
+    offerIndex: integer('offer_index').notNull(),
+    priceIndex: integer('price_index').notNull(),
+    amount: doublePrecision('amount').notNull(),
+    // 'rent', 'sale', 'deposit', or 'budget' for what a poster looking for
+    // a place says they will pay.
+    role: varchar('role').notNull(),
+    // 'month', 'week' or 'night' for a rent or budget; NULL for a sale
+    // price, a deposit, or a rent with no period stated.
+    period: varchar('period'),
+  },
+  (t) => [primaryKey({ columns: [t.postOccurrenceId, t.offerIndex, t.priceIndex] })],
+);
+
+/**
+ * The stretch of post text a value was read from: at most 40 characters,
+ * with every run of 7 or more digits replaced by '#'. Evidence for checking
+ * the parser, not a copy of the post.
+ */
+export const facebookOfferExcerpts = pgTable(
+  'facebook_offer_excerpts',
+  {
+    postOccurrenceId: varchar('post_occurrence_id').notNull(),
+    offerIndex: integer('offer_index').notNull(),
+    // The facebook_offers column the excerpt supports ('bedrooms'), or
+    // 'price_<price_index>' for a row of facebook_offer_prices.
+    field: varchar('field').notNull(),
+    excerpt: varchar('excerpt').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.postOccurrenceId, t.offerIndex, t.field] })],
+);
+
+/** The parser's probability for each option of each classification question about a post. */
+export const facebookPostClassifications = pgTable(
+  'facebook_post_classifications',
+  {
+    postOccurrenceId: varchar('post_occurrence_id').notNull(),
+    // 'offer_kind'.
+    question: varchar('question').notNull(),
+    option: varchar('option').notNull(),
+    probability: doublePrecision('probability').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.postOccurrenceId, t.question, t.option] })],
+);
+
+/** One row per Facebook group the exports read. */
+export const facebookGroups = pgTable('facebook_groups', {
+  groupId: varchar('group_id').primaryKey(),
+  name: varchar('name'),
+  url: varchar('url'),
+  // 'public' or 'private'.
+  visibility: varchar('visibility'),
+  memberCount: integer('member_count'),
+  // Where the group says it is, in the export's words: 'anchorage',
+  // 'mat_su', 'alaska_statewide'.
+  placeHint: varchar('place_hint'),
+  checkedAt: naiveTimestamp('checked_at'),
+});
+
+/**
+ * One row per stretch of time a group or Marketplace search was read for,
+ * so a count of posts can be divided by what was looked at.
+ */
+export const facebookFetchWindows = pgTable('facebook_fetch_windows', {
+  groupId: varchar('group_id'),
+  marketplaceQuery: varchar('marketplace_query'),
+  windowStart: naiveTimestamp('window_start').notNull(),
+  windowEnd: naiveTimestamp('window_end').notNull(),
+  pagesFetched: integer('pages_fetched'),
+  postsReturned: integer('posts_returned'),
+  // Why reading stopped: 'complete', 'page_cap', 'result_cap',
+  // 'rate_limited', 'error', or 'unknown' when the export did not say.
+  stopReason: varchar('stop_reason').notNull(),
+  bundleId: varchar('bundle_id').notNull(),
+});
+
+/** Counts are NULL on a failed import, which left the facebook_ tables as they were. */
+export const facebookImportRuns = pgTable('facebook_import_runs', {
+  importDate: day('import_date').notNull(),
+  runStartedAt: naiveTimestamp('run_started_at').notNull(),
+  runFinishedAt: naiveTimestamp('run_finished_at'),
+  // Bundles read, comma-separated in the order applied; a later bundle's
+  // row wins for a post occurrence in two.
+  bundleIds: varchar('bundle_ids'),
+  parser: varchar('parser'),
+  postsWritten: integer('posts_written'),
+  offersWritten: integer('offers_written'),
+  // Texts the parser read this run, and texts it reused from the cache.
+  textsParsed: integer('texts_parsed'),
+  textsFromCache: integer('texts_from_cache'),
+  addressesGeocoded: integer('addresses_geocoded'),
+  errorSummary: varchar('error_summary'),
+});
+
+// --------------------------------------------------------------------------
+// HUD
+
+/**
+ * HUD's Fair Market Rents: the 40th-percentile gross rent (rent plus
+ * utilities) HUD sets each fiscal year for each area, by bedroom count. One
+ * row per (fiscal_year, area_code, bedrooms), replaced for a fiscal year
+ * whenever that year is scraped again.
+ */
+export const hudFairMarketRents = pgTable(
+  'hud_fair_market_rents',
+  {
+    // HUD's fiscal year, which starts October 1 of the year before.
+    fiscalYear: integer('fiscal_year').notNull(),
+    // HUD's area code: 'METRO11260M11260' for Anchorage.
+    areaCode: varchar('area_code').notNull(),
+    areaName: varchar('area_name').notNull(),
+    // 0 for an efficiency, up to 4.
+    bedrooms: integer('bedrooms').notNull(),
+    // Dollars a month.
+    fairMarketRent: doublePrecision('fair_market_rent').notNull(),
+    scrapeDate: day('scrape_date').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.fiscalYear, t.areaCode, t.bedrooms] })],
+);
+
+/** Counts are NULL on a failed scrape. */
+export const hudScrapeRuns = pgTable('hud_scrape_runs', {
+  scrapeDate: day('scrape_date').notNull(),
+  runStartedAt: naiveTimestamp('run_started_at').notNull(),
+  runFinishedAt: naiveTimestamp('run_finished_at'),
+  // The HUD API dataset read: 'fmr/data/METRO11260M11260'.
+  source: varchar('source'),
+  rowsWritten: integer('rows_written'),
   errorSummary: varchar('error_summary'),
 });

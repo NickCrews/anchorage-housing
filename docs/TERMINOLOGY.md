@@ -542,3 +542,75 @@ last 365, with both thresholds scaled to that many nights. No answer below
 the viewer, one row per listing per model, with the counts the test reads
 and the reason in words (`frehm_reason`).
 _Avoid_: FREH (for this), provisional FREH, estimated FREH
+
+### Long-term rents and sale prices
+
+**Post occurrence**:
+One Facebook post as seen in one place: a group post, or a Marketplace
+listing as one search returned it, identified by `post_occurrence_id`. The
+same text cross-posted to three groups is three occurrences, linked by
+`text_key`. The grain of `facebook_posts`.
+_Avoid_: post (when the grain matters), listing (reserved for Airbnb), ad
+
+**Offer**:
+One thing a post offers or asks for: a place to rent or buy, or a request
+for one, keyed by (`post_occurrence_id`, `offer_index`). Most posts hold one
+offer; a property manager's post can hold several. Not a dwelling: the
+same dwelling advertised twice is two offers.
+_Avoid_: listing, rental, ad, unit, property
+
+**Offer kind**:
+What an offer is, `offer_kind`, our grouping: `for_rent` (a whole
+dwelling), `room_for_rent`, `for_sale`, `wanted_to_rent`, `wanted_to_buy`.
+The first three are **advertisements**; the wanted kinds are requests,
+whose prices are budgets and whose addresses are never published.
+_Avoid_: listing type (Airbnb's), post type, category
+
+**Building kind**:
+What an offer is in, `building_kind`, our grouping of the words a post
+uses: `house`, `apartment`, `condo`, `townhouse`, `multiplex`,
+`manufactured_home`, `cabin`, `land`, `other`. A `_kind`, unlike Airbnb's
+**building type**, because no source gives it.
+_Avoid_: building type, property type, home type
+
+**Asking price**:
+A dollar amount an advertisement states, in `facebook_offer_prices` with
+its `role`: `rent` (with a `period`), `sale` or `deposit`; a request's
+amount is a `budget`. What the poster wants, not what a tenant signed or a
+buyer paid.
+_Avoid_: rent (alone, for an asking rent), price (alone), sale price,
+market rent
+
+**Excerpt**:
+The stretch of a post's text a value was read from, at most 40 characters
+with every run of 7 or more digits masked, in `facebook_offer_excerpts`:
+the published evidence for a reading, since the text is not published.
+_Avoid_: quote (Airbnb's price for a stay), snippet, span (the character
+offsets the parser returns)
+
+**Export bundle**:
+One directory of Parquet files and a `manifest.json` written by the
+Facebook scraper, identified by `bundle_id`, in the format
+`packages/facebook-export` defines. Private: it holds names and full text.
+_Avoid_: export (alone), dump, scrape (the scrape is the other project's)
+
+**Parser**:
+What turns a post's text into offers, named with its version in
+`facebook_posts.parser` (`rules@2`, `rules+clef-flash@1.2.0.6`). Each value
+it reads carries a `_confidence` from 0 to 1; a value the post does not
+give is NULL, never a guess.
+_Avoid_: model (reserved for the price model), classifier, extractor
+
+**Fair Market Rent**:
+HUD's estimate, per fiscal year and bedroom count, of the 40th percentile
+gross rent (rent plus utilities) of a standard-quality dwelling in the
+Anchorage metro area, in `hud_fair_market_rents`. Gross, so it runs above
+an asking rent that excludes utilities.
+_Avoid_: FMR (in UI copy), market rent, median rent, HUD rent
+
+**Market**:
+A region whose prices the price model fits separately, from an offer's
+place or its group's: `anchorage` (the Muni) or `mat_su`. Our grouping,
+defined in `packages/price-model/src/markets.ts`.
+_Avoid_: area (which in the price model means a community council or
+place), region, metro

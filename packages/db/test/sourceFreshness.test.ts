@@ -37,6 +37,8 @@ describe('source_freshness', () => {
 
     expect(await db.rows(QUERY)).toEqual([
       { source: 'airbnb', date: null, finished_at: null },
+      { source: 'facebook', date: null, finished_at: null },
+      { source: 'hud', date: null, finished_at: null },
       { source: 'muni_licenses', date: null, finished_at: null },
       { source: 'property_parcels', date: null, finished_at: null },
     ]);
@@ -63,6 +65,8 @@ describe('source_freshness', () => {
 
     expect(await db.rows(QUERY)).toEqual([
       { source: 'airbnb', date: '2026-11-07', finished_at: '2026-11-07 12:30' },
+      { source: 'facebook', date: null, finished_at: null },
+      { source: 'hud', date: null, finished_at: null },
       { source: 'muni_licenses', date: '2026-11-08', finished_at: '2026-11-08 08:30' },
       { source: 'property_parcels', date: '2026-11-08', finished_at: '2026-11-08 16:30' },
     ]);

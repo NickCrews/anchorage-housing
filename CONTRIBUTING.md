@@ -16,15 +16,20 @@ The workspace packages share the compiler options in `tsconfig.base.json`:
 
 | package | does | runtime dependencies |
 | --- | --- | --- |
-| `packages/cli` | the one command line, `anchorage-housing scrape <airbnb\|licenses\|parcels>` | `airbnb-scraper`, `licenses-scraper`, `parcels-scraper`, `utils` |
+| `packages/cli` | the one command line, `anchorage-housing scrape <airbnb\|licenses\|parcels\|facebook\|hud>` | `airbnb-scraper`, `licenses-scraper`, `parcels-scraper`, `facebook-import`, `hud-scraper`, `utils` |
 | `packages/airbnb-scraper` | the Airbnb scrape over [airbnb-dlp](https://github.com/NickCrews/airbnb-dlp): decides what is fetched and stored, writes, checks | `db`, `airbnb-dlp`, `utils` |
 | `packages/licenses-scraper` | the license scrape over `licenses-client` and `muni-gis-client`: chooses which license ids to read, geocodes, writes, checks | `db`, `licenses-client`, `muni-gis-client`, `utils` |
 | `packages/parcels-scraper` | the parcel scrape from anchorage-property's published database: reads it, checks it, replaces `property_parcels` | `db`, `utils` |
+| `packages/facebook-export` | the Facebook export bundle format and its DuckDB SQL validator, the contract with the separate Facebook scraper | `utils`, `@duckdb/node-api` |
+| `packages/facebook-parser` | reads offers from post text: regex rules, optionally with Clef-Flash and Clairic-Flash run locally | `utils`, `@mlx-node/lm` |
+| `packages/facebook-import` | the Facebook import: validates bundles, parses, strips personal information, checks, geocodes, replaces the `facebook_` tables | `db`, `facebook-export`, `facebook-parser`, `muni-gis-client`, `utils` |
+| `packages/hud-scraper` | the HUD scrape: Fair Market Rents from the HUD User API | `db`, `utils` |
+| `packages/price-model` | rent and sale estimates from Facebook, HUD and parcels, with every setting changeable at runtime; runs in Node and the browser | `db`, `utils` |
 | `packages/db` | the DuckDB schema (Drizzle), its migrations, the views, and the connection | `utils`, `@duckdb/node-api`, `drizzle-orm`, `@duckdbfan/drizzle-duckdb` |
 | `packages/licenses-client` | fetches and parses the Muni's CityView license pages, and finds the newest license id | `utils` |
 | `packages/muni-gis-client` | queries the Muni's ArcGIS services: feature layers, the address geocoder, community councils | `utils` |
 | `packages/utils` | dates, logging, check results, concurrency, request pacing and retries, `fetch`, the Municipality boundary | none |
-| `packages/ui` | the browser story and its estimates, on GitHub Pages | `utils`, SQLRooms (DuckDB-WASM, Mosaic, deck.gl), Recharts, React |
+| `packages/ui` | the browser story and its estimates, and the Prices page (`#prices`), on GitHub Pages | `utils`, `price-model`, SQLRooms (DuckDB-WASM, Mosaic, deck.gl), Recharts, React |
 | `packages/problems` | the registration problems site, on a Cloudflare Worker | `@duckdb/duckdb-wasm`, Leaflet, React |
 
 Each source is split in two. A client works in memory: it returns typed
@@ -54,7 +59,11 @@ pnpm scrape licenses       # the Muni's license pages, same database
 pnpm scrape licenses --read-budget-seconds 60 --geocode-budget-seconds 30 --db /tmp/scratch.duckdb
 pnpm scrape parcels        # anchorage-property's current parcels, same database
 pnpm scrape parcels --verbose --db /tmp/scratch.duckdb
+pnpm scrape facebook       # every export bundle in data/private/facebook/exports/
+pnpm scrape facebook --parser local --db /tmp/scratch.duckdb
+HUD_API_TOKEN=... pnpm scrape hud   # HUD's Fair Market Rents
 pnpm scrape --help         # every source's options
+pnpm model evaluate        # cross-validate the price model on the database
 ```
 
 The default `--db` is resolved from the CLI's source file, so it is the repo's
@@ -297,6 +306,55 @@ anchorage-property. `licenses` joins it on `parcel_id` for
 `Residential`/`Commercial` is `registrations.layer_parcel_type`. See
 [`packages/parcels-scraper/README.md`](packages/parcels-scraper/README.md).
 
+## The Facebook import
+
+`pnpm scrape facebook` reads export bundles from
+`data/private/facebook/exports/`, which is git-ignored: a bundle holds
+names and full post text and is never committed or published. The bundle
+format and its validator are in
+[`packages/facebook-export`](packages/facebook-export/README.md); the
+Facebook scraper is a separate project that writes bundles to that spec.
+What the import publishes, and the privacy checks that stop it, are in
+[`packages/facebook-import`](packages/facebook-import/README.md).
+
+The parser is chosen with `--parser`:
+
+- `rules` (the default): regular expressions, instant, no model.
+- `local`: the rules, then Clef-Flash for whether a post is housing and
+  what it offers, through a local `llama-server`; with `--clairic`, also
+  Clairic-Flash for every field, in-process through `@mlx-node/lm` on Apple
+  silicon. Setup and speeds are in
+  [`packages/facebook-parser`](packages/facebook-parser/README.md).
+- `workers-ai`: the same models on Cloudflare Workers AI, with
+  `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN`.
+
+Results are cached per parser and version in
+`data/private/facebook/parse-cache/`, so a slow parser's work survives an
+interrupted run and a re-import parses only new texts. `--parse-limit N`
+parses at most N new texts and leaves the rest to the rules.
+
+## The HUD scrape
+
+`pnpm scrape hud` reads HUD's Fair Market Rents for the Anchorage metro
+area, every fiscal year since FY2017, from the HUD User API, which needs a
+free token in `HUD_API_TOKEN`
+([`packages/hud-scraper`](packages/hud-scraper/README.md)). It replaces
+`hud_fair_market_rents` and logs the run in `hud_scrape_runs`.
+
+## The price model
+
+[`packages/price-model`](packages/price-model/README.md) is the only place
+the Facebook, HUD and parcel data are combined into estimates. Every filter
+and threshold is a field of `ModelSettings`, so the viewer's Prices page
+can change one and re-fit in the browser, and `pnpm model` runs the same
+code in Node:
+
+```sh
+pnpm model evaluate                       # cross-validated errors
+pnpm model rent --bedrooms 2 --area spenard
+pnpm model sale --parcel 00103211000
+```
+
 ## Inspecting the database
 
 ```sh
@@ -517,6 +575,9 @@ pnpm typecheck
   scrape reads.
 - `parcels-scraper/test/scrape.test.ts` scrapes a local DuckDB file shaped like
   anchorage-property's, offline: `scrapeParcels` takes the source as `sourceUrl`.
+- `facebook-export`, `facebook-parser`, `facebook-import`, `hud-scraper`
+  and `price-model` test on synthetic posts, bundles and rows, offline; the
+  local models are faked.
 - `db/test/connect.test.ts` checks that migrations apply once and that an
   incompatible file is rejected; `database.test.ts` checks how `appendRows`
   converts values; `sourceFreshness.test.ts` covers `source_freshness`.
