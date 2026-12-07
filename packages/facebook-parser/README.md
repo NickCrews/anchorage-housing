@@ -8,6 +8,8 @@ address, the place it names, and whether it is furnished or includes
 utilities. Each value comes with the span of text it was read from and the
 parser's confidence.
 
+Offer and asking price are defined in [TERMINOLOGY.md](TERMINOLOGY.md).
+
 Each post records the parser that read it, named with its version
 (`rules@2`, `rules+clef-flash@1.2.0.6`), in `facebook_posts.parser`. A value
 the post does not give is NULL, never a guess.

@@ -6,6 +6,7 @@ one fiscal year per request from FY2017 to the current one, into
 `hud_fair_market_rents`. A Fair Market Rent is HUD's 40th-percentile gross
 rent (rent plus utilities) for a dwelling of each bedroom count, set once a
 fiscal year; HUD's fiscal year N starts October 1 of year N-1.
+Fair Market Rent is defined in [TERMINOLOGY.md](TERMINOLOGY.md).
 
 The API needs a free token, from
 <https://www.huduser.gov/hudapi/public/register>, in `HUD_API_TOKEN`.

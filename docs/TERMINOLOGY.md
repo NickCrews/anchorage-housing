@@ -9,9 +9,12 @@ listing prints on its page; a registration's license names its parcel. See
 This file is the vocabulary the whole repo uses: table and column names, code
 identifiers, comments, docs and UI copy. When a word here has an `_Avoid_`
 list, the alternatives are not synonyms to reach for on a second mention —
-they are wrong. Adding a concept means adding it here first, if more
-than one package uses it; a word used inside one package is defined in
-that package's README instead.
+they are wrong. Adding a concept means adding it here first.
+
+A source whose words reach no other source keeps them in its package's own
+TERMINOLOGY.md, which extends this one, and a package that uses them says
+so: [Facebook](../packages/facebook-parser/TERMINOLOGY.md) and
+[HUD](../packages/hud-scraper/TERMINOLOGY.md).
 
 One exception: a source's own label, quoted as the source writes it, stays
 verbatim — the ArcGIS field `RegistrationNumber`, the license page's
@@ -545,31 +548,3 @@ the viewer, one row per listing per model, with the counts the test reads
 and the reason in words (`frehm_reason`).
 _Avoid_: FREH (for this), provisional FREH, estimated FREH
 
-### Long-term rents and sale prices
-
-The words below cross packages: the price model and the story site use
-them as well as the Facebook import. Words used inside one package (post
-occurrence, bundle, excerpt, parser, market) are defined in that package's
-README.
-
-**Offer**:
-One thing a Facebook post offers or asks for, keyed by
-(`post_occurrence_id`, `offer_index`). Its `offer_kind` is `for_rent` (a
-whole dwelling), `room_for_rent`, `for_sale`, `wanted_to_rent` or
-`wanted_to_buy`; the first three are advertisements. Its `building_kind`
-is our grouping of the post's words (`house`, `apartment`, `condo`, ...),
-a `_kind` because no source gives it, unlike Airbnb's building type. Not a
-dwelling: the same dwelling advertised twice is two offers.
-_Avoid_: listing (Airbnb's), ad, rental, unit, property
-
-**Asking price**:
-A dollar amount an advertisement states: a rent, a sale price or a
-deposit. What the poster wants, not what a tenant signed or a buyer paid.
-Distinct from a **quote**, Airbnb's price for a stay.
-_Avoid_: rent or price alone, sale price, market rent
-
-**Fair Market Rent**:
-HUD's 40th-percentile gross rent (rent plus utilities) for a
-standard-quality dwelling of each bedroom count, set each fiscal year for
-the Anchorage metro area.
-_Avoid_: FMR (in UI copy), market rent, median rent

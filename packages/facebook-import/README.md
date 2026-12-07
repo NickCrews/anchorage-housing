@@ -2,6 +2,7 @@
 
 The Facebook import, `pnpm scrape facebook`: turns the private export
 bundles into the published `facebook_` tables.
+Its words are those of [facebook-parser's TERMINOLOGY.md](../facebook-parser/TERMINOLOGY.md).
 
 1. Validate every bundle in `data/private/facebook/exports/` with
    `facebook-export`'s validator. One failing bundle stops the import.

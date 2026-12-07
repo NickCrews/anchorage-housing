@@ -8,6 +8,11 @@ posts to believe and how to combine them is here, as a field of
 measured. The browser's prices page (`packages/ui`, `#prices`) runs this
 code and exposes every setting.
 
+Its words are those of [Facebook](../facebook-parser/TERMINOLOGY.md)
+(offer, asking price) and [HUD](../hud-scraper/TERMINOLOGY.md) (Fair
+Market Rent), on top of the repo's
+[TERMINOLOGY.md](../../docs/TERMINOLOGY.md).
+
 - `rows.ts`: the SQL the model reads, over `facebook_offers_located`,
   `facebook_offer_prices` and `hud_fair_market_rents`. Node and DuckDB-WASM
   run the same query.
