@@ -215,6 +215,8 @@ send 60 requests a minute. How it works:
 - `property_parcels`: every Muni parcel: parcel type, living units,
   owner of record and mailing address, exemptions
 - `hosts`, `licenses`: Airbnb hosts, and every Muni license of any type
+- `state_business_licenses`: every active Alaska business license: owner,
+  trade name, mailing address
 - `source_freshness`: when each source last updated
 
 ## Privacy

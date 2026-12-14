@@ -74,6 +74,14 @@
  *   `registrations` join it on `parcel_id`.
  * - `property_parcel_scrape_runs`: one row per parcel scrape.
  *
+ * The State of Alaska's Division of Corporations, Business and Professional
+ * Licensing:
+ *
+ * - `state_business_licenses`: one row per active state business license, the
+ *   current state of the Division's public ArcGIS layer, replaced whole by
+ *   each scrape.
+ * - `state_business_license_scrape_runs`: one row per scrape.
+ *
  * Column order is the physical order: `appendRows` writes values in the
  * order the columns are declared here, and `connect` rejects a database
  * whose tables differ. Add a column at the end of its table.
@@ -518,5 +526,58 @@ export const propertyParcelScrapeRuns = pgTable('property_parcel_scrape_runs', {
   // The run_id of anchorage-property's newest successful ingest run in the
   // source, '2026-11-13-d1a8fba8': which day's parcels were copied.
   sourceIngestRun: varchar('source_ingest_run'),
+  errorSummary: varchar('error_summary'),
+});
+
+// --------------------------------------------------------------------------
+// State of Alaska business licenses
+
+/**
+ * One row per active business license on the Division of Corporations,
+ * Business and Professional Licensing's public ArcGIS layer
+ * (`Economics_Related/Business_Licenses/MapServer/2`), as of the last
+ * scrape, which replaces every row. The layer lists active licenses only.
+ * Text is as published.
+ */
+export const stateBusinessLicenses = pgTable('state_business_licenses', {
+  // The state business license number: '2189444'.
+  licenseNumber: varchar('license_number').primaryKey(),
+  // The licensee: a person ('Holly Buller'), several people separated by
+  // ';' ('Christina  Hardman; Jerry Hardman;'), or a company ('TRIPLE D,
+  // LLC'). The layer calls it Owners.
+  owners: varchar('owners'),
+  // The name the business operates under: 'Chugach Properties'.
+  businessName: varchar('business_name'),
+  status: varchar('status'),
+  issueDate: day('issue_date'),
+  renewDate: day('renew_date'),
+  expireDate: day('expire_date'),
+  physicalLine1: varchar('physical_line1'),
+  physicalLine2: varchar('physical_line2'),
+  physicalCity: varchar('physical_city'),
+  physicalState: varchar('physical_state'),
+  physicalZip: varchar('physical_zip'),
+  physicalCountry: varchar('physical_country'),
+  mailingLine1: varchar('mailing_line1'),
+  mailingLine2: varchar('mailing_line2'),
+  mailingCity: varchar('mailing_city'),
+  mailingState: varchar('mailing_state'),
+  mailingZip: varchar('mailing_zip'),
+  mailingCountry: varchar('mailing_country'),
+  // The Division's community for the physical address: 'Girdwood'.
+  communityName: varchar('community_name'),
+  // The layer's point, EPSG:4326; NULL when it has none.
+  lat: doublePrecision('lat'),
+  lng: doublePrecision('lng'),
+  // The scrape_date of the scrape that wrote the row.
+  scrapeDate: day('scrape_date').notNull(),
+});
+
+/** Counts are NULL on a failed scrape, which left state_business_licenses as it was. */
+export const stateBusinessLicenseScrapeRuns = pgTable('state_business_license_scrape_runs', {
+  scrapeDate: day('scrape_date').notNull(),
+  runStartedAt: naiveTimestamp('run_started_at').notNull(),
+  runFinishedAt: naiveTimestamp('run_finished_at'),
+  licensesWritten: integer('licenses_written'),
   errorSummary: varchar('error_summary'),
 });

@@ -1,0 +1,26 @@
+{
+  "name": "@anchorage-housing/state-licenses-scraper",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Copies the State of Alaska's active business licenses from its public ArcGIS layer into the database",
+  "license": "MIT",
+  "exports": {
+    "./*": "./src/*.ts"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@anchorage-housing/db": "workspace:*",
+    "@anchorage-housing/muni-gis-client": "workspace:*",
+    "@anchorage-housing/utils": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "typescript": "5.9.2",
+    "vitest": "^4.1.11"
+  }
+}

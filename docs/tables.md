@@ -3,7 +3,8 @@
 Each table name starts with its source: `airbnb_`, `muni_str_` (the
 Municipal Clerk's STR registration layer), `muni_license_` (the Muni's
 CityView license pages), `muni_address_` (the Muni's geocoder), or
-`property_` (anchorage-property's parcels). Views have no prefix.
+`property_` (anchorage-property's parcels), or `state_` (the State of
+Alaska). Views have no prefix.
 
 For how the sources fit together, see [methodology.md](methodology.md).
 
@@ -187,6 +188,17 @@ stored as published:
 - `property_parcel_scrape_runs`: one row per parcel scrape, with the
   anchorage-property ingest run it copied
 
+## From the State of Alaska
+
+- `state_business_licenses`: every active Alaska business license, from the
+  Division of Corporations' public business license layer, replaced whole by
+  each scrape: `license_number`, `owners` (the licensee), `business_name`
+  (the trade name), `status`, issue, renew and expiry dates (Alaska dates),
+  the physical address (in Alaska) and mailing address (anywhere),
+  `community_name` and the location. The layer does not name an LLC's
+  members. No history.
+- `state_business_license_scrape_runs`: one row per scrape.
+
 ## Across sources
 
 - `listings_active_with_registration` *(view)*: `listings_active` plus
@@ -198,6 +210,6 @@ stored as published:
   registry, which includes ids issued since the last license scrape. See
   [methodology.md](methodology.md#how-a-listing-gets-an-address-a-parcel-and-an-owner).
 - `source_freshness` *(view)*: one row per upstream source (`airbnb`,
-  `muni_licenses`, `property_parcels`) with the date and finish time of its
-  latest successful run. Each source runs on its own schedule, so the dates
+  `muni_licenses`, `property_parcels`, `state_business_licenses`) with the
+  date and finish time of its latest successful run. Each source runs on its own schedule, so the dates
   differ.

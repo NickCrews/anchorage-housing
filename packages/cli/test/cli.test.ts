@@ -33,7 +33,12 @@ function recorders(ok = true): { scrapers: Scrapers; calls: [Source, ScrapeOptio
   };
   return {
     calls,
-    scrapers: { airbnb: recorder('airbnb'), licenses: recorder('licenses'), parcels: recorder('parcels') },
+    scrapers: {
+      airbnb: recorder('airbnb'),
+      licenses: recorder('licenses'),
+      parcels: recorder('parcels'),
+      'state-licenses': recorder('state-licenses'),
+    },
   };
 }
 
