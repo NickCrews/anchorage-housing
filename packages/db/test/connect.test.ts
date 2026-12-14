@@ -69,6 +69,29 @@ describe('connect', () => {
     ).toBe(1);
   });
 
+  it('keeps the views of a file whose views came from the same SQL', async () => {
+    const path = await tempPath();
+    const first = await connect(path);
+    await first.run('CREATE OR REPLACE VIEW hosts AS SELECT 1 AS marker');
+    first.close();
+
+    const db = await connected(path);
+
+    expect(await db.rows('SELECT * FROM hosts')).toEqual([{ marker: 1 }]);
+  });
+
+  it('recreates the views when their SQL changed', async () => {
+    const path = await tempPath();
+    const first = await connect(path);
+    await first.run('CREATE OR REPLACE VIEW hosts AS SELECT 1 AS marker');
+    await first.run("CREATE OR REPLACE VIEW views_sql_hash AS SELECT 'older' AS hash");
+    first.close();
+
+    const db = await connected(path);
+
+    expect(await db.count("SELECT count(*) FROM duckdb_columns() WHERE table_name = 'hosts' AND column_name = 'marker'")).toBe(0);
+  });
+
   it('applies each migration once across reopens', async () => {
     const path = await tempPath();
     (await connect(path)).close();
