@@ -6,7 +6,8 @@ Measured 2026-12-14 from the sandbox, anonymous requests.
 reports list every building permit processed since January 2019, with parcel
 id and declared valuation, as PDFs with real text; `pnpm scrape permits`
 stores them (see `packages/permits-client`). They leave out most trade
-permits, and their unit counts are unreliable.
+permits, and since December 2022 they print no unit counts for apartment
+buildings.
 
 The per-permit lookup,
 `https://bsd.muni.org/Inspandreview/`, serves one page per permit at
@@ -75,13 +76,22 @@ What they lack:
 
 - **Most trade permits.** The per-permit sample below was 58% mechanical,
   electrical and plumbing permits; in the reports they are 5%.
-- **Dwelling counts.** `Units` is filled on most residential new buildings
-  until 2021 and on a quarter of them in 2026, on none of the commercial ones
-  since 2023, holds square footage on some (`2990`), and is negative on some
-  (`-3`). In 2019 it sums to 298 new dwellings, the Muni's own count in
-  `BuildingPermit_Counts_2014_2024`; in later years it falls short.
+- **Apartment dwelling counts since December 2022.** Apartment buildings
+  are permitted in the Commercial section, and from the December 2022 report
+  on, that section's `Units` column is empty in the PDF: 5 of its 6,519 lines
+  to November 2026 print a value. The 60 apartment permits since then that
+  are also on the Dwelling Units Dashboard (below) hold 679 dwellings there.
+  Before then, and for houses throughout, `Units` agrees with the dashboard
+  on almost every permit. On new buildings in the Residential section it is
+  filled on 90 to 99% of lines each year; the exceptions are some 0s and
+  five July 2024 lines holding square footage (`2990`). It is negative on
+  some demolitions (`-3`).
 - **Missing months.** The page lacks February and April 2020, and its 2023
-  folder links the 2022 reports for October to December in place of 2023's.
+  folder links the 2022 reports for October to December in place of 2023's:
+  `2023/2022OOCTOBERDETAILED.pdf` and the rest, identical to the 2022
+  folder's files. Every file on the page was uploaded on 2026-08-18, so the
+  mix-up likely came with the site's move to its new pages. The 2023 names
+  the other months follow (`2023/2023OCTOBERDETAILED.pdf`, ...) answer 404.
 - **Issue dates, status and completion.** A report lists a permit once, in
   the month it was processed, despite its "Issued:" header: all 1,610 new
   buildings in both it and the Dwelling Units Dashboard (below) are in the

@@ -99,8 +99,9 @@ What each question can answer today. The story site's chapters are at
 - A dated list of rule changes, and a view comparing before and after each.
 - Each building permit's status, inspections, work description and trade
   permits, from the Muni's per-permit lookup
-  ([research](docs/research/muni-building-permits.md)), and counts of new
-  dwellings from it, since the monthly reports' unit counts are unreliable.
+  ([research](docs/research/muni-building-permits.md)), and apartment
+  dwelling counts, which the monthly reports stopped printing in December
+  2022.
 
 **Data from others**
 

@@ -190,9 +190,10 @@ Stored as printed:
   `Fire`, ...), `issued_to` (a contractor or the owner), `address`,
   `parcel_id`, `units`, `legal` and `valuation` (dollars, as declared on
   the application). Renovations are the `BldgAlter`, `BldgAdd`, `Reroof`,
-  `Deck`, `QuakeRep` and `FireRehab` rows. `units` is unreliable: blank or
-  0 on many new dwellings since 2022, square footage on some, negative on
-  some demolitions. Most mechanical, electrical and plumbing permits are not
+  `Deck`, `QuakeRep` and `FireRehab` rows. `units` is the dwellings a new
+  building adds on the Residential lines, with a few 0s and some square
+  footage. On Commercial lines, where apartment buildings are, it is
+  blank from December 2022 on. It is negative on some demolitions. Most mechanical, electrical and plumbing permits are not
   in the reports. A month's rows come from its newest stored report; four
   months print one permit twice, so `line` and not `permit_id` keys a
   month.

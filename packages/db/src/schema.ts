@@ -724,8 +724,9 @@ export const muniPermits = pgTable(
     address: varchar('address'),
     // The Muni's 11-digit Parcel_ID, as in property_parcels.
     parcelId: varchar('parcel_id'),
-    // The Units column as printed: blank or 0 on many new dwellings since
-    // 2022, square footage on some, negative on some demolitions.
+    // The Units column as printed: dwellings on most new buildings; blank
+    // on every Commercial line, apartment buildings included, from December
+    // 2022; square footage on a few; negative on some demolitions.
     units: integer('units'),
     legal: varchar('legal'),
     // Dollars, as declared on the application.
