@@ -20,15 +20,10 @@ support and a five-minute `Cache-Control`.
 Users add it to their agent as described in the repo
 [README](../../README.md#query-it-from-an-ai-agent). It speaks streamable
 HTTP, statelessly (a new server per request), with no authentication, and
-has three tools:
+has two tools:
 
 - `query`: one read-only DuckDB SQL statement, up to 5,000 rows back as
   JSON (default 200), stopped after 30 seconds.
-- `visualize`: the same query, shown to the user as a chart, map or table.
-  It is an MCP App: the tool's `_meta.ui.resourceUri` points at
-  `ui://anchorage-housing/visualize.html`, which hosts that support MCP Apps
-  render in a sandboxed iframe and hand the tool result. The model gets the
-  first 20 rows as text either way.
 - `get_documentation`: `docs/tables.md`, `docs/TERMINOLOGY.md`,
   `docs/methodology.md` or `docs/policy_questions.sql`, bundled as text
   modules at build time.
@@ -50,18 +45,6 @@ the published file. The pieces:
    `enable_external_access = false` (no reading other files or URLs, no
    extension installs) and `lock_configuration = true` (a query can't change
    either), and interrupts a query after 30 seconds.
-
-### The visualize view
-
-[`view/`](view) is a Vite app: [`main.ts`](view/main.ts) draws a Chart.js
-chart, a Leaflet map on OpenStreetMap tiles, or a table from the tool's
-`structuredContent` ([`visualization.ts`](view/visualization.ts) is its
-shape), and takes the host's theme, colours and fonts. Hosts block external
-scripts by default, so `vite-plugin-singlefile` inlines everything into
-`dist/view/index.html`, and the resource's CSP allows only
-`tile.openstreetmap.org` for map tiles. `wrangler.jsonc`'s `build` command
-runs `pnpm build:view` before every `wrangler deploy` and `wrangler dev`, and
-`src/mcp.ts` bundles the result as a text module.
 
 Containers need the Workers Paid plan. At the included 25 GiB-hours a month,
 the `basic` instance can be awake about 25 hours a month at no extra cost,
