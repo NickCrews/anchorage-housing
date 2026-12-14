@@ -197,6 +197,22 @@ stored as published:
   listing shows no id, claims an exemption, or shows an id not in the
   registry, which includes ids issued since the last license scrape. See
   [methodology.md](methodology.md#how-a-listing-gets-an-address-a-parcel-and-an-owner).
+- `registration_addresses` *(view)*: each registration's
+  `registered_address` as `street`, `unit` (the unit designator: `APT 1`,
+  `#501`, `Unit:COND 5B`) and `room` (`ROOM 4`, `Bedroom B`), normalized so
+  the parcel record's style and typed text agree.
+- `dwelling_members` *(view)*: one row per active registration and active
+  listing, with its `dwelling_key` and the `rule` that placed it: `address`
+  (registrations with the same street and unit are one dwelling),
+  `printed_id` (a listing joins the dwelling of the registration it prints)
+  or `unlinked` (a listing with no registration in the registry is a
+  dwelling of its own).
+- `dwellings` *(view)*: one row per dwelling in `dwelling_members`: its
+  registrations and listings, how many of the listings are `entire_home`
+  and how many are rooms, and its parcel's living units. Combo listings are
+  not detected, and registrations at one address with no unit designator
+  are one dwelling. See
+  [methodology.md](methodology.md#limitations).
 - `source_freshness` *(view)*: one row per upstream source (`airbnb`,
   `muni_licenses`, `property_parcels`) with the date and finish time of its
   latest successful run. Each source runs on its own schedule, so the dates

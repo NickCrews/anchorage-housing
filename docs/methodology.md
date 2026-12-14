@@ -241,12 +241,24 @@ browser, from the published tables:
 - **Listings without a registered id have no address** (128 of 2,249
   above: an id not in the registry, an exemption claim, or nothing), and a
   registered listing's address is only as good as the id the host typed.
-- **No dwelling counts.** Listings and registrations are both many-to-many
-  with dwellings, and nothing yet marks combo listings
-  ([#38](https://github.com/NickCrews/anchorage-housing/issues/38)) or builds a
-  dwelling table ([#40](https://github.com/NickCrews/anchorage-housing/issues/40);
-  [design](research/rental-units/README.md)). Count listings or
-  registrations, and say which.
+- **Dwelling counts are approximate.** `dwellings` groups registrations by
+  street and unit designator and puts each listing with the registration it
+  prints. On 2026-12-13 it turns 1,943 active entire-home listings into
+  1,729 dwellings listed whole. It cannot see past three things, and each
+  makes the count wrong in a known direction:
+  - A combo listing joins the dwelling of the registration it prints, which
+    hides the dwellings it covers. The 700 M St triplex, registered once, is
+    one dwelling with 6 listings. This undercounts.
+  - Registrations at one address with no unit designator are one dwelling,
+    even where the parcel holds more living units than that. 119 dwellings
+    have more such registrations than living units. Some are rooms, some
+    are separate dwellings. This undercounts.
+  - A listing that prints no registration in the registry is a dwelling of
+    its own (143 listings), even when it duplicates a registered one. This
+    overcounts.
+
+  The [design](research/rental-units/README.md) for a persisted dwelling
+  table with combo detection is not built.
 - **Host portfolios count Anchorage only.** A host with 2 listings here and
   40 elsewhere reads as 2
   ([#34](https://github.com/NickCrews/anchorage-housing/issues/34)).

@@ -815,6 +815,199 @@ COMMENT ON VIEW listings_active_with_registration IS 'listings_active plus the M
 `;
 
 /**
+ * Rewrites applied in order to an upper-cased registered address, so the two
+ * ways it is typed agree: street words abbreviated as the parcel record has
+ * them, and "WEST" after the house number as "W". Patterns are RE2.
+ */
+const ADDRESS_REWRITES: [pattern: string, replacement: string][] = [
+  ['\\bAVENUE\\b', 'AVE'],
+  ['\\b(STREET|STR)\\b', 'ST'],
+  ['\\bDRIVE\\b', 'DR'],
+  ['\\bROAD\\b', 'RD'],
+  ['\\bHIGHWAY\\b', 'HWY'],
+  ['\\bPARKWAY\\b', 'PKWY'],
+  ['\\b(CIRCLE|CR)\\b', 'CIR'],
+  ['\\bCOURT\\b', 'CT'],
+  ['\\bLANE\\b', 'LN'],
+  ['\\bPLACE\\b', 'PL'],
+  ['\\bBOULEVARD\\b', 'BLVD'],
+  ['\\bAPARTMENT\\b', 'APT'],
+  ['\\bFIRST\\b', '1ST'],
+  ['\\bSECOND\\b', '2ND'],
+  ['\\bTHIRD\\b', '3RD'],
+  // "118 WEST 10TH AVE", at the start or after a comma.
+  ['(^|, )(\\d+[A-Z]?(?: 1/2)?) (W|E|N|S)(?:EST|AST|ORTH|OUTH)\\b', '\\1\\2 \\3'],
+  [' ,', ','],
+];
+
+/** `expr` with each of `rewrites` applied in turn by `regexp_replace`. */
+function rewriteSql(expr: string, rewrites: [string, string][]): string {
+  return rewrites.reduce(
+    (acc, [pattern, replacement]) => `regexp_replace(${acc}, '${pattern}', '${replacement}', 'g')`,
+    expr,
+  );
+}
+
+/**
+ * Dwellings, resolved from active registrations and active listings by
+ * address: registrations at one normalized street and unit designator are one
+ * dwelling, and a listing joins the dwelling of the registration it prints.
+ * Keys are recomputed on every connect and are not persistent ids.
+ */
+const DWELLING_VIEWS_SQL = `
+-- Each registration's \`registered_address\` as a street, a unit designator
+-- and a room. The address is typed two ways: the parcel record's
+-- "7730 MAYFAIR DR, Unit:APT 1, ANCHORAGE, AK 99502" and free text such as
+-- "525 w 3rd Ave #501" or "400 Turpin St, Unit 8, Bedroom B". Street words are
+-- abbreviated, the city, state and zip dropped, and leading zeros taken off the
+-- unit, so both styles of one address agree.
+CREATE OR REPLACE VIEW registration_addresses AS
+WITH typed AS (
+    SELECT
+        r.registration_id,
+        -- An address typed as a parcel id takes the parcel's address.
+        CASE WHEN regexp_full_match(trim(r.registered_address), '[0-9-]{11,14}')
+             THEN coalesce(p.parcel_address, r.registered_address)
+             ELSE r.registered_address END AS address
+    FROM registrations r
+    LEFT JOIN property_parcels p
+        ON p.parcel_id = replace(trim(r.registered_address), '-', '')
+),
+abbreviated AS (
+    SELECT
+        registration_id,
+        {abbreviate} AS a
+    FROM typed
+),
+parts AS (
+    SELECT
+        registration_id,
+        nullif(regexp_extract(a, '\\b(?:ROOM|BEDROOM|RM)\\s*:?\\s*#?\\s*([A-Z0-9-]+)', 1), '') AS room,
+        -- Without the room, state, zip and city.
+        trim(regexp_replace(regexp_replace(regexp_replace(regexp_replace(
+            a,
+            ',?\\s*\\b(?:ROOM|BEDROOM|RM)\\s*:?\\s*#?\\s*[A-Z0-9-]+', '', 'g'),
+            ',?\\s*\\b(?:AK|ALASKA)\\b,?\\s*(?:\\d{5}(?:-\\d{4})?)?\\s*(,|$)', '\\1', 'g'),
+            ',?\\s*\\b(?:ANCHORAGE|GIRDWOOD|EAGLE RIVER|CHUGIAK|INDIAN|BIRD CREEK|PETERS CREEK)\\s*(,|$)', '\\1', 'g'),
+            '[,\\s]+$', '')) AS s
+    FROM abbreviated
+),
+deduplicated AS (
+    -- "118 W 10TH AVE, 118 W 10TH AVE": the street typed twice.
+    SELECT
+        registration_id,
+        room,
+        CASE WHEN len(string_split(s, ', ')) > 1
+                  AND starts_with(array_to_string(string_split(s, ', ')[2:], ', '), string_split(s, ', ')[1])
+             THEN array_to_string(string_split(s, ', ')[2:], ', ')
+             ELSE s END AS s
+    FROM parts
+),
+units AS (
+    SELECT
+        registration_id,
+        room,
+        s,
+        coalesce(
+            -- "Unit:APT 1", "Unit: 202"
+            nullif(regexp_extract(s, '\\bUNIT:\\s*(?:[A-Z]+\\s+)?([A-Z0-9-]+)$', 1), ''),
+            -- "#501", "APT 3", "Unit 8"
+            nullif(regexp_extract(s, '(?:#|\\b(?:APT|UNIT|STE|SUITE)\\b)\\s*#?\\s*([A-Z0-9-]+)$', 1), ''),
+            -- "8027 LAKE OTIS, B"
+            nullif(regexp_extract(s, ',\\s*([A-Z0-9-]{1,5})$', 1), ''),
+            -- "3130 LARK ST 6", "1336 W 11TH AVE A"
+            nullif(regexp_extract(s, '\\s(?:ST|AVE|RD|DR|LN|CIR|CT|LOOP|PL|WAY|BLVD|HWY|TER|TRL|PKWY|BAY)\\s+([0-9]{1,4}[A-Z]?|[A-Z][0-9]?)$', 1), '')
+        ) AS unit
+    FROM deduplicated
+)
+SELECT
+    registration_id,
+    nullif(trim(regexp_replace(s,
+        '(,?\\s*UNIT:.*|,?\\s*(#|\\b(APT|UNIT|STE|SUITE)\\b).*|,\\s*[A-Z0-9-]{1,5}|\\s+' || coalesce(unit, '@') || ')$', '')), '') AS street,
+    nullif(ltrim(unit, '0'), '') AS unit,
+    room
+FROM units;
+
+-- Which dwelling each active registration and active listing belongs to, and
+-- by which rule: \`address\` for a registration, \`printed_id\` for a listing
+-- whose registration id is in the registry, \`unlinked\` for a listing that
+-- is a dwelling of its own.
+CREATE OR REPLACE VIEW dwelling_members AS
+SELECT
+    coalesce(a.street || coalesce(' #' || a.unit, ''), 'registration:' || r.registration_id) AS dwelling_key,
+    r.registration_id,
+    NULL::BIGINT AS listing_id,
+    a.room,
+    'address' AS rule
+FROM registrations_active r
+JOIN registration_addresses a USING (registration_id)
+UNION ALL
+SELECT
+    CASE WHEN a.registration_id IS NULL THEN 'airbnb:' || l.listing_id
+         ELSE coalesce(a.street || coalesce(' #' || a.unit, ''), 'registration:' || a.registration_id) END,
+    NULL,
+    l.listing_id,
+    NULL,
+    CASE WHEN a.registration_id IS NULL THEN 'unlinked' ELSE 'printed_id' END
+FROM listings_active l
+LEFT JOIN registration_addresses a USING (registration_id);
+
+CREATE OR REPLACE VIEW dwellings AS
+WITH by_registrations AS (
+    SELECT
+        m.dwelling_key,
+        any_value(a.street) AS street,
+        any_value(a.unit) AS unit,
+        mode(r.parcel_id) AS parcel_id,
+        list(r.registration_id ORDER BY r.registration_id) AS registration_ids,
+        count(m.room)::INTEGER AS room_registrations,
+        arg_max(r.community_council, r.geocoded_lat IS NOT NULL) AS community_council,
+        arg_max(r.geocoded_lat, r.geocoded_lat IS NOT NULL) AS lat,
+        arg_max(r.geocoded_lng, r.geocoded_lat IS NOT NULL) AS lng
+    FROM dwelling_members m
+    JOIN registrations r USING (registration_id)
+    JOIN registration_addresses a USING (registration_id)
+    GROUP BY m.dwelling_key
+),
+by_listings AS (
+    SELECT
+        m.dwelling_key,
+        any_value(a.street) AS street,
+        any_value(a.unit) AS unit,
+        list(l.listing_id ORDER BY l.listing_id) AS listing_ids,
+        count(*) FILTER (WHERE l.listing_type = 'entire_home')::INTEGER AS entire_home_listings,
+        count(*) FILTER (WHERE l.listing_type <> 'entire_home')::INTEGER AS room_listings,
+        arg_max(l.location_lat, l.location_is_exact) AS lat,
+        arg_max(l.location_lng, l.location_is_exact) AS lng
+    FROM dwelling_members m
+    JOIN listings_active l USING (listing_id)
+    LEFT JOIN registration_addresses a ON a.registration_id = l.registration_id
+    GROUP BY m.dwelling_key
+)
+SELECT
+    dwelling_key,
+    coalesce(r.street, l.street) AS street,
+    coalesce(r.unit, l.unit) AS unit,
+    r.parcel_id,
+    p.total_living_units AS parcel_living_units,
+    r.community_council,
+    coalesce(r.lat, l.lat) AS lat,
+    coalesce(r.lng, l.lng) AS lng,
+    coalesce(r.registration_ids, []) AS registration_ids,
+    coalesce(r.room_registrations, 0) AS room_registrations,
+    coalesce(l.listing_ids, []) AS listing_ids,
+    coalesce(l.entire_home_listings, 0) AS entire_home_listings,
+    coalesce(l.room_listings, 0) AS room_listings
+FROM by_registrations r
+FULL JOIN by_listings l USING (dwelling_key)
+LEFT JOIN property_parcels p ON p.parcel_id = r.parcel_id;
+
+COMMENT ON VIEW registration_addresses IS 'One row per registration: registered_address as street, unit (the unit designator: APT 1, #501, Unit:COND 5B) and room (ROOM 4, Bedroom B), normalized so the parcel-record and typed styles of one address agree. An address typed as a parcel id takes property_parcels.parcel_address.';
+COMMENT ON VIEW dwelling_members IS 'One row per active registration and active listing, with the dwelling it belongs to. rule: address (registrations sharing a street and unit are one dwelling), printed_id (a listing joins the dwelling of the registration it prints), unlinked (a listing with no registration in the registry is a dwelling of its own). room is the room a registration names. dwelling_key is recomputed on every connect and is not a persistent id.';
+COMMENT ON VIEW dwellings IS 'One row per dwelling in dwelling_members: the registrations and listings in it, how many listings are entire_home and how many are rooms, its parcel and the parcel''s living units. lat/lng is a registration''s geocode, else a listing coordinate, exact if one is. Combo listings are not detected: a listing that covers several dwellings joins the dwelling of the registration it prints. Registrations at one address with no unit designator are one dwelling, even where the parcel holds several.';
+`;
+
+/**
  * When each upstream source was last read. One view over every source's run
  * log, so the viewer can show each source's date: a source whose workflow is
  * failing keeps its last good date while the others move on.
@@ -854,12 +1047,19 @@ DROP VIEW IF EXISTS license_pages_latest;
 
 /**
  * Every view, in dependency order: `registrations` reads `licenses` and
- * `listings_active`.
+ * `listings_active`, and `dwellings` reads both.
  */
 export function viewsSql(): string {
   const listingViews = LISTING_VIEWS_SQL.replaceAll('{grace}', String(RETIREMENT_GRACE_DAYS))
     .replaceAll('{hosting_start}', IMPLIED_HOSTING_START_SQL)
     .replace('{page_attrs}', PAGE_ATTRS_SQL)
     .replace('{version_key}', VERSION_KEY_SQL);
-  return DROPPED_VIEWS_SQL + listingViews + REGISTRY_VIEWS_SQL + FRESHNESS_VIEWS_SQL;
+  const dwellingViews = DWELLING_VIEWS_SQL.replace(
+    '{abbreviate}',
+    rewriteSql(
+      "trim(regexp_replace(regexp_replace(upper(address), '[.]', '', 'g'), '\\s+', ' ', 'g'))",
+      ADDRESS_REWRITES,
+    ),
+  );
+  return DROPPED_VIEWS_SQL + listingViews + REGISTRY_VIEWS_SQL + dwellingViews + FRESHNESS_VIEWS_SQL;
 }
