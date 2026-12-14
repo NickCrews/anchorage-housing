@@ -177,7 +177,9 @@ stored as published:
 
 Development Services publishes a
 [report](https://www.muni.org/departments/public_works_infrastructure/development_services/permits_inspections/permit_activity_reports.php)
-each month listing every building permit it issued, from January 2019. The
+each month listing every building permit it processed, from January 2019.
+Its header says "Issued:", but a permit is listed in the month it was
+processed and is often issued weeks later. The
 Muni's page lacks February and April 2020 and October to December 2023.
 Stored as printed:
 

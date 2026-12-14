@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { connect } from '@anchorage-housing/db/connect';
 import type { Database } from '@anchorage-housing/db/database';
-import type { IssuedPermit, PermitReport } from '@anchorage-housing/permits-client/report';
+import type { ReportedPermit, PermitReport } from '@anchorage-housing/permits-client/report';
 
 import { scrapePermits } from '../src/scrape.ts';
 
@@ -32,7 +32,7 @@ async function opened(path: string): Promise<Database> {
   return db;
 }
 
-function permit(permitId: string, valuation: number, extra: Partial<IssuedPermit> = {}): IssuedPermit {
+function permit(permitId: string, valuation: number, extra: Partial<ReportedPermit> = {}): ReportedPermit {
   return {
     permitId,
     application: 'Residential',
@@ -48,7 +48,7 @@ function permit(permitId: string, valuation: number, extra: Partial<IssuedPermit
 }
 
 /** A consistent report for `month` ('2026-11'), its totals taken from its permits. */
-function monthReport(month: string, permits: IssuedPermit[]): PermitReport {
+function monthReport(month: string, permits: ReportedPermit[]): PermitReport {
   const [year, m] = month.split('-').map(Number) as [number, number];
   const last = new Date(Date.UTC(year, m, 0)).getUTCDate();
   return {

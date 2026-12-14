@@ -88,8 +88,8 @@
  * Development Services' monthly building permit activity reports:
  *
  * - `muni_permit_reports`: one row per report file read, keyed by its URL.
- * - `muni_permits`: one row per line of a report, every permit issued in its
- *   month. A month's rows are replaced when the Muni uploads its report
+ * - `muni_permits`: one row per line of a report, every permit processed in
+ *   its month. A month's rows are replaced when the Muni uploads its report
  *   again.
  * - `muni_permit_scrape_runs`: one row per permit scrape.
  *
@@ -689,7 +689,8 @@ export const muniPermitReports = pgTable('muni_permit_reports', {
   // As the reports page links it, with its `?t=`.
   reportUrl: varchar('report_url').primaryKey(),
   scrapeDate: day('scrape_date').notNull(),
-  // The report's `Issued:` range: '2026-11-01' to '2026-11-30'.
+  // The report's `Issued:` range, '2026-11-01' to '2026-11-30': the month
+  // its permits were processed, not issued.
   periodStart: day('period_start').notNull(),
   periodEnd: day('period_end').notNull(),
   // The report's own `Total Records:` and `Total Value:`.
@@ -699,7 +700,7 @@ export const muniPermitReports = pgTable('muni_permit_reports', {
 
 /**
  * One row per line of a month's newest stored report: every building permit
- * issued that month. Text is as the report prints it; a value wrapped onto
+ * processed that month. Text is as the report prints it; a value wrapped onto
  * a second line is joined with a space.
  */
 export const muniPermits = pgTable(

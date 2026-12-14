@@ -293,7 +293,8 @@ _Avoid_: license, registration, construction permit
 
 **Permit report**:
 Development Services' monthly "Building Permit Activity Detail" PDF, listing
-every building permit issued in one calendar month (`period_start`). Not the
+every building permit processed in one calendar month (`period_start`),
+though its header calls the month "Issued:". Not the
 monthly "Summary" report, which only counts them.
 _Avoid_: activity report (alone), permit list
 

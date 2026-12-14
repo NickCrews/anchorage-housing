@@ -13,12 +13,15 @@ memory. It returns typed records and never touches DuckDB;
 Development Services publishes two PDFs a month on its
 [Permit Activity Reports](https://www.muni.org/departments/public_works_infrastructure/development_services/permits_inspections/permit_activity_reports.php)
 page: a "Detail" report and a "Summary" report. The detailed report,
-"Building Permit Activity Detail", lists every permit issued that month, one
-line each, with its permit number, work type, who it was issued to, address,
+"Building Permit Activity Detail", lists every building permit processed that
+month, one line each, with its permit number, work type, who it was issued to, address,
 parcel id, units, legal description and declared valuation, under section
 headings ("Commercial Application", "Residential Application", and in some
 months "Other"), and ends with the report's own record count and total
-valuation.
+valuation. Its header reads "Issued:" with the month's dates, but the
+permits are those processed that month: every new building in both this
+report and the Muni's Dwelling Units Dashboard is listed in the month of its
+processed date, and is often issued weeks later.
 
 The page links detailed reports from January 2019. As of 2026-12-14 it lacks
 February and April 2020, and its 2023 folder links the 2022 reports for

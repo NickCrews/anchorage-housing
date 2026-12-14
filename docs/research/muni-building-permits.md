@@ -3,7 +3,7 @@
 Measured 2026-12-14 from the sandbox, anonymous requests.
 
 **Summary:** Two public sources. Development Services' monthly permit
-reports list every building permit issued since January 2019, with parcel
+reports list every building permit processed since January 2019, with parcel
 id and declared valuation, as PDFs with real text; `pnpm scrape permits`
 stores them (see `packages/permits-client`). They leave out most trade
 permits, and their unit counts are unreliable.
@@ -82,8 +82,47 @@ What they lack:
   `BuildingPermit_Counts_2014_2024`; in later years it falls short.
 - **Missing months.** The page lacks February and April 2020, and its 2023
   folder links the 2022 reports for October to December in place of 2023's.
-- **Status and completion.** A report lists a permit in the month it was
-  issued and never again.
+- **Issue dates, status and completion.** A report lists a permit once, in
+  the month it was processed, despite its "Issued:" header: all 1,610 new
+  buildings in both it and the Dwelling Units Dashboard (below) are in the
+  month of their processed date, and 495 in the month of their issue date.
+
+## The Dwelling Units Dashboard
+
+The reports page links a "Dwelling Units Dashboard", a published Power BI
+report (`app.powerbigov.us/view?r=…`, resource key
+`7f3241fa-a727-4d10-8c1c-b7419d9e38df`, on the US Government cloud). Its
+model, `permits-report-2025`, refreshed 2026-12-13, holds one table, `CDR
+Building Permit Number Of D`, one row per new-building permit since 2011:
+
+| Column | Example |
+| --- | --- |
+| AP NO | `R26-3089`, the permit id in the monthly reports |
+| AP NAME | usually empty |
+| AP TYPE, WORK TYPE, SUB WORK TYPE | `RESBLDG`, `BldgNew`, `None` |
+| AP STATUS | `Closed`, `Issued`, `Open` |
+| PROCESSED DT, ISSUE DT | `2019-10-14` |
+| DWELLING UNITS | `1`, `24` |
+| Proposed Use, Existing Use | building code occupancy: `R-3`, `R-2` |
+| Town House | `Y`, `N` |
+
+The viewer's own API answers anonymously with the resource key as a
+header: `GET https://wabi-us-gov-iowa-api.analysis.usgovcloudapi.net/public/reports/<key>/modelsAndExploration`
+for the model id, then `POST …/public/reports/querydata` with a semantic
+query selecting every column. One query returned all 4,203 rows,
+compressed in Power BI's data-shape format (repeat and null bitmasks, value
+dictionaries).
+
+It has only `BldgNew` permits: no renovations, addresses, parcels or
+valuations. What it adds is a dwelling count on every row, status and the
+issue date. Summed by processed year, its units equal the Muni's published
+annual counts (`BuildingPermit_Counts_2014_2024`) exactly for 2019 to
+2025: 298, 437, 301, 399, 261, 289, 401. Of the 1,953 `BldgNew` lines in
+the monthly reports, 1,609 are in it; for all 1,610 permits in both, the
+report's month is the processed month, and their units agree on 1,506.
+
+The query API is the viewer's, not a published one: it can change with
+Power BI, and the model or its key can change with the dashboard.
 
 ## The permit page
 

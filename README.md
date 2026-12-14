@@ -122,7 +122,7 @@ What each question can answer today. The story site's chapters are at
 - One DuckDB file, `anchorage_housing.duckdb`, updated daily: Airbnb listings,
   hosts and nightly availability; the Muni's STR registrations and other
   business licenses; every Muni parcel with its owner of record; and every
-  building permit the Muni has issued since 2019, new buildings and
+  building permit the Muni has processed since 2019, new buildings and
   renovations, with its parcel and declared valuation.
   Listings that show a registration id link through it to a street
   address, a parcel and an owner of record. The file records what the
@@ -225,7 +225,7 @@ send 60 requests a minute. How it works:
   every active Alaska business license (owner, trade name, mailing address),
   every registered corporation and LLC, and their members, officers and
   registered agents
-- `muni_permits`: every building permit issued since January 2019, one row
+- `muni_permits`: every building permit processed since January 2019, one row
   per line of the Muni's monthly reports: work type, contractor or owner,
   address, parcel, declared valuation
 - `source_freshness`: when each source last updated
