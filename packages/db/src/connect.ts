@@ -12,6 +12,7 @@ import { getTableName, is } from 'drizzle-orm';
 import { PgTable } from 'drizzle-orm/pg-core';
 
 import { Database } from './database.ts';
+import { refreshEntityKeysSql } from './entityViews.ts';
 import * as schema from './schema.ts';
 import { viewsSql } from './views.ts';
 
@@ -30,8 +31,9 @@ const NO_MIGRATION =
 
 /**
  * Open (or create) the database at `path`: apply the migrations it has not
- * recorded, reject tables that differ from the schema, and create the views
- * unless the file already has these ones.
+ * recorded, reject tables that differ from the schema, create the views
+ * unless the file already has these ones, and add the entity key caches'
+ * missing entries.
  */
 export async function connect(path: string): Promise<Database> {
   const db = await Database.open(path);
@@ -40,6 +42,7 @@ export async function connect(path: string): Promise<Database> {
     await migrate(db.orm, { migrationsFolder: MIGRATIONS_FOLDER });
     await rejectMismatchedTables(db);
     await createViews(db);
+    await db.run(refreshEntityKeysSql());
   } catch (err) {
     db.close();
     throw err;

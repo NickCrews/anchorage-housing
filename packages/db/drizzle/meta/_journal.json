@@ -92,6 +92,13 @@
       "when": 1797287924650,
       "tag": "0012_state_business_licenses",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797288442793,
+      "tag": "0013_entities",
+      "breakpoints": true
     }
   ]
 }
