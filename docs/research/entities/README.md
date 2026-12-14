@@ -6,7 +6,7 @@ entities behind Girdwood's short-term rentals, by an agent (`decided_by`
 latest-data database, with that day's state business license scrape, starting
 from an `entities/` that held only `E000000` and the mail drops.
 
-It added 616 entities, 1,317 decisions and 210 relations. Of the mentions
+It added 617 entities, 1,317 decisions and 210 relations. Of the mentions
 behind Girdwood's active STRs:
 
 | role | mentions | linked or not an entity | conflicts |
