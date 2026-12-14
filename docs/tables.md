@@ -2,7 +2,8 @@
 
 Each table name starts with its source: `airbnb_`, `muni_str_` (the
 Municipal Clerk's STR registration layer), `muni_license_` (the Muni's
-CityView license pages), `muni_address_` (the Muni's geocoder), or
+CityView license pages), `muni_address_` (the Muni's geocoder),
+`muni_permit_` (Development Services' monthly permit reports),
 `property_` (anchorage-property's parcels), or `state_` (the State of
 Alaska). Views have no prefix.
 
@@ -22,8 +23,8 @@ voter file, on these columns:
 - `registration_id`: the Muni's STR registration id, on `registrations` and
   on every listing that shows one.
 - `parcel_id`: the Muni's 11-digit Parcel_ID, on `registrations`,
-  `licenses` and `property_parcels`, and on a listing through its
-  registration.
+  `licenses`, `muni_permits` and `property_parcels`, and on a listing
+  through its registration.
 - A coordinate: a listing's `location_lat`/`location_lng`, with
   `location_is_exact` saying whether it is exact or jittered; a
   registration's geocoded coordinate.
@@ -172,6 +173,32 @@ stored as published:
     `is_active` false and NULL `license_*` columns. A registration whose
     license page goes hidden drops out unless the archive holds it.
 
+## Building permits
+
+Development Services publishes a
+[report](https://www.muni.org/departments/public_works_infrastructure/development_services/permits_inspections/permit_activity_reports.php)
+each month listing every building permit it issued, from January 2019. The
+Muni's page lacks February and April 2020 and October to December 2023.
+Stored as printed:
+
+- `muni_permits`: one row per line of a month's report: `period_start`
+  (the month), `permit_id`, `application` (the section:
+  `Commercial`, `Residential` or `Other`), `work_type` (`BldgNew`,
+  `BldgAlter`, `BldgAdd`, `Reroof`, `Deck`, `Demolition`, `ChangeUse`,
+  `Fire`, ...), `issued_to` (a contractor or the owner), `address`,
+  `parcel_id`, `units`, `legal` and `valuation` (dollars, as declared on
+  the application). Renovations are the `BldgAlter`, `BldgAdd`, `Reroof`,
+  `Deck`, `QuakeRep` and `FireRehab` rows. `units` is unreliable: blank or
+  0 on many new dwellings since 2022, square footage on some, negative on
+  some demolitions. Most mechanical, electrical and plumbing permits are not
+  in the reports. A month's rows come from its newest stored report; four
+  months print one permit twice, so `line` and not `permit_id` keys a
+  month.
+- `muni_permit_reports`: one row per report file read, with the report's
+  own `total_records` and `total_valuation`. A report is read once per URL;
+  a re-upload has a new URL and replaces its month's rows.
+- `muni_permit_scrape_runs`: one row per permit scrape
+
 ## From anchorage-property
 
 - `property_parcels`: one row per parcel, copied whole from
@@ -225,6 +252,6 @@ database downloads, each replaced whole by every scrape. No history.
   registry, which includes ids issued since the last license scrape. See
   [methodology.md](methodology.md#how-a-listing-gets-an-address-a-parcel-and-an-owner).
 - `source_freshness` *(view)*: one row per upstream source (`airbnb`,
-  `muni_licenses`, `property_parcels`, `state_business`) with the
-  date and finish time of its latest successful run. Each source runs on its own schedule, so the dates
+  `muni_licenses`, `muni_permits`, `property_parcels`, `state_business`)
+  with the date and finish time of its latest successful run. Each source runs on its own schedule, so the dates
   differ.
