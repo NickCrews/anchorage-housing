@@ -2,7 +2,7 @@
  * Routes every anchoragehousing.info request (see wrangler.jsonc):
  *
  * - www.anchoragehousing.info redirects to the bare domain.
- * - mcp.anchoragehousing.info/mcp is the SQL MCP server (mcp.ts).
+ * - mcp.anchoragehousing.info/ is the SQL MCP server (mcp.ts).
  * - /anchorage_housing.duckdb is served from R2: at ~66 MB it is over the
  *   25 MiB per-file limit for static assets. The deploy workflow uploads it.
  * - Everything else is the story site's static assets.
@@ -31,9 +31,9 @@ export default {
     }
 
     if (url.hostname === MCP_HOST) {
-      if (url.pathname === '/mcp') return handleMcp(request, env);
+      if (url.pathname === '/') return handleMcp(request, env);
       return new Response(
-        `This is the Anchorage housing SQL MCP server. Point an MCP client at https://${MCP_HOST}/mcp; ` +
+        `This is the Anchorage housing SQL MCP server. Point an MCP client at https://${MCP_HOST}; ` +
           `see https://github.com/NickCrews/anchorage-housing#query-it-from-an-ai-agent`,
         { status: 404, headers: { 'Content-Type': 'text/plain' } },
       );
