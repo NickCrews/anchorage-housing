@@ -37,7 +37,7 @@ const MATERIALIZED = new Set(['entity_mentions_resolved', 'entities', 'entity_un
  * so this computes `entity_mentions` once, rebinds the views that read it,
  * and materializes the costly ones. Every other table and view of the
  * attached database gets a main-schema view of the same name, so the rebound
- * views' unqualified names resolve.
+ * views' unqualified names resolve; a view that no longer binds is skipped.
  */
 export async function prepareLinkage(connector: DuckDbConnector): Promise<void> {
   const own = new Set([BASE, ...DEPENDENT_VIEWS]);
@@ -51,7 +51,11 @@ export async function prepareLinkage(connector: DuckDbConnector): Promise<void> 
     SELECT view_name FROM duckdb_views() WHERE database_name = current_database() AND schema_name = 'main'`);
   for (const name of missing.getChild('table_name')?.toArray() ?? []) {
     if (own.has(name)) continue;
-    await connector.execute(`CREATE OR REPLACE VIEW "${name}" AS SELECT * FROM ${ATTACHED_SCHEMA}."${name}"`).result;
+    try {
+      await connector.execute(`CREATE OR REPLACE VIEW "${name}" AS SELECT * FROM ${ATTACHED_SCHEMA}."${name}"`).result;
+    } catch {
+      // A view left from an older schema that no longer binds; nothing here reads it.
+    }
   }
   await connector.execute(`CREATE OR REPLACE TABLE ${BASE} AS SELECT * FROM ${ATTACHED_SCHEMA}.${BASE}`).result;
   for (const view of DEPENDENT_VIEWS) {
