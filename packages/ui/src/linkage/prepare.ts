@@ -1,0 +1,70 @@
+import type { DuckDbConnector } from '@sqlrooms/duckdb';
+
+const ATTACHED_SCHEMA = 'str';
+
+/** Computed once from the attached database and kept as a table. */
+const BASE = 'entity_mentions';
+
+/**
+ * Views of the attached database that read `entity_mentions`, directly or
+ * through each other, in dependency order. Each is recreated in the main
+ * schema from its own SQL, so it reads the computed table instead of
+ * recomputing every mention.
+ */
+const DEPENDENT_VIEWS = [
+  'entity_mentions_resolved',
+  'entity_mention_links',
+  'listings_active_with_entities',
+  'entities',
+  'entity_group_holdings',
+  'entity_unlinked_keys',
+  'entity_link_proposals',
+  'entity_linkage_stats',
+  'entity_mail_drop_proposals',
+  'entity_decisions_unmatched',
+];
+
+/**
+ * Views read often or costly to compute, kept as tables after the rebinding.
+ * Each is materialized before the views after it in DEPENDENT_VIEWS are
+ * created, so those read the table.
+ */
+const MATERIALIZED = new Set(['entity_mentions_resolved', 'entities', 'entity_unlinked_keys', 'entity_link_proposals']);
+
+/**
+ * Readies the main schema for the linkage page. DuckDB-WASM runs out of
+ * memory when every panel recomputes the entity views from the raw sources,
+ * so this computes `entity_mentions` once, rebinds the views that read it,
+ * and materializes the costly ones. Every other table and view of the
+ * attached database gets a main-schema view of the same name, so the rebound
+ * views' unqualified names resolve.
+ */
+export async function prepareLinkage(connector: DuckDbConnector): Promise<void> {
+  const own = new Set([BASE, ...DEPENDENT_VIEWS]);
+  const missing = await connector.query(`
+    SELECT table_name FROM duckdb_tables() WHERE database_name = '${ATTACHED_SCHEMA}' AND schema_name = 'main'
+    UNION
+    SELECT view_name FROM duckdb_views() WHERE database_name = '${ATTACHED_SCHEMA}' AND schema_name = 'main'
+    EXCEPT
+    SELECT table_name FROM duckdb_tables() WHERE database_name = current_database() AND schema_name = 'main'
+    EXCEPT
+    SELECT view_name FROM duckdb_views() WHERE database_name = current_database() AND schema_name = 'main'`);
+  for (const name of missing.getChild('table_name')?.toArray() ?? []) {
+    if (own.has(name)) continue;
+    await connector.execute(`CREATE OR REPLACE VIEW "${name}" AS SELECT * FROM ${ATTACHED_SCHEMA}."${name}"`).result;
+  }
+  await connector.execute(`CREATE OR REPLACE TABLE ${BASE} AS SELECT * FROM ${ATTACHED_SCHEMA}.${BASE}`).result;
+  for (const view of DEPENDENT_VIEWS) {
+    const result = await connector.query(
+      `SELECT sql FROM duckdb_views() WHERE database_name = '${ATTACHED_SCHEMA}' AND view_name = '${view}'`,
+    );
+    const sql = result.getChild('sql')?.get(0) as string | undefined;
+    if (!sql) throw new Error(`The database has no ${view} view; it predates the entity views.`);
+    await connector.execute(sql.replace(/^CREATE VIEW/, 'CREATE OR REPLACE VIEW')).result;
+    if (MATERIALIZED.has(view)) {
+      await connector.execute(`CREATE OR REPLACE TABLE ${view}_table AS SELECT * FROM ${view}`).result;
+      await connector.execute(`DROP VIEW ${view}`).result;
+      await connector.execute(`ALTER TABLE ${view}_table RENAME TO ${view}`).result;
+    }
+  }
+}
