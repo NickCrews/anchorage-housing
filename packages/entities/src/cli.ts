@@ -176,10 +176,10 @@ export async function entitiesMain(argv: string[], defaults: EntitiesPaths): Pro
       }
       case 'stats': {
         const rows = await withDb(linkageStats);
-        process.stdout.write('source\trole\tmentions\tlinked\tconflict\tnot_a_entity\tunlinked\tstr_mentions\tstr_linked\tstr_unlinked\n');
+        process.stdout.write('source\trole\tmentions\tlinked\tconflict\tnot_an_entity\tunlinked\tstr_mentions\tstr_linked\tstr_unlinked\n');
         for (const r of rows) {
           process.stdout.write(
-            [r.source, r.role, r.mentions, r.linked, r.conflict, r.not_a_entity, r.unlinked, r.str_mentions, r.str_linked, r.str_unlinked].join('\t') + '\n',
+            [r.source, r.role, r.mentions, r.linked, r.conflict, r.not_an_entity, r.unlinked, r.str_mentions, r.str_linked, r.str_unlinked].join('\t') + '\n',
           );
         }
         return 0;

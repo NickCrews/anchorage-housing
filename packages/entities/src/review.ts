@@ -52,7 +52,7 @@ export interface LinkageStats {
   mentions: number;
   linked: number;
   conflict: number;
-  not_a_entity: number;
+  not_an_entity: number;
   unlinked: number;
   str_mentions: number;
   str_linked: number;
