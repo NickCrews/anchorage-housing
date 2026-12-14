@@ -8,7 +8,7 @@ configured in [`wrangler.jsonc`](wrangler.jsonc):
 | `www.anchoragehousing.info/*` | a 301 to `anchoragehousing.info` |
 | `anchoragehousing.info/anchorage_housing.duckdb` | the `anchorage-housing` R2 bucket |
 | `anchoragehousing.info/*` | the story site's static assets, `packages/ui/dist` |
-| `mcp.anchoragehousing.info/mcp` | the SQL MCP server, [`src/mcp.ts`](src/mcp.ts) |
+| `mcp.anchoragehousing.info` | the SQL MCP server, [`src/mcp.ts`](src/mcp.ts) |
 
 Workers static assets cap a file at 25 MiB and the database is ~66 MB, so
 `packages/ui/public/.assetsignore` keeps it out of the assets upload and
@@ -93,4 +93,4 @@ pnpm exec wrangler dev --host mcp.anchoragehousing.info
 
 `wrangler dev` rewrites the Host header, so `--host` picks which hostname's
 routes `localhost` serves. With `--host mcp.anchoragehousing.info`, the MCP
-server is at `http://localhost:8787/mcp`.
+server is at `http://localhost:8787`.

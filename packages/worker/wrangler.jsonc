@@ -3,7 +3,7 @@
 // - anchoragehousing.info: the story site (packages/ui's Vite build) and
 //   /anchorage_housing.duckdb, which is over the 25 MiB per-asset limit and
 //   so is served from R2.
-// - mcp.anchoragehousing.info/mcp: the SQL MCP server. Queries run in a
+// - mcp.anchoragehousing.info: the SQL MCP server. Queries run in a
 //   DuckDB container (packages/sql-server) managed by the SqlContainer
 //   Durable Object.
 //

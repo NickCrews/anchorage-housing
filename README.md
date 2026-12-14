@@ -125,7 +125,7 @@ What each question can answer today. The story site's chapters are at
   Other projects can join it on the ids in
   [tables.md](docs/tables.md#join-keys).
 - Example queries in [`docs/policy_questions.sql`](docs/policy_questions.sql)
-- An MCP server at <https://mcp.anchoragehousing.info/mcp>, so an AI agent
+- An MCP server at <https://mcp.anchoragehousing.info>, so an AI agent
   can query the database in SQL ([setup](#query-it-from-an-ai-agent))
 - A browser story at <https://anchoragehousing.info>, one
   chapter per question, with earnings and occupancy estimated in the
@@ -149,7 +149,7 @@ LEFT JOIN property_parcels p ON p.parcel_id = l.registration_parcel_id;
 
 ## Query it from an AI agent
 
-The MCP server at `https://mcp.anchoragehousing.info/mcp` runs read-only
+The MCP server at `https://mcp.anchoragehousing.info` runs read-only
 DuckDB SQL against the latest database. It needs no account or key. It has
 two tools: `query`, which runs one SQL statement and returns up to 5,000
 rows as JSON, and `get_documentation`, which returns
@@ -160,11 +160,11 @@ rows as JSON, and `get_documentation`, which returns
 Claude Code:
 
 ```sh
-claude mcp add --transport http anchorage-housing https://mcp.anchoragehousing.info/mcp
+claude mcp add --transport http anchorage-housing https://mcp.anchoragehousing.info
 ```
 
 Claude (web or desktop): Settings → Connectors → Add custom connector, with
-the URL `https://mcp.anchoragehousing.info/mcp`.
+the URL `https://mcp.anchoragehousing.info`.
 
 Cursor, VS Code, Windsurf and other clients that read an `mcpServers` JSON
 config:
@@ -174,7 +174,7 @@ config:
   "mcpServers": {
     "anchorage-housing": {
       "type": "http",
-      "url": "https://mcp.anchoragehousing.info/mcp"
+      "url": "https://mcp.anchoragehousing.info"
     }
   }
 }

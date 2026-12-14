@@ -1,5 +1,5 @@
 /**
- * The SQL MCP server at https://mcp.anchoragehousing.info/mcp: streamable
+ * The SQL MCP server at https://mcp.anchoragehousing.info: streamable
  * HTTP, stateless (a new server per request), no authentication. Every
  * query goes to the DuckDB container through the SqlContainer object.
  */
