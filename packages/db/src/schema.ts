@@ -74,6 +74,33 @@
  *   `registrations` join it on `parcel_id`.
  * - `property_parcel_scrape_runs`: one row per parcel scrape.
  *
+ * The State of Alaska's Division of Corporations, Business and Professional
+ * Licensing:
+ *
+ * - `state_business_licenses`: one row per active state business license, the
+ *   current state of the Division's public ArcGIS layer, replaced whole by
+ *   each scrape.
+ * - `state_business_license_scrape_runs`: one row per scrape.
+ *
+ * This repo's own hand-maintained files under `parties/`, loaded whole by
+ * `anchorage-housing parties load` (see `party_` views and CONTRIBUTING):
+ *
+ * - `curated_parties`: one row per party, a person or organization.
+ * - `curated_party_decisions`: the append-only log of linking decisions,
+ *   each about an evidence key (a normalized name and address), not about a
+ *   source record.
+ * - `curated_party_relations`: links between parties, such as a member of a
+ *   company.
+ * - `curated_mail_drops`: mailing addresses shared by unrelated parties.
+ * - `curated_load_runs`: one row per load.
+ *
+ * Derived, so that reading the published file needs no regexes:
+ *
+ * - `derived_name_keys`, `derived_address_keys`: the evidence key of every
+ *   raw name and address the party views read (`partyViews.ts`). `connect`
+ *   adds the ones missing; the views compute any still missing themselves,
+ *   so a stale cache is slower, never wrong.
+ *
  * Column order is the physical order: `appendRows` writes values in the
  * order the columns are declared here, and `connect` rejects a database
  * whose tables differ. Add a column at the end of its table.
@@ -520,3 +547,153 @@ export const propertyParcelScrapeRuns = pgTable('property_parcel_scrape_runs', {
   sourceIngestRun: varchar('source_ingest_run'),
   errorSummary: varchar('error_summary'),
 });
+
+// --------------------------------------------------------------------------
+// State of Alaska business licenses
+
+/**
+ * One row per active business license on the Division of Corporations,
+ * Business and Professional Licensing's public ArcGIS layer
+ * (`Economics_Related/Business_Licenses/MapServer/2`), as of the last
+ * scrape, which replaces every row. The layer lists active licenses only.
+ * Text is as published.
+ */
+export const stateBusinessLicenses = pgTable('state_business_licenses', {
+  // The state business license number: '2189444'.
+  licenseNumber: varchar('license_number').primaryKey(),
+  // The licensee: a person ('Holly Buller'), several people separated by
+  // ';' ('Christina  Hardman; Jerry Hardman;'), or a company ('TRIPLE D,
+  // LLC'). The layer calls it Owners.
+  owners: varchar('owners'),
+  // The name the business operates under: 'Chugach Properties'.
+  businessName: varchar('business_name'),
+  status: varchar('status'),
+  issueDate: day('issue_date'),
+  renewDate: day('renew_date'),
+  expireDate: day('expire_date'),
+  physicalLine1: varchar('physical_line1'),
+  physicalLine2: varchar('physical_line2'),
+  physicalCity: varchar('physical_city'),
+  physicalState: varchar('physical_state'),
+  physicalZip: varchar('physical_zip'),
+  physicalCountry: varchar('physical_country'),
+  mailingLine1: varchar('mailing_line1'),
+  mailingLine2: varchar('mailing_line2'),
+  mailingCity: varchar('mailing_city'),
+  mailingState: varchar('mailing_state'),
+  mailingZip: varchar('mailing_zip'),
+  mailingCountry: varchar('mailing_country'),
+  // The Division's community for the physical address: 'Girdwood'.
+  communityName: varchar('community_name'),
+  // The layer's point, EPSG:4326; NULL when it has none.
+  lat: doublePrecision('lat'),
+  lng: doublePrecision('lng'),
+  // The scrape_date of the scrape that wrote the row.
+  scrapeDate: day('scrape_date').notNull(),
+});
+
+/** Counts are NULL on a failed scrape, which left state_business_licenses as it was. */
+export const stateBusinessLicenseScrapeRuns = pgTable('state_business_license_scrape_runs', {
+  scrapeDate: day('scrape_date').notNull(),
+  runStartedAt: naiveTimestamp('run_started_at').notNull(),
+  runFinishedAt: naiveTimestamp('run_finished_at'),
+  licensesWritten: integer('licenses_written'),
+  errorSummary: varchar('error_summary'),
+});
+
+// --------------------------------------------------------------------------
+// Curated: this repo's hand-maintained files under parties/
+
+/** `parties/parties.csv`. */
+export const curatedParties = pgTable('curated_parties', {
+  // 'P000123', assigned when the party is created and never reused.
+  partyId: varchar('party_id').primaryKey(),
+  // PARTY_KINDS.
+  kind: varchar('kind').notNull(),
+  // A display name, chosen by whoever created the party.
+  name: varchar('name').notNull(),
+  note: varchar('note'),
+});
+
+/**
+ * `parties/decisions.csv`, the append-only log. A decision says whether an
+ * evidence key belongs to a party. Every mention with that key, in any
+ * source and from any later scrape, follows it. The latest decision for a
+ * (name_key, address_key, party_id) is the one that holds.
+ */
+export const curatedPartyDecisions = pgTable('curated_party_decisions', {
+  // Line order in the file, from 1.
+  seq: integer('seq').primaryKey(),
+  decidedOn: day('decided_on').notNull(),
+  // Who decided: a person's handle, or 'claude' for an agent.
+  decidedBy: varchar('decided_by').notNull(),
+  // The evidence key: `party_name_key` and `party_address_key` of a
+  // mention. An empty address_key matches the name at any address.
+  nameKey: varchar('name_key').notNull(),
+  addressKey: varchar('address_key').notNull(),
+  // 'is' or 'is_not'.
+  verdict: varchar('verdict').notNull(),
+  partyId: varchar('party_id').notNull(),
+  // A raw name and address the key came from, so the file reads on its own
+  // and can be re-keyed if the normalization changes.
+  exampleName: varchar('example_name'),
+  exampleAddress: varchar('example_address'),
+  note: varchar('note'),
+});
+
+/** `parties/relations.csv`: one party's relation to another, PARTY_RELATIONS. */
+export const curatedPartyRelations = pgTable('curated_party_relations', {
+  seq: integer('seq').primaryKey(),
+  decidedOn: day('decided_on').notNull(),
+  decidedBy: varchar('decided_by').notNull(),
+  partyId: varchar('party_id').notNull(),
+  relation: varchar('relation').notNull(),
+  otherPartyId: varchar('other_party_id').notNull(),
+  // 'is' or 'is_not', as for decisions.
+  verdict: varchar('verdict').notNull(),
+  note: varchar('note'),
+});
+
+/**
+ * `parties/mail_drops.csv`: address keys that unrelated parties share, such
+ * as a mailbox store. A shared one is not evidence of the same party.
+ */
+export const curatedMailDrops = pgTable('curated_mail_drops', {
+  addressKey: varchar('address_key').primaryKey(),
+  decidedOn: day('decided_on').notNull(),
+  decidedBy: varchar('decided_by').notNull(),
+  note: varchar('note'),
+});
+
+/** One row per load of the files. */
+export const curatedLoadRuns = pgTable('curated_load_runs', {
+  loadedAt: naiveTimestamp('loaded_at').notNull(),
+  // The git commit the files were read at; NULL outside a checkout.
+  gitCommit: varchar('git_commit'),
+  parties: integer('parties').notNull(),
+  decisions: integer('decisions').notNull(),
+  relations: integer('relations').notNull(),
+  mailDrops: integer('mail_drops').notNull(),
+});
+
+// --------------------------------------------------------------------------
+// Derived: caches of the party views' keys
+
+/** `nameKeySql` of each raw name a party mention is made from. */
+export const derivedNameKeys = pgTable('derived_name_keys', {
+  name: varchar('name').primaryKey(),
+  // NULL for a name with no words.
+  nameKey: varchar('name_key'),
+});
+
+/** `addressKeySql` of each raw street line, zip and private mailbox number, '' for a missing part. */
+export const derivedAddressKeys = pgTable(
+  'derived_address_keys',
+  {
+    line: varchar('line').notNull(),
+    zip: varchar('zip').notNull(),
+    pmb: varchar('pmb').notNull(),
+    addressKey: varchar('address_key').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.line, t.zip, t.pmb] })],
+);

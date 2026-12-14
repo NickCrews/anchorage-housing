@@ -3,7 +3,9 @@
 Each table name starts with its source: `airbnb_`, `muni_str_` (the
 Municipal Clerk's STR registration layer), `muni_license_` (the Muni's
 CityView license pages), `muni_address_` (the Muni's geocoder), or
-`property_` (anchorage-property's parcels). Views have no prefix.
+`property_` (anchorage-property's parcels), `state_` (the State of
+Alaska), `curated_` (files a reviewer maintains in `parties/`) or
+`derived_` (caches computed from the others). Views have no prefix.
 
 For how the sources fit together, see [methodology.md](methodology.md).
 
@@ -187,6 +189,68 @@ stored as published:
 - `property_parcel_scrape_runs`: one row per parcel scrape, with the
   anchorage-property ingest run it copied
 
+## From the State of Alaska
+
+- `state_business_licenses`: every active Alaska business license, from the
+  Division of Corporations' public business license map layer, replaced
+  whole by each scrape: `license_number`, `owners` (the licensee),
+  `business_name` (the trade name), `status`, issue, renew and expiry dates,
+  the physical and mailing address, `community_name` and the location. The
+  layer does not name an LLC's members. No history.
+- `state_business_license_scrape_runs`: one row per scrape.
+
+## Curated
+
+Loaded from `parties/` by `pnpm parties load`, replaced whole each time.
+The files are the record; see [CONTRIBUTING.md](../CONTRIBUTING.md#parties).
+
+- `curated_parties`: `party_id`, `kind` (`person`, `people`, `company`,
+  `trust`, `government`, `nonprofit`, `none`), `name`, `note`.
+- `curated_party_decisions`: the decision log. `seq` is the line order,
+  `name_key` and `address_key` the evidence key (an empty `address_key`:
+  the name at any address), `verdict` `is` or `is_not`, `party_id`,
+  `decided_on`, `decided_by`, an example of the raw name and address, `note`.
+- `curated_party_relations`: `party_id` `relation` `other_party_id`, with
+  `verdict`, `decided_on`, `decided_by`, `note`.
+- `curated_mail_drops`: address keys that do not tie names together.
+- `curated_load_runs`: one row per load, with the git commit of `parties/`.
+- `derived_name_keys`, `derived_address_keys`: the keys of every name and
+  address in the sources, refreshed on each connection. The views compute
+  any key missing from them, so a stale cache is slower, not wrong.
+
+## Parties
+
+- `party_mentions` *(view)*: one row per name in a source: `source`,
+  `record_key` (the parcel, registration, license or host id), `role`
+  (`owner`, `registrant`, `licensee`, `trade_name`, `host`), the raw `name`
+  and `address`, `name_key`, `address_key`, `str_active` (the record has an
+  active STR), `community_council`, `parcel_id`.
+- `party_mentions_resolved` *(view)*: `party_mentions` with `status`
+  (`linked`, `conflict`, `not_a_party`, `unlinked`), `party_id`,
+  `conflict_party_ids` and `linked_by` (`name_and_address` or `name`).
+- `party_decisions` *(view)*: the decision in force for each evidence key
+  and party.
+- `party_decisions_unmatched` *(view)*: decisions no mention has the key of.
+- `party_relations` *(view)*: the relations in force.
+- `party_groups` *(view)*: each party's `group_id`, the lowest party id it
+  reaches through `member_of` and `trustee_of`.
+- `parties` *(view)*: one row per party: kind, name, group, mention counts,
+  roles, example names, mailing places, whether any mail goes outside
+  Alaska, parcels and living units owned, STR parcels, homeowner-exemption
+  addresses, listings on owned parcels, listings hosted, owner parties
+  hosted for, active registrations, state business licenses.
+- `party_group_holdings` *(view)*: the same totals by party group.
+- `listings_active_with_parties` *(view)*: each active listing with its
+  host's, registrant's and parcel owner's party.
+- `party_unlinked_keys` *(view)*: evidence keys no decision covers, with
+  `priority` (STR mentions first).
+- `party_link_proposals` *(view)*: for each unlinked key, the parties it
+  may be, by `rule`: `same_name`, `same_address` (with `shares_word`),
+  `owner_of_hosted`, or `new` with `related_keys`.
+- `party_mail_drop_proposals` *(view)*: addresses used by many surnames.
+- `party_linkage_stats` *(view)*: linked, conflicting and unlinked
+  mentions by source and role.
+
 ## Across sources
 
 - `listings_active_with_registration` *(view)*: `listings_active` plus
@@ -198,6 +262,6 @@ stored as published:
   registry, which includes ids issued since the last license scrape. See
   [methodology.md](methodology.md#how-a-listing-gets-an-address-a-parcel-and-an-owner).
 - `source_freshness` *(view)*: one row per upstream source (`airbnb`,
-  `muni_licenses`, `property_parcels`) with the date and finish time of its
-  latest successful run. Each source runs on its own schedule, so the dates
+  `muni_licenses`, `property_parcels`, `state_business_licenses`) with the
+  date and finish time of its latest successful run. Each source runs on its own schedule, so the dates
   differ.

@@ -132,7 +132,8 @@ The legal owner of a dwelling or room. What this database has is the
 records give the owner of a parcel, with their mailing address. It reaches a
 listing only through the listing's registration and that registration's
 parcel. A name, not an identity, and the owner of the whole parcel, which
-may hold several dwellings. Never substitute host or registrant for it.
+may hold several dwellings. Never substitute host or registrant for it. The
+**party** behind an owner of record comes from a reviewer's decision.
 _Avoid_: using it for host or registrant; landlord, taxpayer
 
 **Registrant**:
@@ -152,8 +153,9 @@ What one party holds. Both halves are ambiguous on their own, so name them
 unless the sentence has already fixed both: whose it is (**host** or
 **owner**) and what is counted (**listings** or **dwellings**). A host listing
 portfolio and an owner dwelling portfolio are different measurements. This
-database computes the first; the second can only be approximated, by
-grouping registered parcels on the owner of record's name.
+database computes the first; the second is counted by **party** in
+`parties`, and by **party group** in `party_group_holdings`, for the owners
+a reviewer has linked.
 
 A portfolio is everything the party holds, wherever it is. A host running
 forty dwellings from Palmer has a portfolio of forty, and that is the number an
@@ -167,6 +169,57 @@ nothing Airbnb publishes to us carries a host's total — see
 to close, not what the word means: until it closes, call what the view holds
 an **Anchorage host listing portfolio** and never a portfolio unqualified.
 _Avoid_: empire, holdings, inventory, tycoon
+
+**Party**:
+A person, household, company, trust, government or nonprofit that a
+reviewer has recorded in `parties/parties.csv`, with an id such as
+`P000123`. The only identity in this database: owner, registrant,
+licensee and host are names in a source, and a party is what a reviewer
+decided several of those names are. `P000000` means "not a party" (blank,
+`Airbnb`, `None`).
+_Avoid_: entity, person (for any party), owner (for a party that owns nothing)
+
+**Mention**:
+One appearance of a name in a source, in a role: a parcel's owner of record,
+a registration's registrant, a license's licensee, a state business license's
+licensee or trade name, an Airbnb host. `party_mentions` holds them all.
+
+**Evidence key**:
+A mention's `(name_key, address_key)`: the name and mailing address
+normalized so that spellings of the same text compare equal. Word order,
+punctuation, `L.L.C.`/`LLC` and street suffixes do not matter. A registrant
+and a host have an empty `address_key`, because a registration's address is
+the rental's and a host has none.
+
+**Decision**:
+A reviewer's verdict that an evidence key is (`is`) or is not (`is_not`) a
+party, appended to `parties/decisions.csv` with who made it and when. It is
+about the evidence, not about records: every mention with that key, including
+ones a later scrape adds, takes the decision. An empty `address_key` means
+the name at any address. The decision on the name and address outranks the
+one on the name alone, and the latest decision for a key and party holds.
+_Avoid_: match, merge, link (for the decision itself)
+
+**Linked**, **conflict**, **unlinked**:
+A mention's status in `party_mentions_resolved`. Linked: its decisions name
+one party. Conflict: they name more than one at the same specificity, and a
+reviewer has to settle it. Unlinked: no decision covers its key.
+
+**Proposal**:
+A party suggested for an unlinked evidence key by `party_link_proposals`,
+from a shared name, a shared address or a host's listings. Never applied
+on its own: a reviewer turns it into a decision or ignores it.
+
+**Mail drop**:
+An address many unrelated names use: a mailbox store, an office, an apartment
+building without unit numbers. Listed in `parties/mail_drops.csv`, so a shared
+mail drop is not proposed as evidence that two names are one party.
+
+**Relation**, **party group**:
+A relation records that one party is `member_of`, `trustee_of`,
+`manages_for` or `agent_for` another. A party group is the parties joined
+through `member_of` and `trustee_of`: a household with its LLCs and trusts.
+Count holdings by group when the question is who controls them.
 
 ### The Municipality
 

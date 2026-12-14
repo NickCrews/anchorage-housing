@@ -11,6 +11,7 @@ import { PgTable } from 'drizzle-orm/pg-core';
 
 import { Database } from './database.ts';
 import * as schema from './schema.ts';
+import { refreshPartyKeysSql } from './partyViews.ts';
 import { viewsSql } from './views.ts';
 
 const MIGRATIONS_FOLDER = fileURLToPath(new URL('../drizzle', import.meta.url));
@@ -28,7 +29,8 @@ const NO_MIGRATION =
 
 /**
  * Open (or create) the database at `path`: apply the migrations it has not
- * recorded, reject tables that differ from the schema, and recreate the views.
+ * recorded, reject tables that differ from the schema, recreate the views,
+ * and add the party key caches' missing entries.
  */
 export async function connect(path: string): Promise<Database> {
   const db = await Database.open(path);
@@ -37,6 +39,7 @@ export async function connect(path: string): Promise<Database> {
     await migrate(db.orm, { migrationsFolder: MIGRATIONS_FOLDER });
     await rejectMismatchedTables(db);
     await db.run(viewsSql());
+    await db.run(refreshPartyKeysSql());
   } catch (err) {
     db.close();
     throw err;

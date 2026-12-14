@@ -222,3 +222,37 @@ Order of work:
   adds a claim that two names are one party, and a wrong claim attributes
   property to the wrong person. Curated overrides need a way to report a
   wrong grouping, as the README does for records.
+
+## 7. What was built (2026-12-14)
+
+The proposal changed in one respect: links are decisions about evidence,
+not about records or ids. A decision says that an evidence key, the
+normalized `(name, address)` pair, is or is not a party, so a new mention
+with that key (the same LLC at the same address on a parcel bought after the
+decision) is linked without a new run. See CONTRIBUTING's "Parties" section.
+
+- `parties/` holds the parties, the append-only decision log, relations and
+  mail drops; `pnpm parties` reviews and appends; `parties.yml` loads the
+  files into the `curated_` tables on a push to `main`.
+- `packages/db/src/partyViews.ts` has the mention, resolution, summary and
+  proposal views.
+- `state_business_licenses` comes from the Division of Corporations' public
+  business license map layer. The corporations search, which names LLC
+  members, sits behind DataDome: `impit` with a browser fingerprint got the
+  JavaScript challenge (403), and headless and headed Chromium got a slider
+  CAPTCHA. Solving it was not attempted. The license layer matched 99 of 179
+  company owners of active STR parcels by exact name.
+- `#/linkage` on the viewer is the admin page.
+- `seed_girdwood.py` is the first agent review, for parties behind
+  Girdwood's active STRs. Result on 2026-12-14: 495 parties, 1,204
+  decisions, 147 relations; of Girdwood's active-STR mentions, 275 of 281
+  owners, 293 of 331 registrants (7 more not a party) and 103 of 158 hosts
+  linked, no conflicts. Six owner groups were too large or mixed to decide
+  by rule and are left for a person, as are names that read like listing
+  titles. Its first run wrongly made "Casago Alaska Retreat" an owner's trade
+  name and "N/a" a party; the rules now send a manager's spelling variants to
+  the manager and require a company suffix or a matching host for a manager.
+
+Next: the voter file as a `voter_` source producing person mentions, so a
+person party can be confirmed against a registration address; the Muni's
+other license types already produce licensee mentions.

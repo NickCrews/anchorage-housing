@@ -24,6 +24,7 @@
  */
 
 import { sqlList } from '@anchorage-housing/utils/sql';
+import { partyViewsSql } from './partyViews.ts';
 
 /**
  * Days a listing may be absent from search before `listings.is_active` goes
@@ -833,9 +834,12 @@ SELECT 'muni_licenses', max(scrape_date), max(run_finished_at)
 FROM muni_license_scrape_runs WHERE error_summary IS NULL
 UNION ALL
 SELECT 'property_parcels', max(scrape_date), max(run_finished_at)
-FROM property_parcel_scrape_runs WHERE error_summary IS NULL;
+FROM property_parcel_scrape_runs WHERE error_summary IS NULL
+UNION ALL
+SELECT 'state_business_licenses', max(scrape_date), max(run_finished_at)
+FROM state_business_license_scrape_runs WHERE error_summary IS NULL;
 
-COMMENT ON VIEW source_freshness IS 'One row per upstream source (airbnb, muni_licenses, property_parcels): the latest date and finish time among its runs with no error_summary, NULL when it has none.';
+COMMENT ON VIEW source_freshness IS 'One row per upstream source (airbnb, muni_licenses, property_parcels, state_business_licenses): the latest date and finish time among its runs with no error_summary, NULL when it has none.';
 `;
 
 /**
@@ -854,12 +858,12 @@ DROP VIEW IF EXISTS license_pages_latest;
 
 /**
  * Every view, in dependency order: `registrations` reads `licenses` and
- * `listings_active`.
+ * `listings_active`, and the party views read both.
  */
 export function viewsSql(): string {
   const listingViews = LISTING_VIEWS_SQL.replaceAll('{grace}', String(RETIREMENT_GRACE_DAYS))
     .replaceAll('{hosting_start}', IMPLIED_HOSTING_START_SQL)
     .replace('{page_attrs}', PAGE_ATTRS_SQL)
     .replace('{version_key}', VERSION_KEY_SQL);
-  return DROPPED_VIEWS_SQL + listingViews + REGISTRY_VIEWS_SQL + FRESHNESS_VIEWS_SQL;
+  return DROPPED_VIEWS_SQL + listingViews + REGISTRY_VIEWS_SQL + FRESHNESS_VIEWS_SQL + partyViewsSql();
 }

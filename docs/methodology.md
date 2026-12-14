@@ -17,6 +17,8 @@ the relationships do not.
 | **The Muni's CityView license portal** | every business license, including each Short-Term Rentals license and its STR Certificate (the registration): registrant, address, parcel id, description, issuances | `pnpm scrape licenses`, daily | `muni_license_*` |
 | **The Muni's geocoder** | a coordinate and community council for each license address | the license scrape's geocoding pass | `muni_address_geocodes` |
 | **anchorage-property** | every Muni parcel's current record: parcel type, living units, land use, zoning, owner of record, mailing address, exemptions, appraised value | `pnpm scrape parcels`, daily | `property_*` |
+| **The State of Alaska's business licenses** | every active Alaska business license: owner, trade name, physical and mailing address | `pnpm scrape state-licenses`, weekly | `state_business_licenses` |
+| **Reviewers** | parties, and decisions linking the names in the sources to them | `parties/`, loaded by `pnpm parties load` | `curated_*` |
 | **The Clerk's registration layer** (archive) | registrations as the Municipal Clerk's ArcGIS layer published them, until it went private | nothing reads it now | `muni_str_*` |
 
 **Airbnb.** Each run searches the Muni's bounding box, split into price
@@ -183,6 +185,38 @@ Three different parties, and none is an identity across sources:
   necessarily where the owner lives; `exemption_types_all` containing
   `OWNERS PRIMARY RESIDENCE` is the owner's claim to live there (801 active
   registrations' parcels, 2026-11-25).
+
+### Parties
+
+A **party** is the identity behind those names, recorded by a reviewer in
+`parties/`. Matching is not automatic. Each source's names are reduced to an
+evidence key: the name with word order, punctuation and company-suffix
+spelling removed, and the mailing address with street abbreviations and unit
+words normalized. A reviewer, a person or an agent, decides that a key is or
+is not a party, and the decision applies to every mention with that key,
+including ones a later scrape adds. `party_link_proposals` suggests decisions
+from shared names, shared addresses that are not mail drops, and the owners
+of a host's listings.
+
+What a party can tell you:
+
+- **Owner dwelling portfolio**: `parties.parcels` and `living_units` count
+  every Anchorage parcel whose owner of record is linked to the party, STR or
+  not. `party_group_holdings` adds up a household's LLCs and trusts through
+  `member_of` and `trustee_of` relations.
+- **Who manages**: a host or registrant linked to a party that owns none of
+  the parcels it lists or registers. `parties.owner_parties_hosted_for`
+  counts the owner parties of a host's listings.
+- **Where the owner lives**: `homeowner_exemption_addresses`, the parcels
+  where the party claims the homeowner exemption, is the best evidence of a
+  primary residence. `mailing_places` is where tax notices go, which may be
+  an office, a manager or a mailbox store.
+
+Coverage is what reviewers have done; `party_linkage_stats` and the admin page
+at `#/linkage` show it. An unlinked mention is not a party of its own: it
+has not been reviewed. The state business license layer names a licensee but
+not an LLC's members, so linking a company to the people behind it needs a
+shared mailing address or another source.
 
 ## How history is kept
 

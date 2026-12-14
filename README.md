@@ -157,6 +157,10 @@ LEFT JOIN property_parcels p ON p.parcel_id = l.registration_parcel_id;
 - `property_parcels`: every Muni parcel: parcel type, living units,
   owner of record and mailing address, exemptions
 - `hosts`, `licenses`: Airbnb hosts, and every Muni license of any type
+- `state_business_licenses`: every active Alaska business license: owner,
+  trade name, mailing address
+- `parties`, `party_mentions_resolved`: the people and companies behind
+  owners, registrants, licensees and hosts, as reviewers have linked them
 - `source_freshness`: when each source last updated
 
 ## Privacy
@@ -187,8 +191,6 @@ What this repo does not do:
 
 - Store anything about guests. A booked night is an estimate from the
   calendar and names no one.
-- Link people to voter files or other personal records. Downstream projects
-  that do so do it outside this repo.
 - Read anything that requires an account or is not public.
 
 To report a privacy problem with a specific record, email

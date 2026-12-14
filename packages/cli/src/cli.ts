@@ -1,5 +1,8 @@
 #!/usr/bin/env node
-/** `anchorage-housing scrape <airbnb|licenses|parcels> [--db PATH] [--date YYYY-MM-DD] [-v] [source options]` */
+/**
+ * `anchorage-housing scrape <airbnb|licenses|parcels|state-licenses> [--db PATH] [--date YYYY-MM-DD] [-v] [source options]`
+ * `anchorage-housing parties <command> [options]`: see `@anchorage-housing/parties/cli`.
+ */
 
 import { mkdir } from 'node:fs/promises';
 import { dirname } from 'node:path';
@@ -9,7 +12,9 @@ import { parseArgs } from 'node:util';
 import { scrapeAirbnb } from '@anchorage-housing/airbnb-scraper/scrape';
 import { GEOCODE_BUDGET_MS } from '@anchorage-housing/licenses-scraper/geocode';
 import { LICENSE_READ_BUDGET_MS, scrapeLicenses } from '@anchorage-housing/licenses-scraper/scrape';
+import { partiesMain } from '@anchorage-housing/parties/cli';
 import { ANCHORAGE_PROPERTY_URL, scrapeParcels } from '@anchorage-housing/parcels-scraper/scrape';
+import { scrapeStateLicenses } from '@anchorage-housing/state-licenses-scraper/scrape';
 import { parseIsoDate, type IsoDate } from '@anchorage-housing/utils/dates';
 import { describeError, log, setLevel } from '@anchorage-housing/utils/log';
 
@@ -18,7 +23,10 @@ const DEFAULT_DB_PATH = fileURLToPath(
   new URL('../../../data/anchorage_housing.duckdb', import.meta.url),
 );
 
-export const SOURCES = ['airbnb', 'licenses', 'parcels'] as const;
+/** The repo's `parties/`, the hand-maintained parties files. */
+const DEFAULT_PARTIES_DIR = fileURLToPath(new URL('../../../parties', import.meta.url));
+
+export const SOURCES = ['airbnb', 'licenses', 'parcels', 'state-licenses'] as const;
 export type Source = (typeof SOURCES)[number];
 
 export interface ScrapeOptions {
@@ -36,9 +44,15 @@ export interface ScrapeOptions {
 /** Each source's run. Resolves to true iff its error-severity checks passed. */
 export type Scrapers = Record<Source, (options: ScrapeOptions) => Promise<boolean>>;
 
-const SCRAPERS: Scrapers = { airbnb: scrapeAirbnb, licenses: scrapeLicenses, parcels: scrapeParcels };
+const SCRAPERS: Scrapers = {
+  airbnb: scrapeAirbnb,
+  licenses: scrapeLicenses,
+  parcels: scrapeParcels,
+  'state-licenses': scrapeStateLicenses,
+};
 
 const USAGE = `usage: anchorage-housing scrape <source> [options]
+       anchorage-housing parties <command> [options]   (parties --help)
 
 sources:
   airbnb      search Anchorage, fetch each listing's calendar and page, merge,
@@ -47,6 +61,10 @@ sources:
               pages, geocode new addresses, write them, run quality checks
   parcels     copy anchorage-property's current parcels into property_parcels,
               replacing them, if the source passes its checks
+  state-licenses
+              copy the State of Alaska's active business licenses into
+              state_business_licenses, replacing them, if the layer passes
+              its checks
 
 options:
   --db PATH       path to the DuckDB file (default: ${DEFAULT_DB_PATH})
@@ -80,6 +98,9 @@ function usageError(message: string): number {
 }
 
 export async function main(argv: string[], scrapers: Scrapers = SCRAPERS): Promise<number> {
+  if (argv[0] === 'parties') {
+    return partiesMain(argv.slice(1), { dir: DEFAULT_PARTIES_DIR, db: DEFAULT_DB_PATH });
+  }
   let parsed;
   try {
     parsed = parseArgs({

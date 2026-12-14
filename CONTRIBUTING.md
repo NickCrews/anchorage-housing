@@ -16,9 +16,11 @@ The workspace packages share the compiler options in `tsconfig.base.json`:
 
 | package | does | runtime dependencies |
 | --- | --- | --- |
-| `packages/cli` | the one command line, `anchorage-housing scrape <airbnb\|licenses\|parcels>` | `airbnb-scraper`, `licenses-scraper`, `parcels-scraper`, `utils` |
+| `packages/cli` | the one command line, `anchorage-housing scrape <airbnb\|licenses\|parcels\|state-licenses>` and `anchorage-housing parties` | `airbnb-scraper`, `licenses-scraper`, `parcels-scraper`, `state-licenses-scraper`, `parties`, `utils` |
 | `packages/airbnb-scraper` | the Airbnb scrape over [airbnb-dlp](https://github.com/NickCrews/airbnb-dlp): decides what is fetched and stored, writes, checks | `db`, `airbnb-dlp`, `utils` |
 | `packages/licenses-scraper` | the license scrape over `licenses-client` and `muni-gis-client`: chooses which license ids to read, geocodes, writes, checks | `db`, `licenses-client`, `muni-gis-client`, `utils` |
+| `packages/state-licenses-scraper` | the State of Alaska business license scrape from the Division of Corporations' map layer: pages through it, checks it, replaces `state_business_licenses` | `db`, `muni-gis-client`, `utils` |
+| `packages/parties` | the review files in `parties/`: reads, checks and appends them, loads them into the `curated_` tables, and lists proposals | `db`, `utils` |
 | `packages/parcels-scraper` | the parcel scrape from anchorage-property's published database: reads it, checks it, replaces `property_parcels` | `db`, `utils` |
 | `packages/db` | the DuckDB schema (Drizzle), its migrations, the views, and the connection | `utils`, `@duckdb/node-api`, `drizzle-orm`, `@duckdbfan/drizzle-duckdb` |
 | `packages/licenses-client` | fetches and parses the Muni's CityView license pages, and finds the newest license id | `utils` |
@@ -54,6 +56,8 @@ pnpm scrape licenses       # the Muni's license pages, same database
 pnpm scrape licenses --read-budget-seconds 60 --geocode-budget-seconds 30 --db /tmp/scratch.duckdb
 pnpm scrape parcels        # anchorage-property's current parcels, same database
 pnpm scrape parcels --verbose --db /tmp/scratch.duckdb
+pnpm scrape state-licenses # every active Alaska business license, same database
+pnpm parties --help        # review party links; see "Parties"
 pnpm scrape --help         # every source's options
 ```
 
@@ -297,6 +301,81 @@ anchorage-property. `licenses` joins it on `parcel_id` for
 `Residential`/`Commercial` is `registrations.layer_parcel_type`. See
 [`packages/parcels-scraper/README.md`](packages/parcels-scraper/README.md).
 
+## The state business license scrape
+
+`pnpm scrape state-licenses` (`packages/state-licenses-scraper/src/scrape.ts`)
+pages through the Division of Corporations' public business license layer
+(`maps.commerce.alaska.gov`, ArcGIS, 2,000 rows a page, about 86,000 active
+licenses, under a minute) and replaces `state_business_licenses`. Fewer than
+60,000 rows, a duplicate license number or a missing field fails a check and
+leaves the table as it was. The layer lists active licenses only, out-of-state
+licensees included, with the owner, trade name, physical and mailing address.
+It does not name an LLC's members.
+
+The Division's corporations search, which does name members and registered
+agents, sits behind a bot check that serves a CAPTCHA to scripts and headless
+browsers, so nothing here reads it.
+
+## Parties
+
+A party is a person, household, company, trust or government a reviewer has
+recorded. The sources only name them: a parcel's owner of record, a
+registration's registrant, a license's licensee, a host. Linking a name to a
+party is a decision a person or an agent makes and records; the views apply
+the decisions and the proposal views suggest the next ones. Terms are in
+[TERMINOLOGY.md](docs/TERMINOLOGY.md#who-is-involved), views in
+[tables.md](docs/tables.md#parties).
+
+### The files
+
+`parties/` holds the record, edited only by appending:
+
+- `parties.csv`: `party_id,kind,name,note`. `P000000` is "not a party".
+- `decisions.csv`: `decided_on,decided_by,name_key,address_key,verdict,party_id,example_name,example_address,note`.
+  A decision is about an evidence key, not a record, so it covers every
+  mention with that key, including those later scrapes add. An empty
+  `address_key` covers the name at any address. To undo one, append the
+  opposite verdict; the latest decision for a key and party holds.
+- `relations.csv`: `decided_on,decided_by,party_id,relation,other_party_id,verdict,note`.
+- `mail_drops.csv`: `address_key,decided_on,decided_by,note`.
+
+`pnpm parties load` checks the files and copies them into the `curated_`
+tables; a file that fails a check changes nothing. Every command that reads
+the database loads first. The key functions are `nameKeySql` and
+`addressKeySql` in `packages/db/src/partyViews.ts`. Changing them changes
+keys that decisions were made on; `party_decisions_unmatched` lists the
+decisions left without a mention.
+
+### Reviewing
+
+```sh
+pnpm parties stats                        # linked and unlinked mentions by source and role
+pnpm parties propose --council Girdwood   # unlinked keys, STR mentions first, with proposed parties
+pnpm parties decide --name-key 'LLC SMITH' --any-address --new-kind company --new-name 'Smith LLC' --by nick
+pnpm parties decide --name-key 'JOHN SMITH' --address-key '123 MAIN ST 99501' --party P000123 --by nick
+pnpm parties decide --name-key 'JOHN SMITH' --address-key '123 MAIN ST 99501' --party P000123 --not --by nick
+pnpm parties relate P000123 member_of P000124 --by nick
+pnpm parties mail-drop '3705 ARCTIC BLVD 99503' --by nick --note 'mailbox store'
+pnpm parties merge P000124 P000123 --by nick   # re-points P000124's decisions at P000123
+pnpm parties apply decisions.jsonl --by claude # many decisions at once, for an agent
+```
+
+`propose --json` prints the proposals for an agent to review; `apply` takes
+one JSON decision per line, with `new_party: {ref, kind, name}` to create a
+party that later lines refer to by `ref`.
+
+An agent reviewing proposals records itself in `--by`, so its decisions can
+be audited or reverted as a set. Prefer leaving a key unlinked to guessing:
+an unlinked key stays in the backlog, a wrong link hides there.
+[`docs/research/parties/seed_girdwood.py`](docs/research/parties/seed_girdwood.py)
+is the first such review, with its rules.
+
+The admin page at `#/linkage` on the viewer (linked from no menu) shows
+coverage by source and community council, the backlog with a copyable
+command per proposal, conflicts, the parties linked to the most distinct
+names, addresses shared by several parties, unmatched decisions and mail drop
+candidates, and a lookup by name, address or party id.
+
 ## Inspecting the database
 
 ```sh
@@ -315,11 +394,13 @@ broken source stops only its own updates:
 | [`licenses.yml`](.github/workflows/licenses.yml) | the Muni's CityView license pages (`pnpm scrape licenses`) | 08:00 | License scrape is failing |
 | [`airbnb.yml`](.github/workflows/airbnb.yml) | Airbnb (`pnpm scrape airbnb`) | 12:00 | Airbnb scrape is failing |
 | [`parcels.yml`](.github/workflows/parcels.yml) | anchorage-property's current parcels (`pnpm scrape parcels`) | 16:00 | Parcel scrape is failing |
+| [`state-licenses.yml`](.github/workflows/state-licenses.yml) | Alaska business licenses (`pnpm scrape state-licenses`) | 20:00 Mondays | State business license scrape is failing |
+| [`parties.yml`](.github/workflows/parties.yml) | `parties/` (`pnpm parties load`) | on a push to `main` that changes `parties/` | Loading parties is failing |
 
 Each first runs `pnpm typecheck` on `packages/cli` and the packages it
 imports, so a type error fails before any request.
 
-All three write the one database. Runners are ephemeral, so each run
+All of them write the one database. Runners are ephemeral, so each run
 downloads it from the `latest-data` release, writes its own tables, and
 re-uploads it if its checks pass. They share the concurrency group
 `db-write`, so one waits for another rather than uploading over its writes.
@@ -517,6 +598,11 @@ pnpm typecheck
   scrape reads.
 - `parcels-scraper/test/scrape.test.ts` scrapes a local DuckDB file shaped like
   anchorage-property's, offline: `scrapeParcels` takes the source as `sourceUrl`.
+- `state-licenses-scraper/test/scrape.test.ts` scrapes a fake layer.
+- `parties/test/linking.test.ts` runs the decision rules against a real
+  DuckDB file: keys, specificity, `is_not`, the latest decision, conflicts,
+  proposals, mail drops and party groups; `files.test.ts` covers the checks
+  on `parties/`.
 - `db/test/connect.test.ts` checks that migrations apply once and that an
   incompatible file is rejected; `database.test.ts` checks how `appendRows`
   converts values; `sourceFreshness.test.ts` covers `source_freshness`.
