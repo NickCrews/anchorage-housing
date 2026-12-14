@@ -1,19 +1,20 @@
 /**
- * Worker in front of the viewer's static assets (see wrangler.jsonc).
+ * Routes every anchoragehousing.info request (see wrangler.jsonc):
  *
- * - Redirects www.anchoragehousing.info to the bare domain.
- * - Serves `/anchorage_housing.duckdb` from R2: at ~66 MB it is over the
- *   25 MiB per-file limit for Workers static assets. The deploy workflow
- *   uploads it after each source scrape.
- * - Passes every other request to the static assets.
+ * - www.anchoragehousing.info redirects to the bare domain.
+ * - mcp.anchoragehousing.info/mcp is the SQL MCP server (mcp.ts).
+ * - /anchorage_housing.duckdb is served from R2: at ~66 MB it is over the
+ *   25 MiB per-file limit for static assets. The deploy workflow uploads it.
+ * - Everything else is the story site's static assets.
  */
 
-interface Env {
-  ASSETS: Fetcher;
-  DB_BUCKET: R2Bucket;
-}
+import type { Env } from './env.ts';
+import { handleMcp } from './mcp.ts';
+
+export { SqlContainer } from './sql-container.ts';
 
 const CANONICAL_HOST = 'anchoragehousing.info';
+const MCP_HOST = `mcp.${CANONICAL_HOST}`;
 const DB_KEY = 'anchorage_housing.duckdb';
 
 // The database changes about three times a day, once per source scrape.
@@ -29,6 +30,15 @@ export default {
       return Response.redirect(url.toString(), 301);
     }
 
+    if (url.hostname === MCP_HOST) {
+      if (url.pathname === '/mcp') return handleMcp(request, env);
+      return new Response(
+        `This is the Anchorage housing SQL MCP server. Point an MCP client at https://${MCP_HOST}/mcp; ` +
+          `see https://github.com/NickCrews/anchorage-housing#query-it-from-an-ai-agent`,
+        { status: 404, headers: { 'Content-Type': 'text/plain' } },
+      );
+    }
+
     if (url.pathname === `/${DB_KEY}`) {
       return serveDatabase(request, env);
     }
@@ -39,7 +49,7 @@ export default {
 
 async function serveDatabase(request: Request, env: Env): Promise<Response> {
   if (request.method !== 'GET' && request.method !== 'HEAD') {
-    return new Response('Method not allowed', {status: 405, headers: {Allow: 'GET, HEAD'}});
+    return new Response('Method not allowed', { status: 405, headers: { Allow: 'GET, HEAD' } });
   }
 
   const object = await env.DB_BUCKET.get(DB_KEY, {
@@ -47,7 +57,7 @@ async function serveDatabase(request: Request, env: Env): Promise<Response> {
     range: request.headers,
   });
   if (object === null) {
-    return new Response(`${DB_KEY} not found`, {status: 404});
+    return new Response(`${DB_KEY} not found`, { status: 404 });
   }
 
   const headers = new Headers();
@@ -60,19 +70,23 @@ async function serveDatabase(request: Request, env: Env): Promise<Response> {
   // A failed If-None-Match / If-Modified-Since precondition returns the
   // object's metadata without a body.
   if (!('body' in object)) {
-    return new Response(null, {status: 304, headers});
+    return new Response(null, { status: 304, headers });
   }
 
   const range = object.range;
   if (range && request.headers.has('Range')) {
-    const offset = 'offset' in range && range.offset !== undefined ? range.offset
-      : 'suffix' in range ? object.size - range.suffix : 0;
+    const offset =
+      'offset' in range && range.offset !== undefined
+        ? range.offset
+        : 'suffix' in range
+          ? object.size - range.suffix
+          : 0;
     const length = 'length' in range && range.length !== undefined ? range.length : object.size - offset;
     headers.set('Content-Range', `bytes ${offset}-${offset + length - 1}/${object.size}`);
     headers.set('Content-Length', String(length));
-    return new Response(request.method === 'HEAD' ? null : object.body, {status: 206, headers});
+    return new Response(request.method === 'HEAD' ? null : object.body, { status: 206, headers });
   }
 
   headers.set('Content-Length', String(object.size));
-  return new Response(request.method === 'HEAD' ? null : object.body, {headers});
+  return new Response(request.method === 'HEAD' ? null : object.body, { headers });
 }

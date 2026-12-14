@@ -16,3 +16,6 @@ data/
 
 # marimo session caches
 __marimo__/
+
+# Wrangler local dev state (simulated R2, Durable Objects)
+.wrangler/

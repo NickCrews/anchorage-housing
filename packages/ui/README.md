@@ -95,42 +95,12 @@ The Methodology menu explains them to readers.
 
 ## Published site
 
-[`.github/workflows/deploy.yml`](../../.github/workflows/deploy.yml) builds the
-viewer with the `latest-data` database and deploys it to a Cloudflare Worker at
-<https://anchoragehousing.info> on every push to `main` and after each source
-workflow (Airbnb scrape, license scrape, parcel scrape) publishes.
-
-The Worker ([`worker/index.ts`](worker/index.ts), configured in
-[`wrangler.jsonc`](wrangler.jsonc)) serves `dist/` as static assets, except:
-
-- `/anchorage_housing.duckdb` comes from the `anchorage-housing` R2 bucket.
-  Workers static assets cap a file at 25 MiB and the database is ~66 MB, so
-  [`public/.assetsignore`](public/.assetsignore) keeps it out of the assets
-  upload and the workflow uploads it to R2 before deploying. Responses carry
-  an ETag and a five-minute `Cache-Control`.
-- `www.anchoragehousing.info` redirects to `anchoragehousing.info`.
-
-`wrangler deploy` attaches both hostnames as custom domains and creates their
-DNS records in the `anchoragehousing.info` zone.
-
-The workflow needs two repository secrets:
-
-- `CLOUDFLARE_ACCOUNT_ID`: the account that owns the zone.
-- `CLOUDFLARE_API_TOKEN`: an account API token with Workers Scripts: Edit,
-  Workers R2 Storage: Edit, and, on the `anchoragehousing.info` zone,
-  Workers Routes: Edit and DNS: Edit.
-
-To deploy by hand, after `wrangler login` and a build:
-
-```sh
-cd packages/ui
-pnpm exec wrangler r2 object put anchorage-housing/anchorage_housing.duckdb \
-  --remote --file ../../data/anchorage_housing.duckdb --content-type application/octet-stream
-pnpm deploy
-```
-
-`pnpm exec wrangler dev` runs the Worker locally against a simulated R2
-bucket; load the database into it with the same `r2 object put` and `--local`.
+[`packages/worker`](../worker/README.md) serves the build at
+<https://anchoragehousing.info>, and
+[`.github/workflows/deploy.yml`](../../.github/workflows/deploy.yml) rebuilds
+and deploys it on every push to `main` and after each source workflow
+publishes. [`public/.assetsignore`](public/.assetsignore) keeps the database
+out of the deployed assets; the Worker serves it from R2.
 
 ## Running locally
 

@@ -125,6 +125,8 @@ What each question can answer today. The story site's chapters are at
   Other projects can join it on the ids in
   [tables.md](docs/tables.md#join-keys).
 - Example queries in [`docs/policy_questions.sql`](docs/policy_questions.sql)
+- An MCP server at <https://mcp.anchoragehousing.info/mcp>, so an AI agent
+  can query the database in SQL ([setup](#query-it-from-an-ai-agent))
 - A browser story at <https://anchoragehousing.info>, one
   chapter per question, with earnings and occupancy estimated in the
   browser
@@ -144,6 +146,47 @@ SELECT l.name, l.url, l.registration_address, p.owner_name
 FROM listings_active_with_registration l
 LEFT JOIN property_parcels p ON p.parcel_id = l.registration_parcel_id;
 ```
+
+## Query it from an AI agent
+
+The MCP server at `https://mcp.anchoragehousing.info/mcp` runs read-only
+DuckDB SQL against the latest database. It needs no account or key. It has
+two tools: `query`, which runs one SQL statement and returns up to 5,000
+rows as JSON, and `get_documentation`, which returns
+[tables.md](docs/tables.md), [TERMINOLOGY.md](docs/TERMINOLOGY.md),
+[methodology.md](docs/methodology.md) or the
+[example queries](docs/policy_questions.sql).
+
+Claude Code:
+
+```sh
+claude mcp add --transport http anchorage-housing https://mcp.anchoragehousing.info/mcp
+```
+
+Claude (web or desktop): Settings → Connectors → Add custom connector, with
+the URL `https://mcp.anchoragehousing.info/mcp`.
+
+Cursor, VS Code, Windsurf and other clients that read an `mcpServers` JSON
+config:
+
+```json
+{
+  "mcpServers": {
+    "anchorage-housing": {
+      "type": "http",
+      "url": "https://mcp.anchoragehousing.info/mcp"
+    }
+  }
+}
+```
+
+Then ask, for example, "Which hosts run the most active listings in
+Anchorage, and how many of those listings show a registration?"
+
+The first query after about ten idle minutes takes a few seconds while the
+server starts. A query is stopped after 30 seconds, and each client IP may
+send 60 requests a minute. How it works:
+[`packages/worker`](packages/worker/README.md).
 
 ## Main tables and views
 

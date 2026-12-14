@@ -1,0 +1,21 @@
+{
+  "name": "@anchorage-housing/sql-server",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Read-only DuckDB query service over HTTP, run in a Cloudflare Container behind the MCP server",
+  "license": "MIT",
+  "scripts": {
+    "start": "node src/server.ts",
+    "test": "vitest run",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@duckdb/node-api": "1.5.5-r.4"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "typescript": "5.9.2",
+    "vitest": "^4.1.11"
+  }
+}

@@ -1,0 +1,49 @@
+// One Worker for every anchoragehousing.info hostname:
+//
+// - anchoragehousing.info: the story site (packages/ui's Vite build) and
+//   /anchorage_housing.duckdb, which is over the 25 MiB per-asset limit and
+//   so is served from R2.
+// - mcp.anchoragehousing.info/mcp: the SQL MCP server. Queries run in a
+//   DuckDB container (packages/sql-server) managed by the SqlContainer
+//   Durable Object.
+//
+// See packages/worker/README.md.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "anchorage-housing",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-04",
+  "assets": {
+    "directory": "../ui/dist",
+    "binding": "ASSETS",
+    // Every request goes through the Worker first, so it can route by
+    // hostname and serve the database from R2.
+    "run_worker_first": true,
+  },
+  "r2_buckets": [{"binding": "DB_BUCKET", "bucket_name": "anchorage-housing"}],
+  "containers": [
+    {
+      "name": "sql-server",
+      "class_name": "SqlContainer",
+      "scheduling_policy": "durable_object",
+      "images": {"base": {"dockerfile": "../sql-server/Dockerfile"}},
+    },
+  ],
+  "durable_objects": {"bindings": [{"name": "SQL_CONTAINER", "class_name": "SqlContainer"}]},
+  "exports": {
+    "SqlContainer": {"type": "durable-object", "storage": "sqlite", "container": "sql-server"},
+  },
+  // Per client IP. A query holds the one DuckDB connection, so this keeps one
+  // client from starving the rest.
+  "ratelimits": [{"name": "MCP_RATE_LIMIT", "namespace_id": "1001", "simple": {"limit": 60, "period": 60}}],
+  // The MCP server's get_documentation tool returns these files.
+  "rules": [{"type": "Text", "globs": ["**/*.md", "**/*.sql"], "fallthrough": true}],
+  "routes": [
+    {"pattern": "anchoragehousing.info", "custom_domain": true},
+    {"pattern": "www.anchoragehousing.info", "custom_domain": true},
+    {"pattern": "mcp.anchoragehousing.info", "custom_domain": true},
+  ],
+  "workers_dev": false,
+  "preview_urls": false,
+  "observability": {"enabled": true},
+}
