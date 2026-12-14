@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/** `anchorage-housing scrape <airbnb|licenses|parcels> [--db PATH] [--date YYYY-MM-DD] [-v] [source options]` */
+/** `anchorage-housing scrape <airbnb|licenses|parcels|permits> [--db PATH] [--date YYYY-MM-DD] [-v] [source options]` */
 
 import { mkdir } from 'node:fs/promises';
 import { dirname } from 'node:path';
@@ -10,6 +10,7 @@ import { scrapeAirbnb } from '@anchorage-housing/airbnb-scraper/scrape';
 import { GEOCODE_BUDGET_MS } from '@anchorage-housing/licenses-scraper/geocode';
 import { LICENSE_READ_BUDGET_MS, scrapeLicenses } from '@anchorage-housing/licenses-scraper/scrape';
 import { ANCHORAGE_PROPERTY_URL, scrapeParcels } from '@anchorage-housing/parcels-scraper/scrape';
+import { scrapePermits } from '@anchorage-housing/permits-scraper/scrape';
 import { parseIsoDate, type IsoDate } from '@anchorage-housing/utils/dates';
 import { describeError, log, setLevel } from '@anchorage-housing/utils/log';
 
@@ -18,7 +19,7 @@ const DEFAULT_DB_PATH = fileURLToPath(
   new URL('../../../data/anchorage_housing.duckdb', import.meta.url),
 );
 
-export const SOURCES = ['airbnb', 'licenses', 'parcels'] as const;
+export const SOURCES = ['airbnb', 'licenses', 'parcels', 'permits'] as const;
 export type Source = (typeof SOURCES)[number];
 
 export interface ScrapeOptions {
@@ -36,7 +37,12 @@ export interface ScrapeOptions {
 /** Each source's run. Resolves to true iff its error-severity checks passed. */
 export type Scrapers = Record<Source, (options: ScrapeOptions) => Promise<boolean>>;
 
-const SCRAPERS: Scrapers = { airbnb: scrapeAirbnb, licenses: scrapeLicenses, parcels: scrapeParcels };
+const SCRAPERS: Scrapers = {
+  airbnb: scrapeAirbnb,
+  licenses: scrapeLicenses,
+  parcels: scrapeParcels,
+  permits: scrapePermits,
+};
 
 const USAGE = `usage: anchorage-housing scrape <source> [options]
 
@@ -47,6 +53,8 @@ sources:
               pages, geocode new addresses, write them, run quality checks
   parcels     copy anchorage-property's current parcels into property_parcels,
               replacing them, if the source passes its checks
+  permits     read each monthly building permit report not yet stored, check
+              it against its own totals, store the ones that pass
 
 options:
   --db PATH       path to the DuckDB file (default: ${DEFAULT_DB_PATH})

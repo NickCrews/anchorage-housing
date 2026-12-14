@@ -16,12 +16,14 @@ The workspace packages share the compiler options in `tsconfig.base.json`:
 
 | package | does | runtime dependencies |
 | --- | --- | --- |
-| `packages/cli` | the one command line, `anchorage-housing scrape <airbnb\|licenses\|parcels>` | `airbnb-scraper`, `licenses-scraper`, `parcels-scraper`, `utils` |
+| `packages/cli` | the one command line, `anchorage-housing scrape <airbnb\|licenses\|parcels\|permits>` | `airbnb-scraper`, `licenses-scraper`, `parcels-scraper`, `permits-scraper`, `utils` |
 | `packages/airbnb-scraper` | the Airbnb scrape over [airbnb-dlp](https://github.com/NickCrews/airbnb-dlp): decides what is fetched and stored, writes, checks | `db`, `airbnb-dlp`, `utils` |
 | `packages/licenses-scraper` | the license scrape over `licenses-client` and `muni-gis-client`: chooses which license ids to read, geocodes, writes, checks | `db`, `licenses-client`, `muni-gis-client`, `utils` |
 | `packages/parcels-scraper` | the parcel scrape from anchorage-property's published database: reads it, checks it, replaces `property_parcels` | `db`, `utils` |
+| `packages/permits-scraper` | the permit scrape: chooses which monthly permit reports to read, checks each against its totals, writes | `db`, `permits-client`, `utils` |
 | `packages/db` | the DuckDB schema (Drizzle), its migrations, the views, and the connection | `utils`, `@duckdb/node-api`, `drizzle-orm`, `@duckdbfan/drizzle-duckdb` |
 | `packages/licenses-client` | fetches and parses the Muni's CityView license pages, and finds the newest license id | `utils` |
+| `packages/permits-client` | lists Development Services' monthly building permit reports and parses each PDF | `utils`, `pdfjs-dist` |
 | `packages/muni-gis-client` | queries the Muni's ArcGIS services: feature layers, the address geocoder, community councils | `utils` |
 | `packages/utils` | dates, logging, check results, concurrency, request pacing and retries, `fetch`, the Municipality boundary | none |
 | `packages/ui` | the browser story and its estimates, on GitHub Pages | `utils`, SQLRooms (DuckDB-WASM, Mosaic, deck.gl), Recharts, React |
@@ -31,8 +33,8 @@ Each source is split in two. A client works in memory: it returns typed
 records and never touches DuckDB, so it can be tested and debugged without a
 database. Airbnb's client is the airbnb-dlp package, maintained in its own
 repository with its own tests and live checks against airbnb.com; the Muni's
-are `licenses-client` and `muni-gis-client`. A `*-scraper` package
-(`airbnb-scraper`, `licenses-scraper`, `parcels-scraper`) decides what is
+are `licenses-client`, `muni-gis-client` and `permits-client`. A `*-scraper` package
+(`airbnb-scraper`, `licenses-scraper`, `parcels-scraper`, `permits-scraper`) decides what is
 stored, writes it and checks it; none imports another. `parcels-scraper` has
 no client: DuckDB attaches anchorage-property's published file and copies its
 rows directly.
@@ -54,6 +56,7 @@ pnpm scrape licenses       # the Muni's license pages, same database
 pnpm scrape licenses --read-budget-seconds 60 --geocode-budget-seconds 30 --db /tmp/scratch.duckdb
 pnpm scrape parcels        # anchorage-property's current parcels, same database
 pnpm scrape parcels --verbose --db /tmp/scratch.duckdb
+pnpm scrape permits        # the Muni's monthly building permit reports, same database
 pnpm scrape --help         # every source's options
 ```
 
@@ -77,8 +80,9 @@ that the schema does not declare, and recreates the views. A run against an
 empty database creates everything.
 
 A table's name starts with its source (`airbnb_`, `muni_str_`,
-`muni_license_`, `muni_address_` for the Muni's geocoder, and `property_`
-for anchorage-property), so a new source gets a new prefix. Views have none.
+`muni_license_`, `muni_address_` for the Muni's geocoder, `muni_permit_`
+for Development Services' permit reports, and `property_` for
+anchorage-property), so a new source gets a new prefix. Views have none.
 
 To change a table:
 
@@ -110,7 +114,8 @@ answering queries under the old name from a definition nothing maintains.
 
 The only third-party runtime dependencies are `airbnb-dlp`,
 `@duckdb/node-api`, `drizzle-orm` and `@duckdbfan/drizzle-duckdb`, which
-adapts Drizzle's Postgres support to DuckDB.
+adapts Drizzle's Postgres support to DuckDB, `node-html-parser` for the
+license pages, and `pdfjs-dist`, Mozilla's PDF.js, for the permit reports.
 
 airbnb-dlp is depended on as `^1`: each repair of an airbnb.com change is a
 patch release, so keep the lockfile current to pick repairs up. When Airbnb
@@ -297,6 +302,26 @@ anchorage-property. `licenses` joins it on `parcel_id` for
 `Residential`/`Commercial` is `registrations.layer_parcel_type`. See
 [`packages/parcels-scraper/README.md`](packages/parcels-scraper/README.md).
 
+## The permit scrape
+
+`pnpm scrape permits` (`packages/permits-scraper/src/scrape.ts`) lists the
+detailed reports on Development Services'
+[Permit Activity Reports](https://www.muni.org/departments/public_works_infrastructure/development_services/permits_inspections/permit_activity_reports.php)
+page, one PDF a month since January 2019, each listing every building permit
+issued that month. It downloads each report it has not stored, parses it
+with `permits-client`, and checks it against the report's own record count
+and total valuation. Reports that pass are stored in `muni_permit_reports`
+and `muni_permits` and the run is logged in `muni_permit_scrape_runs`, in
+one transaction. A report that cannot be read or fails a check is not
+stored, is tried again the next run, and fails the scrape.
+
+A report is keyed by its URL, which keeps the page's `?t=` upload stamp. A
+re-uploaded report has a new URL, is read again, and replaces its month's
+lines. Most days the scrape reads only the page. See
+[`packages/permits-scraper/README.md`](packages/permits-scraper/README.md)
+and, for the per-permit lookup this does not read yet,
+[docs/research/muni-building-permits.md](docs/research/muni-building-permits.md).
+
 ## Inspecting the database
 
 ```sh
@@ -315,11 +340,12 @@ broken source stops only its own updates:
 | [`licenses.yml`](.github/workflows/licenses.yml) | the Muni's CityView license pages (`pnpm scrape licenses`) | 08:00 | License scrape is failing |
 | [`airbnb.yml`](.github/workflows/airbnb.yml) | Airbnb (`pnpm scrape airbnb`) | 12:00 | Airbnb scrape is failing |
 | [`parcels.yml`](.github/workflows/parcels.yml) | anchorage-property's current parcels (`pnpm scrape parcels`) | 16:00 | Parcel scrape is failing |
+| [`permits.yml`](.github/workflows/permits.yml) | Development Services' monthly permit reports (`pnpm scrape permits`) | 17:00 | Permit scrape is failing |
 
 Each first runs `pnpm typecheck` on `packages/cli` and the packages it
 imports, so a type error fails before any request.
 
-All three write the one database. Runners are ephemeral, so each run
+All four write the one database. Runners are ephemeral, so each run
 downloads it from the `latest-data` release, writes its own tables, and
 re-uploads it if its checks pass. They share the concurrency group
 `db-write`, so one waits for another rather than uploading over its writes.
@@ -517,15 +543,21 @@ pnpm typecheck
   scrape reads.
 - `parcels-scraper/test/scrape.test.ts` scrapes a local DuckDB file shaped like
   anchorage-property's, offline: `scrapeParcels` takes the source as `sourceUrl`.
+- `permits-client/test/report.test.ts` downloads real permit reports from
+  muni.org, one per layout case the parser handles, and checks each against
+  its own totals. `permits-scraper/test/scrape.test.ts` runs the scrape
+  against injected reports, offline.
 - `db/test/connect.test.ts` checks that migrations apply once and that an
   incompatible file is rejected; `database.test.ts` checks how `appendRows`
   converts values; `sourceFreshness.test.ts` covers `source_freshness`.
 
-Only `licenses-client/test/licensePage.test.ts` and the live tests in
-`muni-gis-client` need the network. Fetching is injected: `scrapeAirbnb`
+Only `licenses-client/test/licensePage.test.ts`,
+`permits-client/test/report.test.ts` and the live tests in `muni-gis-client`
+need the network. Fetching is injected: `scrapeAirbnb`
 takes an airbnb-dlp `client`, `fetchLayer` and `fetchCommunityCouncils` take a `fetchJson`,
 `fetchLicensePages` takes a `fetchOne`, `geocodeAddresses` takes a
-`geocodeOne`, and `scrapeLicenses` takes all of the license scrape's. The `live*`
+`geocodeOne`, `scrapeLicenses` takes all of the license scrape's, and
+`scrapePermits` takes `listReports` and `fetchReport`. The `live*`
 functions are the only places real requests are made.
 
 When Airbnb changes something, the failure-rate and `*_coverage` checks fail

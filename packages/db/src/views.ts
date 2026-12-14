@@ -833,9 +833,12 @@ SELECT 'muni_licenses', max(scrape_date), max(run_finished_at)
 FROM muni_license_scrape_runs WHERE error_summary IS NULL
 UNION ALL
 SELECT 'property_parcels', max(scrape_date), max(run_finished_at)
-FROM property_parcel_scrape_runs WHERE error_summary IS NULL;
+FROM property_parcel_scrape_runs WHERE error_summary IS NULL
+UNION ALL
+SELECT 'muni_permits', max(scrape_date), max(run_finished_at)
+FROM muni_permit_scrape_runs WHERE error_summary IS NULL;
 
-COMMENT ON VIEW source_freshness IS 'One row per upstream source (airbnb, muni_licenses, property_parcels): the latest date and finish time among its runs with no error_summary, NULL when it has none.';
+COMMENT ON VIEW source_freshness IS 'One row per upstream source (airbnb, muni_licenses, muni_permits, property_parcels): the latest date and finish time among its runs with no error_summary, NULL when it has none.';
 `;
 
 /**

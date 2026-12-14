@@ -5,6 +5,7 @@
  * Each table name starts with its source: `airbnb_`, `muni_str_` for the
  * Municipal Clerk's STR registration layer, `muni_license_` for the Muni's
  * CityView license pages, `muni_address_` for the Muni's geocoder, and
+ * `muni_permit_` for Development Services' permit activity reports, and
  * `property_` for anchorage-property's parcel database. Views
  * are named for what they derive (`listings`, `registrations`) and carry no
  * prefix.
@@ -73,6 +74,14 @@
  *   scrape. History stays in anchorage-property; `licenses` and
  *   `registrations` join it on `parcel_id`.
  * - `property_parcel_scrape_runs`: one row per parcel scrape.
+ *
+ * Development Services' monthly building permit activity reports:
+ *
+ * - `muni_permit_reports`: one row per report file read, keyed by its URL.
+ * - `muni_permits`: one row per line of a report, every permit issued in its
+ *   month. A month's rows are replaced when the Muni uploads its report
+ *   again.
+ * - `muni_permit_scrape_runs`: one row per permit scrape.
  *
  * Column order is the physical order: `appendRows` writes values in the
  * order the columns are declared here, and `connect` rejects a database
@@ -518,5 +527,82 @@ export const propertyParcelScrapeRuns = pgTable('property_parcel_scrape_runs', {
   // The run_id of anchorage-property's newest successful ingest run in the
   // source, '2026-11-13-d1a8fba8': which day's parcels were copied.
   sourceIngestRun: varchar('source_ingest_run'),
+  errorSummary: varchar('error_summary'),
+});
+
+// --------------------------------------------------------------------------
+// Development Services' permit activity reports
+
+/**
+ * One row per detailed report file read and stored. A report is read once:
+ * the Muni uploading it again changes its URL's `?t=`, and the new file is
+ * read as a new report.
+ */
+export const muniPermitReports = pgTable('muni_permit_reports', {
+  // As the reports page links it, with its `?t=`.
+  reportUrl: varchar('report_url').primaryKey(),
+  scrapeDate: day('scrape_date').notNull(),
+  // The report's `Issued:` range: '2026-11-01' to '2026-11-30'.
+  periodStart: day('period_start').notNull(),
+  periodEnd: day('period_end').notNull(),
+  // The report's own `Total Records:` and `Total Value:`.
+  totalRecords: integer('total_records').notNull(),
+  totalValuation: doublePrecision('total_valuation').notNull(),
+});
+
+/**
+ * One row per line of a month's newest stored report: every building permit
+ * issued that month. Text is as the report prints it; a value wrapped onto
+ * a second line is joined with a space.
+ */
+export const muniPermits = pgTable(
+  'muni_permits',
+  {
+    // The month: the report's period_start.
+    periodStart: day('period_start').notNull(),
+    // The line's position in the report, from 1. Four months list a permit
+    // twice, on identical lines.
+    line: integer('line').notNull(),
+    // 'R26-3089', 'C26-2026', 'RETROE201528'.
+    permitId: varchar('permit_id').notNull(),
+    // The section heading the line is under: 'Commercial', 'Residential' or 'Other'.
+    application: varchar('application').notNull(),
+    // 'BldgNew', 'BldgAlter', 'BldgAdd', 'Reroof', 'Demolition', 'ChangeUse', 'Fire'.
+    workType: varchar('work_type'),
+    // The report's "Issued To": a contractor ('SPINELL HOMES INC *R'28'),
+    // the owner, or "TBA '28".
+    issuedTo: varchar('issued_to'),
+    // House number and street, no suffix: '5967 TAKOTNA', 'E 4070 67TH'.
+    address: varchar('address'),
+    // The Muni's 11-digit Parcel_ID, as in property_parcels.
+    parcelId: varchar('parcel_id'),
+    // The Units column as printed: blank or 0 on many new dwellings since
+    // 2022, square footage on some, negative on some demolitions.
+    units: integer('units'),
+    legal: varchar('legal'),
+    // Dollars, as declared on the application.
+    valuation: doublePrecision('valuation'),
+    reportUrl: varchar('report_url').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.periodStart, t.line] })],
+);
+
+/**
+ * Counts are NULL on a scrape that stopped with an error, which wrote nothing
+ * else. A report that fails is counted in reports_failed and the others are
+ * stored.
+ */
+export const muniPermitScrapeRuns = pgTable('muni_permit_scrape_runs', {
+  scrapeDate: day('scrape_date').notNull(),
+  runStartedAt: naiveTimestamp('run_started_at').notNull(),
+  runFinishedAt: naiveTimestamp('run_finished_at'),
+  // Detailed reports the reports page links.
+  reportsListed: integer('reports_listed'),
+  // Reports read for the first time and stored in muni_permit_reports.
+  reportsStored: integer('reports_stored'),
+  // Reports that could not be downloaded or parsed, or failed a check.
+  reportsFailed: integer('reports_failed'),
+  // Rows written to muni_permits.
+  permitsWritten: integer('permits_written'),
   errorSummary: varchar('error_summary'),
 });

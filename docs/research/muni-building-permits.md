@@ -2,7 +2,13 @@
 
 Measured 2026-12-14 from the sandbox, anonymous requests.
 
-**Summary:** Development Services' public permit lookup,
+**Summary:** Two public sources. Development Services' monthly permit
+reports list every building permit issued since January 2019, with parcel
+id and declared valuation, as PDFs with real text; `pnpm scrape permits`
+stores them (see `packages/permits-client`). They leave out most trade
+permits, and their unit counts are unreliable.
+
+The per-permit lookup,
 `https://bsd.muni.org/Inspandreview/`, serves one page per permit at
 `PermitInfo.aspx?apbldgkey=<n>` with no session or cookie. Each page has the
 permit's type, address, **parcel id**, free-text work description, status,
@@ -30,11 +36,54 @@ and no issue date field.
     and multi-unit units per year, 13 rows.
 
   Both cite "MOA Long Range Planning".
-- **Permit Activity Reports**: Development Services has a page of them
-  (`permits_inspections/permit_activity_reports.php` on muni.org). Third-party
-  directories describe monthly PDFs listing permit numbers, contractors and
-  valuations since 2007. muni.org's new site refuses non-browser requests, so
-  this was not checked. These would be the only source of valuation.
+- **Permit Activity Reports**
+  (`permits_inspections/permit_activity_reports.php` on muni.org): a
+  "Detail" and a "Summary" PDF for each month, January 2019 to November
+  2026, and a weekly valuation summary. Cloudflare refuses curl's default
+  User-Agent and answers Node's `fetch`. The detailed report is described in
+  the next section. Visser Construction's 2026 map of "the municipality's
+  reported permit activity", with columns sized by valuation, is built from
+  these.
+
+## The monthly detailed reports
+
+Each is a PDF printed from Excel (one from Distiller, with rotated pages),
+"Building Permit Activity Detail", with the columns `Permit #`, `Worktype`,
+`Issued To`, `Address`, `Parcel`, `Units`, `Legal` and `Valuation` under
+section headings "Commercial Application", "Residential Application" and in
+some months "Other", and a closing `Total Records:` and `Total Value:`.
+
+All 93 detailed reports on 2026-12-14 parse to their own record count and
+to within 5 cents of their own total. Across the 90 months they cover:
+
+| Year | Permits | Valuation | Residential renovations | Residential new buildings |
+| --- | --- | --- | --- | --- |
+| 2019 | 3,452 | $447M | 1,649 | 233 |
+| 2020 | 2,934 | $364M | 1,455 | 227 |
+| 2021 | 3,331 | $408M | 1,402 | 209 |
+| 2022 | 3,314 | $491M | 1,210 | 196 |
+| 2023 | 2,857 | $396M | 1,287 | 163 |
+| 2024 | 3,846 | $748M | 1,616 | 198 |
+| 2025 | 4,407 | $655M | 2,258 | 190 |
+| 2026 to November | 3,499 | $714M | 1,650 | 166 |
+
+Renovations are the `BldgAlter`, `BldgAdd`, `Reroof`, `Deck`, `QuakeRep`
+and `FireRehab` work types. 98.2% of the parcel ids match a
+parcel in `property_parcels`.
+
+What they lack:
+
+- **Most trade permits.** The per-permit sample below was 58% mechanical,
+  electrical and plumbing permits; in the reports they are 5%.
+- **Dwelling counts.** `Units` is filled on most residential new buildings
+  until 2021 and on a quarter of them in 2026, on none of the commercial ones
+  since 2023, holds square footage on some (`2990`), and is negative on some
+  (`-3`). In 2019 it sums to 298 new dwellings, the Muni's own count in
+  `BuildingPermit_Counts_2014_2024`; in later years it falls short.
+- **Missing months.** The page lacks February and April 2020, and its 2023
+  folder links the 2022 reports for October to December in place of 2023's.
+- **Status and completion.** A report lists a permit in the month it was
+  issued and never again.
 
 ## The permit page
 
@@ -118,7 +167,7 @@ Residential BldgAlter descriptions in the sample: water damage rehab,
 framing and sheetrock repair, slab repair, window replacement, a deck and
 stairs, a beam replacement, a bathroom remodel.
 
-## Cost of reading
+## Cost of reading the per-permit pages
 
 At the license reader's pace, about 2 pages a second:
 
