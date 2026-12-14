@@ -79,11 +79,8 @@ The tables are defined with Drizzle in `packages/db/src/schema.ts`. Every run
 opens the database with `connect` (`packages/db/src/connect.ts`), which
 applies the migrations in `packages/db/drizzle` that the database has not
 recorded, rejects any table that differs from what the migrations create or
-that the schema does not declare, and creates the views from
-`packages/db/src/views.ts`. The view `views_sql_hash` holds the hash of the
-SQL that made them, and a file whose hash matches keeps its views, since
-binding every view takes seconds. A run against an empty database creates
-everything.
+that the schema does not declare, and recreates the views. A run against an
+empty database creates everything.
 
 A table's name starts with its source (`airbnb_`, `muni_str_`,
 `muni_license_`, `muni_address_` for the Muni's geocoder, and `property_`
