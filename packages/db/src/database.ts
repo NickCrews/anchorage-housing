@@ -32,17 +32,20 @@ export type Orm = DuckDBDatabase<typeof schema>;
 
 export class Database {
   readonly #connection: DuckDBConnection;
+  /** The instance `open` made, closed with the connection; absent for a caller's own connection. */
+  readonly #instance: DuckDBInstance | undefined;
   /** Drizzle over the same connection, for queries built from `schema.ts`. */
   readonly orm: Orm;
 
-  constructor(connection: DuckDBConnection) {
+  constructor(connection: DuckDBConnection, instance?: DuckDBInstance) {
     this.#connection = connection;
+    this.#instance = instance;
     this.orm = drizzle(connection, { schema });
   }
 
   static async open(path: string): Promise<Database> {
     const instance = await DuckDBInstance.create(path);
-    return new Database(await instance.connect());
+    return new Database(await instance.connect(), instance);
   }
 
   async run(sql: string, params: Params = [], types?: DuckDBType[]): Promise<void> {
@@ -136,8 +139,14 @@ export class Database {
     return result;
   }
 
+  /**
+   * Close the connection and the instance `open` made. An instance left open
+   * runs beside a later `open` of the same file, and a write through either
+   * can be lost.
+   */
   close(): void {
     this.#connection.closeSync();
+    this.#instance?.closeSync();
   }
 }
 
