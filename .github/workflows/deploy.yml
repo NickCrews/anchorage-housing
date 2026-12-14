@@ -1,0 +1,78 @@
+name: Deploy to Cloudflare
+
+on:
+  push:
+    branches: [main]
+  # Rebuild after each source workflow publishes, so the site carries every
+  # source's newest data whichever ones are failing. The names are the
+  # workflows' `name:` fields.
+  workflow_run:
+    workflows: ["Airbnb scrape", "Muni license scrape", "Parcel scrape"]
+    types: [completed]
+  workflow_dispatch:
+
+# One deploy at a time, so a database upload never lands between another
+# run's upload and deploy.
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    # A failed source run published nothing new.
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    environment:
+      name: cloudflare
+      url: https://anchoragehousing.info
+    env:
+      GH_TOKEN: ${{ github.token }}
+      # An account API token; see packages/worker/README.md for its
+      # permissions.
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    defaults:
+      run:
+        working-directory: packages/worker
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile --filter "@anchorage-housing/ui..." --filter "@anchorage-housing/worker..."
+
+      - run: pnpm typecheck
+
+      # The build copies data/anchorage_housing.duckdb into dist/ and fails
+      # without it.
+      - name: Download latest database
+        working-directory: .
+        run: |
+          mkdir -p data
+          gh release download latest-data --repo "$GITHUB_REPOSITORY" \
+            --pattern anchorage_housing.duckdb --output data/anchorage_housing.duckdb
+
+      - name: Build the story site
+        run: pnpm --filter @anchorage-housing/ui build
+
+      # The database is over the 25 MiB per-asset limit, so the UI's
+      # public/.assetsignore keeps it out of the assets upload; the Worker
+      # serves it from R2, and the SQL container loads it from there.
+      - name: Upload database to R2
+        run: >-
+          pnpm exec wrangler r2 object put anchorage-housing/anchorage_housing.duckdb
+          --remote --file ../../data/anchorage_housing.duckdb
+          --content-type application/octet-stream
+
+      # Builds the DuckDB container image with the runner's Docker and pushes
+      # it to Cloudflare's registry along with the Worker and assets.
+      - name: Deploy Worker, assets and container
+        run: pnpm exec wrangler deploy

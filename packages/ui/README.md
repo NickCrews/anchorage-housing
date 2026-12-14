@@ -95,12 +95,12 @@ The Methodology menu explains them to readers.
 
 ## Published site
 
-[`.github/workflows/pages.yml`](../../.github/workflows/pages.yml) builds the
-viewer with the `latest-data` database and deploys it to GitHub Pages at
-<https://nickcrews.github.io/anchorage-housing/> on every push to `main` and
-after each source workflow (Airbnb scrape, license scrape, parcel scrape)
-publishes. The repo's Pages source must be set to "GitHub
-Actions" (Settings → Pages).
+[`packages/worker`](../worker/README.md) serves the build at
+<https://anchoragehousing.info>, and
+[`.github/workflows/deploy.yml`](../../.github/workflows/deploy.yml) rebuilds
+and deploys it on every push to `main` and after each source workflow
+publishes. [`public/.assetsignore`](public/.assetsignore) keeps the database
+out of the deployed assets; the Worker serves it from R2.
 
 ## Running locally
 
