@@ -1,0 +1,102 @@
+/* Colors and fonts come from the host's style variables (MCP Apps), with
+   fallbacks for hosts that send none. The background stays transparent so
+   the view sits on the chat's own background. */
+
+:root {
+  color-scheme: light dark;
+  font-family: var(--font-sans, system-ui, -apple-system, sans-serif);
+  color: var(--color-text-primary, CanvasText);
+  background: transparent;
+}
+
+body {
+  margin: 0;
+  padding: 12px;
+  background: transparent;
+}
+
+h1 {
+  margin: 0 0 12px;
+  font-size: var(--font-heading-sm-size, 1rem);
+  font-weight: 600;
+}
+
+.status,
+.note {
+  color: var(--color-text-secondary, GrayText);
+  font-size: var(--font-text-sm-size, 0.8rem);
+}
+
+.chart {
+  position: relative;
+  height: 320px;
+}
+
+.map {
+  height: 420px;
+  border-radius: var(--border-radius-md, 8px);
+  border: var(--border-width-regular, 1px) solid var(--color-border-primary, rgba(128, 128, 128, 0.3));
+}
+
+.map dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 2px 8px;
+  margin: 0;
+  font-size: 0.75rem;
+}
+
+.map dt {
+  font-weight: 600;
+}
+
+.map dd {
+  margin: 0;
+}
+
+details {
+  margin-top: 12px;
+  font-size: var(--font-text-sm-size, 0.85rem);
+}
+
+summary {
+  cursor: pointer;
+  color: var(--color-text-secondary, GrayText);
+}
+
+.table {
+  max-height: 360px;
+  overflow: auto;
+  margin-top: 8px;
+}
+
+table {
+  border-collapse: collapse;
+  font-size: var(--font-text-sm-size, 0.8rem);
+  width: 100%;
+}
+
+th,
+td {
+  padding: 4px 8px;
+  border-bottom: var(--border-width-regular, 1px) solid var(--color-border-secondary, rgba(128, 128, 128, 0.2));
+  text-align: left;
+  white-space: nowrap;
+}
+
+th {
+  position: sticky;
+  top: 0;
+  background: var(--color-background-primary, Canvas);
+}
+
+td.n {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+pre {
+  white-space: pre-wrap;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 0.75rem;
+}

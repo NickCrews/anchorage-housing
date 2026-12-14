@@ -150,12 +150,18 @@ LEFT JOIN property_parcels p ON p.parcel_id = l.registration_parcel_id;
 ## Query it from an AI agent
 
 The MCP server at `https://mcp.anchoragehousing.info/mcp` runs read-only
-DuckDB SQL against the latest database. It needs no account or key. It has
-two tools: `query`, which runs one SQL statement and returns up to 5,000
-rows as JSON, and `get_documentation`, which returns
-[tables.md](docs/tables.md), [TERMINOLOGY.md](docs/TERMINOLOGY.md),
-[methodology.md](docs/methodology.md) or the
-[example queries](docs/policy_questions.sql).
+DuckDB SQL against the latest database. It needs no account or key. Its
+tools:
+
+- `query`: runs one SQL statement and returns up to 5,000 rows as JSON.
+- `visualize`: runs a query and shows the result in the chat as an
+  interactive bar, line or scatter chart, a map of points, or a table. This
+  is an [MCP App](https://modelcontextprotocol.io/extensions/apps/build);
+  clients without MCP Apps get the rows as text.
+- `get_documentation`: returns [tables.md](docs/tables.md),
+  [TERMINOLOGY.md](docs/TERMINOLOGY.md),
+  [methodology.md](docs/methodology.md) or the
+  [example queries](docs/policy_questions.sql).
 
 Claude Code:
 
@@ -181,7 +187,24 @@ config:
 ```
 
 Then ask, for example, "Which hosts run the most active listings in
-Anchorage, and how many of those listings show a registration?"
+Anchorage, and how many of those listings show a registration?" or "Map the
+active listings that show no registration."
+
+Where it works, as of December 2026:
+
+| Client | Add this server | Charts and maps (`visualize`) |
+| --- | --- | --- |
+| Claude Free | Yes, as the one custom connector Free allows | Yes |
+| Claude Pro, Max, Team, Enterprise | Yes | Yes |
+| ChatGPT Free, Go | No: custom MCP servers aren't offered | No |
+| ChatGPT Business, Enterprise, Edu | Yes, on the web | Yes |
+| ChatGPT Plus, Pro | Through developer mode (beta), on the web | Yes |
+| Other MCP clients | Yes | Where the client supports MCP Apps; otherwise the rows as text |
+
+Sources: Claude's [custom connector](https://claude.com/docs/connectors/custom/remote-mcp)
+and [interactive connector](https://support.claude.com/en/articles/13454812-use-interactive-connectors-in-claude)
+help, OpenAI's [custom MCP server](https://help.openai.com/en/articles/12584461-developer-mode-apps-and-full-mcp-connectors-in-chatgpt-beta)
+help and [pricing](https://chatgpt.com/pricing) pages.
 
 The first query after about ten idle minutes takes a few seconds while the
 server starts. A query is stopped after 30 seconds, and each client IP may
