@@ -122,7 +122,7 @@ What each question can answer today. The story site's chapters are at
 - One DuckDB file, `anchorage_housing.duckdb`, updated daily: Airbnb listings,
   hosts and nightly availability; the Muni's STR registrations and other
   business licenses; every Muni parcel with its owner of record; and every
-  building permit the Muni has issued since 2019, new buildings and
+  building permit the Muni has processed since 2019, new buildings and
   renovations, with its parcel and declared valuation.
   Listings that show a registration id link through it to a street
   address, a parcel and an owner of record. The file records what the
@@ -163,7 +163,7 @@ LEFT JOIN property_parcels p ON p.parcel_id = l.registration_parcel_id;
 - `property_parcels`: every Muni parcel: parcel type, living units,
   owner of record and mailing address, exemptions
 - `hosts`, `licenses`: Airbnb hosts, and every Muni license of any type
-- `muni_permits`: every building permit issued since January 2019, one row
+- `muni_permits`: every building permit processed since January 2019, one row
   per line of the Muni's monthly reports: work type, contractor or owner,
   address, parcel, declared valuation
 - `source_freshness`: when each source last updated

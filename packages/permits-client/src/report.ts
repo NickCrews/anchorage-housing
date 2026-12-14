@@ -1,11 +1,16 @@
 /**
  * One monthly "Building Permit Activity Detail" report from Development
- * Services: every permit issued in a month, under section headings
+ * Services: every building permit processed in a month, under section headings
  * ("Commercial Application", "Residential Application", and in some months
  * "Other"), then a total line. The reports are PDFs printed from Excel with
  * real text: a header row (`Permit #`, `Worktype`, `Issued To`, `Address`,
  * `Parcel`, `Units`, `Legal`, `Valuation`) at the top of each page, one line
  * per permit, and a long value wrapped onto the next line.
+ *
+ * The report's `Issued:` line gives the month, but a permit is listed in the
+ * month it was processed, not issued: for every new building in both, the
+ * month matches the processed date in the Muni's Dwelling Units Dashboard,
+ * and its issue date is often weeks later.
  *
  * The parser reads PDF.js's text items with their positions on the page as
  * displayed, so a page stored rotated reads like the rest. An item belongs to
@@ -34,7 +39,7 @@ export const APPLICATIONS = ['Commercial', 'Residential', 'Other'] as const;
 export type Application = (typeof APPLICATIONS)[number];
 
 /** One permit line of a report. Text is as printed, with a wrapped line joined by a space. */
-export interface IssuedPermit {
+export interface ReportedPermit {
   /** `R26-3089`, `C26-2026`, `F26-1442`, `RETROE201528`. */
   permitId: string;
   /** The section the line is under. */
@@ -64,7 +69,7 @@ export interface IssuedPermit {
 }
 
 export interface PermitReport {
-  /** The first and last day the report covers, from its `Issued:` line: '2026-11-01', '2026-11-30'. */
+  /** The month the report covers, from its `Issued:` line: '2026-11-01', '2026-11-30'. Permits processed in it. */
   periodStart: IsoDate;
   periodEnd: IsoDate;
   /** The report's own `Total Records:`. */
@@ -74,7 +79,7 @@ export interface PermitReport {
    * valuations, so it can differ from the sum of the printed ones by cents.
    */
   totalValuation: number;
-  permits: IssuedPermit[];
+  permits: ReportedPermit[];
 }
 
 /** A text item, `x` from the page's left and `y` from its bottom, as displayed. */
@@ -153,7 +158,7 @@ export function parseItems(items: readonly TextItem[]): PermitReport {
   let totals: { records: number; valuation: number } | null = null;
   let application: Application | null = null;
   let columns: Map<Header, number> | null = null;
-  const permits: IssuedPermit[] = [];
+  const permits: ReportedPermit[] = [];
   let cells: Map<Header, string[]> | null = null;
 
   const finish = (): void => {
@@ -259,7 +264,7 @@ function money(text: string): number {
   return MONEY.test(text) ? Number(text.replace(/[$,]/g, '')) : NaN;
 }
 
-function toPermit(cells: ReadonlyMap<Header, string[]>, application: Application | null): IssuedPermit {
+function toPermit(cells: ReadonlyMap<Header, string[]>, application: Application | null): ReportedPermit {
   const text = (header: Header): string | null => cells.get(header)?.join(' ') || null;
   const permitId = cells.get('Permit #')?.join('');
   if (!permitId) throw new ReportLayoutError('a permit line with no permit id');

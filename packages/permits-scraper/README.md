@@ -1,7 +1,7 @@
 # `@anchorage-housing/permits-scraper`
 
 The permit scrape: stores Development Services' monthly permit reports,
-every building permit issued since January 2019, in `muni_permit_reports`
+every building permit processed since January 2019, in `muni_permit_reports`
 and `muni_permits`. The reports are listed, downloaded and parsed by
 `packages/permits-client`.
 

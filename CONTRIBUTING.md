@@ -308,7 +308,7 @@ anchorage-property. `licenses` joins it on `parcel_id` for
 detailed reports on Development Services'
 [Permit Activity Reports](https://www.muni.org/departments/public_works_infrastructure/development_services/permits_inspections/permit_activity_reports.php)
 page, one PDF a month since January 2019, each listing every building permit
-issued that month. It downloads each report it has not stored, parses it
+processed that month. It downloads each report it has not stored, parses it
 with `permits-client`, and checks it against the report's own record count
 and total valuation. Reports that pass are stored in `muni_permit_reports`
 and `muni_permits` and the run is logged in `muni_permit_scrape_runs`, in
