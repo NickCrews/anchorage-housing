@@ -38,6 +38,7 @@ function recorders(ok = true): { scrapers: Scrapers; calls: [Source, ScrapeOptio
       licenses: recorder('licenses'),
       parcels: recorder('parcels'),
       permits: recorder('permits'),
+      'new-housing': recorder('new-housing'),
     },
   };
 }
@@ -57,6 +58,14 @@ describe('main', () => {
 
     expect(await main(['scrape', 'permits', '--db', db], scrapers)).toBe(0);
     expect(calls).toEqual([['permits', { dbPath: db }]]);
+  });
+
+  it('runs the new-housing scrape', async () => {
+    const { scrapers, calls } = recorders();
+    const db = await dbPath();
+
+    expect(await main(['scrape', 'new-housing', '--db', db], scrapers)).toBe(0);
+    expect(calls).toEqual([['new-housing', { dbPath: db }]]);
   });
 
   it("passes each source's own option", async () => {

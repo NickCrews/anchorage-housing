@@ -298,6 +298,20 @@ though its header calls the month "Issued:". Not the
 monthly "Summary" report, which only counts them.
 _Avoid_: activity report (alone), permit list
 
+**New-housing permit**:
+A building permit for a new residential building, as the Muni's Dwelling
+Units Dashboard lists it: one row of `new_housing_permits`, with the number
+of dwelling units the building will hold. A permit counts its building, not
+its dwellings: a 24-unit apartment building is one permit with
+`dwelling_units` 24.
+_Avoid_: dwelling (for the permit), housing start, unit permit
+
+**Dwelling Units Dashboard**:
+The Muni's public Power BI report of new-housing permits, linked from the
+Permit Activity Reports page. Its units summed by processed year are the
+Muni's published annual counts of permitted dwellings.
+_Avoid_: permits dashboard, Power BI report (alone)
+
 **Work type**:
 A building permit's `work_type`, as the permit report prints its "Worktype"
 column: `BldgNew`, `BldgAlter`, `BldgAdd`, `Reroof`, `Demolition`,

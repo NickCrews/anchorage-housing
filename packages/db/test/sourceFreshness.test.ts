@@ -8,7 +8,13 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { connect } from '../src/connect.ts';
 import type { Database } from '../src/database.ts';
-import { airbnbScrapeRuns, muniLicenseScrapeRuns, muniPermitScrapeRuns, propertyParcelScrapeRuns } from '../src/schema.ts';
+import {
+  airbnbScrapeRuns,
+  muniLicenseScrapeRuns,
+  muniPermitNewHousingScrapeRuns,
+  muniPermitScrapeRuns,
+  propertyParcelScrapeRuns,
+} from '../src/schema.ts';
 
 const temporary: string[] = [];
 const open: Database[] = [];
@@ -38,6 +44,7 @@ describe('source_freshness', () => {
     expect(await db.rows(QUERY)).toEqual([
       { source: 'airbnb', date: null, finished_at: null },
       { source: 'muni_licenses', date: null, finished_at: null },
+      { source: 'muni_permit_new_housing', date: null, finished_at: null },
       { source: 'muni_permits', date: null, finished_at: null },
       { source: 'property_parcels', date: null, finished_at: null },
     ]);
@@ -65,10 +72,14 @@ describe('source_freshness', () => {
       { scrapeDate: '2026-11-07', ...run('2026-11-07', '17', null) },
       { scrapeDate: '2026-11-08', ...run('2026-11-08', '17', 'HTTP 403') },
     ]);
+    await db.orm.insert(muniPermitNewHousingScrapeRuns).values([
+      { scrapeDate: '2026-11-08', ...run('2026-11-08', '17', null) },
+    ]);
 
     expect(await db.rows(QUERY)).toEqual([
       { source: 'airbnb', date: '2026-11-07', finished_at: '2026-11-07 12:30' },
       { source: 'muni_licenses', date: '2026-11-08', finished_at: '2026-11-08 08:30' },
+      { source: 'muni_permit_new_housing', date: '2026-11-08', finished_at: '2026-11-08 17:30' },
       { source: 'muni_permits', date: '2026-11-07', finished_at: '2026-11-07 17:30' },
       { source: 'property_parcels', date: '2026-11-08', finished_at: '2026-11-08 16:30' },
     ]);

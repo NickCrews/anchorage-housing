@@ -3,7 +3,8 @@
 Each table name starts with its source: `airbnb_`, `muni_str_` (the
 Municipal Clerk's STR registration layer), `muni_license_` (the Muni's
 CityView license pages), `muni_address_` (the Muni's geocoder),
-`muni_permit_` (Development Services' monthly permit reports), or
+`muni_permit_` (Development Services' monthly permit reports and Dwelling
+Units Dashboard), or
 `property_` (anchorage-property's parcels). Views have no prefix.
 
 For how the sources fit together, see [methodology.md](methodology.md).
@@ -24,6 +25,8 @@ voter file, on these columns:
 - `parcel_id`: the Muni's 11-digit Parcel_ID, on `registrations`,
   `licenses`, `muni_permits` and `property_parcels`, and on a listing
   through its registration.
+- `permit_id`: the Muni's building permit id (`R26-3089`), on
+  `muni_permits` and `new_housing_permits`.
 - A coordinate: a listing's `location_lat`/`location_lng`, with
   `location_is_exact` saying whether it is exact or jittered; a
   registration's geocoded coordinate.
@@ -200,6 +203,30 @@ Stored as printed:
   a re-upload has a new URL and replaces its month's rows.
 - `muni_permit_scrape_runs`: one row per permit scrape
 
+The Muni's Dwelling Units Dashboard, a public Power BI report, lists every
+permit for a new residential building since 2011, with its status, dates
+and dwelling units, and no address, parcel or valuation. Its units summed
+by processed year are the Muni's published annual counts of permitted
+dwellings. Read daily:
+
+- `new_housing_permits` *(view)*: one row per permit as of the latest
+  scrape: `permit_id`, `application_type` (`RESBLDG`, `COMMBLDG`),
+  `work_type` (`BldgNew`), `status` (`Open`, `Issued`, `Closed`),
+  `processed_date`, `issue_date`, `dwelling_units`, `proposed_use` and
+  `existing_use` (building-code occupancy: `R-3` for houses and duplexes,
+  `R-2` for apartments), `town_house` (`Y`, `N`), and `valid_from`, the
+  first scrape that read these values. Join `muni_permits` on `permit_id`
+  for the address, parcel and valuation of permits processed since 2019.
+- `muni_permit_new_housing`: every version of each permit: a scrape that
+  reads a permit with any value changed closes its current version
+  (`valid_to`, the scrape date) and opens a new one; a permit the dashboard
+  stops listing has its version closed. The current version has a NULL
+  `valid_to`. History starts at the first scrape, December 2026, so a
+  permit's earlier statuses are unknown.
+- `muni_permit_new_housing_scrape_runs`: one row per new-housing scrape,
+  with when the Muni last refreshed the dashboard and how many permits were
+  new, changed or removed
+
 ## From anchorage-property
 
 - `property_parcels`: one row per parcel, copied whole from
@@ -227,6 +254,7 @@ Stored as printed:
   registry, which includes ids issued since the last license scrape. See
   [methodology.md](methodology.md#how-a-listing-gets-an-address-a-parcel-and-an-owner).
 - `source_freshness` *(view)*: one row per upstream source (`airbnb`,
-  `muni_licenses`, `muni_permits`, `property_parcels`) with the date and finish time of its
+  `muni_licenses`, `muni_permits`, `muni_permit_new_housing`,
+  `property_parcels`) with the date and finish time of its
   latest successful run. Each source runs on its own schedule, so the dates
   differ.

@@ -124,6 +124,10 @@ report's month is the processed month, and their units agree on 1,506.
 The query API is the viewer's, not a published one: it can change with
 Power BI, and the model or its key can change with the dashboard.
 
+`pnpm scrape new-housing` reads it daily into `muni_permit_new_housing`,
+keeping each permit's versions, so status changes (issued, closed) are
+dated from the first scrape on.
+
 ## The permit page
 
 ```

@@ -1,21 +1,29 @@
 # `@anchorage-housing/permits-scraper`
 
-The permit scrape: stores Development Services' monthly permit reports,
-every building permit processed since January 2019, in `muni_permit_reports`
-and `muni_permits`. The reports are listed, downloaded and parsed by
-`packages/permits-client`.
+Two scrapes of Development Services' permits, read by
+`packages/permits-client`:
+
+- the permit scrape stores its monthly permit reports, every building
+  permit processed since January 2019, in `muni_permit_reports` and
+  `muni_permits`;
+- the new-housing scrape stores its Dwelling Units Dashboard, every permit
+  for a new residential building since 2011, with each permit's history,
+  in `muni_permit_new_housing`.
 
 - `scrape.ts`: the scrape: list the reports, read the new ones, check, store
 - `store.ts`: which reports are stored, the writes and the run log
-- `checks.ts`: the checks each report must pass before it is stored, and the
-  checks on the stored reports
+- `newHousingScrape.ts`, `newHousingStore.ts`: the new-housing scrape, its
+  versioned writes and its run log
+- `checks.ts`: the checks each report and the dashboard must pass before
+  they are stored, and the checks on what is stored
 
 ```sh
 pnpm scrape permits
 pnpm scrape permits --db /tmp/scratch.duckdb --verbose
+pnpm scrape new-housing --db /tmp/scratch.duckdb --verbose
 ```
 
-## What a scrape does
+## What a permit scrape does
 
 1. Lists the detailed reports the Permit Activity Reports page links: 93 on
    2026-12-14, January 2019 to November 2026.
@@ -40,7 +48,7 @@ The page links the 2022 reports for October to December twice, from its
 2022 and its 2023 folders. Both are stored in `muni_permit_reports`; the
 month's rows come from the one read last, and the two are identical.
 
-## Checks
+### Checks
 
 | check | severity | fails when |
 | --- | --- | --- |
@@ -51,7 +59,37 @@ month's rows come from the one read last, and the two are identical.
 The parser itself throws on a layout it does not recognize; see
 `packages/permits-client`.
 
+## What a new-housing scrape does
+
+1. Reads the dashboard: its refresh time and every permit, in two requests.
+2. Checks the permits (below). Permits that fail are not stored, the run is
+   logged with the problems, and the scrape fails.
+3. In one transaction, records the permits in `muni_permit_new_housing`
+   and logs the run in `muni_permit_new_housing_scrape_runs`:
+   - a permit whose values all match its current version is left alone;
+   - a permit with any value changed has its current version closed
+     (`valid_to` is the scrape date) and a new version opened (`valid_from`
+     is the scrape date);
+   - a new permit gets its first version;
+   - a permit the dashboard no longer lists has its current version closed.
+
+   Re-running a day first undoes that day's writes, so the result is the
+   same as one run.
+4. Runs the checks on the stored versions.
+
+A day the Muni changes nothing writes only the run log row.
+
+### Checks
+
+| check | severity | fails when |
+| --- | --- | --- |
+| per dashboard | error | it lists fewer than 4,000 permits, a permit id more than once, or dwelling units that are not whole numbers of at least 0 |
+| `new_housing_refresh_recent` | warn | the Muni last refreshed the dashboard more than 7 days before the scrape date |
+| `new_housing_one_current_version` | error | a permit has more than one current version |
+| `new_housing_versions_ordered` | error | two of a permit's versions overlap |
+
 ## Tests
 
 `pnpm test` in this package runs offline: `test/scrape.test.ts` injects the
-report list and the reports.
+report list and the reports, and `test/newHousingScrape.test.ts` the
+dashboard.

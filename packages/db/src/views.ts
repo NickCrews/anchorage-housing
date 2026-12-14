@@ -819,6 +819,16 @@ COMMENT ON VIEW listings_active_with_registration IS 'listings_active plus the M
  * log, so the viewer can show each source's date: a source whose workflow is
  * failing keeps its last good date while the others move on.
  */
+const PERMIT_VIEWS_SQL = `
+-- Each permit's current version: every permit for a new residential
+-- building the Dwelling Units Dashboard lists as of the latest scrape.
+-- valid_from is the first scrape that read these values.
+CREATE OR REPLACE VIEW new_housing_permits AS
+SELECT * EXCLUDE (valid_to)
+FROM muni_permit_new_housing
+WHERE valid_to IS NULL;
+`;
+
 const FRESHNESS_VIEWS_SQL = `
 -- One row per upstream source, always present, over its runs that completed
 -- their writes (no error_summary): last_success_date is the latest scrape_date
@@ -836,9 +846,12 @@ SELECT 'property_parcels', max(scrape_date), max(run_finished_at)
 FROM property_parcel_scrape_runs WHERE error_summary IS NULL
 UNION ALL
 SELECT 'muni_permits', max(scrape_date), max(run_finished_at)
-FROM muni_permit_scrape_runs WHERE error_summary IS NULL;
+FROM muni_permit_scrape_runs WHERE error_summary IS NULL
+UNION ALL
+SELECT 'muni_permit_new_housing', max(scrape_date), max(run_finished_at)
+FROM muni_permit_new_housing_scrape_runs WHERE error_summary IS NULL;
 
-COMMENT ON VIEW source_freshness IS 'One row per upstream source (airbnb, muni_licenses, muni_permits, property_parcels): the latest date and finish time among its runs with no error_summary, NULL when it has none.';
+COMMENT ON VIEW source_freshness IS 'One row per upstream source (airbnb, muni_licenses, muni_permits, muni_permit_new_housing, property_parcels): the latest date and finish time among its runs with no error_summary, NULL when it has none.';
 `;
 
 /**
@@ -864,5 +877,5 @@ export function viewsSql(): string {
     .replaceAll('{hosting_start}', IMPLIED_HOSTING_START_SQL)
     .replace('{page_attrs}', PAGE_ATTRS_SQL)
     .replace('{version_key}', VERSION_KEY_SQL);
-  return DROPPED_VIEWS_SQL + listingViews + REGISTRY_VIEWS_SQL + FRESHNESS_VIEWS_SQL;
+  return DROPPED_VIEWS_SQL + listingViews + REGISTRY_VIEWS_SQL + PERMIT_VIEWS_SQL + FRESHNESS_VIEWS_SQL;
 }

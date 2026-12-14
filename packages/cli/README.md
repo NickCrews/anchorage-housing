@@ -8,6 +8,7 @@ pnpm scrape airbnb      # scrapeAirbnb, packages/airbnb-scraper
 pnpm scrape licenses    # scrapeLicenses, packages/licenses-scraper
 pnpm scrape parcels     # scrapeParcels, packages/parcels-scraper
 pnpm scrape permits     # scrapePermits, packages/permits-scraper
+pnpm scrape new-housing # scrapeNewHousing, packages/permits-scraper
 pnpm scrape --help
 ```
 

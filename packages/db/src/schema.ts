@@ -607,3 +607,73 @@ export const muniPermitScrapeRuns = pgTable('muni_permit_scrape_runs', {
   permitsWritten: integer('permits_written'),
   errorSummary: varchar('error_summary'),
 });
+
+// --------------------------------------------------------------------------
+// The Muni's Dwelling Units Dashboard
+
+/**
+ * The dashboard's permits for new residential buildings, one row per
+ * version of a permit: a scrape that reads a permit with any value changed
+ * closes its current version and opens a new one, and a permit the dashboard
+ * no longer lists has its current version closed. Text is as the dashboard
+ * holds it.
+ */
+export const muniPermitNewHousing = pgTable(
+  'muni_permit_new_housing',
+  {
+    // 'R26-3089', as in muni_permits.permit_id.
+    permitId: varchar('permit_id').notNull(),
+    // Usually NULL.
+    permitName: varchar('permit_name'),
+    // 'RESBLDG' or 'COMMBLDG'.
+    applicationType: varchar('application_type'),
+    // 'BldgNew'.
+    workType: varchar('work_type'),
+    // 'None'.
+    subWorkType: varchar('sub_work_type'),
+    // 'Open', 'Issued', 'Closed'.
+    status: varchar('status'),
+    // The day the Muni processed the application, which puts it in a
+    // monthly permit report.
+    processedDate: day('processed_date'),
+    issueDate: day('issue_date'),
+    // Dwellings the building will hold.
+    dwellingUnits: integer('dwelling_units'),
+    // Building-code occupancy: 'R-3' (houses, duplexes), 'R-2' (apartments).
+    proposedUse: varchar('proposed_use'),
+    existingUse: varchar('existing_use'),
+    // 'Y' or 'N'.
+    townHouse: varchar('town_house'),
+    // The scrape date that first read this version.
+    validFrom: day('valid_from').notNull(),
+    // The scrape date that first read a different version, or no longer
+    // read the permit; NULL on the current version.
+    validTo: day('valid_to'),
+  },
+  (t) => [primaryKey({ columns: [t.permitId, t.validFrom] })],
+);
+
+/**
+ * A scrape whose dashboard could not be read, or whose permits failed a
+ * check, stores nothing: its version counts are NULL, and so is
+ * permits_read when the dashboard could not be read.
+ */
+export const muniPermitNewHousingScrapeRuns = pgTable('muni_permit_new_housing_scrape_runs', {
+  scrapeDate: day('scrape_date').notNull(),
+  runStartedAt: naiveTimestamp('run_started_at').notNull(),
+  runFinishedAt: naiveTimestamp('run_finished_at'),
+  // When the Muni last refreshed the dashboard's data, UTC, as the
+  // dashboard reported it to this run.
+  modelRefreshedAt: naiveTimestamp('model_refreshed_at'),
+  // Permits the dashboard listed.
+  permitsRead: integer('permits_read'),
+  // Permits with no earlier version.
+  permitsNew: integer('permits_new'),
+  // Permits with an earlier version given a new one: their values changed,
+  // or the dashboard lists them again.
+  permitsChanged: integer('permits_changed'),
+  // Permits whose current version was closed because the dashboard no
+  // longer lists them.
+  permitsRemoved: integer('permits_removed'),
+  errorSummary: varchar('error_summary'),
+});

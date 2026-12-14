@@ -1,0 +1,77 @@
+name: New-housing permit scrape
+
+on:
+  schedule:
+    # 18:00 UTC = 10:00 AKDT / 09:00 AKST, after the permit report scrape at
+    # 17:00. The Muni refreshes the dashboard daily at about 15:08 UTC.
+    - cron: "0 18 * * *"
+  workflow_dispatch:
+    inputs:
+      start_fresh:
+        description: Start a new, empty archive if latest-data has no database.
+        type: boolean
+        default: false
+
+# Never let two runs write to the database at once.
+concurrency:
+  group: db-write
+  cancel-in-progress: false
+
+jobs:
+  scrape:
+    runs-on: ubuntu-latest
+    # Two requests; the dashboard answers in a few seconds.
+    timeout-minutes: 10
+    permissions:
+      contents: write # to upload the updated database as a release asset
+      issues: write # to open an issue when a scrape fails
+    env:
+      DB_PATH: data/anchorage_housing.duckdb
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      # Node runs the TypeScript sources directly and ignores types, so check
+      # them here. `...` includes the workspace packages the CLI imports.
+      - run: pnpm --filter "@anchorage-housing/cli..." typecheck
+
+      # The runner starts clean, so restore the database from the release. A
+      # missing database fails the scrape unless `start_fresh` is set.
+      - name: Restore previous database
+        uses: ./.github/actions/restore-db
+        with:
+          db-path: ${{ env.DB_PATH }}
+          start-fresh: ${{ inputs.start_fresh }}
+
+      - name: Scrape new-housing permits + quality gate
+        run: node packages/cli/src/cli.ts scrape new-housing --db "$DB_PATH" --verbose
+
+      # Reached only if the dashboard's permits passed their checks.
+      - name: Publish updated database
+        uses: ./.github/actions/publish-db
+        with:
+          db-path: ${{ env.DB_PATH }}
+
+      - name: Close the outage issue
+        continue-on-error: true
+        uses: ./.github/actions/outage-issue
+        with:
+          action: close
+          title: New-housing permit scrape is failing
+          docs: '"CI" in CONTRIBUTING.md'
+
+      - name: Open an issue on failure
+        if: failure() || cancelled()
+        uses: ./.github/actions/outage-issue
+        with:
+          action: open
+          title: New-housing permit scrape is failing
+          docs: '"CI" in CONTRIBUTING.md'

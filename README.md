@@ -99,8 +99,8 @@ What each question can answer today. The story site's chapters are at
 - A dated list of rule changes, and a view comparing before and after each.
 - Each building permit's status, inspections, work description and trade
   permits, from the Muni's per-permit lookup
-  ([research](docs/research/muni-building-permits.md)), and counts of new
-  dwellings from it, since the monthly reports' unit counts are unreliable.
+  ([research](docs/research/muni-building-permits.md)), for permits other
+  than new housing.
 
 **Data from others**
 
@@ -123,7 +123,9 @@ What each question can answer today. The story site's chapters are at
   hosts and nightly availability; the Muni's STR registrations and other
   business licenses; every Muni parcel with its owner of record; and every
   building permit the Muni has processed since 2019, new buildings and
-  renovations, with its parcel and declared valuation.
+  renovations, with its parcel and declared valuation; and every permit
+  for a new residential building since 2011, with its dwelling units and
+  its status as it changes.
   Listings that show a registration id link through it to a street
   address, a parcel and an owner of record. The file records what the
   sources publish and no estimates; the story site does the estimating
@@ -166,6 +168,9 @@ LEFT JOIN property_parcels p ON p.parcel_id = l.registration_parcel_id;
 - `muni_permits`: every building permit processed since January 2019, one row
   per line of the Muni's monthly reports: work type, contractor or owner,
   address, parcel, declared valuation
+- `new_housing_permits`: every permit for a new residential building since
+  2011: dwelling units, status, processed and issue dates; history in
+  `muni_permit_new_housing`
 - `source_freshness`: when each source last updated
 
 ## Privacy

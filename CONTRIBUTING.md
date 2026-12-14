@@ -16,14 +16,14 @@ The workspace packages share the compiler options in `tsconfig.base.json`:
 
 | package | does | runtime dependencies |
 | --- | --- | --- |
-| `packages/cli` | the one command line, `anchorage-housing scrape <airbnb\|licenses\|parcels\|permits>` | `airbnb-scraper`, `licenses-scraper`, `parcels-scraper`, `permits-scraper`, `utils` |
+| `packages/cli` | the one command line, `anchorage-housing scrape <airbnb\|licenses\|parcels\|permits\|new-housing>` | `airbnb-scraper`, `licenses-scraper`, `parcels-scraper`, `permits-scraper`, `utils` |
 | `packages/airbnb-scraper` | the Airbnb scrape over [airbnb-dlp](https://github.com/NickCrews/airbnb-dlp): decides what is fetched and stored, writes, checks | `db`, `airbnb-dlp`, `utils` |
 | `packages/licenses-scraper` | the license scrape over `licenses-client` and `muni-gis-client`: chooses which license ids to read, geocodes, writes, checks | `db`, `licenses-client`, `muni-gis-client`, `utils` |
 | `packages/parcels-scraper` | the parcel scrape from anchorage-property's published database: reads it, checks it, replaces `property_parcels` | `db`, `utils` |
-| `packages/permits-scraper` | the permit scrape: chooses which monthly permit reports to read, checks each against its totals, writes | `db`, `permits-client`, `utils` |
+| `packages/permits-scraper` | the permit scrape: chooses which monthly permit reports to read, checks each against its totals, writes; the new-housing scrape: reads the Dwelling Units Dashboard, checks it, records what changed | `db`, `permits-client`, `utils` |
 | `packages/db` | the DuckDB schema (Drizzle), its migrations, the views, and the connection | `utils`, `@duckdb/node-api`, `drizzle-orm`, `@duckdbfan/drizzle-duckdb` |
 | `packages/licenses-client` | fetches and parses the Muni's CityView license pages, and finds the newest license id | `utils` |
-| `packages/permits-client` | lists Development Services' monthly building permit reports and parses each PDF | `utils`, `pdfjs-dist` |
+| `packages/permits-client` | lists Development Services' monthly building permit reports and parses each PDF; reads the Dwelling Units Dashboard's permits from Power BI | `utils`, `pdfjs-dist` |
 | `packages/muni-gis-client` | queries the Muni's ArcGIS services: feature layers, the address geocoder, community councils | `utils` |
 | `packages/utils` | dates, logging, check results, concurrency, request pacing and retries, `fetch`, the Municipality boundary | none |
 | `packages/ui` | the browser story and its estimates, on GitHub Pages | `utils`, SQLRooms (DuckDB-WASM, Mosaic, deck.gl), Recharts, React |
@@ -57,6 +57,7 @@ pnpm scrape licenses --read-budget-seconds 60 --geocode-budget-seconds 30 --db /
 pnpm scrape parcels        # anchorage-property's current parcels, same database
 pnpm scrape parcels --verbose --db /tmp/scratch.duckdb
 pnpm scrape permits        # the Muni's monthly building permit reports, same database
+pnpm scrape new-housing    # the Muni's Dwelling Units Dashboard, same database
 pnpm scrape --help         # every source's options
 ```
 
@@ -81,7 +82,7 @@ empty database creates everything.
 
 A table's name starts with its source (`airbnb_`, `muni_str_`,
 `muni_license_`, `muni_address_` for the Muni's geocoder, `muni_permit_`
-for Development Services' permit reports, and `property_` for
+for Development Services' permit reports and Dwelling Units Dashboard, and `property_` for
 anchorage-property), so a new source gets a new prefix. Views have none.
 
 To change a table:
@@ -322,6 +323,26 @@ lines. Most days the scrape reads only the page. See
 and, for the per-permit lookup this does not read yet,
 [docs/research/muni-building-permits.md](docs/research/muni-building-permits.md).
 
+## The new-housing scrape
+
+`pnpm scrape new-housing` (`packages/permits-scraper/src/newHousingScrape.ts`)
+reads every permit on the Muni's Dwelling Units Dashboard, a public Power BI
+report listing each permit for a new residential building since 2011 with
+its status, dates and dwelling units. `permits-client` queries it through
+the Power BI viewer's own API, in two requests. The scrape checks the
+permits as read (enough of them, ids unique, units whole and not negative),
+then, in one transaction, records them in `muni_permit_new_housing` and logs
+the run in `muni_permit_new_housing_scrape_runs`. A permit's row changes
+only when one of its values does: the old version gets a `valid_to` and a
+new one opens, so the table keeps each permit's history from the first
+scrape on, such as when it was issued and closed. Re-running a day replaces
+that day's writes. Permits that fail a check are not stored, and the run
+fails.
+
+The query API is not a published one, so this has its own workflow and
+outage issue: a Power BI change stops only this scrape. See
+[`packages/permits-scraper/README.md`](packages/permits-scraper/README.md).
+
 ## Inspecting the database
 
 ```sh
@@ -341,11 +362,12 @@ broken source stops only its own updates:
 | [`airbnb.yml`](.github/workflows/airbnb.yml) | Airbnb (`pnpm scrape airbnb`) | 12:00 | Airbnb scrape is failing |
 | [`parcels.yml`](.github/workflows/parcels.yml) | anchorage-property's current parcels (`pnpm scrape parcels`) | 16:00 | Parcel scrape is failing |
 | [`permits.yml`](.github/workflows/permits.yml) | Development Services' monthly permit reports (`pnpm scrape permits`) | 17:00 | Permit scrape is failing |
+| [`new-housing.yml`](.github/workflows/new-housing.yml) | the Muni's Dwelling Units Dashboard (`pnpm scrape new-housing`) | 18:00 | New-housing permit scrape is failing |
 
 Each first runs `pnpm typecheck` on `packages/cli` and the packages it
 imports, so a type error fails before any request.
 
-All four write the one database. Runners are ephemeral, so each run
+All five write the one database. Runners are ephemeral, so each run
 downloads it from the `latest-data` release, writes its own tables, and
 re-uploads it if its checks pass. They share the concurrency group
 `db-write`, so one waits for another rather than uploading over its writes.
@@ -547,17 +569,23 @@ pnpm typecheck
   muni.org, one per layout case the parser handles, and checks each against
   its own totals. `permits-scraper/test/scrape.test.ts` runs the scrape
   against injected reports, offline.
+- `permits-client/test/dashboard.test.ts` reads the live Dwelling Units
+  Dashboard and decodes fixed Power BI answers offline.
+  `permits-scraper/test/newHousingScrape.test.ts` runs the new-housing
+  scrape against an injected dashboard over several days, offline.
 - `db/test/connect.test.ts` checks that migrations apply once and that an
   incompatible file is rejected; `database.test.ts` checks how `appendRows`
   converts values; `sourceFreshness.test.ts` covers `source_freshness`.
 
 Only `licenses-client/test/licensePage.test.ts`,
-`permits-client/test/report.test.ts` and the live tests in `muni-gis-client`
+`permits-client/test/report.test.ts`, the live test in
+`permits-client/test/dashboard.test.ts` and the live tests in `muni-gis-client`
 need the network. Fetching is injected: `scrapeAirbnb`
 takes an airbnb-dlp `client`, `fetchLayer` and `fetchCommunityCouncils` take a `fetchJson`,
 `fetchLicensePages` takes a `fetchOne`, `geocodeAddresses` takes a
 `geocodeOne`, `scrapeLicenses` takes all of the license scrape's, and
-`scrapePermits` takes `listReports` and `fetchReport`. The `live*`
+`scrapePermits` takes `listReports` and `fetchReport`, and
+`scrapeNewHousing` takes `fetchDashboard`. The `live*`
 functions are the only places real requests are made.
 
 When Airbnb changes something, the failure-rate and `*_coverage` checks fail

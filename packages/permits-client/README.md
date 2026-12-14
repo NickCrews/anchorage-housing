@@ -1,12 +1,13 @@
 # `@anchorage-housing/permits-client`
 
-Lists and parses the Muni's monthly building permit activity reports, in
-memory. It returns typed records and never touches DuckDB;
+Lists and parses the Muni's monthly building permit activity reports, and
+reads the permits on its Dwelling Units Dashboard, in memory. It returns typed records and never touches DuckDB;
 `packages/permits-scraper` stores them.
 
 - `reports.ts`: the Permit Activity Reports page, the detailed reports it
   links, and paced, retried downloads
 - `report.ts`: one detailed report, a PDF, parsed into its permits and totals
+- `dashboard.ts`: the Dwelling Units Dashboard's permits, read from Power BI
 
 ## The source
 
@@ -37,6 +38,22 @@ lookup at `bsd.muni.org/Inspandreview` has those (see
 muni.org is behind Cloudflare, which refuses curl's default User-Agent and
 answers Node's `fetch`.
 
+## The Dwelling Units Dashboard
+
+The reports page also links the Dwelling Units Dashboard, a public Power BI
+report on the US Government cloud. Its model holds one table: one row per
+permit for a new residential building since 2011, 4,203 on 2026-12-14, with
+its status, processed and issue dates, dwelling units and occupancy. The
+Muni refreshes it daily at about 15:08 UTC.
+
+`dashboard.ts` asks the Power BI viewer's API, with only the report's
+resource key, for the model id and refresh time, then runs one query for
+every row and decodes Power BI's data-shape answer: repeat and null
+bitmasks and per-column value dictionaries. An answer the decoder does not
+expect, including one cut short for size, throws `DashboardFormatError`.
+This API is not a published one; Power BI can change it. See
+[the research note](../../docs/research/muni-building-permits.md#the-dwelling-units-dashboard).
+
 ## Parsing
 
 The PDFs are printed from Excel, with real text. `report.ts` reads PDF.js's
@@ -50,4 +67,6 @@ the parsed permits against.
 
 ## Tests
 
-`pnpm test` downloads real reports from muni.org: the tests need the network.
+`pnpm test` downloads real reports from muni.org and reads the live
+dashboard: those tests need the network. `test/dashboard.test.ts` also
+decodes fixed answers offline.

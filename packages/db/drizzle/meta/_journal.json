@@ -92,6 +92,13 @@
       "when": 1797210690322,
       "tag": "0012_permit_reports",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797288317658,
+      "tag": "0013_new_housing_permits",
+      "breakpoints": true
     }
   ]
 }
