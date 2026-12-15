@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/** `anchorage-housing scrape <airbnb|licenses|parcels|state-licenses> [--db PATH] [--date YYYY-MM-DD] [-v] [source options]` */
+/** `anchorage-housing scrape <airbnb|licenses|parcels|state-business> [--db PATH] [--date YYYY-MM-DD] [-v] [source options]` */
 
 import { mkdir } from 'node:fs/promises';
 import { dirname } from 'node:path';
@@ -10,7 +10,7 @@ import { scrapeAirbnb } from '@anchorage-housing/airbnb-scraper/scrape';
 import { GEOCODE_BUDGET_MS } from '@anchorage-housing/licenses-scraper/geocode';
 import { LICENSE_READ_BUDGET_MS, scrapeLicenses } from '@anchorage-housing/licenses-scraper/scrape';
 import { ANCHORAGE_PROPERTY_URL, scrapeParcels } from '@anchorage-housing/parcels-scraper/scrape';
-import { scrapeStateLicenses } from '@anchorage-housing/state-licenses-scraper/scrape';
+import { scrapeStateBusiness } from '@anchorage-housing/state-business-scraper/scrape';
 import { parseIsoDate, type IsoDate } from '@anchorage-housing/utils/dates';
 import { describeError, log, setLevel } from '@anchorage-housing/utils/log';
 
@@ -19,7 +19,7 @@ const DEFAULT_DB_PATH = fileURLToPath(
   new URL('../../../data/anchorage_housing.duckdb', import.meta.url),
 );
 
-export const SOURCES = ['airbnb', 'licenses', 'parcels', 'state-licenses'] as const;
+export const SOURCES = ['airbnb', 'licenses', 'parcels', 'state-business'] as const;
 export type Source = (typeof SOURCES)[number];
 
 export interface ScrapeOptions {
@@ -41,7 +41,7 @@ const SCRAPERS: Scrapers = {
   airbnb: scrapeAirbnb,
   licenses: scrapeLicenses,
   parcels: scrapeParcels,
-  'state-licenses': scrapeStateLicenses,
+  'state-business': scrapeStateBusiness,
 };
 
 const USAGE = `usage: anchorage-housing scrape <source> [options]
@@ -53,10 +53,10 @@ sources:
               pages, geocode new addresses, write them, run quality checks
   parcels     copy anchorage-property's current parcels into property_parcels,
               replacing them, if the source passes its checks
-  state-licenses
-              copy the State of Alaska's active business licenses into
-              state_business_licenses, replacing them, if the layer passes
-              its checks
+  state-business
+              copy the State of Alaska's business licenses, corporations and
+              their officials into the state_ tables, replacing them, if the
+              downloads pass their checks
 
 options:
   --db PATH       path to the DuckDB file (default: ${DEFAULT_DB_PATH})

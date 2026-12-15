@@ -1,9 +1,9 @@
-name: State business license scrape
+name: State business scrape
 
 on:
   schedule:
-    # Mondays 20:00 UTC, clear of the daily scrapes. The layer lists active
-    # licenses and changes slowly, so weekly is enough.
+    # Mondays 20:00 UTC, clear of the daily scrapes. The Division's files
+    # change slowly, so weekly is enough.
     - cron: "0 20 * * 1"
   workflow_dispatch:
     inputs:
@@ -20,8 +20,8 @@ concurrency:
 jobs:
   scrape:
     runs-on: ubuntu-latest
-    # A scrape makes about 45 requests at one a second and writes ~86,000
-    # rows: about a minute.
+    # A scrape downloads four files, about 115 MB, and writes ~670,000 rows:
+    # under a minute.
     timeout-minutes: 15
     permissions:
       contents: write # to upload the updated database as a release asset
@@ -52,10 +52,10 @@ jobs:
           db-path: ${{ env.DB_PATH }}
           start-fresh: ${{ inputs.start_fresh }}
 
-      - name: Scrape state business licenses + quality gate
-        run: node packages/cli/src/cli.ts scrape state-licenses --db "$DB_PATH" --verbose
+      - name: Scrape state business licenses and entities + quality gate
+        run: node packages/cli/src/cli.ts scrape state-business --db "$DB_PATH" --verbose
 
-      # Reached only if the source passed its checks and the scrape wrote.
+      # Reached only if the downloads passed their checks and the scrape wrote.
       - name: Publish updated database
         uses: ./.github/actions/publish-db
         with:
@@ -66,7 +66,7 @@ jobs:
         uses: ./.github/actions/outage-issue
         with:
           action: close
-          title: State business license scrape is failing
+          title: State business scrape is failing
           docs: '"CI" in CONTRIBUTING.md'
 
       - name: Open an issue on failure
@@ -74,5 +74,5 @@ jobs:
         uses: ./.github/actions/outage-issue
         with:
           action: open
-          title: State business license scrape is failing
+          title: State business scrape is failing
           docs: '"CI" in CONTRIBUTING.md'

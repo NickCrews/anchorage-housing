@@ -37,7 +37,7 @@ function recorders(ok = true): { scrapers: Scrapers; calls: [Source, ScrapeOptio
       airbnb: recorder('airbnb'),
       licenses: recorder('licenses'),
       parcels: recorder('parcels'),
-      'state-licenses': recorder('state-licenses'),
+      'state-business': recorder('state-business'),
     },
   };
 }
