@@ -3,7 +3,8 @@
 Each table name starts with its source: `airbnb_`, `muni_str_` (the
 Municipal Clerk's STR registration layer), `muni_license_` (the Muni's
 CityView license pages), `muni_address_` (the Muni's geocoder), or
-`property_` (anchorage-property's parcels). Views have no prefix.
+`property_` (anchorage-property's parcels), or `state_` (the State of
+Alaska). Views have no prefix.
 
 For how the sources fit together, see [methodology.md](methodology.md).
 
@@ -187,6 +188,32 @@ stored as published:
 - `property_parcel_scrape_runs`: one row per parcel scrape, with the
   anchorage-property ingest run it copied
 
+## From the State of Alaska
+
+From the Division of Corporations, Business and Professional Licensing's
+database downloads, each replaced whole by every scrape. No history.
+
+- `state_business_licenses`: every active Alaska business license, wherever
+  the business is: `license_number`, `owners` (the licensee: a person,
+  people separated by `;`, or a company), `business_name` (the trade name),
+  `status`, issue, renew and expiry dates, `has_telemedicine`, and the
+  physical and mailing addresses. No entity number; a company licensee's
+  name usually matches `state_entities.legal_name`.
+- `state_entities`: every registered corporation, LLC, partnership,
+  nonprofit and business name: `entity_number`, `entity_type`,
+  `legal_name`, `assumed_name`, `status`, formation and expiration dates,
+  `home_state`, `registered_agent`, and the entity's and its agent's
+  mailing and physical addresses.
+- `state_entity_officials`: one row per official and title of an entity
+  (member, manager, officer, director, partner, shareholder) and per
+  registered agent (`official_title = 'Registered Agent'`):
+  `parent_entity_number` (joins `state_entities.entity_number`),
+  `official_last_or_entity_name`, `official_first_name`, and
+  `official_entity_number` for some officials that are themselves entities.
+- `state_scrape_runs`: one row per scrape, with
+  `newest_license_issue_date`, the best sign of how current the downloads
+  are.
+
 ## Across sources
 
 - `listings_active_with_registration` *(view)*: `listings_active` plus
@@ -198,6 +225,6 @@ stored as published:
   registry, which includes ids issued since the last license scrape. See
   [methodology.md](methodology.md#how-a-listing-gets-an-address-a-parcel-and-an-owner).
 - `source_freshness` *(view)*: one row per upstream source (`airbnb`,
-  `muni_licenses`, `property_parcels`) with the date and finish time of its
-  latest successful run. Each source runs on its own schedule, so the dates
+  `muni_licenses`, `property_parcels`, `state_business`) with the
+  date and finish time of its latest successful run. Each source runs on its own schedule, so the dates
   differ.

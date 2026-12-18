@@ -16,9 +16,10 @@ The workspace packages share the compiler options in `tsconfig.base.json`:
 
 | package | does | runtime dependencies |
 | --- | --- | --- |
-| `packages/cli` | the one command line, `anchorage-housing scrape <airbnb\|licenses\|parcels>` | `airbnb-scraper`, `licenses-scraper`, `parcels-scraper`, `utils` |
+| `packages/cli` | the one command line, `anchorage-housing scrape <airbnb\|licenses\|parcels\|state-business>` | `airbnb-scraper`, `licenses-scraper`, `parcels-scraper`, `state-business-scraper`, `utils` |
 | `packages/airbnb-scraper` | the Airbnb scrape over [airbnb-dlp](https://github.com/NickCrews/airbnb-dlp): decides what is fetched and stored, writes, checks | `db`, `airbnb-dlp`, `utils` |
 | `packages/licenses-scraper` | the license scrape over `licenses-client` and `muni-gis-client`: chooses which license ids to read, geocodes, writes, checks | `db`, `licenses-client`, `muni-gis-client`, `utils` |
+| `packages/state-business-scraper` | the State of Alaska scrape from the Division of Corporations' database downloads: downloads them, checks them, replaces `state_business_licenses`, `state_entities` and `state_entity_officials` | `db`, `utils` |
 | `packages/parcels-scraper` | the parcel scrape from anchorage-property's published database: reads it, checks it, replaces `property_parcels` | `db`, `utils` |
 | `packages/db` | the DuckDB schema (Drizzle), its migrations, the views, and the connection | `utils`, `@duckdb/node-api`, `drizzle-orm`, `@duckdbfan/drizzle-duckdb` |
 | `packages/licenses-client` | fetches and parses the Muni's CityView license pages, and finds the newest license id | `utils` |
@@ -56,6 +57,7 @@ pnpm scrape licenses       # the Muni's license pages, same database
 pnpm scrape licenses --read-budget-seconds 60 --geocode-budget-seconds 30 --db /tmp/scratch.duckdb
 pnpm scrape parcels        # anchorage-property's current parcels, same database
 pnpm scrape parcels --verbose --db /tmp/scratch.duckdb
+pnpm scrape state-business # Alaska business licenses, corporations and their officials, same database
 pnpm scrape --help         # every source's options
 ```
 
@@ -299,6 +301,18 @@ anchorage-property. `licenses` joins it on `parcel_id` for
 `Residential`/`Commercial` is `registrations.layer_parcel_type`. See
 [`packages/parcels-scraper/README.md`](packages/parcels-scraper/README.md).
 
+## The state business scrape
+
+`pnpm scrape state-business` (`packages/state-business-scraper/src/scrape.ts`)
+downloads the Division of Corporations' four database files and replaces
+`state_business_licenses` (about 100,000 active licenses, out-of-state
+licensees included), `state_entities` (about 104,000 corporations, LLCs and
+others) and `state_entity_officials` (their members, officers and
+registered agents, about 470,000 rows), in under a minute. A short
+download, a duplicate key, a missing column or an unreadable date fails a
+check and leaves every table as it was. See
+[`packages/state-business-scraper/README.md`](packages/state-business-scraper/README.md).
+
 ## Inspecting the database
 
 ```sh
@@ -317,11 +331,12 @@ broken source stops only its own updates:
 | [`licenses.yml`](.github/workflows/licenses.yml) | the Muni's CityView license pages (`pnpm scrape licenses`) | 08:00 | License scrape is failing |
 | [`airbnb.yml`](.github/workflows/airbnb.yml) | Airbnb (`pnpm scrape airbnb`) | 12:00 | Airbnb scrape is failing |
 | [`parcels.yml`](.github/workflows/parcels.yml) | anchorage-property's current parcels (`pnpm scrape parcels`) | 16:00 | Parcel scrape is failing |
+| [`state-business.yml`](.github/workflows/state-business.yml) | Alaska business licenses and entities (`pnpm scrape state-business`) | 20:00 Mondays | State business scrape is failing |
 
 Each first runs `pnpm typecheck` on `packages/cli` and the packages it
 imports, so a type error fails before any request.
 
-All three write the one database. Runners are ephemeral, so each run
+All of them write the one database. Runners are ephemeral, so each run
 downloads it from the `latest-data` release, writes its own tables, and
 re-uploads it if its checks pass. They share the concurrency group
 `db-write`, so one waits for another rather than uploading over its writes.
@@ -519,12 +534,16 @@ pnpm typecheck
   scrape reads.
 - `parcels-scraper/test/scrape.test.ts` scrapes a local DuckDB file shaped like
   anchorage-property's, offline: `scrapeParcels` takes the source as `sourceUrl`.
+- `state-business-scraper/test/scrape.test.ts` scrapes fake downloads,
+  offline; `downloads.live.test.ts` scrapes the live files and audits the
+  result, more strictly than the scrape's checks.
 - `db/test/connect.test.ts` checks that migrations apply once and that an
   incompatible file is rejected; `database.test.ts` checks how `appendRows`
   converts values; `sourceFreshness.test.ts` covers `source_freshness`.
 
-Only `licenses-client/test/licensePage.test.ts` and the live tests in
-`muni-gis-client` need the network. Fetching is injected: `scrapeAirbnb`
+Only `licenses-client/test/licensePage.test.ts`, the live tests in
+`muni-gis-client` and `state-business-scraper/test/downloads.live.test.ts` need
+the network. Fetching is injected: `scrapeAirbnb`
 takes an airbnb-dlp `client`, `fetchLayer` and `fetchCommunityCouncils` take a `fetchJson`,
 `fetchLicensePages` takes a `fetchOne`, `geocodeAddresses` takes a
 `geocodeOne`, and `scrapeLicenses` takes all of the license scrape's. The `live*`
