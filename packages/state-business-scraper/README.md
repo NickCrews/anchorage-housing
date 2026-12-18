@@ -50,14 +50,115 @@ and its registered agent's are each a mailing and a physical address.
 
 **Officials and agents.** One row per title: a person who is both member
 and manager has two. `OfficialLastOrEntityName` is a person's last name or
-an entity's whole name; `OfficialEntityNumber` is set when the official is
-itself a registered entity. 698 officials belonged to trademarks and service
+an entity's whole name; `OfficialEntityNumber` is set for some officials that
+are themselves registered entities, not all. 698 officials belonged to trademarks and service
 marks, whose parent is not in `state_entities`. 246 official rows and one
 agent row are exact repeats; they are kept.
 
 Dates are `M/D/YYYY`. A few license issue dates carry a local time of day
 (`10/4/2016 8:25:04 AM`), which is dropped. About 1% of licenses, the
 oldest, have no issue date.
+
+### Example rows
+
+From the scrape of 2026-12-15, without `scrape_date`. Text is as published,
+case, stray spacing and phone numbers in address lines included.
+
+`state_business_licenses`: a licensee outside Alaska; two people, as
+`Owners` lists several (note the trailing `;`), with no issue date; and an
+LLC, whose entity and officials follow.
+
+| `license_number` | `173` | `165321` | `1073067` |
+|---|---|---|---|
+| `owners` | ALASKA AIRLINES, INC. | ROGER DEHEER; JULIE DEHEER; | ALASKA COTTAGE VACATION RENTALS, LLC |
+| `business_name` | ALASKA AIRLINES, INC. | DEHEER RENTALS | ALASKA COTTAGE VACATION RENTALS, LLC |
+| `status` | Active | Active | Active |
+| `issue_date` | 1991-01-03 | NULL | 2018-05-24 |
+| `renew_date` | 2026-12-09 | 2026-10-15 | 2025-10-06 |
+| `expire_date` | 2028-12-31 | 2028-12-31 | 2027-12-31 |
+| `has_telemedicine` | false | false | false |
+| `physical_line1` | 19300 INTERNATIONAL BLVD | 5901 Orth cir                                             X 112333 | 520 E 3rd Avenue |
+| `physical_line2` | NULL | NULL | 9072766060 |
+| `physical_city` | SEATTLE | ANCHORAGE | Anchorage |
+| `physical_state` | WA | AK | AK |
+| `physical_zip` | 98188 | 99511 | 99520 |
+| `physical_country` | UNITED STATES | UNITED STATES | UNITED STATES |
+| `mailing_line1` | PO BOX 68900 | PO BOX 112333 | PO BOX 201114 |
+| `mailing_line2` | ATTN:LICENSING-SEAZL | NULL | NULL |
+| `mailing_city` | SEATTLE | ANCHORAGE | ANCHORAGE |
+| `mailing_state` | WA | AK | AK |
+| `mailing_zip` | 98168 | 99511 | 99520 |
+| `mailing_country` | UNITED STATES | UNITED STATES | UNITED STATES |
+
+`state_entities`: the Anchorage LLC above, and an LLC formed in Delaware.
+
+| `entity_number` | `10085078` | `100741` |
+|---|---|---|
+| `entity_type` | Limited Liability Company | Limited Liability Company |
+| `legal_name` | Alaska Cottage Vacation Rentals, LLC | Iridium Satellite LLC |
+| `assumed_name` | NULL | NULL |
+| `status` | Good Standing | Good Standing |
+| `ak_formed_date` | 2018-05-24 | 2006-04-26 |
+| `duration_expiration_date` | NULL | NULL |
+| `is_perpetual` | true | true |
+| `home_state` | ALASKA | DELAWARE |
+| `home_country` | UNITED STATES | UNITED STATES |
+| `next_biennial_report_due_date` | 2028-01-02 | 2028-01-02 |
+| `registered_agent` | Christina Andresen | Corporation Service Company |
+| `mailing_line1` | PO BOX 201114 | 1676 INTERNATIONAL DR STE 1100 |
+| `mailing_line2` | NULL | NULL |
+| `mailing_city` | ANCHORAGE | MCLEAN |
+| `mailing_state` | AK | VA |
+| `mailing_zip` | 99520-6060 | 22102 |
+| `mailing_country` | UNITED STATES | UNITED STATES |
+| `physical_line1` | 520 E 3RD AVENUE | 1676 INTERNATIONAL DR STE 1100 |
+| `physical_line2` | NULL | NULL |
+| `physical_city` | ANCHORAGE | MCLEAN |
+| `physical_state` | AK | VA |
+| `physical_zip` | 99501 | 22102 |
+| `physical_country` | UNITED STATES | UNITED STATES |
+| `agent_mailing_line1` | 6734 MULBERRY DRIVE | 8585 OLD DAIRY RD STE 208 |
+| `agent_mailing_line2` | NULL | NULL |
+| `agent_mailing_city` | ANCHORAGE | JUNEAU |
+| `agent_mailing_state` | AK | AK |
+| `agent_mailing_zip` | 99502 | 99801 |
+| `agent_mailing_country` | UNITED STATES | UNITED STATES |
+| `agent_physical_line1` | 6734 MULBERRY DRIVE | 8585 OLD DAIRY RD STE 208 |
+| `agent_physical_line2` | NULL | NULL |
+| `agent_physical_city` | ANCHORAGE | JUNEAU |
+| `agent_physical_state` | AK | AK |
+| `agent_physical_zip` | 99502 | 99801 |
+| `agent_physical_country` | UNITED STATES | UNITED STATES |
+
+`state_entity_officials`: every row for those two LLCs. A registered agent
+can be a person or a company. `official_entity_number` is set for some
+officials that are themselves registered entities, not all:
+`Iridium Holdings LLC` is entity `10001034`, but its row here has none.
+
+| `parent_entity_number` | `parent_entity_name` | `parent_entity_type` | `official_entity_number` | `official_last_or_entity_name` | `official_first_name` | `official_title` |
+|---|---|---|---|---|---|---|
+| 10085078 | Alaska Cottage Vacation Rentals, LLC | Limited Liability Company | NULL | Walker | Toni | Member |
+| 10085078 | Alaska Cottage Vacation Rentals, LLC | Limited Liability Company | NULL | Andresen | Christina | Registered Agent |
+| 100741 | Iridium Satellite LLC | Limited Liability Company | NULL | Desch | Matthew J. | Manager |
+| 100741 | Iridium Satellite LLC | Limited Liability Company | NULL | Iridium Holdings LLC | NULL | Member |
+| 100741 | Iridium Satellite LLC | Limited Liability Company | 46429F | Corporation Service Company | NULL | Registered Agent |
+
+A license names its owner but not the entity's number, so the link from a
+license to the people behind it goes through the name:
+
+```sql
+SELECT l.license_number, l.business_name, o.official_first_name,
+       o.official_last_or_entity_name, o.official_title
+FROM state_business_licenses l
+JOIN state_entities e ON upper(e.legal_name) = upper(l.owners)
+JOIN state_entity_officials o ON o.parent_entity_number = e.entity_number
+WHERE l.license_number = '1073067';
+```
+
+| `license_number` | `business_name` | `official_first_name` | `official_last_or_entity_name` | `official_title` |
+|---|---|---|---|---|
+| 1073067 | ALASKA COTTAGE VACATION RENTALS, LLC | Toni | Walker | Member |
+| 1073067 | ALASKA COTTAGE VACATION RENTALS, LLC | Christina | Andresen | Registered Agent |
 
 ### How current the files are
 

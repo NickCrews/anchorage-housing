@@ -209,7 +209,7 @@ database downloads, each replaced whole by every scrape. No history.
   registered agent (`official_title = 'Registered Agent'`):
   `parent_entity_number` (joins `state_entities.entity_number`),
   `official_last_or_entity_name`, `official_first_name`, and
-  `official_entity_number` when the official is itself an entity.
+  `official_entity_number` for some officials that are themselves entities.
 - `state_scrape_runs`: one row per scrape, with
   `newest_license_issue_date`, the best sign of how current the downloads
   are.

@@ -640,7 +640,8 @@ export const stateEntityOfficials = pgTable('state_entity_officials', {
   parentEntityName: varchar('parent_entity_name'),
   // `state_entities.entity_type`, or 'Trademark', 'Service Mark', ...
   parentEntityType: varchar('parent_entity_type'),
-  // Set when the official is itself an entity registered with the Division.
+  // The official's own entity number, for some officials that are
+  // themselves registered entities; not all have it.
   officialEntityNumber: varchar('official_entity_number'),
   // A person's last name, or an entity's whole name.
   officialLastOrEntityName: varchar('official_last_or_entity_name'),
