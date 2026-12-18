@@ -128,13 +128,7 @@ afterEach(async () => {
   await rm(dir, { recursive: true, force: true });
 });
 
-async function reopen(): Promise<Database> {
-  db = await connect(dbPath);
-  dbOpen = true;
-  return db;
-}
-
-/** Run the entities CLI against the test files and database, closing the test's connection; `reopen` opens it again. */
+/** Run the entities CLI against the test files and database, closing the test's connection. */
 async function cli(...argv: string[]): Promise<{ code: number; out: string; err: string }> {
   if (dbOpen) db.close();
   dbOpen = false;
@@ -191,23 +185,29 @@ describe('linking a voter', () => {
     ]);
   });
 
-  it('links through the lines apply takes, and stops proposing for the entity', async () => {
-    const groups = await voterProposalGroups(db, { limit: 10, evidence: true });
+  it('apply records the lines voters --json gives, with the voter as the example', async () => {
+    const groups = await voterProposalGroups(db, { limit: 10, entity: 'E000001', evidence: true });
     const file = join(dir, 'decide.jsonl');
-    await writeFile(file, groups.map((g) => JSON.stringify(g.candidates[0]!.decision)).join('\n'));
+    await writeFile(file, JSON.stringify(groups[0]!.candidates[0]!.decision));
     const applied = await cli('apply', file, '--by', 'test');
     expect(applied).toMatchObject({ code: 0, err: '' });
-    const db2 = await reopen();
-    await loadEntities(db2, dir);
+    expect(await readFile(join(dir, 'decisions.csv'), 'utf8')).toContain(
+      'test,ANN DOE JANE,1 ALYESKA HWY 99587,is,E000001,JANE ANN DOE,"1  ALYESKA HWY, GIRDWOOD, 99587"',
+    );
+  });
 
-    expect(await db2.rows('SELECT entity_id, voter_id, residence_address, residence_private FROM entity_voters ORDER BY entity_id')).toEqual([
+  it('is made by a decision about the voter\'s name and residence, which then matches, and ends the proposals', async () => {
+    await appendDecisions(dir, [
+      { decidedOn: '2026-12-15', decidedBy: 'test', nameKey: 'ANN DOE JANE', addressKey: '1 ALYESKA HWY 99587', verdict: 'is', entityId: 'E000001', exampleName: '', exampleAddress: '', note: '' },
+      { decidedOn: '2026-12-15', decidedBy: 'test', nameKey: 'BOB ROE', addressKey: '5 TANADA LOOP B 99587', verdict: 'is', entityId: 'E000002', exampleName: '', exampleAddress: '', note: '' },
+    ]);
+    await loadEntities(db, dir);
+    expect(await db.rows('SELECT entity_id, voter_id, residence_address, residence_private FROM entity_voters ORDER BY entity_id')).toEqual([
       { entity_id: 'E000001', voter_id: '1', residence_address: '1  ALYESKA HWY', residence_private: false },
       { entity_id: 'E000002', voter_id: '5', residence_address: '5  TANADA LP UNIT B', residence_private: false },
     ]);
-    expect(await voterProposals(db2, { limit: 10 })).toEqual([]);
-    expect(await db2.value('SELECT count(*) FROM entity_decisions_unmatched')).toBe('0');
-    // The decision carries the voter as its example.
-    expect(await readFile(join(dir, 'decisions.csv'), 'utf8')).toContain('JANE ANN DOE,"1  ALYESKA HWY, GIRDWOOD, 99587"');
+    expect(await db.value('SELECT count(*) FROM entity_voter_proposals')).toBe('0');
+    expect(await db.value('SELECT count(*) FROM entity_decisions_unmatched')).toBe('0');
   });
 
   it('is not made by a decision about the name alone, nor when two entities claim the key', async () => {
