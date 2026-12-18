@@ -231,6 +231,8 @@ send 60 requests a minute. How it works:
   address, parcel, declared valuation
 - `state_voters`: the statewide voter list: name, residence and mailing
   address, party, voting history
+- `hud_fair_market_rents`: HUD's Fair Market Rents by fiscal year and
+  bedroom count for every borough and census area in Alaska
 - `entities`, `entity_mentions_resolved`: the people and organizations
   behind owners, registrants, licensees and hosts, as reviewers have linked
   them
