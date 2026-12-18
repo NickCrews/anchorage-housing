@@ -134,4 +134,5 @@ extension, and a council follows the coordinate it was found from.
 
 `pnpm test` in this package runs offline: `test/select.test.ts` covers the
 order above, and `test/scrape.test.ts` runs the scrape, geocoding pass included,
-against a real DuckDB file with injected page reads and GIS services.
+against a real DuckDB file with injected page reads and GIS services
+(`scrapeLicenses`' options).

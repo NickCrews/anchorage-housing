@@ -25,13 +25,14 @@ pnpm scrape airbnb --verbose --db /tmp/scratch.duckdb
 
 A run searches the Anchorage bounding box, keeps the listings inside the
 Municipality's boundary (`utils/src/muni_geography`), fetches every listing's
-page and calendar and up to 1000 listings' earliest review dates, writes the
+page and calendar, reads earliest review dates for the first-review pass's
+time budget, writes the
 day to the database, and runs the data-quality checks.
 
 ## airbnb-dlp
 
-airbnb-dlp is depended on as `^1`: each repair of an airbnb.com change is a
-patch release, so keep the lockfile current to pick repairs up. When Airbnb
+Each airbnb-dlp repair of an airbnb.com change is a patch release, so keep
+the lockfile current to pick repairs up. When Airbnb
 changes something, upgrading it is the first fix to try; report what remains
 [upstream](https://github.com/NickCrews/airbnb-dlp/issues).
 
@@ -92,7 +93,7 @@ check-in and nights with a NULL total. Nightly rates are left to analysis. See
 ## First-review pass
 
 Each run resolves the earliest review date of the listings that don't have one
-yet, in search's order, until `FIRST_REVIEW_BUDGET_MS` (15 minutes) is spent,
+yet, in search's order, until `FIRST_REVIEW_BUDGET_MS` is spent,
 and stores
 it in `airbnb_listing_first_reviews`. The `listings` view derives
 `first_available_date_est` from it. A listing is resolved once: a first
@@ -109,7 +110,7 @@ Only each review's `createdAt` is used; no review text or reviewer data is
 kept.
 
 The pass is time-budgeted, so a backfill spans several runs and adds at most
-15 minutes to one. Its `first_review_failure_rate` check is a warning: a failure is
+its budget to one. Its `first_review_failure_rate` check is a warning: a failure is
 retried next run, and failing the run would withhold that day's calendar and
 listings, which can't be scraped after the fact.
 
@@ -129,7 +130,7 @@ A run makes about `3N` requests for N listings, a page, a calendar and a
 price quote each (the host pass adds none), plus search's, which airbnb-dlp
 splits by price and area until no query hits Airbnb's result cap. At ~2600
 listings that is ~8000 requests. The first-review pass adds a request per
-page of reviews of each unresolved listing, up to its 15-minute budget.
+page of reviews of each unresolved listing, up to its budget.
 
 One airbnb-dlp client paces every request of a run. Its pace adapts to
 Airbnb: it speeds up while requests are served normally, and a 429 halves it
@@ -177,7 +178,7 @@ failure-rate checks judge them in aggregate.
   fixed by editing a view. This matters because the published `.duckdb` is
   the only copy of the archive.
 - **Retirement is a view predicate.** A listing is active if seen within
-  `RETIREMENT_GRACE_DAYS` (5) of the latest completed run, because search
+  `RETIREMENT_GRACE_DAYS` of the latest completed run, because search
   results occasionally omit a listing for a day. "Latest completed run" is
   the later of `max(scrape_date)` in the observations and in `airbnb_scrape_runs`
   where `listings_seen IS NOT NULL`: the first alone stops advancing on a day
@@ -240,7 +241,8 @@ so start by investigating what is reachable. Then:
 
 ## Tests
 
-Parsing Airbnb is airbnb-dlp's, and tested there.
+Parsing Airbnb is airbnb-dlp's, and tested there. `scrapeAirbnb` takes an
+airbnb-dlp `client`, so a test can replay recorded responses.
 `test/e2e/scrape.test.ts` replays a recorded live scrape of
 a few Midtown blocks through the whole pipeline, checks included;
 `test/e2e/record.ts` re-records it.

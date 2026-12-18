@@ -138,15 +138,13 @@ its checks and its tests:
 | Development Services' monthly permit reports | [`packages/permits-scraper`](packages/permits-scraper/README.md), over [`permits-client`](packages/permits-client/README.md) |
 | the statewide voter list | [`packages/voters-scraper`](packages/voters-scraper/README.md) |
 
-Every scrape makes its requests before touching the database, then writes
-them in one transaction (the license scrape's geocoding pass in a second,
-after the first). DuckDB autocommits each statement, so without the
-transaction a crash during the writes would leave a partial day that every
-query reads as complete. A run therefore records a whole day or nothing. A
-failed run's row in its run log is written after the rollback, so it is
-kept. Where a scrape makes a request per item, one item's failure is
-recorded rather than aborting the run, and the failure-rate checks judge
-them in aggregate.
+Every scrape reads its source before touching the database, then writes in
+one transaction (the license scrape's geocoding pass in a second, after the
+first). DuckDB autocommits each statement, so without the transaction a
+crash during the writes would leave a partial write that every query reads
+as complete. A run therefore writes everything or nothing. A failed run's
+row in its run log is written after the rollback, so it is kept. Each
+scraper's README says what a failed request does to its run.
 
 Some sources sit behind Cloudflare, which can refuse a network the scrape
 runs from; see [docs/scraping-cloudflare.md](docs/scraping-cloudflare.md).
@@ -307,14 +305,12 @@ Every run fails with `LegacySchemaError` until someone:
 
 ## Design decisions
 
-- **Store what the sources said; derive the rest in views.** Rows hold the
-  sources' values unchanged and are never UPDATEd: an archived source's
-  observations are appended (a re-run replaces its own day's rows), and a
-  current-state source's table (parcels, state business records, voters) is
-  replaced whole. Versions, first and last dates, cleaning and joins are
-  views, so a bug in them is fixed by editing a view.
+- **Store what the sources said; derive the rest in views.** Rows are never
+  UPDATEd. Versions, first and last dates, cleaning and joins are views over
+  what the sources published, so a bug in them is fixed by editing a view.
   This matters because the published `.duckdb` is the only copy of the
-  archive. Each scraper's README gives its own storage decisions.
+  archive. Where a scraper replaces rows or stores a value it derived (a
+  geocode's community council), its README says so and why.
 - **Estimates live in the viewer, not the database.** Revenue, occupancy and
   booked-or-blocked are interpretations of the calendar and quotes, with
   tunable rules (`BLOCK_RUN_NIGHTS`). `packages/ui/src/model/estimates.ts`
@@ -332,9 +328,6 @@ pnpm typecheck
 its files in parallel, and the DuckDB tests are CPU-bound, so running
 packages side by side only makes each test slower, past vitest's 5 s limit.
 
-Each package's README says what its tests cover. Fetching is injected, and
-the `live*` functions are the only places real requests are made, so most
-tests run offline. The ones that need the network:
-`licenses-client/test/licensePage.test.ts`,
-`permits-client/test/report.test.ts`, the live tests in `muni-gis-client`
-and `state-business-scraper/test/downloads.live.test.ts`.
+Fetching is injected, so most tests run offline. Each package's README
+says what its tests cover, which of them need the network, and what to
+inject to test without it.
