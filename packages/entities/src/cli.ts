@@ -35,7 +35,7 @@ import {
   type Entity,
 } from './files.ts';
 import { loadEntities, EntityFilesError } from './load.ts';
-import { decidedKeys, exampleMention, linkageStats, proposals } from './review.ts';
+import { decidedKeys, exampleMentions, linkageStats, proposals, voterProposalGroups } from './review.ts';
 
 export const ENTITIES_USAGE = `usage: anchorage-housing entities <command> [options]
 
@@ -50,6 +50,17 @@ commands:
                 --all            include keys behind no active STR
                 --limit N        keys to show (default 50)
                 --json           one JSON object per line
+  voters      person entities with no linked voter and the voters in the
+              state voter list they might be, entities behind more active
+              short-term rentals first. A voter is linked by deciding its
+              key: --name-key and --address-key, never --any-address.
+                --entity ID      only this entity
+                --evidence       only voters with evidence beyond the name
+                --limit N        entities to show (default 50)
+                --json           one JSON object per entity and line: its
+                                 names, mailing addresses and parcels, and
+                                 its candidate voters, each with the line
+                                 for apply that links it
   decide      record whether an evidence key names an entity
                 --name-key KEY          the key's name_key
                 --address-key KEY | --any-address
@@ -62,6 +73,8 @@ commands:
                 {"name_key", "address_key", "entity_id" | "new_entity":
                  {"ref", "kind", "name", "note"?}, "verdict"?, "note"?}
               verdict is is (the default), includes or is_not.
+              The candidates' "decision" objects from voters --json are
+              such lines.
               Lines with the same new_entity.ref share one new entity.
   mail-drop ADDRESS_KEY
               record an address key that unrelated entities share
@@ -69,6 +82,9 @@ commands:
               record a relation: ${ENTITY_RELATIONS.join(', ')}; --not to undo
   merge FROM INTO
               move every key decided for FROM to INTO
+
+decide and apply check each key against --db when it exists: a key no
+mention or voter has is an error, and nothing is recorded.
 
 options:
   --dir PATH   the entities files (default: the repo's entities/)
@@ -113,6 +129,7 @@ export async function entitiesMain(argv: string[], defaults: EntitiesPaths): Pro
         all: { type: 'boolean', default: false },
         limit: { type: 'string', default: '50' },
         json: { type: 'boolean', default: false },
+        evidence: { type: 'boolean', default: false },
         'name-key': { type: 'string' },
         'address-key': { type: 'string' },
         'any-address': { type: 'boolean', default: false },
@@ -217,6 +234,37 @@ export async function entitiesMain(argv: string[], defaults: EntitiesPaths): Pro
         }
         return 0;
       }
+      case 'voters': {
+        const limit = Number(values.limit);
+        if (!(Number.isInteger(limit) && limit > 0)) return usageError(`--limit: not a positive whole number: ${values.limit}`);
+        const groups = await withDb((db) =>
+          voterProposalGroups(db, { limit, evidence: values.evidence, ...(values.entity === undefined ? {} : { entity: values.entity }) }),
+        );
+        if (values.json) {
+          for (const group of groups) process.stdout.write(`${JSON.stringify(group)}\n`);
+          return 0;
+        }
+        for (const g of groups) {
+          process.stdout.write(
+            `\n${g.entity_id} ${g.entity_name}: ${g.name_matches} voters by name; ${g.str_holdings} STR parcels and listings hosted\n` +
+              `  as ${g.names.join('; ')}\n` +
+              (g.mailing_addresses.length ? `  mail ${g.mailing_addresses.join('; ')}\n` : '') +
+              (g.owned_parcels.length
+                ? `  owns ${g.owned_parcels.map((p) => `${p.address ?? p.parcel_id}${p.primary_residence_exemption ? ' (primary residence)' : ''}`).join('; ')}\n`
+                : ''),
+          );
+          for (const r of g.candidates) {
+            const residence = r.residence_address ? `${r.residence_address}, ${r.residence_city ?? ''} ${r.residence_zip ?? ''}` : 'PRIVATE';
+            const middle = r.middle_name_agrees === null ? '' : r.middle_name_agrees ? '; middle name agrees' : '; middle name differs';
+            process.stdout.write(
+              `  voter ${r.voter_name}  |  lives ${residence}  |  mail ${r.mailing_address}\n` +
+                `    ${r.evidence.length ? r.evidence.join(', ') : 'name only'}${middle}\n` +
+                `    key: --name-key '${r.name_key}' --address-key '${r.address_key}'\n`,
+            );
+          }
+        }
+        return 0;
+      }
       case 'decide': {
         const nameKey = values['name-key'];
         if (!nameKey) return usageError('decide: --name-key is required');
@@ -242,7 +290,11 @@ export async function entitiesMain(argv: string[], defaults: EntitiesPaths): Pro
         } else if (!files.entities.some((p) => p.entityId === entityId)) {
           return usageError(`decide: ${entityId} is not in entities.csv`);
         }
-        const example = existsSync(values.db) ? await withDb((db) => exampleMention(db, nameKey, addressKey)) : undefined;
+        const example = existsSync(values.db) ? (await withDb((db) => exampleMentions(db, [{ nameKey, addressKey }])))[0] : undefined;
+        if (existsSync(values.db) && !example) {
+          process.stderr.write('decide: no mention or voter has this key; nothing recorded\n');
+          return 1;
+        }
         await appendEntities(dir, created);
         await appendDecisions(dir, [
           {
@@ -307,12 +359,19 @@ export async function entitiesMain(argv: string[], defaults: EntitiesPaths): Pro
           });
         }
         const examples = existsSync(values.db)
-          ? await withDb((db) => Promise.all(decisions.map((d) => exampleMention(db, d.nameKey, d.addressKey))))
-          : [];
+          ? await withDb((db) => exampleMentions(db, decisions))
+          : undefined;
+        const unmatched = examples ? decisions.flatMap((_, i) => (examples[i] ? [] : [`${file} line ${i + 1}`])) : [];
+        if (unmatched.length) {
+          process.stderr.write(
+            `no mention or voter has the key of: ${unmatched.join(', ')}; nothing recorded\n`,
+          );
+          return 1;
+        }
         await appendEntities(dir, [...created.values()]);
         await appendDecisions(
           dir,
-          decisions.map((d, i) => ({ ...d, exampleName: examples[i]?.name ?? '', exampleAddress: examples[i]?.address ?? '' })),
+          decisions.map((d, i) => ({ ...d, exampleName: examples?.[i]?.name ?? '', exampleAddress: examples?.[i]?.address ?? '' })),
         );
         process.stdout.write(`${decisions.length} decisions, ${created.size} new entities\n`);
         return 0;

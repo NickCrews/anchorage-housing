@@ -292,7 +292,8 @@ The files are the record; see [CONTRIBUTING.md](../CONTRIBUTING.md#entities).
   with `entities_named`, how many entities the mention names.
 - `entity_decisions` *(view)*: the decision in force for each evidence key
   and entity.
-- `entity_decisions_unmatched` *(view)*: decisions no mention has the key of.
+- `entity_decisions_unmatched` *(view)*: decisions no mention or voter has
+  the key of.
 - `entity_relations` *(view)*: the relations in force.
 - `entity_groups` *(view)*: each entity's `group_id`, the lowest entity id it
   reaches through `member_of` and `trustee_of`.
@@ -312,6 +313,15 @@ The files are the record; see [CONTRIBUTING.md](../CONTRIBUTING.md#entities).
   may name, by `rule`: `same_name`, `same_address` (with `shares_word`),
   `owner_of_hosted`, or `new` with `related_keys`.
 - `entity_mail_drop_proposals` *(view)*: addresses used by many surnames.
+- `entity_voters` *(view)*: each voter in `state_voters` linked to a person
+  entity by a decision about the voter's name and residence (or mailing
+  address where the residence is `PRIVATE`), with the residence and mailing
+  address: where the person lives as of `list_date`.
+- `entity_voter_proposals` *(view)*: for each person entity with no linked
+  voter, the voters whose first name and surname are words of its name, with
+  `evidence` (`residence_is_mailing`, `mailing_is_mailing`,
+  `owns_residence`), `middle_name_agrees`, `name_matches` and the voter's
+  `name_key` and `address_key`.
 - `entity_linkage_stats` *(view)*: linked, conflicting and unlinked
   mentions by source and role.
 
