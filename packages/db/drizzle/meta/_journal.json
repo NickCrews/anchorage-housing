@@ -85,6 +85,20 @@
       "when": 1796024221671,
       "tag": "0011_parcel_type",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1797293260604,
+      "tag": "0012_state_business",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797580328320,
+      "tag": "0013_permit_reports",
+      "breakpoints": true
     }
   ]
 }
