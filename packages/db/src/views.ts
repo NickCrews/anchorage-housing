@@ -845,9 +845,12 @@ FROM muni_permit_scrape_runs WHERE error_summary IS NULL
 UNION ALL
 -- The voter list is as old as the Division's list, not its load.
 SELECT 'state_voters', max(list_date), max(run_finished_at)
-FROM state_voter_list_loads WHERE error_summary IS NULL;
+FROM state_voter_list_loads WHERE error_summary IS NULL
+UNION ALL
+SELECT 'hud', max(scrape_date), max(run_finished_at)
+FROM hud_scrape_runs WHERE error_summary IS NULL;
 
-COMMENT ON VIEW source_freshness IS 'One row per upstream source (airbnb, muni_licenses, muni_permits, property_parcels, state_business, state_voters): the latest date and finish time among its runs with no error_summary, NULL when it has none. For state_voters the date is the latest list''s.';
+COMMENT ON VIEW source_freshness IS 'One row per upstream source (airbnb, hud, muni_licenses, muni_permits, property_parcels, state_business, state_voters): the latest date and finish time among its runs with no error_summary, NULL when it has none. For state_voters the date is the latest list''s.';
 `;
 
 /**

@@ -17,6 +17,7 @@
     "@anchorage-housing/state-business-scraper": "workspace:*",
     "@anchorage-housing/permits-scraper": "workspace:*",
     "@anchorage-housing/voters-scraper": "workspace:*",
+    "@anchorage-housing/hud-scraper": "workspace:*",
     "@anchorage-housing/utils": "workspace:*"
   },
   "devDependencies": {

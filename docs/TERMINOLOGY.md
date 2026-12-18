@@ -117,6 +117,15 @@ nights"), not per night, so the price data is a **quote**: `quote_total` for
 `quote_nights` nights from `quote_check_in`.
 _Avoid_: booking, reservation, trip
 
+**Fair Market Rent**:
+HUD's estimate of the 40th-percentile gross rent (rent plus utilities) of a
+standard-quality dwelling with a given number of bedrooms (0, an
+efficiency, to 4) that a renter who moved in recently would pay. HUD sets
+one each fiscal year for each FMR area: in Alaska, the Anchorage,
+Matanuska-Susitna and Fairbanks metro areas, and each other borough or
+census area on its own. `hud_fair_market_rents`.
+_Avoid_: FMR (in UI copy), market rent, median rent, average rent
+
 ### Who is involved
 
 **Host**:
@@ -495,6 +504,14 @@ or no answer, is no match, and the geocoded columns are NULL. A registration
 whose license has no match takes the archived registration layer's
 geocoding instead.
 _Avoid_: located, mapped, resolved
+
+**Borough**, **census area**:
+Alaska's county equivalents, identified by `county_fips` (`02020` for the
+Muni, which is a consolidated city and borough). Most of Alaska is in no
+borough; the Census Bureau splits it into census areas. Say "borough or
+census area" for any of them, and "county" only in a column name that
+follows the Census Bureau's.
+_Avoid_: county (in prose), region
 
 ### Lifecycle
 
