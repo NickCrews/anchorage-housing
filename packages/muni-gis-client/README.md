@@ -51,6 +51,9 @@ even-odd ray casting (`utils`' `inRings`), or null. The polygons do not
 overlap: each of the archive's 2,564 geocoded coordinates fell in exactly
 one, the council the layer named.
 
+ArcGIS Online and the geocoder accept Node's `fetch`; the geocoder refuses
+Python's default `User-Agent`.
+
 The Municipal Clerk's STR registration layer
 (`ShortTermRental_Registrations_Hosted/FeatureServer`) answers only with a
 token. What it published is archived in `muni_str_registration_observations`
@@ -62,4 +65,6 @@ token. What it published is archived in `muni_str_registration_observations`
 `test/arcgis.test.ts` tests paging and the count check against a fake
 server. `geocoder.test.ts` and `councils.test.ts` test parsing, matching
 and council lookup offline, and each ends with a test against the live
-service, so they fail when the Muni changes one.
+service, so they fail when the Muni changes one. `fetchLayer` and
+`fetchCommunityCouncils` take a `fetchJson`, and `geocodeAddresses` a
+`geocodeOne`, to run without the network.

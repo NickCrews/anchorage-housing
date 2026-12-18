@@ -161,7 +161,7 @@ into an id or a text.
 
 ## Tests
 
-`pnpm --filter @anchorage-housing/facebook-import test`:
+`pnpm --filter @anchorage-housing/facebook-import test` runs offline:
 
 - `test/rows.test.ts`: the rows and checks on synthetic bundles from
   `facebook-export/test/fixtures.ts`.

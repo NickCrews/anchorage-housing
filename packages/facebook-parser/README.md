@@ -237,7 +237,7 @@ offer per post.
 
 ## Tests
 
-`pnpm --filter @anchorage-housing/facebook-parser test`:
+`pnpm --filter @anchorage-housing/facebook-parser test` runs offline:
 
 - `test/rules.test.ts`: the rules parser and `postText` on synthetic posts.
 - `test/systemOne.test.ts`: the System One merge, with fake Clef and

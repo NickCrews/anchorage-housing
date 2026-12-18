@@ -3,10 +3,14 @@
  * reported to `Pacer.noteFailure`, which applies the service's policy (see
  * `pace.ts`), then retried after `backoffMs * attempt`, or longer when the
  * service asks. An attempt refused under a `pause` policy is retried after
- * the pause without counting. Callers decide what exhausted retries mean.
+ * the pause without counting. Each counted failure other than a rate limit
+ * (which the pacer logs as it slows down) is logged, since
+ * `RetriesExhaustedError` keeps only the last. Callers decide what exhausted
+ * retries mean.
  */
 
-import { sleep, type Pacer } from './pace.ts';
+import { describeError, log } from './log.ts';
+import { classifyFailure, sleep, type Pacer } from './pace.ts';
 
 export class RetriesExhaustedError extends Error {
   readonly attempts: number;
@@ -49,6 +53,9 @@ export async function withRetries<T>(
       lastError = err;
       // An attempt the pacer paused for is retried once the pause lifts.
       if (!advice.counts) continue;
+      if (classifyFailure(err).kind !== 'rateLimited') {
+        log.warn(`${options.label}: attempt ${n} of ${options.attempts} failed: ${describeError(err)}`);
+      }
       if (n < options.attempts) {
         options.onRetry?.(err, n);
         await sleep(Math.max(options.backoffMs * n, advice.waitMs));

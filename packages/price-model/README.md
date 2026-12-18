@@ -155,4 +155,4 @@ place rented or sold for. The numbers change with each import.
 
 ## Tests
 
-`pnpm --filter @anchorage-housing/price-model test`, on synthetic offers.
+`pnpm --filter @anchorage-housing/price-model test` runs offline, on synthetic offers.

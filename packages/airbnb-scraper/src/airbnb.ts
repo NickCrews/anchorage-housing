@@ -46,7 +46,7 @@ const MUNICIPALITY_BBOX: BBox = {
 /** Throws the error that ended the call early, if any. */
 function throwIfEnded<I>(product: string, outcome: Outcome<I>): void {
   if (outcome.error) {
-    throw new Error(`Airbnb ${product} ended early: ${outcome.error.category}: ${outcome.error.message}`, {
+    throw new Error(`Airbnb ${product} ended early: ${outcome.error.category}`, {
       cause: outcome.error,
     });
   }
