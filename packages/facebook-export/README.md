@@ -224,5 +224,5 @@ Each record has the column names above, with timestamps as
 
 ## Tests
 
-`pnpm --filter @anchorage-housing/facebook-export test` writes synthetic
+`pnpm --filter @anchorage-housing/facebook-export test` runs offline. It writes synthetic
 bundles (`test/fixtures.ts`) and checks that each kind of fault is caught.

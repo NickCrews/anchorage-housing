@@ -183,7 +183,7 @@ housing probability of 0.05 and `offers: []`.
 
 ## Tests
 
-`pnpm --filter @anchorage-housing/facebook-parser test`:
+`pnpm --filter @anchorage-housing/facebook-parser test` runs offline:
 
 - `test/rules.test.ts`: the rules parser and `postText` on synthetic posts.
 - `test/cache.test.ts`: `parseWithCache`.

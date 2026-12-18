@@ -6,21 +6,14 @@ export class HttpStatusError extends Error {
   readonly url: string;
   /** The response's `Retry-After`, in milliseconds; null when it had none. */
   readonly retryAfterMs: number | null;
-  /**
-   * The response was a Cloudflare challenge page (`cf-mitigated: challenge`):
-   * Cloudflare wants a browser to run its JavaScript before it answers. It
-   * challenges some networks and not others, so the same request can pass
-   * from one machine and be challenged from another.
-   */
-  readonly challenged: boolean;
 
-  constructor(status: number, url: string, retryAfterMs: number | null = null, challenged = false) {
-    super(`HTTP ${status} for ${url}${challenged ? ' (a Cloudflare challenge)' : ''}`);
+  /** `detail` is what else the response said, for the message only. */
+  constructor(status: number, url: string, retryAfterMs: number | null = null, detail: string | null = null) {
+    super(`HTTP ${status} for ${url}${detail === null ? '' : `: ${detail}`}`);
     this.name = 'HttpStatusError';
     this.status = status;
     this.url = url;
     this.retryAfterMs = retryAfterMs;
-    this.challenged = challenged;
   }
 }
 
@@ -36,14 +29,44 @@ export function parseRetryAfter(value: string | null, nowMs = Date.now()): numbe
   return Number.isNaN(at) ? null : Math.max(0, at - nowMs);
 }
 
-/** The error for a non-2xx `response` to a request for `url`. */
-export function statusError(response: Response, url: string): HttpStatusError {
+/** The error for a non-2xx `response` to a request for `url`, whose body was `body`. */
+export function statusError(response: Response, url: string, body = ''): HttpStatusError {
   return new HttpStatusError(
     response.status,
     url,
     parseRetryAfter(response.headers.get('retry-after')),
-    response.headers.get('cf-mitigated') === 'challenge',
+    describeResponse(response, body),
   );
+}
+
+const EXCERPT_CHARS = 200;
+
+/**
+ * What a failed response said besides its status, on one line, or null:
+ * a Cloudflare challenge (`cf-mitigated: challenge`), a redirect's target,
+ * Cloudflare's `cf-ray` id, which the site's owner can look up, and the
+ * body's `<title>` or else its opening text. A challenge page's text is
+ * Cloudflare's boilerplate, so it is left out.
+ */
+function describeResponse(response: Response, body: string): string | null {
+  const challenged = response.headers.get('cf-mitigated') === 'challenge';
+  const location = response.status >= 300 && response.status < 400 ? response.headers.get('location') : null;
+  const cfRay = response.headers.get('cf-ray');
+  const parts = [
+    challenged ? 'a Cloudflare challenge' : null,
+    location === null ? null : `redirect to ${location}`,
+    cfRay === null ? null : `cf-ray ${cfRay}`,
+    challenged ? null : bodyExcerpt(body),
+  ].filter((part) => part !== null);
+  return parts.length === 0 ? null : parts.join('; ');
+}
+
+function bodyExcerpt(body: string): string | null {
+  const collapse = (text: string) => text.replace(/\s+/g, ' ').trim();
+  const title = collapse(/<title[^>]*>([\s\S]*?)<\/title>/i.exec(body)?.[1] ?? '');
+  const text = title || collapse(body.replace(/<!--[\s\S]*?-->/g, ' ').replace(/<(script|style)[\s\S]*?<\/\1>/gi, ' ').replace(/<[^>]*>/g, ' '));
+  if (text === '') return null;
+  return text.length > EXCERPT_CHARS ? `${text.slice(0, EXCERPT_CHARS)}…` : text;
 }
 
 export interface FetchTextOptions {
@@ -60,7 +83,7 @@ export async function fetchText(url: string, timeoutMs: number, options: FetchTe
     redirect: options.redirect,
   });
   const text = await response.text();
-  if (!response.ok) throw statusError(response, url);
+  if (!response.ok) throw statusError(response, url, text);
   return text;
 }
 
@@ -72,8 +95,8 @@ export async function fetchText(url: string, timeoutMs: number, options: FetchTe
  */
 export async function fetchCookies(url: string, timeoutMs: number): Promise<string> {
   const response = await fetch(url, { signal: AbortSignal.timeout(timeoutMs) });
-  await response.arrayBuffer();
-  if (!response.ok) throw statusError(response, url);
+  const body = await response.text();
+  if (!response.ok) throw statusError(response, url, body);
   const cookies = new Map<string, string>();
   for (const header of response.headers.getSetCookie()) {
     const pair = header.split(';', 1)[0]!.trim();

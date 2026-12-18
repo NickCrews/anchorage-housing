@@ -36,7 +36,8 @@ lookup at `bsd.muni.org/Inspandreview` has those (see
 
 muni.org is behind Cloudflare, which answers some networks' requests for
 its HTML pages with a challenge (HTTP 403, `cf-mitigated: challenge`),
-whatever the client. The PDFs have not been challenged.
+whatever the client. The PDFs have not been challenged. See
+[docs/scraping-cloudflare.md](../../docs/scraping-cloudflare.md).
 
 ## Example
 

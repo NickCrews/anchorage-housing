@@ -91,8 +91,11 @@ registrant typed that matched no record.
 
 ## Pacing
 
-Plain `fetch` works through the portal's Cloudflare front. A page takes
-~0.5s. From GitHub's runners the front answers HTTP 429 to about half of the
+Plain `fetch` works through the portal's Cloudflare front, from networks
+Cloudflare does not challenge (see
+[docs/scraping-cloudflare.md](../../docs/scraping-cloudflare.md)). A page takes
+~0.5s. From GitHub's runners, when Cloudflare does not challenge them, the
+front answers HTTP 429 to about half of the
 requests sent at 2/s, so pages are read one at a time at 1/s. A 429 is a
 signal to slow down, not a failure: it halves the request rate (down to
 0.25/s) and the read is retried after 10s, then 20s, or after the response's
@@ -111,4 +114,5 @@ one field can also mean a licensee edited their license.
 `test/newestLicenseId.test.ts` runs offline: which id the Locator parser
 takes from a response, and what it rejects. So does `test/rateLimit.test.ts`,
 with `fetch` stubbed: a 429 slows the pacer and is retried, and a read fails
-only once every attempt was refused.
+only once every attempt was refused. `fetchLicensePages` takes a `fetchOne`
+to run without the portal.
