@@ -37,6 +37,70 @@ lookup at `bsd.muni.org/Inspandreview` has those (see
 muni.org is behind Cloudflare, which refuses curl's default User-Agent and
 answers Node's `fetch`.
 
+## Example
+
+The top of the November 2026 report, the first of its 5 pages:
+
+![The top of the November 2026 Building Permit Activity Detail report: the title, the Issued range 11/01/2026 to 11/30/2026, the Commercial Application heading, and five permit lines](docs/report-excerpt.png)
+
+and a line from its Residential Application section, on page 4:
+
+![A Residential Application line: permit R26-3089, BldgNew, Spinell Homes, 12011 Shore, 1 unit, valuation 462,939.33](docs/report-residential.png)
+
+The report ends with `Total Records: 174` and `Total Value: $26,664,337.48`.
+`parsePermitReport` returns, for those lines:
+
+```ts
+{
+  periodStart: '2026-11-01',
+  periodEnd: '2026-11-30',
+  totalRecords: 174,
+  totalValuation: 26664337.48,
+  permits: [
+    {
+      permitId: 'F26-1442',
+      application: 'Commercial',
+      workType: 'Fire',
+      issuedTo: "ACCEL FIRE SYSTEM INC '28",
+      address: '1725 ABBOTT',
+      parcelId: '01426345000',
+      units: null,
+      legal: 'EAST DIMOND CENTER TR B-6 FRAG LT 1 G:2333',
+      valuation: 28190,
+    },
+    // C26-2011, the third line: a reroof
+    {
+      permitId: 'C26-2011',
+      application: 'Commercial',
+      workType: 'Reroof',
+      issuedTo: "CHINOOK FIRE PROTECTION INC '28",
+      address: '409 TAYLOR',
+      parcelId: '00403608000',
+      units: null,
+      legal: 'MOUNTAIN VIEW BLK 12 LT 3 M3 W2 G:1135',
+      valuation: 23000,
+    },
+    // ... 172 more, R26-3089 among them:
+    {
+      permitId: 'R26-3089',
+      application: 'Residential',
+      workType: 'BldgNew',
+      issuedTo: "SPINELL HOMES INC *R'28",
+      address: '12011 SHORE',
+      parcelId: '01910108000',
+      units: 1,
+      legal: 'SHORE CREST BLK 1 LT 7 G:2728',
+      valuation: 462939.33,
+    },
+  ],
+}
+```
+
+Text is as printed, with runs of spaces collapsed. A blank column is `null`.
+Valuations are numbers in dollars. `application` is the section heading the
+line is under. Marks after a contractor's name, such as `*R` and `'28`,
+are kept as printed.
+
 ## Parsing
 
 The PDFs are printed from Excel, with real text. `report.ts` reads PDF.js's
