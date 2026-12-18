@@ -847,10 +847,54 @@ UNION ALL
 SELECT 'state_voters', max(list_date), max(run_finished_at)
 FROM state_voter_list_loads WHERE error_summary IS NULL
 UNION ALL
+SELECT 'facebook', max(import_date), max(run_finished_at)
+FROM facebook_import_runs WHERE error_summary IS NULL
+UNION ALL
 SELECT 'hud', max(scrape_date), max(run_finished_at)
 FROM hud_scrape_runs WHERE error_summary IS NULL;
 
-COMMENT ON VIEW source_freshness IS 'One row per upstream source (airbnb, hud, muni_licenses, muni_permits, property_parcels, state_business, state_voters): the latest date and finish time among its runs with no error_summary, NULL when it has none. For state_voters the date is the latest list''s.';
+COMMENT ON VIEW source_freshness IS 'One row per upstream source (airbnb, facebook, hud, muni_licenses, muni_permits, property_parcels, state_business, state_voters): the latest date and finish time among its runs with no error_summary, NULL when it has none. For state_voters the date is the latest list''s.';
+`;
+
+/**
+ * Facebook offers with what is known about where they are. An offer's
+ * address joins `muni_address_geocodes` on the text, and the geocoder's
+ * street address (before the first comma, upper case) joins
+ * `property_parcels.parcel_address`. Several parcels share an address (the
+ * units of a condo building), so the parcel's id and value are set only
+ * when exactly one parcel has the address; `parcels_at_address` says how
+ * many did. A plain join: it does not decide which offers to trust or how
+ * to combine reposts.
+ */
+const FACEBOOK_VIEWS_SQL = `
+CREATE OR REPLACE VIEW facebook_offers_located AS
+WITH parcel_addresses AS (
+    SELECT upper(trim(parcel_address)) AS street,
+        count(*) AS parcels_at_address,
+        CASE WHEN count(*) = 1 THEN any_value(parcel_id) END AS parcel_id,
+        CASE WHEN count(DISTINCT parcel_type) = 1 THEN any_value(parcel_type) END AS parcel_type,
+        CASE WHEN count(*) = 1 THEN any_value(appraised_total_value) END AS parcel_appraised_total_value,
+        CASE WHEN count(*) = 1 THEN any_value(total_living_units) END AS parcel_total_living_units
+    FROM property_parcels
+    WHERE parcel_address IS NOT NULL
+    GROUP BY 1
+)
+SELECT
+    o.*,
+    p.surface, p.group_id, g.name AS group_name, g.place_hint AS group_place_hint,
+    p.marketplace_query, p.url, p.posted_at, p.fetched_at,
+    p.author_key, p.text_key, p.normalized_text_key, p.housing_probability, p.photo_count,
+    ge.matched_address AS geocoded_address, ge.lat AS geocoded_lat, ge.lng AS geocoded_lng,
+    ge.community_council,
+    pa.parcels_at_address, pa.parcel_id, pa.parcel_type,
+    pa.parcel_appraised_total_value, pa.parcel_total_living_units
+FROM facebook_offers o
+JOIN facebook_posts p USING (post_occurrence_id)
+LEFT JOIN facebook_groups g USING (group_id)
+LEFT JOIN muni_address_geocodes ge ON ge.address = o.address AND ge.matched_address IS NOT NULL
+LEFT JOIN parcel_addresses pa ON pa.street = upper(trim(split_part(ge.matched_address, ',', 1)));
+
+COMMENT ON VIEW facebook_offers_located IS 'One row per Facebook offer, with its post, group, geocode, and the parcel at its geocoded address when exactly one parcel has it.';
 `;
 
 /**
@@ -876,5 +920,5 @@ export function viewsSql(): string {
     .replaceAll('{hosting_start}', IMPLIED_HOSTING_START_SQL)
     .replace('{page_attrs}', PAGE_ATTRS_SQL)
     .replace('{version_key}', VERSION_KEY_SQL);
-  return DROPPED_VIEWS_SQL + listingViews + REGISTRY_VIEWS_SQL + FRESHNESS_VIEWS_SQL + entityViewsSql();
+  return DROPPED_VIEWS_SQL + listingViews + REGISTRY_VIEWS_SQL + FRESHNESS_VIEWS_SQL + entityViewsSql() + FACEBOOK_VIEWS_SQL;
 }

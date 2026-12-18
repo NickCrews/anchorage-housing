@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * `anchorage-housing scrape <airbnb|licenses|parcels|state-business|permits|voters|hud> [--db PATH] [--date YYYY-MM-DD] [-v] [source options]`
+ * `anchorage-housing scrape <airbnb|licenses|parcels|state-business|permits|voters|facebook|hud> [--db PATH] [--date YYYY-MM-DD] [-v] [source options]`
  * `anchorage-housing entities <command> [options]`: see `@anchorage-housing/entities/cli`.
  */
 
@@ -10,6 +10,9 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 
 import { scrapeAirbnb } from '@anchorage-housing/airbnb-scraper/scrape';
+import { DEFAULT_ARCHIVE_DIR, importFacebook } from '@anchorage-housing/facebook-import/import';
+import { makeParser, PARSER_NAMES, type ParserName } from '@anchorage-housing/facebook-import/parsers';
+import { scrapeHud } from '@anchorage-housing/hud-scraper/scrape';
 import { GEOCODE_BUDGET_MS } from '@anchorage-housing/licenses-scraper/geocode';
 import { LICENSE_READ_BUDGET_MS, scrapeLicenses } from '@anchorage-housing/licenses-scraper/scrape';
 import { entitiesMain } from '@anchorage-housing/entities/cli';
@@ -17,7 +20,6 @@ import { ANCHORAGE_PROPERTY_URL, scrapeParcels } from '@anchorage-housing/parcel
 import { scrapeStateBusiness } from '@anchorage-housing/state-business-scraper/scrape';
 import { scrapePermits } from '@anchorage-housing/permits-scraper/scrape';
 import { scrapeVoters } from '@anchorage-housing/voters-scraper/scrape';
-import { scrapeHud } from '@anchorage-housing/hud-scraper/scrape';
 import { parseIsoDate, type IsoDate } from '@anchorage-housing/utils/dates';
 import { describeError, log, setLevel } from '@anchorage-housing/utils/log';
 
@@ -29,7 +31,7 @@ const DEFAULT_DB_PATH = fileURLToPath(
 /** The repo's `entities/`, the hand-maintained entities files. */
 const DEFAULT_ENTITIES_DIR = fileURLToPath(new URL('../../../entities', import.meta.url));
 
-export const SOURCES = ['airbnb', 'licenses', 'parcels', 'state-business', 'permits', 'voters', 'hud'] as const;
+export const SOURCES = ['airbnb', 'licenses', 'parcels', 'state-business', 'permits', 'voters', 'facebook', 'hud'] as const;
 export type Source = (typeof SOURCES)[number];
 
 export interface ScrapeOptions {
@@ -46,10 +48,29 @@ export interface ScrapeOptions {
   sourcePath?: string;
   /** voters only: the date the Division of Elections produced the list. */
   listDate?: IsoDate;
+  /** facebook only: which parser reads the posts. */
+  parser?: ParserName;
+  /** facebook only: the private archive. */
+  archiveDir?: string;
+  /** facebook only: parse at most this many new texts. */
+  parseLimit?: number;
+  /** facebook only: skip geocoding. */
+  skipGeocoding?: boolean;
 }
 
 /** Each source's run. Resolves to true iff its error-severity checks passed. */
 export type Scrapers = Record<Source, (options: ScrapeOptions) => Promise<boolean>>;
+
+async function scrapeFacebook(options: ScrapeOptions): Promise<boolean> {
+  return importFacebook({
+    dbPath: options.dbPath,
+    parser: await makeParser({ name: options.parser ?? 'rules' }),
+    ...(options.scrapeDate ? { importDate: options.scrapeDate } : {}),
+    ...(options.archiveDir ? { archiveDir: options.archiveDir } : {}),
+    ...(options.parseLimit !== undefined ? { parseLimit: options.parseLimit } : {}),
+    ...(options.skipGeocoding ? { skipGeocoding: true } : {}),
+  });
+}
 
 const SCRAPERS: Scrapers = {
   airbnb: scrapeAirbnb,
@@ -58,6 +79,7 @@ const SCRAPERS: Scrapers = {
   'state-business': scrapeStateBusiness,
   permits: scrapePermits,
   voters: scrapeVoters,
+  facebook: scrapeFacebook,
   hud: scrapeHud,
 };
 
@@ -80,6 +102,9 @@ sources:
   voters      load the State of Alaska's statewide voter list, a CSV the
               Division of Elections provides on request, into state_voters,
               replacing it, if the file passes its checks
+  facebook    import the private Facebook export bundles: validate, parse,
+              strip personal information, geocode, and replace the
+              facebook_ tables if the rows pass the privacy checks
   hud         read HUD's Fair Market Rents for every Alaska borough and census
               area, FY2017 on, from the HUD User API (needs HUD_API_TOKEN),
               replacing the years read, if they pass their checks
@@ -107,6 +132,12 @@ voters options:
   --list-date DATE
                   the date the Division produced the list (default: the date
                   in the file name, as in voterlist20260408.csv)
+
+facebook options:
+  --parser NAME   ${PARSER_NAMES.join(', ')} (default: rules)
+  --archive DIR   the private archive (default: ${DEFAULT_ARCHIVE_DIR})
+  --parse-limit N parse at most N new texts; the rest get no offers
+  --no-geocode    skip geocoding offer addresses
 `;
 
 /** Options that only some sources take. */
@@ -115,6 +146,10 @@ const SOURCE_OPTIONS = {
   'geocode-budget-seconds': ['licenses'],
   source: ['parcels', 'voters'],
   'list-date': ['voters'],
+  parser: ['facebook'],
+  archive: ['facebook'],
+  'parse-limit': ['facebook'],
+  'no-geocode': ['facebook'],
 } as const satisfies Record<string, readonly Source[]>;
 
 function usageError(message: string): number {
@@ -137,6 +172,10 @@ export async function main(argv: string[], scrapers: Scrapers = SCRAPERS): Promi
         'geocode-budget-seconds': { type: 'string' },
         source: { type: 'string' },
         'list-date': { type: 'string' },
+        parser: { type: 'string' },
+        archive: { type: 'string' },
+        'parse-limit': { type: 'string' },
+        'no-geocode': { type: 'boolean' },
         verbose: { type: 'boolean', short: 'v', default: false },
         help: { type: 'boolean', short: 'h', default: false },
       },
@@ -195,6 +234,14 @@ export async function main(argv: string[], scrapers: Scrapers = SCRAPERS): Promi
     budgetsMs[key] = seconds * 1000;
   }
 
+  if (values.parser !== undefined && !PARSER_NAMES.includes(values.parser as ParserName)) {
+    return usageError(`--parser: not one of ${PARSER_NAMES.join(', ')}: ${values.parser}`);
+  }
+  const parseLimit = values['parse-limit'] === undefined ? undefined : Number(values['parse-limit']);
+  if (parseLimit !== undefined && !(Number.isInteger(parseLimit) && parseLimit >= 0)) {
+    return usageError(`--parse-limit: not a whole number: ${values['parse-limit']}`);
+  }
+
   const dbPath = values.db;
   await mkdir(dirname(dbPath), { recursive: true });
 
@@ -205,6 +252,10 @@ export async function main(argv: string[], scrapers: Scrapers = SCRAPERS): Promi
       ...budgetsMs,
       ...(values.source === undefined ? {} : chosen === 'voters' ? { sourcePath: values.source } : { sourceUrl: values.source }),
       ...(listDate === undefined ? {} : { listDate }),
+      ...(values.parser === undefined ? {} : { parser: values.parser as ParserName }),
+      ...(values.archive === undefined ? {} : { archiveDir: values.archive }),
+      ...(parseLimit === undefined ? {} : { parseLimit }),
+      ...(values['no-geocode'] ? { skipGeocoding: true } : {}),
     });
     return ok ? 0 : 1;
   } catch (err) {

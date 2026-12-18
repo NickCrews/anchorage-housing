@@ -40,12 +40,30 @@ function recorders(ok = true): { scrapers: Scrapers; calls: [Source, ScrapeOptio
       'state-business': recorder('state-business'),
       permits: recorder('permits'),
       voters: recorder('voters'),
+      facebook: recorder('facebook'),
       hud: recorder('hud'),
     },
   };
 }
 
 describe('main', () => {
+  it('passes the facebook options', async () => {
+    const { scrapers, calls } = recorders();
+    const db = await dbPath();
+    expect(await main(['scrape', 'facebook', '--db', db, '--parser', 'rules', '--parse-limit', '10', '--no-geocode'], scrapers)).toBe(0);
+    expect(calls).toEqual([['facebook', { dbPath: db, parser: 'rules', parseLimit: 10, skipGeocoding: true }]]);
+  });
+
+  it('rejects an unknown parser', async () => {
+    const { scrapers } = recorders();
+    expect(await main(['scrape', 'facebook', '--db', await dbPath(), '--parser', 'gpt'], scrapers)).toBe(2);
+  });
+
+  it('rejects a facebook option for another source', async () => {
+    const { scrapers } = recorders();
+    expect(await main(['scrape', 'parcels', '--db', await dbPath(), '--parser', 'rules'], scrapers)).toBe(2);
+  });
+
   it('runs the named source with the shared options', async () => {
     const { scrapers, calls } = recorders();
     const db = await dbPath();
