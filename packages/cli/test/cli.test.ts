@@ -66,7 +66,7 @@ describe('main', () => {
     expect(calls).toEqual([
       ['licenses', { dbPath: db, readBudgetMs: 60_000, geocodeBudgetMs: 0 }],
       ['parcels', { dbPath: db, sourceUrl: './p.duckdb' }],
-      ['voters', { dbPath: db, sourceUrl: './v.csv', listDate: '2026-04-08' }],
+      ['voters', { dbPath: db, sourcePath: './v.csv', listDate: '2026-04-08' }],
     ]);
   });
 

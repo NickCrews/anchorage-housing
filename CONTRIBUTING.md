@@ -60,7 +60,7 @@ pnpm scrape licenses --read-budget-seconds 60 --geocode-budget-seconds 30 --db /
 pnpm scrape parcels        # anchorage-property's current parcels, same database
 pnpm scrape parcels --verbose --db /tmp/scratch.duckdb
 pnpm scrape state-licenses # every active Alaska business license, same database
-pnpm scrape voters --source voterlist20260408.csv  # the statewide voter list
+pnpm scrape voters --source voter_lists/voterlist20260408.csv.gz  # the statewide voter list
 pnpm entities --help       # review entity links; see "Entities"
 pnpm scrape --help         # every source's options
 ```
@@ -323,9 +323,9 @@ request, into `state_voters`, every column, replacing the list loaded
 before: about 590,000 voters, in under ten seconds. A file with a different
 header, fewer than 450,000 voters, a duplicated voter number, a date that
 does not parse or a list older than the loaded one fails a check and leaves
-the table as it was. To load a new list into the published database, put
-the file where CI can fetch it and run the `Voter list load` workflow with
-its URL. See [`packages/voters-scraper/README.md`](packages/voters-scraper/README.md).
+the table as it was. To load a new list into the published database,
+replace the gzipped file in [`voter_lists/`](voter_lists/README.md) in a
+commit to `main`: the `Voter list load` workflow loads the newest one. See [`packages/voters-scraper/README.md`](packages/voters-scraper/README.md).
 
 ## Entities
 
@@ -403,7 +403,7 @@ broken source stops only its own updates:
 | [`parcels.yml`](.github/workflows/parcels.yml) | anchorage-property's current parcels (`pnpm scrape parcels`) | 16:00 | Parcel scrape is failing |
 | [`state-licenses.yml`](.github/workflows/state-licenses.yml) | Alaska business licenses (`pnpm scrape state-licenses`) | 20:00 Mondays | State business license scrape is failing |
 | [`entities.yml`](.github/workflows/entities.yml) | `entities/` (`pnpm entities load`) | on a push to `main` that changes `entities/` | Loading entities is failing |
-| [`voters.yml`](.github/workflows/voters.yml) | the statewide voter list (`pnpm scrape voters`) | by hand, with the file's URL | none: whoever runs it sees the result |
+| [`voters.yml`](.github/workflows/voters.yml) | the statewide voter list (`pnpm scrape voters`) | on a push to `main` that changes `voter_lists/`, or by hand | none: whoever runs it sees the result |
 
 Each first runs `pnpm typecheck` on `packages/cli` and the packages it
 imports, so a type error fails before any request.
