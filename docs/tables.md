@@ -257,6 +257,17 @@ From the Division of Elections:
 - `state_voter_list_loads`: one row per load, with the file name and list
   date.
 
+From HUD:
+
+- `hud_fair_market_rents`: HUD's Fair Market Rents for every borough and
+  census area in Alaska, one row per (`fiscal_year`, `county_fips`,
+  `bedrooms`), FY2017 on: `county_name`, `fmr_area_code` and `fmr_area_name`
+  (the metro area for a borough in one, otherwise the borough itself), and
+  `fair_market_rent` in dollars a month. A fiscal year's rows are replaced
+  each time it is scraped. See
+  [`packages/hud-scraper/README.md`](../packages/hud-scraper/README.md).
+- `hud_scrape_runs`: one row per scrape.
+
 ## Curated
 
 Loaded from `entities/` by `pnpm entities load`, replaced whole each time.
@@ -337,7 +348,7 @@ The files are the record; see [CONTRIBUTING.md](../CONTRIBUTING.md#entities).
   [methodology.md](methodology.md#how-a-listing-gets-an-address-a-parcel-and-an-owner).
 - `views_sql_hash` *(view)*: the hash of the SQL that created the views;
   `connect` recreates them when it differs.
-- `source_freshness` *(view)*: one row per upstream source (`airbnb`,
+- `source_freshness` *(view)*: one row per upstream source (`airbnb`, `hud`,
   `muni_licenses`, `muni_permits`, `property_parcels`, `state_business`, `state_voters`)
   with the date and finish time of its latest successful run. Each source runs on its own schedule, so the dates
   differ.

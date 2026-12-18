@@ -19,6 +19,7 @@ the relationships do not.
 | **anchorage-property** | every Muni parcel's current record: parcel type, living units, land use, zoning, owner of record, mailing address, exemptions, appraised value | `pnpm scrape parcels`, daily | `property_*` |
 | **The State of Alaska's Division of Corporations** | every active Alaska business license (owner, trade name, physical and mailing address); every registered corporation, LLC and partnership; their members, officers and registered agents | `pnpm scrape state-business`, weekly | `state_*` |
 | **The State of Alaska's voter list** | every registered voter: name, residence and mailing address, party, registration dates, voting history | a CSV the Division of Elections provides on request, loaded by `pnpm scrape voters` | `state_voters` |
+| **HUD** | Fair Market Rents by bedroom count, every fiscal year since FY2017, for every borough and census area in Alaska | `pnpm scrape hud`, monthly, with a HUD User API token | `hud_*` |
 | **Reviewers** | entities, and decisions linking the names in the sources to them | `entities/`, loaded by `pnpm entities load` | `curated_*` |
 | **The Clerk's registration layer** (archive) | registrations as the Municipal Clerk's ArcGIS layer published them, until it went private | nothing reads it now | `muni_str_*` |
 
@@ -52,6 +53,14 @@ October 2026 ([research](research/muni-str-registry-source.md)). Its rows are
 kept. `registrations` takes `submitted_date` from it, falls back to its
 geocoding and parcel type when the license has none, and keeps the
 registrations only it holds, as not active.
+
+**HUD.** HUD sets a Fair Market Rent each fiscal year for each FMR area by
+bedroom count. The HUD scrape reads every Alaska borough and census area
+for every fiscal year from FY2017 through the HUD User API
+([hud-scraper](../packages/hud-scraper/README.md)). A borough in a metro FMR
+area carries that area's rents; Anchorage's metro area is the Muni alone.
+HUD's ZIP-code Small Area FMRs are not read: the API does not serve them
+for Alaska ([why](../packages/hud-scraper/README.md#rents-below-the-borough)).
 
 ## How a listing gets an address, a parcel and an owner
 

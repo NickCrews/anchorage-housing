@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * `anchorage-housing scrape <airbnb|licenses|parcels|state-business|permits|voters> [--db PATH] [--date YYYY-MM-DD] [-v] [source options]`
+ * `anchorage-housing scrape <airbnb|licenses|parcels|state-business|permits|voters|hud> [--db PATH] [--date YYYY-MM-DD] [-v] [source options]`
  * `anchorage-housing entities <command> [options]`: see `@anchorage-housing/entities/cli`.
  */
 
@@ -17,6 +17,7 @@ import { ANCHORAGE_PROPERTY_URL, scrapeParcels } from '@anchorage-housing/parcel
 import { scrapeStateBusiness } from '@anchorage-housing/state-business-scraper/scrape';
 import { scrapePermits } from '@anchorage-housing/permits-scraper/scrape';
 import { scrapeVoters } from '@anchorage-housing/voters-scraper/scrape';
+import { scrapeHud } from '@anchorage-housing/hud-scraper/scrape';
 import { parseIsoDate, type IsoDate } from '@anchorage-housing/utils/dates';
 import { describeError, log, setLevel } from '@anchorage-housing/utils/log';
 
@@ -28,7 +29,7 @@ const DEFAULT_DB_PATH = fileURLToPath(
 /** The repo's `entities/`, the hand-maintained entities files. */
 const DEFAULT_ENTITIES_DIR = fileURLToPath(new URL('../../../entities', import.meta.url));
 
-export const SOURCES = ['airbnb', 'licenses', 'parcels', 'state-business', 'permits', 'voters'] as const;
+export const SOURCES = ['airbnb', 'licenses', 'parcels', 'state-business', 'permits', 'voters', 'hud'] as const;
 export type Source = (typeof SOURCES)[number];
 
 export interface ScrapeOptions {
@@ -57,6 +58,7 @@ const SCRAPERS: Scrapers = {
   'state-business': scrapeStateBusiness,
   permits: scrapePermits,
   voters: scrapeVoters,
+  hud: scrapeHud,
 };
 
 const USAGE = `usage: anchorage-housing scrape <source> [options]
@@ -78,6 +80,9 @@ sources:
   voters      load the State of Alaska's statewide voter list, a CSV the
               Division of Elections provides on request, into state_voters,
               replacing it, if the file passes its checks
+  hud         read HUD's Fair Market Rents for every Alaska borough and census
+              area, FY2017 on, from the HUD User API (needs HUD_API_TOKEN),
+              replacing the years read, if they pass their checks
 
 options:
   --db PATH       path to the DuckDB file (default: ${DEFAULT_DB_PATH})

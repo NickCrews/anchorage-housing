@@ -5,8 +5,9 @@
  * Each table name starts with its source: `airbnb_`, `muni_str_` for the
  * Municipal Clerk's STR registration layer, `muni_license_` for the Muni's
  * CityView license pages, `muni_address_` for the Muni's geocoder, and
- * `muni_permit_` for Development Services' permit activity reports, and
- * `property_` for anchorage-property's parcel database. Views
+ * `muni_permit_` for Development Services' permit activity reports,
+ * `property_` for anchorage-property's parcel database, and `hud_` for
+ * HUD's Fair Market Rents. Views
  * are named for what they derive (`listings`, `registrations`) and carry no
  * prefix.
  *
@@ -98,6 +99,13 @@
  * - `state_voters`: one row per registered voter in the statewide voter
  *   list, the list last loaded, replaced whole by each load.
  * - `state_voter_list_loads`: one row per load.
+ *
+ * HUD's Fair Market Rents, from the HUD User API:
+ *
+ * - `hud_fair_market_rents`: one row per (fiscal year, Alaska borough or
+ *   census area, bedrooms). A fiscal year's rows are replaced whenever that
+ *   year is scraped again.
+ * - `hud_scrape_runs`: one row per HUD scrape.
  *
  * This repo's own hand-maintained files under `entities/`, loaded whole by
  * `anchorage-housing entities load` (see `entity_` views and CONTRIBUTING):
@@ -835,6 +843,51 @@ export const stateVoterListLoads = pgTable('state_voter_list_loads', {
   sourceName: varchar('source_name').notNull(),
   listDate: day('list_date'),
   votersWritten: integer('voters_written'),
+  errorSummary: varchar('error_summary'),
+});
+
+// --------------------------------------------------------------------------
+// HUD's Fair Market Rents
+
+/**
+ * HUD's Fair Market Rents for every borough and census area in Alaska: the
+ * 40th-percentile gross rent (rent plus utilities) HUD sets each fiscal year
+ * for each FMR area, by bedroom count. A borough in a metro FMR area carries
+ * that area's rents. One row per (fiscal_year, county_fips, bedrooms).
+ */
+export const hudFairMarketRents = pgTable(
+  'hud_fair_market_rents',
+  {
+    // HUD's fiscal year, which starts October 1 of the year before.
+    fiscalYear: integer('fiscal_year').notNull(),
+    // The borough or census area's county FIPS code: '02020' for the
+    // Municipality of Anchorage.
+    countyFips: varchar('county_fips').notNull(),
+    // As HUD names it: 'Anchorage Municipality', 'Bethel Census Area'.
+    countyName: varchar('county_name').notNull(),
+    // HUD's code for the FMR area: 'METRO11260M11260' for a metro area, or
+    // the county's HUD entity id ('0205099999') where the county is its own
+    // FMR area.
+    fmrAreaCode: varchar('fmr_area_code').notNull(),
+    // 'Anchorage, AK HUD Metro FMR Area', 'Bethel Census Area, AK'.
+    fmrAreaName: varchar('fmr_area_name').notNull(),
+    // 0 for an efficiency, up to 4.
+    bedrooms: integer('bedrooms').notNull(),
+    // Whole dollars a month.
+    fairMarketRent: integer('fair_market_rent').notNull(),
+    scrapeDate: day('scrape_date').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.fiscalYear, t.countyFips, t.bedrooms] })],
+);
+
+/** Counts are NULL on a failed scrape, which left hud_fair_market_rents as it was. */
+export const hudScrapeRuns = pgTable('hud_scrape_runs', {
+  scrapeDate: day('scrape_date').notNull(),
+  runStartedAt: naiveTimestamp('run_started_at').notNull(),
+  runFinishedAt: naiveTimestamp('run_finished_at'),
+  // The HUD User API dataset read: 'fmr/statedata/AK'.
+  source: varchar('source').notNull(),
+  rowsWritten: integer('rows_written'),
   errorSummary: varchar('error_summary'),
 });
 

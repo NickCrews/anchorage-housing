@@ -40,6 +40,7 @@ function recorders(ok = true): { scrapers: Scrapers; calls: [Source, ScrapeOptio
       'state-business': recorder('state-business'),
       permits: recorder('permits'),
       voters: recorder('voters'),
+      hud: recorder('hud'),
     },
   };
 }
@@ -59,6 +60,14 @@ describe('main', () => {
 
     expect(await main(['scrape', 'permits', '--db', db], scrapers)).toBe(0);
     expect(calls).toEqual([['permits', { dbPath: db }]]);
+  });
+
+  it('runs the HUD scrape', async () => {
+    const { scrapers, calls } = recorders();
+    const db = await dbPath();
+
+    expect(await main(['scrape', 'hud', '--db', db], scrapers)).toBe(0);
+    expect(calls).toEqual([['hud', { dbPath: db }]]);
   });
 
   it("passes each source's own option", async () => {
@@ -93,6 +102,7 @@ describe('main', () => {
     [['scrape', 'airbnb', '--read-budget-seconds', '60']],
     [['scrape', 'licenses', '--source', './p.duckdb']],
     [['scrape', 'permits', '--source', './p.duckdb']],
+    [['scrape', 'hud', '--source', './p.duckdb']],
     [['scrape', 'licenses', '--read-budget-seconds', '-1']],
     [['scrape', 'licenses', '--geocode-budget-seconds', '1.5']],
     [['scrape', 'parcels', '--date', '14/11/2026']],
