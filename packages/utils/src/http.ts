@@ -6,13 +6,21 @@ export class HttpStatusError extends Error {
   readonly url: string;
   /** The response's `Retry-After`, in milliseconds; null when it had none. */
   readonly retryAfterMs: number | null;
+  /**
+   * The response was a Cloudflare challenge page (`cf-mitigated: challenge`):
+   * Cloudflare wants a browser to run its JavaScript before it answers. It
+   * challenges some networks and not others, so the same request can pass
+   * from one machine and be challenged from another.
+   */
+  readonly challenged: boolean;
 
-  constructor(status: number, url: string, retryAfterMs: number | null = null) {
-    super(`HTTP ${status} for ${url}`);
+  constructor(status: number, url: string, retryAfterMs: number | null = null, challenged = false) {
+    super(`HTTP ${status} for ${url}${challenged ? ' (a Cloudflare challenge)' : ''}`);
     this.name = 'HttpStatusError';
     this.status = status;
     this.url = url;
     this.retryAfterMs = retryAfterMs;
+    this.challenged = challenged;
   }
 }
 
@@ -28,8 +36,14 @@ export function parseRetryAfter(value: string | null, nowMs = Date.now()): numbe
   return Number.isNaN(at) ? null : Math.max(0, at - nowMs);
 }
 
-function statusError(response: Response, url: string): HttpStatusError {
-  return new HttpStatusError(response.status, url, parseRetryAfter(response.headers.get('retry-after')));
+/** The error for a non-2xx `response` to a request for `url`. */
+export function statusError(response: Response, url: string): HttpStatusError {
+  return new HttpStatusError(
+    response.status,
+    url,
+    parseRetryAfter(response.headers.get('retry-after')),
+    response.headers.get('cf-mitigated') === 'challenge',
+  );
 }
 
 export interface FetchTextOptions {

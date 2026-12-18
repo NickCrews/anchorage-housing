@@ -5,6 +5,8 @@
  * - mcp.anchoragehousing.info/ is the SQL MCP server (mcp.ts).
  * - /anchorage_housing.duckdb is served from R2: at ~66 MB it is over the
  *   25 MiB per-file limit for static assets. The deploy workflow uploads it.
+ *   Any origin may read it (CORS), so notebooks running in the browser, such
+ *   as marimo's WebAssembly previews, can attach it.
  * - Everything else is the story site's static assets.
  */
 
@@ -20,6 +22,15 @@ const DB_KEY = 'anchorage_housing.duckdb';
 // The database changes about three times a day, once per source scrape.
 // Browsers revalidate with the ETag after five minutes.
 const DB_CACHE_CONTROL = 'public, max-age=300';
+
+/** The database is public; a page on any origin may read it, ranges included. */
+const DB_CORS_HEADERS: Record<string, string> = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Methods': 'GET, HEAD, OPTIONS',
+  'Access-Control-Allow-Headers': 'Range, If-None-Match, If-Modified-Since',
+  'Access-Control-Expose-Headers': 'Content-Length, Content-Range, Accept-Ranges, ETag',
+  'Access-Control-Max-Age': '86400',
+};
 
 export default {
   async fetch(request, env): Promise<Response> {
@@ -48,8 +59,11 @@ export default {
 } satisfies ExportedHandler<Env>;
 
 async function serveDatabase(request: Request, env: Env): Promise<Response> {
+  if (request.method === 'OPTIONS') {
+    return new Response(null, { status: 204, headers: DB_CORS_HEADERS });
+  }
   if (request.method !== 'GET' && request.method !== 'HEAD') {
-    return new Response('Method not allowed', { status: 405, headers: { Allow: 'GET, HEAD' } });
+    return new Response('Method not allowed', { status: 405, headers: { Allow: 'GET, HEAD, OPTIONS' } });
   }
 
   const object = await env.DB_BUCKET.get(DB_KEY, {
@@ -57,10 +71,10 @@ async function serveDatabase(request: Request, env: Env): Promise<Response> {
     range: request.headers,
   });
   if (object === null) {
-    return new Response(`${DB_KEY} not found`, { status: 404 });
+    return new Response(`${DB_KEY} not found`, { status: 404, headers: DB_CORS_HEADERS });
   }
 
-  const headers = new Headers();
+  const headers = new Headers(DB_CORS_HEADERS);
   object.writeHttpMetadata(headers);
   headers.set('ETag', object.httpEtag);
   headers.set('Cache-Control', DB_CACHE_CONTROL);

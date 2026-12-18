@@ -1,6 +1,6 @@
 {
-  "id": "591efb4f-80c5-4477-bb31-228d9cb26f9b",
-  "prevId": "4e31b8c9-fb49-4c3a-9459-39e81d08ee57",
+  "id": "bd9dceda-7ba1-4f73-ad0b-a2127031b28c",
+  "prevId": "f5efca66-5e8c-4ebc-9fa1-c4b9fe61a2cd",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -520,334 +520,6 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.curated_entities": {
-      "name": "curated_entities",
-      "schema": "",
-      "columns": {
-        "entity_id": {
-          "name": "entity_id",
-          "type": "varchar",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "kind": {
-          "name": "kind",
-          "type": "varchar",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "name": {
-          "name": "name",
-          "type": "varchar",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "note": {
-          "name": "note",
-          "type": "varchar",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.curated_entity_decisions": {
-      "name": "curated_entity_decisions",
-      "schema": "",
-      "columns": {
-        "seq": {
-          "name": "seq",
-          "type": "integer",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "decided_on": {
-          "name": "decided_on",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "decided_by": {
-          "name": "decided_by",
-          "type": "varchar",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "name_key": {
-          "name": "name_key",
-          "type": "varchar",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "address_key": {
-          "name": "address_key",
-          "type": "varchar",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "verdict": {
-          "name": "verdict",
-          "type": "varchar",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "entity_id": {
-          "name": "entity_id",
-          "type": "varchar",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "example_name": {
-          "name": "example_name",
-          "type": "varchar",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "example_address": {
-          "name": "example_address",
-          "type": "varchar",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "note": {
-          "name": "note",
-          "type": "varchar",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.curated_entity_relations": {
-      "name": "curated_entity_relations",
-      "schema": "",
-      "columns": {
-        "seq": {
-          "name": "seq",
-          "type": "integer",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "decided_on": {
-          "name": "decided_on",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "decided_by": {
-          "name": "decided_by",
-          "type": "varchar",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "entity_id": {
-          "name": "entity_id",
-          "type": "varchar",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "relation": {
-          "name": "relation",
-          "type": "varchar",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "other_entity_id": {
-          "name": "other_entity_id",
-          "type": "varchar",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "verdict": {
-          "name": "verdict",
-          "type": "varchar",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "note": {
-          "name": "note",
-          "type": "varchar",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.curated_load_runs": {
-      "name": "curated_load_runs",
-      "schema": "",
-      "columns": {
-        "loaded_at": {
-          "name": "loaded_at",
-          "type": "timestamp",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "git_commit": {
-          "name": "git_commit",
-          "type": "varchar",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "entities": {
-          "name": "entities",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "decisions": {
-          "name": "decisions",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "relations": {
-          "name": "relations",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "mail_drops": {
-          "name": "mail_drops",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.curated_mail_drops": {
-      "name": "curated_mail_drops",
-      "schema": "",
-      "columns": {
-        "address_key": {
-          "name": "address_key",
-          "type": "varchar",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "decided_on": {
-          "name": "decided_on",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "decided_by": {
-          "name": "decided_by",
-          "type": "varchar",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "note": {
-          "name": "note",
-          "type": "varchar",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.derived_address_keys": {
-      "name": "derived_address_keys",
-      "schema": "",
-      "columns": {
-        "line": {
-          "name": "line",
-          "type": "varchar",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "zip": {
-          "name": "zip",
-          "type": "varchar",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "pmb": {
-          "name": "pmb",
-          "type": "varchar",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "address_key": {
-          "name": "address_key",
-          "type": "varchar",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {
-        "derived_address_keys_line_zip_pmb_pk": {
-          "name": "derived_address_keys_line_zip_pmb_pk",
-          "columns": [
-            "line",
-            "zip",
-            "pmb"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.derived_name_keys": {
-      "name": "derived_name_keys",
-      "schema": "",
-      "columns": {
-        "name": {
-          "name": "name",
-          "type": "varchar",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "name_key": {
-          "name": "name_key",
-          "type": "varchar",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
     "public.muni_address_geocodes": {
       "name": "muni_address_geocodes",
       "schema": "",
@@ -1097,6 +769,209 @@
       "indexes": {},
       "foreignKeys": {},
       "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.muni_permit_reports": {
+      "name": "muni_permit_reports",
+      "schema": "",
+      "columns": {
+        "report_url": {
+          "name": "report_url",
+          "type": "varchar",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "scrape_date": {
+          "name": "scrape_date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "period_start": {
+          "name": "period_start",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "period_end": {
+          "name": "period_end",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "total_records": {
+          "name": "total_records",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "total_valuation": {
+          "name": "total_valuation",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.muni_permit_scrape_runs": {
+      "name": "muni_permit_scrape_runs",
+      "schema": "",
+      "columns": {
+        "scrape_date": {
+          "name": "scrape_date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "run_started_at": {
+          "name": "run_started_at",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "run_finished_at": {
+          "name": "run_finished_at",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "reports_listed": {
+          "name": "reports_listed",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "reports_stored": {
+          "name": "reports_stored",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "reports_failed": {
+          "name": "reports_failed",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "permits_written": {
+          "name": "permits_written",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "error_summary": {
+          "name": "error_summary",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.muni_permits": {
+      "name": "muni_permits",
+      "schema": "",
+      "columns": {
+        "period_start": {
+          "name": "period_start",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "line": {
+          "name": "line",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "permit_id": {
+          "name": "permit_id",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "application": {
+          "name": "application",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "work_type": {
+          "name": "work_type",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "issued_to": {
+          "name": "issued_to",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "address": {
+          "name": "address",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "parcel_id": {
+          "name": "parcel_id",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "units": {
+          "name": "units",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "legal": {
+          "name": "legal",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "valuation": {
+          "name": "valuation",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "report_url": {
+          "name": "report_url",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {
+        "muni_permits_period_start_line_pk": {
+          "name": "muni_permits_period_start_line_pk",
+          "columns": [
+            "period_start",
+            "line"
+          ]
+        }
+      },
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
@@ -1456,49 +1331,6 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.state_business_license_scrape_runs": {
-      "name": "state_business_license_scrape_runs",
-      "schema": "",
-      "columns": {
-        "scrape_date": {
-          "name": "scrape_date",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "run_started_at": {
-          "name": "run_started_at",
-          "type": "timestamp",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "run_finished_at": {
-          "name": "run_finished_at",
-          "type": "timestamp",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "licenses_written": {
-          "name": "licenses_written",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "error_summary": {
-          "name": "error_summary",
-          "type": "varchar",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
     "public.state_business_licenses": {
       "name": "state_business_licenses",
       "schema": "",
@@ -1542,6 +1374,12 @@
         "expire_date": {
           "name": "expire_date",
           "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "has_telemedicine": {
+          "name": "has_telemedicine",
+          "type": "boolean",
           "primaryKey": false,
           "notNull": false
         },
@@ -1617,21 +1455,238 @@
           "primaryKey": false,
           "notNull": false
         },
-        "community_name": {
-          "name": "community_name",
+        "scrape_date": {
+          "name": "scrape_date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.state_entities": {
+      "name": "state_entities",
+      "schema": "",
+      "columns": {
+        "entity_number": {
+          "name": "entity_number",
+          "type": "varchar",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "entity_type": {
+          "name": "entity_type",
           "type": "varchar",
           "primaryKey": false,
           "notNull": false
         },
-        "lat": {
-          "name": "lat",
-          "type": "double precision",
+        "legal_name": {
+          "name": "legal_name",
+          "type": "varchar",
           "primaryKey": false,
           "notNull": false
         },
-        "lng": {
-          "name": "lng",
-          "type": "double precision",
+        "assumed_name": {
+          "name": "assumed_name",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "status": {
+          "name": "status",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "ak_formed_date": {
+          "name": "ak_formed_date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "duration_expiration_date": {
+          "name": "duration_expiration_date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "is_perpetual": {
+          "name": "is_perpetual",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "home_state": {
+          "name": "home_state",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "home_country": {
+          "name": "home_country",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "next_biennial_report_due_date": {
+          "name": "next_biennial_report_due_date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "registered_agent": {
+          "name": "registered_agent",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "mailing_line1": {
+          "name": "mailing_line1",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "mailing_line2": {
+          "name": "mailing_line2",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "mailing_city": {
+          "name": "mailing_city",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "mailing_state": {
+          "name": "mailing_state",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "mailing_zip": {
+          "name": "mailing_zip",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "mailing_country": {
+          "name": "mailing_country",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "physical_line1": {
+          "name": "physical_line1",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "physical_line2": {
+          "name": "physical_line2",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "physical_city": {
+          "name": "physical_city",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "physical_state": {
+          "name": "physical_state",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "physical_zip": {
+          "name": "physical_zip",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "physical_country": {
+          "name": "physical_country",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "agent_mailing_line1": {
+          "name": "agent_mailing_line1",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "agent_mailing_line2": {
+          "name": "agent_mailing_line2",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "agent_mailing_city": {
+          "name": "agent_mailing_city",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "agent_mailing_state": {
+          "name": "agent_mailing_state",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "agent_mailing_zip": {
+          "name": "agent_mailing_zip",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "agent_mailing_country": {
+          "name": "agent_mailing_country",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "agent_physical_line1": {
+          "name": "agent_physical_line1",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "agent_physical_line2": {
+          "name": "agent_physical_line2",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "agent_physical_city": {
+          "name": "agent_physical_city",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "agent_physical_state": {
+          "name": "agent_physical_state",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "agent_physical_zip": {
+          "name": "agent_physical_zip",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "agent_physical_country": {
+          "name": "agent_physical_country",
+          "type": "varchar",
           "primaryKey": false,
           "notNull": false
         },
@@ -1640,6 +1695,128 @@
           "type": "date",
           "primaryKey": false,
           "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.state_entity_officials": {
+      "name": "state_entity_officials",
+      "schema": "",
+      "columns": {
+        "parent_entity_number": {
+          "name": "parent_entity_number",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "parent_entity_name": {
+          "name": "parent_entity_name",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "parent_entity_type": {
+          "name": "parent_entity_type",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "official_entity_number": {
+          "name": "official_entity_number",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "official_last_or_entity_name": {
+          "name": "official_last_or_entity_name",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "official_first_name": {
+          "name": "official_first_name",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "official_title": {
+          "name": "official_title",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "scrape_date": {
+          "name": "scrape_date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.state_scrape_runs": {
+      "name": "state_scrape_runs",
+      "schema": "",
+      "columns": {
+        "scrape_date": {
+          "name": "scrape_date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "run_started_at": {
+          "name": "run_started_at",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "run_finished_at": {
+          "name": "run_finished_at",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "licenses_written": {
+          "name": "licenses_written",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "entities_written": {
+          "name": "entities_written",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "officials_written": {
+          "name": "officials_written",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "newest_license_issue_date": {
+          "name": "newest_license_issue_date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "error_summary": {
+          "name": "error_summary",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {},

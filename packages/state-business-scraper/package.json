@@ -1,0 +1,26 @@
+{
+  "name": "@anchorage-housing/state-business-scraper",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Copies the State of Alaska's business licenses, corporations, officials and registered agents from the Division of Corporations' database downloads into the database",
+  "license": "MIT",
+  "exports": {
+    "./*": "./src/*.ts"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@anchorage-housing/db": "workspace:*",
+    "@anchorage-housing/utils": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "drizzle-orm": "0.45.2",
+    "typescript": "5.9.2",
+    "vitest": "^4.1.11"
+  }
+}
