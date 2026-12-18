@@ -229,6 +229,8 @@ send 60 requests a minute. How it works:
 - `muni_permits`: every building permit processed since January 2019, one row
   per line of the Muni's monthly reports: work type, contractor or owner,
   address, parcel, declared valuation
+- `state_voters`: the statewide voter list: name, residence and mailing
+  address, party, voting history
 - `entities`, `entity_mentions_resolved`: the people and organizations
   behind owners, registrants, licensees and hosts, as reviewers have linked
   them
@@ -257,6 +259,14 @@ registrations in bulk, among them
 [Denver](https://data.colorado.gov/Business/City-of-Denver-Short-Term-Rental-Licenses/f3vc-vat3/)
 and
 [New Orleans](https://data.nola.gov/Housing-Land-Use-and-Blight/Active-Short-Term-Rental-Licenses/ufdg-ajws/data_preview).
+
+The database also holds the State of Alaska's voter list, every column as
+the Division of Elections provides it: each voter's name, residence and
+mailing address, party and voting history. The list is a public record; the
+Division provides it to anyone who asks, for a $20 fee. It is how an owner of
+record or a host is matched to a person and a primary residence. A voter
+whose residence address is confidential is listed with `PRIVATE` in its
+place, and this repo has no other address for them.
 
 What this repo does not do:
 

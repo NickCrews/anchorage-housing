@@ -1,0 +1,55 @@
+name: Voter list load
+
+# Loads the newest voter list in voter_lists/ into state_voters. The
+# Division of Elections provides the list on request, so a new list arrives
+# as a commit that replaces the file.
+on:
+  push:
+    branches: [main]
+    paths: ["voter_lists/*.csv.gz"]
+  workflow_dispatch:
+
+# Never let two runs write to the database at once.
+concurrency:
+  group: db-write
+  cancel-in-progress: false
+
+jobs:
+  load:
+    runs-on: ubuntu-latest
+    # Reads a ~170 MB CSV and writes ~590,000 rows: under a minute.
+    timeout-minutes: 15
+    permissions:
+      contents: write # to upload the updated database as a release asset
+    env:
+      DB_PATH: data/anchorage_housing.duckdb
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - run: pnpm --filter "@anchorage-housing/cli..." typecheck
+
+      - name: Restore previous database
+        uses: ./.github/actions/restore-db
+        with:
+          db-path: ${{ env.DB_PATH }}
+          start-fresh: false
+
+      - name: Load the voter list + quality gate
+        run: |
+          file=$(ls voter_lists/voterlist*.csv.gz | sort | tail -n 1)
+          node packages/cli/src/cli.ts scrape voters --db "$DB_PATH" --source "$file" --verbose
+
+      # Reached only if the file passed its checks and the load wrote.
+      - name: Publish updated database
+        uses: ./.github/actions/publish-db
+        with:
+          db-path: ${{ env.DB_PATH }}

@@ -39,6 +39,7 @@ function recorders(ok = true): { scrapers: Scrapers; calls: [Source, ScrapeOptio
       parcels: recorder('parcels'),
       'state-business': recorder('state-business'),
       permits: recorder('permits'),
+      voters: recorder('voters'),
     },
   };
 }
@@ -68,9 +69,13 @@ describe('main', () => {
       await main(['scrape', 'licenses', '--db', db, '--read-budget-seconds', '60', '--geocode-budget-seconds', '0'], scrapers),
     ).toBe(0);
     expect(await main(['scrape', 'parcels', '--db', db, '--source', './p.duckdb'], scrapers)).toBe(0);
+    expect(
+      await main(['scrape', 'voters', '--db', db, '--source', './v.csv', '--list-date', '2026-04-08'], scrapers),
+    ).toBe(0);
     expect(calls).toEqual([
       ['licenses', { dbPath: db, readBudgetMs: 60_000, geocodeBudgetMs: 0 }],
       ['parcels', { dbPath: db, sourceUrl: './p.duckdb' }],
+      ['voters', { dbPath: db, sourcePath: './v.csv', listDate: '2026-04-08' }],
     ]);
   });
 
@@ -91,6 +96,9 @@ describe('main', () => {
     [['scrape', 'licenses', '--read-budget-seconds', '-1']],
     [['scrape', 'licenses', '--geocode-budget-seconds', '1.5']],
     [['scrape', 'parcels', '--date', '14/11/2026']],
+    [['scrape', 'voters']],
+    [['scrape', 'voters', '--source', './v.csv', '--list-date', '2026-4-8']],
+    [['scrape', 'parcels', '--list-date', '2026-04-08']],
   ])('rejects %j as a usage error', async (argv) => {
     vi.spyOn(process.stderr, 'write').mockReturnValue(true);
     const { scrapers, calls } = recorders();
