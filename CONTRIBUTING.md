@@ -400,6 +400,33 @@ The steps the workflows share are composite actions in `.github/actions/`:
 
 The workflows need no secrets; `gh` uses the automatic `GITHUB_TOKEN`.
 
+### muni.org's Cloudflare
+
+muni.org, CityView included, is behind Cloudflare. It refuses requests in
+three ways, and each has its own cause:
+
+- **403 with `cf-mitigated: challenge`**, a "Just a moment..." page: a
+  challenge, asking for a browser that runs Cloudflare's JavaScript. The
+  error reads `HTTP 403 for <url> (a Cloudflare challenge)`. Whether a
+  request is challenged depends on the network it comes from, not the
+  client. On 2026-12-18, from a Claude Code cloud sandbox, curl and Node's
+  `fetch` were both challenged on every HTML page tried (Development
+  Services' permit activity reports page, the home page, CityView), PDFs
+  under `/Documents/` still answered 200,
+  and the license scrape had read CityView from GitHub's runners the day
+  before. A challenge seen locally says nothing about CI: test there with
+  `workflow_dispatch`. Don't get past one by imitating a browser.
+- **429**: a rate limit. CityView answers it to GitHub's runners above about
+  one request a second; the pacer slows down (see
+  [`packages/licenses-client/README.md`](packages/licenses-client/README.md#pacing)).
+- **520 and timeouts**: the server behind Cloudflare failing. They are
+  retried, and the reads that still fail count against a scrape's
+  failure-rate check.
+
+On 2026-12-14, curl from a sandbox got a 403 where Node's `fetch` got a
+200, which looked like Cloudflare refusing curl's User-Agent. That was not
+checked, and by 2026-12-18 both clients were challenged from the sandbox.
+
 ### When the published database has an incompatible schema
 
 Every run fails with `LegacySchemaError` until someone:
