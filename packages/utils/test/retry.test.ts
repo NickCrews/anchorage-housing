@@ -41,18 +41,18 @@ it('throws RetriesExhaustedError with the last error as cause', async () => {
   expect((err as Error).cause).toBe(boom);
 });
 
-it('logs each failed attempt', async () => {
+it('logs each failed attempt but a rate limit', async () => {
   const stderr = vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
   let calls = 0;
 
   await withRetries(async () => {
     calls += 1;
-    throw failure(500 + calls);
+    throw failure(calls === 2 ? 429 : 500 + calls);
   }, options()).catch(() => undefined);
   const lines = stderr.mock.calls.map(([line]) => String(line));
   stderr.mockRestore();
 
-  expect(lines).toEqual([1, 2, 3, 4].map((n) => expect.stringContaining(
+  expect(lines.filter((line) => line.includes('attempt'))).toEqual([1, 3, 4].map((n) => expect.stringContaining(
     `WARN  test call: attempt ${n} of 4 failed: HttpStatusError: HTTP ${500 + n} for https://example.test/`,
   )));
 });

@@ -40,6 +40,7 @@ it('quotes the body by its title, or else its text', () => {
   expect(message({ status: 500 }, '<title></title><style>p{}</style><p>The  session\nexpired</p>')).toBe(
     'HTTP 500 for https://www.muni.org/: The session expired',
   );
+  expect(message({ status: 500 }, '<!-- <b>x</b> --><p>Down</p>')).toBe('HTTP 500 for https://www.muni.org/: Down');
   expect(message({ status: 500 }, '  ')).toBe('HTTP 500 for https://www.muni.org/');
   expect(message({ status: 500 }, 'x'.repeat(300))).toBe(`HTTP 500 for https://www.muni.org/: ${'x'.repeat(200)}…`);
 });

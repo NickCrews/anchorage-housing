@@ -64,7 +64,7 @@ function describeResponse(response: Response, body: string): string | null {
 function bodyExcerpt(body: string): string | null {
   const collapse = (text: string) => text.replace(/\s+/g, ' ').trim();
   const title = collapse(/<title[^>]*>([\s\S]*?)<\/title>/i.exec(body)?.[1] ?? '');
-  const text = title || collapse(body.replace(/<(script|style)[\s\S]*?<\/\1>/gi, ' ').replace(/<[^>]*>/g, ' '));
+  const text = title || collapse(body.replace(/<!--[\s\S]*?-->/g, ' ').replace(/<(script|style)[\s\S]*?<\/\1>/gi, ' ').replace(/<[^>]*>/g, ' '));
   if (text === '') return null;
   return text.length > EXCERPT_CHARS ? `${text.slice(0, EXCERPT_CHARS)}…` : text;
 }

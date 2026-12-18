@@ -16,7 +16,7 @@ import type { ReadableStream } from 'node:stream/web';
 import { connect } from '@anchorage-housing/db/connect';
 import { report } from '@anchorage-housing/utils/checks';
 import { toSqlTimestamp, todayUtc, type IsoDate } from '@anchorage-housing/utils/dates';
-import { HttpStatusError } from '@anchorage-housing/utils/http';
+import { statusError } from '@anchorage-housing/utils/http';
 import { describeError, log } from '@anchorage-housing/utils/log';
 import { Pacer } from '@anchorage-housing/utils/pace';
 import { withRetries } from '@anchorage-housing/utils/retry';
@@ -48,7 +48,7 @@ export function liveDownload(): Download {
         const response = await fetch(url, { signal: AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS) });
         if (!response.ok || response.body === null) {
           await response.body?.cancel();
-          throw new HttpStatusError(response.status, url);
+          throw statusError(response, url);
         }
         await pipeline(Readable.fromWeb(response.body as ReadableStream), createWriteStream(path));
       },
