@@ -306,6 +306,40 @@ WHERE NOT EXISTS (
 `;
 }
 
+/** A voter name part's words, for matching against an entity's name: upper case, without apostrophes, split at anything else. */
+function nameWordsSql(expr: string): string {
+  return `string_split(trim(regexp_replace(regexp_replace(upper(coalesce(${expr}, '')), '[''’]', '', 'g'), '[^A-Z0-9]+', ' ', 'g')), ' ')`;
+}
+
+/** A voter's evidence key, over `state_voters` columns. */
+const VOTER_NAME_KEY_SQL = nameKeySql("concat_ws(' ', first_name, middle_name, last_name, suffix_name)");
+
+/** A voter's residence street line, with the list's 'LP' and 'WY' spelled as owners and parcels spell them. */
+const VOTER_RESIDENCE_SQL = replaceAll('upper(residence_address)', [
+  [String.raw`\bLP\b`, 'LOOP'],
+  [String.raw`\bWY\b`, 'WAY'],
+]);
+
+/** The residence, or the mailing address where the residence is confidential ('PRIVATE'). */
+const VOTER_ADDRESS_KEY_SQL = `CASE WHEN upper(residence_address) = 'PRIVATE' OR nullif(trim(residence_address), '') IS NULL
+    THEN ${addressKeySql('mailing_address1', 'mailing_zip')}
+    ELSE ${addressKeySql(VOTER_RESIDENCE_SQL, 'residence_zip')} END`;
+
+/**
+ * Voters whose surname's first word is one of the words in `words` (a query
+ * with a column \`word\`), with their evidence keys. Computing keys for every
+ * voter takes a second or two; this computes them for the voters a set of
+ * decisions could name.
+ */
+export function votersKeyedSql(words: string): string {
+  return `SELECT
+        v.*,
+        ${VOTER_NAME_KEY_SQL} AS name_key,
+        ${VOTER_ADDRESS_KEY_SQL} AS address_key
+    FROM state_voters v
+    WHERE ${nameWordsSql('v.last_name')}[1] IN (${words})`;
+}
+
 const MENTION_VIEWS_SQL = `
 -- One row per mention: an entity's appearance in a source, under a role. The
 -- record_key identifies the record within its source.
@@ -413,14 +447,24 @@ SELECT
 FROM entity_mentions_resolved m
 WHERE m.status = 'linked';
 
--- Decisions that match no mention: a typo, a key from before a change to the
--- normalization, or a record that left its source.
+-- Decisions that match no mention and no voter: a typo, a key from before a
+-- change to the normalization, or a record that left its source.
 CREATE OR REPLACE VIEW entity_decisions_unmatched AS
-SELECT d.*
-FROM entity_decisions d
+WITH unmatched AS (
+    SELECT d.*
+    FROM entity_decisions d
+    WHERE NOT EXISTS (
+        SELECT 1 FROM entity_mentions m
+        WHERE m.name_key = d.name_key AND (d.address_key = '' OR m.address_key = d.address_key)
+    )
+),
+voters AS (
+    ${votersKeyedSql("SELECT DISTINCT unnest(string_split(name_key, ' ')) FROM unmatched")}
+)
+SELECT u.*
+FROM unmatched u
 WHERE NOT EXISTS (
-    SELECT 1 FROM entity_mentions m
-    WHERE m.name_key = d.name_key AND (d.address_key = '' OR m.address_key = d.address_key)
+    SELECT 1 FROM voters v WHERE v.name_key = u.name_key AND v.address_key = u.address_key
 );
 
 -- The relations that hold: the latest for each (entity, relation, other entity), if 'is'.
@@ -837,7 +881,154 @@ COMMENT ON VIEW entity_link_proposals IS 'For each unlinked evidence key, candid
 COMMENT ON VIEW listings_active_with_entities IS 'Active listings with the entities of their host, of the registrant of the registration they show, and of the owners of record of that registration''s parcel, as lists, empty where a mention is not linked.';
 `;
 
+const VOTER_VIEWS_SQL = `
+-- Each voter in state_voters linked to a person entity: a decision 'is' about
+-- the voter's evidence key, their name and their residence (or their mailing
+-- address where the residence is 'PRIVATE'), names that entity and no other.
+-- Only a decision with that address links a voter: a name alone, across the
+-- state's voters, is not evidence of one person. The residence is where the
+-- person lives as of the list's list_date.
+CREATE OR REPLACE VIEW entity_voters AS
+WITH decided AS (
+    SELECT name_key, address_key, entity_id FROM entity_decisions WHERE verdict = 'is' AND address_key <> ''
+),
+keyed AS (
+    ${votersKeyedSql('SELECT DISTINCT unnest(string_split(name_key, \' \')) FROM decided')}
+)
+SELECT
+    d.entity_id,
+    k.voter_id,
+    concat_ws(' ', k.first_name, k.middle_name, k.last_name, k.suffix_name) AS voter_name,
+    k.name_key,
+    k.address_key,
+    upper(k.residence_address) = 'PRIVATE' AS residence_private,
+    nullif(k.residence_address, 'PRIVATE') AS residence_address,
+    k.residence_city,
+    k.residence_zip,
+    concat_ws(', ', k.mailing_address1, k.mailing_address2, k.mailing_address3, k.mailing_city,
+        concat_ws(' ', k.mailing_state, k.mailing_zip), k.mailing_country) AS mailing_address,
+    k.registration_date,
+    k.list_date
+FROM keyed k
+JOIN decided d USING (name_key, address_key)
+QUALIFY count(*) OVER (PARTITION BY k.voter_id) = 1;
+
+-- For each person entity with no voter in entity_voters, the voters it might
+-- be: those whose first name and surname are words of the entity's name,
+-- the surname among the words the first name leaves.
+-- evidence lists why the voter is more than a name:
+--
+-- residence_is_mailing  the voter's residence is a mailing address the
+--                       entity's linked mentions give
+-- mailing_is_mailing    the voter's mailing address is one they give
+-- owns_residence        the entity owns a parcel at the voter's residence
+--                       street address (a unit after it aside), in a 995 zip
+--
+-- middle_name_agrees is NULL where the entity's name or the voter has no
+-- middle name, true where a middle word of the entity's name is the voter's
+-- middle name, or one is the other's initial. name_matches is how many voters the entity's
+-- name matches. Mail drops are not evidence. A voter whose key a decision
+-- rejected for the entity ('is_not'), or links to another entity, is left out.
+-- A decision about (name_key, address_key) is what links the voter.
+CREATE OR REPLACE VIEW entity_voter_proposals AS
+WITH linked_voters AS (
+    SELECT * FROM entity_voters
+),
+persons AS (
+    SELECT entity_id, name, ${nameWordsSql('name')} AS words
+    FROM curated_entities
+    WHERE kind = 'person' AND entity_id NOT IN (SELECT entity_id FROM linked_voters)
+),
+person_words AS (
+    SELECT DISTINCT entity_id, unnest(words) AS word FROM persons
+),
+voters AS (
+    SELECT *, ${nameWordsSql('last_name')} AS last_words, ${nameWordsSql('first_name')} AS first_words,
+        ${nameWordsSql('middle_name')} AS middle_words
+    FROM state_voters
+),
+matched AS (
+    SELECT p.entity_id, p.name AS entity_name, p.words, v.*
+    FROM person_words w
+    JOIN voters v ON v.last_words[1] = w.word
+    JOIN persons p ON p.entity_id = w.entity_id
+    WHERE v.first_words[1] <> '' AND list_has_all(p.words, v.first_words)
+        AND list_has_all(list_filter(p.words, lambda x: NOT list_contains(v.first_words, x)), v.last_words)
+),
+keyed AS (
+    SELECT
+        m.*,
+        ${VOTER_NAME_KEY_SQL} AS name_key,
+        ${VOTER_ADDRESS_KEY_SQL} AS address_key,
+        CASE WHEN upper(residence_address) = 'PRIVATE' THEN NULL ELSE ${addressKeySql(VOTER_RESIDENCE_SQL, 'residence_zip')} END AS residence_key,
+        ${addressKeySql('mailing_address1', 'mailing_zip')} AS mailing_key,
+        CASE WHEN upper(residence_address) = 'PRIVATE' OR NOT starts_with(coalesce(residence_zip, ''), '995') THEN NULL
+            ELSE ${addressKeySql(VOTER_RESIDENCE_SQL, 'NULL')} END AS residence_street_key,
+        list_filter(m.words, lambda x: NOT list_contains(m.first_words, x) AND NOT list_contains(m.last_words, x)
+            AND x NOT IN ('JR', 'SR', 'II', 'III', 'IV')) AS middle_words_of_entity
+    FROM matched m
+),
+links AS (
+    SELECT * FROM entity_mention_links
+),
+mail AS (
+    SELECT DISTINCT entity_id, address_key FROM links
+    WHERE address_key <> '' AND address_key NOT IN (SELECT address_key FROM curated_mail_drops)
+),
+owned AS (
+    SELECT DISTINCT l.entity_id, ${addressKeySql('p.parcel_address', 'NULL')} AS street_key
+    FROM links l JOIN property_parcels p ON p.parcel_id = l.record_key
+    WHERE l.source = 'property_parcels' AND p.parcel_address IS NOT NULL
+),
+with_evidence AS (
+    SELECT
+        k.*,
+        list_filter([
+            CASE WHEN EXISTS (SELECT 1 FROM mail a WHERE a.entity_id = k.entity_id AND a.address_key = k.residence_key) THEN 'residence_is_mailing' END,
+            CASE WHEN EXISTS (SELECT 1 FROM mail a WHERE a.entity_id = k.entity_id AND a.address_key = k.mailing_key) THEN 'mailing_is_mailing' END,
+            CASE WHEN EXISTS (
+                SELECT 1 FROM owned o WHERE o.entity_id = k.entity_id
+                    AND (o.street_key = k.residence_street_key OR starts_with(k.residence_street_key, o.street_key || ' '))
+            ) THEN 'owns_residence' END
+        ], lambda x: x IS NOT NULL) AS evidence
+    FROM keyed k
+),
+other_decisions AS (
+    SELECT name_key, address_key, entity_id, verdict FROM entity_decisions WHERE address_key <> ''
+)
+SELECT
+    e.entity_id,
+    e.entity_name,
+    e.voter_id,
+    concat_ws(' ', e.first_name, e.middle_name, e.last_name, e.suffix_name) AS voter_name,
+    e.name_key,
+    e.address_key,
+    e.evidence,
+    CASE
+        WHEN e.middle_name IS NULL OR len(e.middle_words_of_entity) = 0 THEN NULL
+        ELSE len(list_filter(e.middle_words_of_entity, lambda x: list_contains(e.middle_words, x)
+            OR (len(x) = 1 AND x = left(e.middle_words[1], 1))
+            OR (len(e.middle_words[1]) = 1 AND left(x, 1) = e.middle_words[1]))) > 0
+    END AS middle_name_agrees,
+    count(*) OVER (PARTITION BY e.entity_id)::INTEGER AS name_matches,
+    nullif(e.residence_address, 'PRIVATE') AS residence_address,
+    e.residence_city,
+    e.residence_zip,
+    concat_ws(', ', e.mailing_address1, e.mailing_address2, e.mailing_address3, e.mailing_city,
+        concat_ws(' ', e.mailing_state, e.mailing_zip), e.mailing_country) AS mailing_address,
+    e.registration_date
+FROM with_evidence e
+WHERE NOT EXISTS (
+    SELECT 1 FROM other_decisions d
+    WHERE d.name_key = e.name_key AND d.address_key = e.address_key
+        AND ((d.entity_id = e.entity_id AND d.verdict = 'is_not') OR (d.entity_id <> e.entity_id AND d.verdict = 'is'))
+);
+
+COMMENT ON VIEW entity_voters IS 'Voters in state_voters linked to a person entity by a decision about their name and residence (or mailing address where the residence is PRIVATE): where the person lives.';
+COMMENT ON VIEW entity_voter_proposals IS 'For each person entity with no linked voter, voters whose first name and surname are words of its name, with the evidence beyond the name: its mailing addresses, its parcels.';
+`;
+
 /** Every entity view, after the views they read (`registrations`, `listings_active_with_registration`, `hosts`). */
 export function entityViewsSql(): string {
-  return MENTION_VIEWS_SQL + ENTITY_SUMMARY_SQL + PROPOSAL_VIEWS_SQL;
+  return MENTION_VIEWS_SQL + ENTITY_SUMMARY_SQL + PROPOSAL_VIEWS_SQL + VOTER_VIEWS_SQL;
 }

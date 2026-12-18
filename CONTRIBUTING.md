@@ -383,6 +383,28 @@ An agent reviewing proposals records itself in `--by`, so its decisions can
 be audited or reverted as a set. Prefer leaving a key unlinked to guessing:
 an unlinked key stays in the backlog, a wrong link hides there.
 
+### Voters
+
+A person entity is linked to the voter it is in the state voter list
+(`state_voters`) by a decision about the voter's evidence key: their name, and
+their residence, or their mailing address where the residence is `PRIVATE`.
+Only a decision with that address links a voter; a decision about a name at
+any address does not. The linked voter's residence (`entity_voters`) is where
+the person lives.
+
+```sh
+pnpm entities voters --evidence            # person entities, STRs first, with candidate voters
+pnpm entities voters --entity E000123 --json
+```
+
+`voters --json` prints one object per entity: its names, mailing addresses
+and parcels as its linked mentions give them, and its `candidates`, each with
+`evidence`, `middle_name_agrees` and a `decision` object that `apply` takes
+as a line. A voter whose residence or mailing address is one the entity's
+mentions give, or whose residence is a parcel it owns, is good evidence; a
+name alone is not, however rare. `decide` and `apply` refuse a key that no
+mention or voter has.
+
 ## Inspecting the database
 
 ```sh

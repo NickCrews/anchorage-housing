@@ -209,9 +209,12 @@ What an entity can tell you:
 - **Who manages**: a host or registrant linked to an entity that owns none of
   the parcels it lists or registers. `entities.owner_entities_hosted_for`
   counts the owner entities of a host's listings.
-- **Where the owner lives**: `homeowner_exemption_addresses`, the parcels
-  where the entity claims the homeowner exemption, is the best evidence of a
-  primary residence. `mailing_places` is where tax notices go, which may be
+- **Where the owner lives**: for a person linked to a voter, the residence
+  in the state voter list (`entity_voters`), which a voter declares and the
+  Division of Elections keeps; `PRIVATE` where the residence is confidential.
+  Otherwise `homeowner_exemption_addresses`, the parcels where the entity
+  claims the homeowner exemption, is the best evidence of a primary
+  residence. `mailing_places` is where tax notices go, which may be
   an office, a manager or a mailbox store.
 
 Coverage is what reviewers have done; `entity_linkage_stats` shows it. An
