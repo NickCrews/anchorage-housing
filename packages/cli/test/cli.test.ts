@@ -50,8 +50,8 @@ describe('main', () => {
   it('passes the facebook options', async () => {
     const { scrapers, calls } = recorders();
     const db = await dbPath();
-    expect(await main(['scrape', 'facebook', '--db', db, '--parser', 'rules', '--parse-limit', '10', '--no-geocode'], scrapers)).toBe(0);
-    expect(calls).toEqual([['facebook', { dbPath: db, parser: 'rules', parseLimit: 10, skipGeocoding: true }]]);
+    expect(await main(['scrape', 'facebook', '--db', db, '--parser', 'local', '--parse-limit', '10', '--no-geocode'], scrapers)).toBe(0);
+    expect(calls).toEqual([['facebook', { dbPath: db, parser: 'local', parseLimit: 10, skipGeocoding: true }]]);
   });
 
   it('rejects an unknown parser', async () => {

@@ -12,13 +12,17 @@ bundles into the published `facebook_` tables. It uses the words defined in
 ## Running it
 
 ```sh
-pnpm scrape facebook
-pnpm scrape facebook --parse-limit 200 --no-geocode --db /tmp/scratch.duckdb
+pnpm scrape facebook                          # rules parser
+pnpm scrape facebook --parser local           # rules + Clef-Flash at http://127.0.0.1:8931
+pnpm scrape facebook --parser local --clairic --parse-limit 200
+pnpm scrape facebook --no-geocode --db /tmp/scratch.duckdb
 ```
 
 | Option | Default | Effect |
 | --- | --- | --- |
-| `--parser rules` | `rules` | Which parser reads the text (`makeParser` in `src/parsers.ts`) |
+| `--parser rules\|local\|workers-ai` | `rules` | Which parser reads the text (`makeParser` in `src/parsers.ts`). `local` uses Clef-Flash on `llama-server`; `workers-ai` uses Cloudflare Workers AI, with `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN`, and is untested against the live API. |
+| `--clef-url URL` | `http://127.0.0.1:8931` | The Clef endpoint, for `local` |
+| `--clairic` | off | Also run Clairic-Flash on every field, for `local` and `workers-ai` |
 | `--parse-limit N` | none | Parse at most N texts the cache lacks. Posts whose text is left unparsed are published with no offers. |
 | `--archive DIR` | `data/private/facebook` | The private archive |
 | `--no-geocode` | geocode | Skip the Muni geocoder, for example offline |
