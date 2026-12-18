@@ -394,6 +394,8 @@ entity that later lines refer to by `ref`.
 An agent reviewing proposals records itself in `--by`, so its decisions can
 be audited or reverted as a set. Prefer leaving a key unlinked to guessing:
 an unlinked key stays in the backlog, a wrong link hides there.
+[`docs/research/entities/review_girdwood.py`](docs/research/entities/review_girdwood.py)
+is the first such review, with its rules.
 
 ## Inspecting the database
 
