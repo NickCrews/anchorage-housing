@@ -6,64 +6,15 @@ export class HttpStatusError extends Error {
   readonly url: string;
   /** The response's `Retry-After`, in milliseconds; null when it had none. */
   readonly retryAfterMs: number | null;
-  /**
-   * The response was a Cloudflare challenge page (`cf-mitigated: challenge`):
-   * Cloudflare wants a browser to run its JavaScript before it answers. It
-   * challenges some networks and not others, so the same request can pass
-   * from one machine and be challenged from another.
-   */
-  readonly challenged: boolean;
-  /** A redirect's `Location`; null for any other response. */
-  readonly location: string | null;
-  /** Cloudflare's `cf-ray` id for the request, which Cloudflare's owner can look up. */
-  readonly cfRay: string | null;
-  /** The body's `<title>`, or its opening text when it has none; null for an empty body. */
-  readonly bodyExcerpt: string | null;
 
-  constructor(
-    status: number,
-    url: string,
-    retryAfterMs: number | null = null,
-    challenged = false,
-    detail: { location?: string | null; cfRay?: string | null; bodyExcerpt?: string | null } = {},
-  ) {
-    const location = detail.location ?? null;
-    const cfRay = detail.cfRay ?? null;
-    const bodyExcerpt = detail.bodyExcerpt ?? null;
-    const notes = [
-      ...(challenged ? ['a Cloudflare challenge'] : []),
-      ...(location === null ? [] : [`redirect to ${location}`]),
-      ...(cfRay === null ? [] : [`cf-ray ${cfRay}`]),
-    ];
-    super(
-      `HTTP ${status} for ${url}` +
-        (notes.length === 0 ? '' : ` (${notes.join('; ')})`) +
-        (bodyExcerpt === null ? '' : `: ${bodyExcerpt}`),
-    );
+  /** `detail` is what else the response said, for the message only. */
+  constructor(status: number, url: string, retryAfterMs: number | null = null, detail: string | null = null) {
+    super(`HTTP ${status} for ${url}${detail === null ? '' : `: ${detail}`}`);
     this.name = 'HttpStatusError';
     this.status = status;
     this.url = url;
     this.retryAfterMs = retryAfterMs;
-    this.challenged = challenged;
-    this.location = location;
-    this.cfRay = cfRay;
-    this.bodyExcerpt = bodyExcerpt;
   }
-}
-
-const EXCERPT_CHARS = 200;
-
-/**
- * A short, one-line account of a response body for an error message: an
- * HTML page's `<title>`, or else the body's opening text with tags dropped
- * and whitespace collapsed. Null for an empty body.
- */
-export function bodyExcerpt(body: string): string | null {
-  const collapse = (text: string) => text.replace(/\s+/g, ' ').trim();
-  const title = collapse(/<title[^>]*>([\s\S]*?)<\/title>/i.exec(body)?.[1] ?? '');
-  const text = title || collapse(body.replace(/<(script|style)[\s\S]*?<\/\1>/gi, ' ').replace(/<[^>]*>/g, ' '));
-  if (text === '') return null;
-  return text.length > EXCERPT_CHARS ? `${text.slice(0, EXCERPT_CHARS)}…` : text;
 }
 
 /**
@@ -80,14 +31,42 @@ export function parseRetryAfter(value: string | null, nowMs = Date.now()): numbe
 
 /** The error for a non-2xx `response` to a request for `url`, whose body was `body`. */
 export function statusError(response: Response, url: string, body = ''): HttpStatusError {
+  return new HttpStatusError(
+    response.status,
+    url,
+    parseRetryAfter(response.headers.get('retry-after')),
+    describeResponse(response, body),
+  );
+}
+
+const EXCERPT_CHARS = 200;
+
+/**
+ * What a failed response said besides its status, on one line, or null:
+ * a Cloudflare challenge (`cf-mitigated: challenge`), a redirect's target,
+ * Cloudflare's `cf-ray` id, which the site's owner can look up, and the
+ * body's `<title>` or else its opening text. A challenge page's text is
+ * Cloudflare's boilerplate, so it is left out.
+ */
+function describeResponse(response: Response, body: string): string | null {
   const challenged = response.headers.get('cf-mitigated') === 'challenge';
-  const isRedirect = response.status >= 300 && response.status < 400;
-  return new HttpStatusError(response.status, url, parseRetryAfter(response.headers.get('retry-after')), challenged, {
-    location: isRedirect ? response.headers.get('location') : null,
-    cfRay: response.headers.get('cf-ray'),
-    // A challenge page's text is Cloudflare's boilerplate.
-    bodyExcerpt: challenged ? null : bodyExcerpt(body),
-  });
+  const location = response.status >= 300 && response.status < 400 ? response.headers.get('location') : null;
+  const cfRay = response.headers.get('cf-ray');
+  const parts = [
+    challenged ? 'a Cloudflare challenge' : null,
+    location === null ? null : `redirect to ${location}`,
+    cfRay === null ? null : `cf-ray ${cfRay}`,
+    challenged ? null : bodyExcerpt(body),
+  ].filter((part) => part !== null);
+  return parts.length === 0 ? null : parts.join('; ');
+}
+
+function bodyExcerpt(body: string): string | null {
+  const collapse = (text: string) => text.replace(/\s+/g, ' ').trim();
+  const title = collapse(/<title[^>]*>([\s\S]*?)<\/title>/i.exec(body)?.[1] ?? '');
+  const text = title || collapse(body.replace(/<(script|style)[\s\S]*?<\/\1>/gi, ' ').replace(/<[^>]*>/g, ' '));
+  if (text === '') return null;
+  return text.length > EXCERPT_CHARS ? `${text.slice(0, EXCERPT_CHARS)}…` : text;
 }
 
 export interface FetchTextOptions {
