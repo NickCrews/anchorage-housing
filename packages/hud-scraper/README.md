@@ -34,9 +34,8 @@ pnpm scrape hud --db /tmp/scratch.duckdb
 
 Without a token, the scrape logs a failed run and changes nothing.
 
-From TypeScript, `scrapeHud({ dbPath, scrapeDate?, token?, fetchYear? })` in
-`src/scrape.ts` resolves to `true` when the rows were written. `fetchYear`
-replaces the request, for tests.
+From TypeScript, `scrapeHud({ dbPath, scrapeDate?, token? })` in
+`src/scrape.ts` resolves to `true` when the rows were written.
 
 ## What HUD answers
 
@@ -46,8 +45,10 @@ Authorization: Bearer <token>
 ```
 
 The answer lists Alaska's three metro FMR areas and its 30 boroughs and
-census areas (29 before FY2023, when Valdez-Cordova became Chugach and
-Copper River), each with its rents. Abridged:
+census areas, each with its rents. Before FY2023 it lists 29:
+Valdez-Cordova (`02261`) instead of Chugach (`02063`) and Copper River
+(`02066`). Before FY2020 it lists Kusilvak under its old name and code, Wade
+Hampton (`02270`). Abridged:
 
 ```json
 {
@@ -72,7 +73,6 @@ Copper River), each with its rents. Abridged:
 }
 ```
 
-The full FY2026 answer is `test/fixtures/statedata-AK-2026.json`.
 `parseStateResponse(body, fiscalYear, scrapeDate)` keeps the `counties`
 list, one row per county and bedroom count:
 
@@ -120,7 +120,20 @@ challenge, so the scrape does not read them.
 
 ## Tests
 
-`pnpm --filter @anchorage-housing/hud-scraper test`: `fiscalYear`,
-`parseStateResponse` and `checkRows` on the recorded FY2026 answer, and
-`scrapeHud` against a temporary database with the request replaced. The
-tests make no requests.
+```sh
+pnpm --filter @anchorage-housing/hud-scraper test
+pnpm --filter @anchorage-housing/hud-scraper test --tags-filter='!network'
+```
+
+- `test/scrape.test.ts` is offline: `fiscalYear`, `checkRows` with no year
+  answered, and the scrape without a token.
+- `test/scrape.live.test.ts` is tagged `network` and `hud-api-key`. It
+  scrapes every fiscal year from the live API into a scratch database, in
+  about 5 seconds, and checks:
+  - the number of boroughs and census areas in each year;
+  - the fiscal years HUD lists each renamed or split one;
+  - the three metro areas' codes;
+  - that the checks catch a broken answer.
+
+  It reads `HUD_API_TOKEN` from the environment or the repo's `.env`. Without
+  one it fails rather than skipping; `--tags-filter='!network'` skips it.

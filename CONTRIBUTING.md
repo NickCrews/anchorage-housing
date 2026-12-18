@@ -712,8 +712,11 @@ packages side by side only makes each test slower, past vitest's 5 s limit.
   against injected reports, offline.
 - `voters-scraper/test/scrape.test.ts` loads generated CSV files shaped
   like the Division of Elections', offline.
-- `hud-scraper/test/scrape.test.ts` parses and checks HUD's recorded FY2026
-  answer for Alaska, and runs the scrape with the request replaced, offline.
+- `hud-scraper/test/scrape.live.test.ts` scrapes every fiscal year from the
+  live HUD User API and checks the boroughs, years and metro areas HUD
+  answers with. It is tagged `network` and `hud-api-key`, and fails without
+  `HUD_API_TOKEN` (from the environment or `.env`); skip it with
+  `pnpm --filter @anchorage-housing/hud-scraper test --tags-filter='!network'`.
 - `entities/test/linking.test.ts` runs the decision rules against a real
   DuckDB file: keys, specificity, `is_not`, `includes`, the latest decision,
   conflicts, proposals, mail drops and entity groups; `files.test.ts` covers
@@ -724,13 +727,13 @@ packages side by side only makes each test slower, past vitest's 5 s limit.
 
 Only `licenses-client/test/licensePage.test.ts`,
 `permits-client/test/report.test.ts`, the live tests in `muni-gis-client` and
-`state-business-scraper/test/downloads.live.test.ts` need the network.
+`state-business-scraper/test/downloads.live.test.ts` and
+`hud-scraper/test/scrape.live.test.ts` need the network.
 Fetching is injected: `scrapeAirbnb`
 takes an airbnb-dlp `client`, `fetchLayer` and `fetchCommunityCouncils` take a `fetchJson`,
 `fetchLicensePages` takes a `fetchOne`, `geocodeAddresses` takes a
 `geocodeOne`, `scrapeLicenses` takes all of the license scrape's, and
-`scrapePermits` takes `listReports` and `fetchReport`, and `scrapeHud`
-takes a `fetchYear`. The `live*`
+`scrapePermits` takes `listReports` and `fetchReport`. The `live*`
 functions are the only places real requests are made.
 
 When Airbnb changes something, the failure-rate and `*_coverage` checks fail

@@ -27,17 +27,14 @@ export const FIRST_FISCAL_YEAR = 2017;
 
 /**
  * Alaska's boroughs and census areas in HUD's answers: 29 through FY2022,
- * 30 from FY2023, when the Valdez-Cordova Census Area became Chugach and
- * Copper River. An answer with fewer is incomplete.
+ * 30 from FY2023, when the Valdez-Cordova Census Area (02261) became Chugach
+ * (02063) and Copper River (02066). An answer with fewer is incomplete.
  */
 export const MIN_COUNTIES = 29;
 
 const BEDROOM_KEYS = ['Efficiency', 'One-Bedroom', 'Two-Bedroom', 'Three-Bedroom', 'Four-Bedroom'] as const;
 
 export type FmrRow = typeof hudFairMarketRents.$inferInsert;
-
-/** Fetches one fiscal year's answer, parsed JSON. */
-export type FetchYear = (year: number) => Promise<unknown>;
 
 /** HUD's fiscal year for a date: FY N runs from October 1 of N-1. */
 export function fiscalYear(date: IsoDate): number {
@@ -145,15 +142,12 @@ export interface ScrapeHudOptions {
   dbPath: string;
   scrapeDate?: IsoDate;
   token?: string;
-  /** Replaces the request to the HUD User API, for tests. */
-  fetchYear?: FetchYear;
 }
 
-function apiFetchYear(token: string): FetchYear {
-  return async (year) => {
-    const url = `${HUD_FMR_API}/statedata/AK?year=${year}`;
-    return JSON.parse(await fetchText(url, 30_000, { headers: { authorization: `Bearer ${token}` } })) as unknown;
-  };
+/** HUD's `fmr/statedata/AK` answer for one fiscal year, parsed JSON. */
+export async function fetchStateYear(token: string, year: number): Promise<unknown> {
+  const url = `${HUD_FMR_API}/statedata/AK?year=${year}`;
+  return JSON.parse(await fetchText(url, 30_000, { headers: { authorization: `Bearer ${token}` } })) as unknown;
 }
 
 async function replaceYears(db: Database, rows: readonly FmrRow[]): Promise<void> {
@@ -173,8 +167,7 @@ export async function scrapeHud(options: ScrapeHudOptions): Promise<boolean> {
   const logRun = (row: Pick<typeof hudScrapeRuns.$inferInsert, 'rowsWritten' | 'errorSummary'>) =>
     db.appendRows(hudScrapeRuns, [{ scrapeDate, runStartedAt: startedAt, runFinishedAt: toSqlTimestamp(new Date()), source: SOURCE, ...row }]);
   try {
-    const fetchYear = options.fetchYear ?? (token ? apiFetchYear(token) : null);
-    if (!fetchYear) {
+    if (!token) {
       const summary = 'HUD_API_TOKEN is not set; register at https://www.huduser.gov/hudapi/public/register';
       log.error(summary);
       await logRun({ rowsWritten: null, errorSummary: summary });
@@ -186,7 +179,7 @@ export async function scrapeHud(options: ScrapeHudOptions): Promise<boolean> {
     const metros = new Map<number, Map<string, number[]>>();
     for (const year of years) {
       try {
-        const body = await fetchYear(year);
+        const body = await fetchStateYear(token, year);
         rows.push(...parseStateResponse(body, year, scrapeDate));
         metros.set(year, metroRents(body));
       } catch (err) {
