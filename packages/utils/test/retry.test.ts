@@ -1,4 +1,4 @@
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 
 import { HttpStatusError } from '../src/http.ts';
 import { Pacer, RateLimitedError } from '../src/pace.ts';
@@ -39,6 +39,22 @@ it('throws RetriesExhaustedError with the last error as cause', async () => {
   expect(err).toBeInstanceOf(RetriesExhaustedError);
   expect((err as Error).message).toMatch(/test call failed after 4 attempts/);
   expect((err as Error).cause).toBe(boom);
+});
+
+it('logs each failed attempt', async () => {
+  const stderr = vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
+  let calls = 0;
+
+  await withRetries(async () => {
+    calls += 1;
+    throw failure(500 + calls);
+  }, options()).catch(() => undefined);
+  const lines = stderr.mock.calls.map(([line]) => String(line));
+  stderr.mockRestore();
+
+  expect(lines).toEqual([1, 2, 3, 4].map((n) => expect.stringContaining(
+    `WARN  test call: attempt ${n} of 4 failed: HttpStatusError: HTTP ${500 + n} for https://example.test/`,
+  )));
 });
 
 it("retries a rate limit after the pause without counting it under the 'pause' policy", async () => {
