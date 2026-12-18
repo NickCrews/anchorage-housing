@@ -505,15 +505,18 @@ three ways, and each has its own cause:
 
 - **403 with `cf-mitigated: challenge`**, a "Just a moment..." page: a
   challenge, asking for a browser that runs Cloudflare's JavaScript. The
-  error reads `HTTP 403 for <url> (a Cloudflare challenge)`. Whether a
-  request is challenged depends on the network it comes from, not the
-  client. On 2026-12-18, from a Claude Code cloud sandbox, curl and Node's
-  `fetch` were both challenged on every HTML page tried (Development
-  Services' permit activity reports page, the home page, CityView), PDFs
-  under `/Documents/` still answered 200,
-  and the license scrape had read CityView from GitHub's runners the day
-  before. A challenge seen locally says nothing about CI: test there with
-  `workflow_dispatch`. Don't get past one by imitating a browser.
+  error reads `HTTP 403 for <url> (a Cloudflare challenge; cf-ray <id>)`;
+  the cf-ray id lets the site's owner find the request in Cloudflare's
+  logs. Whether a request is challenged depends on the network it comes
+  from, not the client. On 2026-12-18, from a Claude Code cloud sandbox,
+  curl and Node's `fetch` were both challenged on every HTML page tried
+  (Development Services' permit activity reports page, the home page,
+  CityView), while PDFs under `/Documents/` answered 200. GitHub's runners
+  read CityView through 2026-12-17; on 2026-12-18 they were challenged on
+  the License Locator too, every attempt, so the license scrape failed
+  before reading a page. A challenge seen locally says nothing about CI:
+  test there with `workflow_dispatch`. Don't get past one by imitating a
+  browser.
 - **429**: a rate limit. CityView answers it to GitHub's runners above about
   one request a second; the pacer slows down (see
   [`packages/licenses-client/README.md`](packages/licenses-client/README.md#pacing)).
