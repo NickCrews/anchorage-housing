@@ -16,14 +16,16 @@ The workspace packages share the compiler options in `tsconfig.base.json`:
 
 | package | does | runtime dependencies |
 | --- | --- | --- |
-| `packages/cli` | the one command line, `anchorage-housing scrape <airbnb\|licenses\|parcels\|state-licenses>` and `anchorage-housing entities` | `airbnb-scraper`, `licenses-scraper`, `parcels-scraper`, `state-licenses-scraper`, `entities`, `utils` |
+| `packages/cli` | the one command line, `anchorage-housing scrape <airbnb\|licenses\|parcels\|state-business\|permits>` and `anchorage-housing entities` | `airbnb-scraper`, `licenses-scraper`, `parcels-scraper`, `state-business-scraper`, `permits-scraper`, `entities`, `utils` |
 | `packages/airbnb-scraper` | the Airbnb scrape over [airbnb-dlp](https://github.com/NickCrews/airbnb-dlp): decides what is fetched and stored, writes, checks | `db`, `airbnb-dlp`, `utils` |
 | `packages/licenses-scraper` | the license scrape over `licenses-client` and `muni-gis-client`: chooses which license ids to read, geocodes, writes, checks | `db`, `licenses-client`, `muni-gis-client`, `utils` |
-| `packages/state-licenses-scraper` | the State of Alaska business license scrape from the Division of Corporations' ArcGIS layer: pages through it, checks it, replaces `state_business_licenses` | `db`, `muni-gis-client`, `utils` |
+| `packages/state-business-scraper` | the State of Alaska scrape from the Division of Corporations' database downloads: downloads them, checks them, replaces `state_business_licenses`, `state_entities` and `state_entity_officials` | `db`, `utils` |
 | `packages/entities` | the review files in `entities/`: reads, checks and appends them, loads them into the `curated_` tables, and lists proposals | `db`, `utils` |
 | `packages/parcels-scraper` | the parcel scrape from anchorage-property's published database: reads it, checks it, replaces `property_parcels` | `db`, `utils` |
+| `packages/permits-scraper` | the permit scrape: chooses which monthly permit reports to read, checks each against its totals, writes | `db`, `permits-client`, `utils` |
 | `packages/db` | the DuckDB schema (Drizzle), its migrations, the views, and the connection | `utils`, `@duckdb/node-api`, `drizzle-orm`, `@duckdbfan/drizzle-duckdb` |
 | `packages/licenses-client` | fetches and parses the Muni's CityView license pages, and finds the newest license id | `utils` |
+| `packages/permits-client` | lists Development Services' monthly building permit reports and parses each PDF | `utils`, `pdfjs-dist` |
 | `packages/muni-gis-client` | queries the Muni's ArcGIS services: feature layers, the address geocoder, community councils | `utils` |
 | `packages/utils` | dates, logging, check results, concurrency, request pacing and retries, `fetch`, the Municipality boundary | none |
 | `packages/ui` | the browser story and its estimates | `utils`, SQLRooms (DuckDB-WASM, Mosaic, deck.gl), Recharts, React |
@@ -35,8 +37,8 @@ Each source is split in two. A client works in memory: it returns typed
 records and never touches DuckDB, so it can be tested and debugged without a
 database. Airbnb's client is the airbnb-dlp package, maintained in its own
 repository with its own tests and live checks against airbnb.com; the Muni's
-are `licenses-client` and `muni-gis-client`. A `*-scraper` package
-(`airbnb-scraper`, `licenses-scraper`, `parcels-scraper`) decides what is
+are `licenses-client`, `muni-gis-client` and `permits-client`. A `*-scraper` package
+(`airbnb-scraper`, `licenses-scraper`, `parcels-scraper`, `permits-scraper`) decides what is
 stored, writes it and checks it; none imports another. `parcels-scraper` has
 no client: DuckDB attaches anchorage-property's published file and copies its
 rows directly.
@@ -58,7 +60,8 @@ pnpm scrape licenses       # the Muni's license pages, same database
 pnpm scrape licenses --read-budget-seconds 60 --geocode-budget-seconds 30 --db /tmp/scratch.duckdb
 pnpm scrape parcels        # anchorage-property's current parcels, same database
 pnpm scrape parcels --verbose --db /tmp/scratch.duckdb
-pnpm scrape state-licenses # every active Alaska business license, same database
+pnpm scrape state-business # Alaska business licenses, corporations and their officials, same database
+pnpm scrape permits        # the Muni's monthly building permit reports, same database
 pnpm entities --help       # review entity links; see "Entities"
 pnpm scrape --help         # every source's options
 ```
@@ -83,8 +86,9 @@ that the schema does not declare, and recreates the views. A run against an
 empty database creates everything.
 
 A table's name starts with its source (`airbnb_`, `muni_str_`,
-`muni_license_`, `muni_address_` for the Muni's geocoder, and `property_`
-for anchorage-property), so a new source gets a new prefix. Views have none.
+`muni_license_`, `muni_address_` for the Muni's geocoder, `muni_permit_`
+for Development Services' permit reports, and `property_` for
+anchorage-property), so a new source gets a new prefix. Views have none.
 
 To change a table:
 
@@ -116,7 +120,8 @@ answering queries under the old name from a definition nothing maintains.
 
 The only third-party runtime dependencies are `airbnb-dlp`,
 `@duckdb/node-api`, `drizzle-orm` and `@duckdbfan/drizzle-duckdb`, which
-adapts Drizzle's Postgres support to DuckDB.
+adapts Drizzle's Postgres support to DuckDB, `node-html-parser` for the
+license pages, and `pdfjs-dist`, Mozilla's PDF.js, for the permit reports.
 
 airbnb-dlp is depended on as `^1`: each repair of an airbnb.com change is a
 patch release, so keep the lockfile current to pick repairs up. When Airbnb
@@ -303,15 +308,36 @@ anchorage-property. `licenses` joins it on `parcel_id` for
 `Residential`/`Commercial` is `registrations.layer_parcel_type`. See
 [`packages/parcels-scraper/README.md`](packages/parcels-scraper/README.md).
 
-## The state business license scrape
+## The state business scrape
 
-`pnpm scrape state-licenses` (`packages/state-licenses-scraper/src/scrape.ts`)
-pages through the Division of Corporations' public business license layer
-and replaces `state_business_licenses`: about 86,000 active licenses, out-of-state
-licensees included, in under a minute. A layer with fewer than 60,000
-licenses, a duplicate license number or a missing field fails a check and
-leaves the table as it was. The layer does not name an LLC's members. See
-[`packages/state-licenses-scraper/README.md`](packages/state-licenses-scraper/README.md).
+`pnpm scrape state-business` (`packages/state-business-scraper/src/scrape.ts`)
+downloads the Division of Corporations' four database files and replaces
+`state_business_licenses` (about 100,000 active licenses, out-of-state
+licensees included), `state_entities` (about 104,000 corporations, LLCs and
+others) and `state_entity_officials` (their members, officers and
+registered agents, about 470,000 rows), in under a minute. A short
+download, a duplicate key, a missing column or an unreadable date fails a
+check and leaves every table as it was. See
+[`packages/state-business-scraper/README.md`](packages/state-business-scraper/README.md).
+## The permit scrape
+
+`pnpm scrape permits` (`packages/permits-scraper/src/scrape.ts`) lists the
+detailed reports on Development Services'
+[Permit Activity Reports](https://www.muni.org/departments/public_works_infrastructure/development_services/permits_inspections/permit_activity_reports.php)
+page, one PDF a month since January 2019, each listing every building permit
+processed that month. It downloads each report it has not stored, parses it
+with `permits-client`, and checks it against the report's own record count
+and total valuation. Reports that pass are stored in `muni_permit_reports`
+and `muni_permits` and the run is logged in `muni_permit_scrape_runs`, in
+one transaction. A report that cannot be read or fails a check is not
+stored, is tried again the next run, and fails the scrape.
+
+A report is keyed by its URL, which keeps the page's `?t=` upload stamp. A
+re-uploaded report has a new URL, is read again, and replaces its month's
+lines. Most days the scrape reads only the page. See
+[`packages/permits-scraper/README.md`](packages/permits-scraper/README.md)
+and, for the per-permit lookup this does not read yet,
+[docs/research/muni-building-permits.md](docs/research/muni-building-permits.md).
 
 ## Entities
 
@@ -387,7 +413,8 @@ broken source stops only its own updates:
 | [`licenses.yml`](.github/workflows/licenses.yml) | the Muni's CityView license pages (`pnpm scrape licenses`) | 08:00 | License scrape is failing |
 | [`airbnb.yml`](.github/workflows/airbnb.yml) | Airbnb (`pnpm scrape airbnb`) | 12:00 | Airbnb scrape is failing |
 | [`parcels.yml`](.github/workflows/parcels.yml) | anchorage-property's current parcels (`pnpm scrape parcels`) | 16:00 | Parcel scrape is failing |
-| [`state-licenses.yml`](.github/workflows/state-licenses.yml) | Alaska business licenses (`pnpm scrape state-licenses`) | 20:00 Mondays | State business license scrape is failing |
+| [`state-business.yml`](.github/workflows/state-business.yml) | Alaska business licenses and entities (`pnpm scrape state-business`) | 20:00 Mondays | State business scrape is failing |
+| [`permits.yml`](.github/workflows/permits.yml) | Development Services' monthly permit reports (`pnpm scrape permits`) | 17:00 | Permit scrape is failing |
 | [`entities.yml`](.github/workflows/entities.yml) | `entities/` (`pnpm entities load`) | on a push to `main` that changes `entities/` | Loading entities is failing |
 
 Each first runs `pnpm typecheck` on `packages/cli` and the packages it
@@ -431,6 +458,33 @@ The steps the workflows share are composite actions in `.github/actions/`:
 `outage-issue` (open or close the workflow's outage issue).
 
 The workflows need no secrets; `gh` uses the automatic `GITHUB_TOKEN`.
+
+### muni.org's Cloudflare
+
+muni.org, CityView included, is behind Cloudflare. It refuses requests in
+three ways, and each has its own cause:
+
+- **403 with `cf-mitigated: challenge`**, a "Just a moment..." page: a
+  challenge, asking for a browser that runs Cloudflare's JavaScript. The
+  error reads `HTTP 403 for <url> (a Cloudflare challenge)`. Whether a
+  request is challenged depends on the network it comes from, not the
+  client. On 2026-12-18, from a Claude Code cloud sandbox, curl and Node's
+  `fetch` were both challenged on every HTML page tried (Development
+  Services' permit activity reports page, the home page, CityView), PDFs
+  under `/Documents/` still answered 200,
+  and the license scrape had read CityView from GitHub's runners the day
+  before. A challenge seen locally says nothing about CI: test there with
+  `workflow_dispatch`. Don't get past one by imitating a browser.
+- **429**: a rate limit. CityView answers it to GitHub's runners above about
+  one request a second; the pacer slows down (see
+  [`packages/licenses-client/README.md`](packages/licenses-client/README.md#pacing)).
+- **520 and timeouts**: the server behind Cloudflare failing. They are
+  retried, and the reads that still fail count against a scrape's
+  failure-rate check.
+
+On 2026-12-14, curl from a sandbox got a 403 where Node's `fetch` got a
+200, which looked like Cloudflare refusing curl's User-Agent. That was not
+checked, and by 2026-12-18 both clients were challenged from the sandbox.
 
 ### When the published database has an incompatible schema
 
@@ -591,9 +645,13 @@ pnpm typecheck
   scrape reads.
 - `parcels-scraper/test/scrape.test.ts` scrapes a local DuckDB file shaped like
   anchorage-property's, offline: `scrapeParcels` takes the source as `sourceUrl`.
-- `state-licenses-scraper/test/scrape.test.ts` scrapes a fake layer and
-  `store.test.ts` converts features, offline; `layer.live.test.ts` audits
-  the live layer, more strictly than the scrape's checks.
+- `state-business-scraper/test/scrape.test.ts` scrapes fake downloads,
+  offline; `downloads.live.test.ts` scrapes the live files and audits the
+  result, more strictly than the scrape's checks.
+- `permits-client/test/report.test.ts` downloads real permit reports from
+  muni.org, one per layout case the parser handles, and checks each against
+  its own totals. `permits-scraper/test/scrape.test.ts` runs the scrape
+  against injected reports, offline.
 - `entities/test/linking.test.ts` runs the decision rules against a real
   DuckDB file: keys, specificity, `is_not`, `includes`, the latest decision,
   conflicts, proposals, mail drops and entity groups; `files.test.ts` covers
@@ -602,12 +660,14 @@ pnpm typecheck
   incompatible file is rejected; `database.test.ts` checks how `appendRows`
   converts values; `sourceFreshness.test.ts` covers `source_freshness`.
 
-Only `licenses-client/test/licensePage.test.ts`, the live tests in
-`muni-gis-client` and `state-licenses-scraper/test/layer.live.test.ts` need
-the network. Fetching is injected: `scrapeAirbnb`
+Only `licenses-client/test/licensePage.test.ts`,
+`permits-client/test/report.test.ts`, the live tests in `muni-gis-client` and
+`state-business-scraper/test/downloads.live.test.ts` need the network.
+Fetching is injected: `scrapeAirbnb`
 takes an airbnb-dlp `client`, `fetchLayer` and `fetchCommunityCouncils` take a `fetchJson`,
 `fetchLicensePages` takes a `fetchOne`, `geocodeAddresses` takes a
-`geocodeOne`, and `scrapeLicenses` takes all of the license scrape's. The `live*`
+`geocodeOne`, `scrapeLicenses` takes all of the license scrape's, and
+`scrapePermits` takes `listReports` and `fetchReport`. The `live*`
 functions are the only places real requests are made.
 
 When Airbnb changes something, the failure-rate and `*_coverage` checks fail

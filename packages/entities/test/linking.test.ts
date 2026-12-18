@@ -55,10 +55,10 @@ function parcel(parcelId: string, ownerName: string, ownerAddress: string, owner
 
 function stateLicense(licenseNumber: string, owners: string, businessName: string, mailingLine1: string) {
   return {
-    licenseNumber, owners, businessName, status: 'Active', issueDate: null, renewDate: null, expireDate: null,
+    licenseNumber, owners, businessName, status: 'Active', issueDate: null, renewDate: null, expireDate: null, hasTelemedicine: false,
     physicalLine1: null, physicalLine2: null, physicalCity: null, physicalState: null, physicalZip: null, physicalCountry: null,
     mailingLine1, mailingLine2: null, mailingCity: 'Girdwood', mailingState: 'AK', mailingZip: '99587', mailingCountry: 'UNITED STATES',
-    communityName: null, lat: null, lng: null, scrapeDate: '2026-12-14',
+    scrapeDate: '2026-12-14',
   };
 }
 

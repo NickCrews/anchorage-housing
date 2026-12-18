@@ -1,0 +1,24 @@
+{
+  "name": "@anchorage-housing/permits-client",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Lists and parses the Municipality of Anchorage's monthly building permit activity reports, in memory",
+  "license": "MIT",
+  "exports": {
+    "./*": "./src/*.ts"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@anchorage-housing/utils": "workspace:*",
+    "pdfjs-dist": "6.5.438"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "typescript": "5.9.2",
+    "vitest": "^4.1.11"
+  }
+}

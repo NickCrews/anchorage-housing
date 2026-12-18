@@ -340,6 +340,28 @@ A lead to check, not a finding: only the Muni decides whether a rental breaks
 the rules, and a listing can be right in ways this data cannot see.
 _Avoid_: violation, offense, illegal listing
 
+**Building permit**:
+A permit Development Services issues for work on a building: a new
+building, an addition, an alteration, a reroof, a demolition, a change of
+use. One line of a month's **permit report**, identified by `permit_id`
+(`R26-3089`). Unrelated to registrations and licenses: say "building
+permit" or "permit" only for these.
+_Avoid_: license, registration, construction permit
+
+**Permit report**:
+Development Services' monthly "Building Permit Activity Detail" PDF, listing
+every building permit processed in one calendar month (`period_start`),
+though its header calls the month "Issued:". Not the
+monthly "Summary" report, which only counts them.
+_Avoid_: activity report (alone), permit list
+
+**Work type**:
+A building permit's `work_type`, as the permit report prints its "Worktype"
+column: `BldgNew`, `BldgAlter`, `BldgAdd`, `Reroof`, `Demolition`,
+`ChangeUse`. A **renovation** is a permit for work on an existing building:
+`BldgAlter`, `BldgAdd`, `Reroof`, `Deck`, `QuakeRep` or `FireRehab`.
+_Avoid_: permit type, category, remodel (for the set)
+
 ### Identifiers
 
 **`_id`, not `_number`**:
