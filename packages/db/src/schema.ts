@@ -82,6 +82,12 @@
  *   each scrape.
  * - `state_business_license_scrape_runs`: one row per scrape.
  *
+ * The State of Alaska's Division of Elections:
+ *
+ * - `state_voters`: one row per registered voter in the statewide voter
+ *   list, the list last loaded, replaced whole by each load.
+ * - `state_voter_list_loads`: one row per load.
+ *
  * This repo's own hand-maintained files under `entities/`, loaded whole by
  * `anchorage-housing entities load` (see `entity_` views and CONTRIBUTING):
  *
@@ -598,6 +604,63 @@ export const stateBusinessLicenseScrapeRuns = pgTable('state_business_license_sc
   runStartedAt: naiveTimestamp('run_started_at').notNull(),
   runFinishedAt: naiveTimestamp('run_finished_at'),
   licensesWritten: integer('licenses_written'),
+  errorSummary: varchar('error_summary'),
+});
+
+/**
+ * One row per registered voter in the State of Alaska's statewide voter
+ * list, as the Division of Elections provides it (a CSV, on request, for a
+ * fee), as of the last load, which replaces every row. Every column of the
+ * file is kept. Text is trimmed at both ends and '' is NULL; dates are the
+ * file's MM/DD/YYYY as dates.
+ */
+export const stateVoters = pgTable('state_voters', {
+  // ASCENSION: the Division's voter number, one per voter: '1172993'.
+  voterId: varchar('voter_id').primaryKey(),
+  // UN: '*' or '?' on some voters; the file does not say what it marks.
+  un: varchar('un'),
+  // PARTY: the party code, 'R', 'D', 'N' (nonpartisan), 'U' (undeclared), ....
+  party: varchar('party'),
+  // DP: house district and precinct, '23-825'.
+  districtPrecinct: varchar('district_precinct'),
+  lastName: varchar('last_name'),
+  firstName: varchar('first_name'),
+  middleName: varchar('middle_name'),
+  suffixName: varchar('suffix_name'),
+  // REG_DATE, ORG_REG_DATE, DIST_DATE: the latest registration, the first,
+  // and when the voter was placed in the current district.
+  registrationDate: day('registration_date'),
+  originalRegistrationDate: day('original_registration_date'),
+  districtDate: day('district_date'),
+  // Where the voter lives, as registered: '10120  CHICKALOON ST'. 'PRIVATE'
+  // for a voter whose residence address is confidential.
+  residenceAddress: varchar('residence_address'),
+  residenceCity: varchar('residence_city'),
+  residenceZip: varchar('residence_zip'),
+  mailingAddress1: varchar('mailing_address1'),
+  mailingAddress2: varchar('mailing_address2'),
+  mailingAddress3: varchar('mailing_address3'),
+  mailingCity: varchar('mailing_city'),
+  mailingState: varchar('mailing_state'),
+  mailingZip: varchar('mailing_zip'),
+  mailingCountry: varchar('mailing_country'),
+  gender: varchar('gender'),
+  // VH1..VH16, most recent first, without the empty ones: the elections the
+  // voter voted in and how, as the Division codes them ('24GENR E').
+  voteHistory: varcharList('vote_history'),
+  // The date the Division produced the list.
+  listDate: day('list_date').notNull(),
+});
+
+/** Counts are NULL on a failed load, which left state_voters as it was. */
+export const stateVoterListLoads = pgTable('state_voter_list_loads', {
+  scrapeDate: day('scrape_date').notNull(),
+  runStartedAt: naiveTimestamp('run_started_at').notNull(),
+  runFinishedAt: naiveTimestamp('run_finished_at'),
+  // The file name loaded: 'voterlist20260408.csv'.
+  sourceName: varchar('source_name').notNull(),
+  listDate: day('list_date'),
+  votersWritten: integer('voters_written'),
   errorSummary: varchar('error_summary'),
 });
 

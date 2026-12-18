@@ -199,6 +199,15 @@ stored as published:
   `community_name` and the location. The layer does not name an LLC's
   members. No history.
 - `state_business_license_scrape_runs`: one row per scrape.
+- `state_voters`: every registered voter in the statewide voter list the
+  Division of Elections provides, every column, replaced whole by each load:
+  `voter_id` (the Division's number), name, `party`, `district_precinct`,
+  registration dates, residence address (`PRIVATE` when confidential),
+  mailing address, `gender`, `vote_history` (a list, most recent first) and
+  `list_date`. See
+  [`packages/voters-scraper/README.md`](../packages/voters-scraper/README.md).
+- `state_voter_list_loads`: one row per load, with the file name and list
+  date.
 
 ## Curated
 
@@ -271,6 +280,6 @@ The files are the record; see [CONTRIBUTING.md](../CONTRIBUTING.md#entities).
 - `views_sql_hash` *(view)*: the hash of the SQL that created the views;
   `connect` recreates them when it differs.
 - `source_freshness` *(view)*: one row per upstream source (`airbnb`,
-  `muni_licenses`, `property_parcels`, `state_business_licenses`) with the
+  `muni_licenses`, `property_parcels`, `state_business_licenses`, `state_voters`) with the
   date and finish time of its latest successful run. Each source runs on its own schedule, so the dates
   differ.

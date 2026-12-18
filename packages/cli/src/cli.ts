@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * `anchorage-housing scrape <airbnb|licenses|parcels|state-licenses> [--db PATH] [--date YYYY-MM-DD] [-v] [source options]`
+ * `anchorage-housing scrape <airbnb|licenses|parcels|state-licenses|voters> [--db PATH] [--date YYYY-MM-DD] [-v] [source options]`
  * `anchorage-housing entities <command> [options]`: see `@anchorage-housing/entities/cli`.
  */
 
@@ -15,6 +15,7 @@ import { LICENSE_READ_BUDGET_MS, scrapeLicenses } from '@anchorage-housing/licen
 import { entitiesMain } from '@anchorage-housing/entities/cli';
 import { ANCHORAGE_PROPERTY_URL, scrapeParcels } from '@anchorage-housing/parcels-scraper/scrape';
 import { scrapeStateLicenses } from '@anchorage-housing/state-licenses-scraper/scrape';
+import { scrapeVoters } from '@anchorage-housing/voters-scraper/scrape';
 import { parseIsoDate, type IsoDate } from '@anchorage-housing/utils/dates';
 import { describeError, log, setLevel } from '@anchorage-housing/utils/log';
 
@@ -26,7 +27,7 @@ const DEFAULT_DB_PATH = fileURLToPath(
 /** The repo's `entities/`, the hand-maintained entities files. */
 const DEFAULT_ENTITIES_DIR = fileURLToPath(new URL('../../../entities', import.meta.url));
 
-export const SOURCES = ['airbnb', 'licenses', 'parcels', 'state-licenses'] as const;
+export const SOURCES = ['airbnb', 'licenses', 'parcels', 'state-licenses', 'voters'] as const;
 export type Source = (typeof SOURCES)[number];
 
 export interface ScrapeOptions {
@@ -37,8 +38,10 @@ export interface ScrapeOptions {
   readBudgetMs?: number;
   /** licenses only: milliseconds the geocoding may start requests for. */
   geocodeBudgetMs?: number;
-  /** parcels only: anchorage-property's database, a URL or a local path. */
+  /** parcels: anchorage-property's database; voters: the voter list CSV. A URL or a local path. */
   sourceUrl?: string;
+  /** voters only: the date the Division of Elections produced the list. */
+  listDate?: IsoDate;
 }
 
 /** Each source's run. Resolves to true iff its error-severity checks passed. */
@@ -49,6 +52,7 @@ const SCRAPERS: Scrapers = {
   licenses: scrapeLicenses,
   parcels: scrapeParcels,
   'state-licenses': scrapeStateLicenses,
+  voters: scrapeVoters,
 };
 
 const USAGE = `usage: anchorage-housing scrape <source> [options]
@@ -65,6 +69,9 @@ sources:
               copy the State of Alaska's active business licenses into
               state_business_licenses, replacing them, if the layer passes
               its checks
+  voters      load the State of Alaska's statewide voter list, a CSV the
+              Division of Elections provides on request, into state_voters,
+              replacing it, if the file passes its checks
 
 options:
   --db PATH       path to the DuckDB file (default: ${DEFAULT_DB_PATH})
@@ -83,14 +90,21 @@ licenses options:
 parcels options:
   --source URL    anchorage-property's database, a URL or a local path
                   (default: ${ANCHORAGE_PROPERTY_URL})
+
+voters options:
+  --source PATH   the voter list CSV, a local path or a URL (required)
+  --list-date DATE
+                  the date the Division produced the list (default: the date
+                  in the file name, as in voterlist20260408.csv)
 `;
 
-/** Options that only one source takes. */
+/** Options that only some sources take. */
 const SOURCE_OPTIONS = {
-  'read-budget-seconds': 'licenses',
-  'geocode-budget-seconds': 'licenses',
-  source: 'parcels',
-} as const satisfies Record<string, Source>;
+  'read-budget-seconds': ['licenses'],
+  'geocode-budget-seconds': ['licenses'],
+  source: ['parcels', 'voters'],
+  'list-date': ['voters'],
+} as const satisfies Record<string, readonly Source[]>;
 
 function usageError(message: string): number {
   process.stderr.write(`${message}\n\n${USAGE}`);
@@ -111,6 +125,7 @@ export async function main(argv: string[], scrapers: Scrapers = SCRAPERS): Promi
         'read-budget-seconds': { type: 'string' },
         'geocode-budget-seconds': { type: 'string' },
         source: { type: 'string' },
+        'list-date': { type: 'string' },
         verbose: { type: 'boolean', short: 'v', default: false },
         help: { type: 'boolean', short: 'h', default: false },
       },
@@ -139,16 +154,23 @@ export async function main(argv: string[], scrapers: Scrapers = SCRAPERS): Promi
   const chosen = source as Source;
 
   // Validated before the run so a bad option is a usage error, not a failed run.
-  for (const [option, owner] of Object.entries(SOURCE_OPTIONS)) {
-    if (values[option as keyof typeof SOURCE_OPTIONS] !== undefined && owner !== chosen) {
-      return usageError(`--${option} applies only to ${owner}`);
+  for (const [option, owners] of Object.entries(SOURCE_OPTIONS)) {
+    if (values[option as keyof typeof SOURCE_OPTIONS] !== undefined && !(owners as readonly Source[]).includes(chosen)) {
+      return usageError(`--${option} applies only to ${owners.join(' and ')}`);
     }
   }
+  if (chosen === 'voters' && values.source === undefined) return usageError('voters needs --source PATH');
   let date;
+  let listDate;
   try {
     date = values.date === undefined ? undefined : parseIsoDate(values.date);
   } catch (err) {
     return usageError(`--date: ${describeError(err)}`);
+  }
+  try {
+    listDate = values['list-date'] === undefined ? undefined : parseIsoDate(values['list-date']);
+  } catch (err) {
+    return usageError(`--list-date: ${describeError(err)}`);
   }
   const budgetsMs: { readBudgetMs?: number; geocodeBudgetMs?: number } = {};
   for (const [option, key] of [
@@ -171,6 +193,7 @@ export async function main(argv: string[], scrapers: Scrapers = SCRAPERS): Promi
       ...(date === undefined ? {} : { scrapeDate: date }),
       ...budgetsMs,
       ...(values.source === undefined ? {} : { sourceUrl: values.source }),
+      ...(listDate === undefined ? {} : { listDate }),
     });
     return ok ? 0 : 1;
   } catch (err) {

@@ -16,10 +16,11 @@ The workspace packages share the compiler options in `tsconfig.base.json`:
 
 | package | does | runtime dependencies |
 | --- | --- | --- |
-| `packages/cli` | the one command line, `anchorage-housing scrape <airbnb\|licenses\|parcels\|state-licenses>` and `anchorage-housing entities` | `airbnb-scraper`, `licenses-scraper`, `parcels-scraper`, `state-licenses-scraper`, `entities`, `utils` |
+| `packages/cli` | the one command line, `anchorage-housing scrape <airbnb\|licenses\|parcels\|state-licenses\|voters>` and `anchorage-housing entities` | `airbnb-scraper`, `licenses-scraper`, `parcels-scraper`, `state-licenses-scraper`, `voters-scraper`, `entities`, `utils` |
 | `packages/airbnb-scraper` | the Airbnb scrape over [airbnb-dlp](https://github.com/NickCrews/airbnb-dlp): decides what is fetched and stored, writes, checks | `db`, `airbnb-dlp`, `utils` |
 | `packages/licenses-scraper` | the license scrape over `licenses-client` and `muni-gis-client`: chooses which license ids to read, geocodes, writes, checks | `db`, `licenses-client`, `muni-gis-client`, `utils` |
 | `packages/state-licenses-scraper` | the State of Alaska business license scrape from the Division of Corporations' ArcGIS layer: pages through it, checks it, replaces `state_business_licenses` | `db`, `muni-gis-client`, `utils` |
+| `packages/voters-scraper` | the State of Alaska voter list load from the Division of Elections' CSV: reads it, checks it, replaces `state_voters` | `db`, `utils` |
 | `packages/entities` | the review files in `entities/`: reads, checks and appends them, loads them into the `curated_` tables, and lists proposals | `db`, `utils` |
 | `packages/parcels-scraper` | the parcel scrape from anchorage-property's published database: reads it, checks it, replaces `property_parcels` | `db`, `utils` |
 | `packages/db` | the DuckDB schema (Drizzle), its migrations, the views, and the connection | `utils`, `@duckdb/node-api`, `drizzle-orm`, `@duckdbfan/drizzle-duckdb` |
@@ -59,6 +60,7 @@ pnpm scrape licenses --read-budget-seconds 60 --geocode-budget-seconds 30 --db /
 pnpm scrape parcels        # anchorage-property's current parcels, same database
 pnpm scrape parcels --verbose --db /tmp/scratch.duckdb
 pnpm scrape state-licenses # every active Alaska business license, same database
+pnpm scrape voters --source voterlist20260408.csv  # the statewide voter list
 pnpm entities --help       # review entity links; see "Entities"
 pnpm scrape --help         # every source's options
 ```
@@ -313,6 +315,18 @@ licenses, a duplicate license number or a missing field fails a check and
 leaves the table as it was. The layer does not name an LLC's members. See
 [`packages/state-licenses-scraper/README.md`](packages/state-licenses-scraper/README.md).
 
+## The voter list load
+
+`pnpm scrape voters --source FILE` (`packages/voters-scraper/src/scrape.ts`)
+loads the statewide voter list, a CSV the Division of Elections provides on
+request, into `state_voters`, every column, replacing the list loaded
+before: about 590,000 voters, in under ten seconds. A file with a different
+header, fewer than 450,000 voters, a duplicated voter number, a date that
+does not parse or a list older than the loaded one fails a check and leaves
+the table as it was. To load a new list into the published database, put
+the file where CI can fetch it and run the `Voter list load` workflow with
+its URL. See [`packages/voters-scraper/README.md`](packages/voters-scraper/README.md).
+
 ## Entities
 
 An entity is one person or one organization (company, trust, government,
@@ -389,6 +403,7 @@ broken source stops only its own updates:
 | [`parcels.yml`](.github/workflows/parcels.yml) | anchorage-property's current parcels (`pnpm scrape parcels`) | 16:00 | Parcel scrape is failing |
 | [`state-licenses.yml`](.github/workflows/state-licenses.yml) | Alaska business licenses (`pnpm scrape state-licenses`) | 20:00 Mondays | State business license scrape is failing |
 | [`entities.yml`](.github/workflows/entities.yml) | `entities/` (`pnpm entities load`) | on a push to `main` that changes `entities/` | Loading entities is failing |
+| [`voters.yml`](.github/workflows/voters.yml) | the statewide voter list (`pnpm scrape voters`) | by hand, with the file's URL | none: whoever runs it sees the result |
 
 Each first runs `pnpm typecheck` on `packages/cli` and the packages it
 imports, so a type error fails before any request.
@@ -594,6 +609,8 @@ pnpm typecheck
 - `state-licenses-scraper/test/scrape.test.ts` scrapes a fake layer and
   `store.test.ts` converts features, offline; `layer.live.test.ts` audits
   the live layer, more strictly than the scrape's checks.
+- `voters-scraper/test/scrape.test.ts` loads generated CSV files shaped
+  like the Division of Elections', offline.
 - `entities/test/linking.test.ts` runs the decision rules against a real
   DuckDB file: keys, specificity, `is_not`, `includes`, the latest decision,
   conflicts, proposals, mail drops and entity groups; `files.test.ts` covers

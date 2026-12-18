@@ -1,0 +1,184 @@
+/**
+ * The voter list load against generated CSV files shaped like the Division
+ * of Elections'. No network.
+ */
+
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import { afterEach, describe, expect, it } from 'vitest';
+
+import { connect } from '@anchorage-housing/db/connect';
+import type { Database } from '@anchorage-housing/db/database';
+
+/** The files here are small; one test keeps the real minimum. */
+const VOTERS = 200;
+const MIN_VOTERS = 100;
+import { scrapeVoters } from '../src/scrape.ts';
+import { listDateFromName, SOURCE_COLUMNS } from '../src/store.ts';
+
+const temporary: string[] = [];
+const open: Database[] = [];
+
+afterEach(async () => {
+  for (const db of open.splice(0)) db.close();
+  for (const dir of temporary.splice(0)) await rm(dir, { recursive: true, force: true });
+});
+
+async function tempDir(): Promise<string> {
+  const dir = await mkdtemp(join(tmpdir(), 'anchorage-housing-voters-'));
+  temporary.push(dir);
+  return dir;
+}
+
+async function opened(path: string): Promise<Database> {
+  const db = await connect(path);
+  open.push(db);
+  return db;
+}
+
+interface FileShape {
+  voters?: number;
+  /** Overrides of a column's SQL expression over i, the row number from 0. */
+  columns?: Partial<Record<(typeof SOURCE_COLUMNS)[number], string>>;
+  /** Columns left out of the file. */
+  without?: string[];
+}
+
+/** Every value quoted, as the Division writes them; addresses and cities padded with spaces, as theirs are. */
+const DEFAULTS: Record<string, string> = {
+  UN: "CASE WHEN i % 10 = 0 THEN '*' ELSE '' END",
+  PARTY: "CASE WHEN i % 2 = 0 THEN 'R' ELSE 'U' END",
+  DP: "'23-825'",
+  LAST_NAME: "'VOTER' || i::VARCHAR",
+  FIRST_NAME: "'JANE'",
+  MIDDLE_NAME: "CASE WHEN i % 3 = 0 THEN 'Q' ELSE '' END",
+  SUFFIX_NAME: "''",
+  ASCENSION: '(1000000 + i)::VARCHAR',
+  REG_DATE: "'06/02/2025'",
+  ORG_REG_DATE: "'01/04/1975'",
+  DIST_DATE: "'01/14/2000'",
+  RESIDENCE_ADDRESS: "i::VARCHAR || '  CHICKALOON ST '",
+  RESIDENCE_CITY: "CASE WHEN i % 2 = 0 THEN 'ANCHORAGE     ' ELSE 'EAGLE RIVER' END",
+  RESIDENCE_ZIP: "CASE WHEN i % 2 = 0 THEN '99508' ELSE '99577' END",
+  MAILING_ADDRESS1: "i::VARCHAR || ' CHICKALOON ST'",
+  MAILING_ADDRESS2: "''",
+  MAILING_ADDRESS3: "''",
+  MAILING_CITY: "'EAGLE RIVER'",
+  MAILING_STATE: "'AK'",
+  MAILING_ZIP: "'99577-7220'",
+  MAILING_COUNTRY: "''",
+  GENDER: "'F'",
+  VH1: "'25MOA M'",
+  VH2: "CASE WHEN i % 2 = 0 THEN '24GENR E' ELSE '' END",
+};
+
+async function writeFile(db: Database, path: string, shape: FileShape = {}): Promise<void> {
+  const select = SOURCE_COLUMNS.filter((c) => !shape.without?.includes(c))
+    .map((c) => `${shape.columns?.[c] ?? DEFAULTS[c] ?? "''"} AS "${c}"`)
+    .join(', ');
+  await db.run(
+    `COPY (SELECT ${select} FROM range(${shape.voters ?? VOTERS}) t(i)) ` +
+      `TO '${path}' (HEADER, QUOTE '"', FORCE_QUOTE *)`,
+  );
+}
+
+describe('listDateFromName', () => {
+  it('reads the date in the file name', () => {
+    expect(listDateFromName('voterlist20260408.csv')).toBe('2026-04-08');
+    expect(listDateFromName('voters.csv')).toBeNull();
+    expect(listDateFromName('voterlist20261399.csv')).toBeNull();
+  });
+});
+
+describe('scrapeVoters', () => {
+  it('replaces state_voters with the file, trimmed, dated and with its vote history as a list', async () => {
+    const dir = await tempDir();
+    const dbPath = join(dir, 'db.duckdb');
+    const file = join(dir, 'voterlist20260408.csv');
+    await writeFile(await opened(dbPath), file);
+    open.pop()?.close();
+
+    expect(await scrapeVoters({ dbPath, sourceUrl: file, scrapeDate: '2026-12-18', minVoters: MIN_VOTERS })).toBe(true);
+
+    const db = await opened(dbPath);
+    expect(await db.count('SELECT count(*) FROM state_voters')).toBe(VOTERS);
+    const [first] = await db.rows<Record<string, unknown>>(
+      "SELECT un, party, middle_name, registration_date::VARCHAR AS registration_date, residence_address, " +
+        "residence_city, mailing_country, array_to_string(vote_history, '|') AS vote_history, list_date::VARCHAR AS list_date FROM state_voters WHERE voter_id = '1000000'",
+    );
+    expect(first).toMatchObject({
+      un: '*',
+      party: 'R',
+      middle_name: 'Q',
+      registration_date: '2025-06-02',
+      residence_address: '0  CHICKALOON ST',
+      residence_city: 'ANCHORAGE',
+      mailing_country: null,
+      vote_history: '25MOA M|24GENR E',
+      list_date: '2026-04-08',
+    });
+    const odd = await db.value("SELECT len(vote_history)::INTEGER FROM state_voters WHERE voter_id = '1000001'");
+    expect(odd).toBe(1);
+    expect(
+      await db.rows("SELECT source_name, list_date::VARCHAR AS list_date, voters_written, error_summary FROM state_voter_list_loads"),
+    ).toEqual([{ source_name: 'voterlist20260408.csv', list_date: '2026-04-08', voters_written: VOTERS, error_summary: null }]);
+  });
+
+  it.each<[string, FileShape, string]>([
+    ['a missing column', { voters: 10, without: ['GENDER'] }, 'voter_file_header'],
+    ['too few voters', { voters: 99 }, 'voter_count'],
+    ['a date not MM/DD/YYYY', { columns: { REG_DATE: "CASE WHEN i = 5 THEN '2025-06-02' ELSE '06/02/2025' END" } }, 'voter_dates_parse'],
+    ['a duplicated voter number', { columns: { ASCENSION: "CASE WHEN i = 1 THEN '1000000' ELSE (1000000 + i)::VARCHAR END" } }, 'voter_id_unique'],
+    ['a registration after the list date', { columns: { REG_DATE: "'05/01/2026'" } }, 'voter_list_date_after_registrations'],
+  ])('leaves state_voters as it was on %s', async (_, shape, failed) => {
+    const dir = await tempDir();
+    const dbPath = join(dir, 'db.duckdb');
+    const file = join(dir, 'voterlist20260408.csv');
+    await writeFile(await opened(dbPath), file, shape);
+    open.pop()?.close();
+
+    expect(await scrapeVoters({ dbPath, sourceUrl: file, minVoters: MIN_VOTERS })).toBe(false);
+
+    const db = await opened(dbPath);
+    expect(await db.count('SELECT count(*) FROM state_voters')).toBe(0);
+    expect(String(await db.value('SELECT error_summary FROM state_voter_list_loads'))).toContain(failed);
+  });
+
+  it('fails a file of fewer voters than the real minimum by default', async () => {
+    const dir = await tempDir();
+    const dbPath = join(dir, 'db.duckdb');
+    const file = join(dir, 'voterlist20260408.csv');
+    await writeFile(await opened(dbPath), file);
+    open.pop()?.close();
+
+    expect(await scrapeVoters({ dbPath, sourceUrl: file })).toBe(false);
+  });
+
+  it('needs a list date, from the file name or the caller', async () => {
+    const dir = await tempDir();
+    const dbPath = join(dir, 'db.duckdb');
+    const file = join(dir, 'voters.csv');
+    await writeFile(await opened(dbPath), file);
+    open.pop()?.close();
+
+    expect(await scrapeVoters({ dbPath, sourceUrl: file, minVoters: MIN_VOTERS })).toBe(false);
+    expect(await scrapeVoters({ dbPath, sourceUrl: file, listDate: '2026-04-08', minVoters: MIN_VOTERS })).toBe(true);
+  });
+
+  it('refuses a list older than the one loaded', async () => {
+    const dir = await tempDir();
+    const dbPath = join(dir, 'db.duckdb');
+    const newer = join(dir, 'voterlist20260408.csv');
+    const older = join(dir, 'voterlist20260101.csv');
+    const db = await opened(dbPath);
+    await writeFile(db, newer);
+    await writeFile(db, older, { columns: { REG_DATE: "'06/02/2025'" } });
+    open.pop()?.close();
+
+    expect(await scrapeVoters({ dbPath, sourceUrl: newer, minVoters: MIN_VOTERS })).toBe(true);
+    expect(await scrapeVoters({ dbPath, sourceUrl: older, minVoters: MIN_VOTERS })).toBe(false);
+    expect(await scrapeVoters({ dbPath, sourceUrl: newer, minVoters: MIN_VOTERS })).toBe(true);
+  });
+});

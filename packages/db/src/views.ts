@@ -824,7 +824,7 @@ COMMENT ON VIEW listings_active_with_registration IS 'listings_active plus the M
 const FRESHNESS_VIEWS_SQL = `
 -- One row per upstream source, always present, over its runs that completed
 -- their writes (no error_summary): last_success_date is the latest scrape_date
--- and last_success_finished_at the latest run_finished_at, both NULL when
+-- (for state_voters, the latest list's date) and last_success_finished_at the latest run_finished_at, both NULL when
 -- the source has no such run.
 CREATE OR REPLACE VIEW source_freshness AS
 SELECT 'airbnb' AS source, max(scrape_date) AS last_success_date,
@@ -838,9 +838,13 @@ SELECT 'property_parcels', max(scrape_date), max(run_finished_at)
 FROM property_parcel_scrape_runs WHERE error_summary IS NULL
 UNION ALL
 SELECT 'state_business_licenses', max(scrape_date), max(run_finished_at)
-FROM state_business_license_scrape_runs WHERE error_summary IS NULL;
+FROM state_business_license_scrape_runs WHERE error_summary IS NULL
+UNION ALL
+-- The voter list is as old as the Division's list, not its load.
+SELECT 'state_voters', max(list_date), max(run_finished_at)
+FROM state_voter_list_loads WHERE error_summary IS NULL;
 
-COMMENT ON VIEW source_freshness IS 'One row per upstream source (airbnb, muni_licenses, property_parcels, state_business_licenses): the latest date and finish time among its runs with no error_summary, NULL when it has none.';
+COMMENT ON VIEW source_freshness IS 'One row per upstream source (airbnb, muni_licenses, property_parcels, state_business_licenses, state_voters): the latest date and finish time among its runs with no error_summary, NULL when it has none. For state_voters the date is the latest list''s.';
 `;
 
 /**

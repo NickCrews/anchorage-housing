@@ -1,0 +1,64 @@
+name: Voter list load
+
+# Loads a statewide voter list into state_voters. The Division of Elections
+# provides the list on request, so this runs by hand with the file's URL,
+# such as a release asset of this repo.
+on:
+  workflow_dispatch:
+    inputs:
+      url:
+        description: URL of the voter list CSV, named as the Division names it (voterlist20260408.csv).
+        type: string
+        required: true
+      list_date:
+        description: The date the Division produced the list, YYYY-MM-DD, if the file name has none.
+        type: string
+        required: false
+
+# Never let two runs write to the database at once.
+concurrency:
+  group: db-write
+  cancel-in-progress: false
+
+jobs:
+  load:
+    runs-on: ubuntu-latest
+    # Reads a ~170 MB CSV and writes ~590,000 rows: under a minute.
+    timeout-minutes: 15
+    permissions:
+      contents: write # to upload the updated database as a release asset
+    env:
+      DB_PATH: data/anchorage_housing.duckdb
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - run: pnpm --filter "@anchorage-housing/cli..." typecheck
+
+      - name: Restore previous database
+        uses: ./.github/actions/restore-db
+        with:
+          db-path: ${{ env.DB_PATH }}
+          start-fresh: false
+
+      - name: Load the voter list + quality gate
+        env:
+          URL: ${{ inputs.url }}
+          LIST_DATE: ${{ inputs.list_date }}
+        run: |
+          node packages/cli/src/cli.ts scrape voters --db "$DB_PATH" --source "$URL" \
+            ${LIST_DATE:+--list-date "$LIST_DATE"} --verbose
+
+      # Reached only if the file passed its checks and the load wrote.
+      - name: Publish updated database
+        uses: ./.github/actions/publish-db
+        with:
+          db-path: ${{ env.DB_PATH }}
