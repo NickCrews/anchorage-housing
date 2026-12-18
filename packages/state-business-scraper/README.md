@@ -144,7 +144,13 @@ officials that are themselves registered entities, not all:
 | 100741 | Iridium Satellite LLC | Limited Liability Company | 46429F | Corporation Service Company | NULL | Registered Agent |
 
 A license names its owner but not the entity's number, so the link from a
-license to the people behind it goes through the name:
+license to the people behind it goes through the name. Legal names are
+nearly unique, not wholly: on 2026-12-14, 22 names (case ignored) belonged to
+two entities each, mostly foreign companies with the same name formed in
+different states (`EMS, LLC` in Alaska and in Delaware), and a few that look
+registered twice. 13 licenses matched two entities, 55,825 one, and 44,033
+none, mostly people trading under their own names.
+`state_entity_names_unique` warns when more than 100 names are shared.
 
 ```sql
 SELECT l.license_number, l.business_name, o.official_first_name,
@@ -196,6 +202,7 @@ takes about 5 seconds after the downloads.
 | `state_entities_key_unique` | error | an entity number appears twice, or a row has none |
 | `state_dates_parse` | error | a date column holds something other than `M/D/YYYY` (or `Perpetual`) |
 | `state_licenses_all_active` | warn | a license's status is not `Active` |
+| `state_entity_names_unique` | warn | more than 100 legal names, case ignored, belong to several entities |
 | `state_downloads_fresh` | warn | the newest license was issued more than 7 days before the scrape |
 
 ## Tests

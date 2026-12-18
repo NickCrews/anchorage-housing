@@ -131,6 +131,19 @@ describe('the live state business downloads', () => {
       expect(await share(table, 'is_perpetual IS NOT NULL')).toBeGreaterThan(0.999);
     });
 
+    it('gives nearly every entity a name no other has, so a license can be linked by name', async () => {
+      // 22 names (44 entities) were shared on 2026-12-14, and 13 licenses matched two entities.
+      const shared = await db.count(
+        `SELECT count(*) FROM (SELECT upper(legal_name) FROM ${table} GROUP BY 1 HAVING count(*) > 1)`,
+      );
+      expect(shared).toBeLessThan(100);
+      const ambiguous = await db.count(
+        'SELECT count(*) FROM (SELECT l.license_number FROM state_business_licenses l ' +
+          'JOIN state_entities e ON upper(e.legal_name) = upper(l.owners) GROUP BY 1 HAVING count(*) > 1)',
+      );
+      expect(ambiguous).toBeLessThan(100);
+    });
+
     it('has a legal name on every entity and a formation date on nearly all', async () => {
       expect(await share(table, 'legal_name IS NOT NULL')).toBe(1);
       expect(await share(table, 'ak_formed_date IS NOT NULL')).toBeGreaterThan(0.999);

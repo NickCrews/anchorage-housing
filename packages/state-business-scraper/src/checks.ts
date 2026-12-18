@@ -40,6 +40,16 @@ export const MIN_ROWS: Record<DownloadName, number> = {
  */
 export const MAX_SOURCE_AGE_DAYS = 7;
 
+/**
+ * More legal names than this shared by several entities fails
+ * `state_entity_names_unique`. A license names its owner but no entity
+ * number, so a license is linked to its entity by name. On 2026-12-14, 22
+ * names (case ignored) belonged to two entities each, mostly foreign
+ * companies formed in different states; 13 licenses matched two entities.
+ * A warning: the tables are still right, only the name join is ambiguous.
+ */
+export const MAX_SHARED_ENTITY_NAMES = 100;
+
 export async function runChecks(db: Database, read: StagedRead, scrapeDate: IsoDate): Promise<CheckResult[]> {
   const results: CheckResult[] = [];
   const check = (name: string, severity: Severity, passed: boolean, detail: string): void => {
@@ -106,6 +116,19 @@ export async function runChecks(db: Database, read: StagedRead, scrapeDate: IsoD
     `SELECT count(*) FROM ${stagedTable('state_business_licenses')} WHERE status IS DISTINCT FROM 'Active'`,
   );
   check('state_licenses_all_active', 'warn', inactive === 0, `${inactive} licenses with a status other than Active`);
+
+  const [shared] = await db.rows<{ names: number; examples: string[] }>(
+    'SELECT count(*)::INTEGER AS names, coalesce(list(name ORDER BY name)[1:3], []) AS examples ' +
+      `FROM (SELECT upper(legal_name) AS name FROM ${stagedTable('state_entities')} ` +
+      'WHERE legal_name IS NOT NULL GROUP BY 1 HAVING count(*) > 1)',
+  );
+  check(
+    'state_entity_names_unique',
+    'warn',
+    shared!.names <= MAX_SHARED_ENTITY_NAMES,
+    `${shared!.names} legal names, case ignored, belong to more than one entity (max ${MAX_SHARED_ENTITY_NAMES})` +
+      (shared!.names ? `; e.g. ${shared!.examples.join(', ')}` : ''),
+  );
 
   const newest = await newestLicenseIssueDate(db);
   const oldest = addDays(scrapeDate, -MAX_SOURCE_AGE_DAYS);
