@@ -93,6 +93,25 @@
  *   again.
  * - `muni_permit_scrape_runs`: one row per permit scrape.
  *
+ * This repo's own hand-maintained files under `entities/`, loaded whole by
+ * `anchorage-housing entities load` (see `entity_` views and CONTRIBUTING):
+ *
+ * - `curated_entities`: one row per entity, a person or organization.
+ * - `curated_entity_decisions`: the append-only log of linking decisions,
+ *   each about an evidence key (a normalized name and address), not about a
+ *   source record.
+ * - `curated_entity_relations`: links between entities, such as a member of a
+ *   company.
+ * - `curated_mail_drops`: mailing addresses shared by unrelated entities.
+ * - `curated_load_runs`: one row per load.
+ *
+ * Derived, so that reading the published file needs no regexes:
+ *
+ * - `derived_name_keys`, `derived_address_keys`: the evidence key of every
+ *   raw name and address the entity views read (`entityViews.ts`). `connect`
+ *   adds the ones missing; the views compute any still missing themselves,
+ *   so a stale cache is slower, never wrong.
+ *
  * Column order is the physical order: `appendRows` writes values in the
  * order the columns are declared here, and `connect` rejects a database
  * whose tables differ. Add a column at the end of its table.
@@ -755,3 +774,102 @@ export const muniPermitScrapeRuns = pgTable('muni_permit_scrape_runs', {
   permitsWritten: integer('permits_written'),
   errorSummary: varchar('error_summary'),
 });
+
+// --------------------------------------------------------------------------
+// Curated: this repo's hand-maintained files under entities/
+
+/** `entities/entities.csv`. */
+export const curatedEntities = pgTable('curated_entities', {
+  // 'E000123', assigned when the entity is created and never reused.
+  entityId: varchar('entity_id').primaryKey(),
+  // ENTITY_KINDS.
+  kind: varchar('kind').notNull(),
+  // A display name, chosen by whoever created the entity.
+  name: varchar('name').notNull(),
+  note: varchar('note'),
+});
+
+/**
+ * `entities/decisions.csv`, the append-only log. A decision says whether an
+ * evidence key names an entity. Every mention with that key, in any source
+ * and from any later scrape, follows it. The latest decision for a
+ * (name_key, address_key, entity_id) is the one that holds.
+ */
+export const curatedEntityDecisions = pgTable('curated_entity_decisions', {
+  // Line order in the file, from 1.
+  seq: integer('seq').primaryKey(),
+  decidedOn: day('decided_on').notNull(),
+  // Who decided: a person's handle, or 'claude' for an agent.
+  decidedBy: varchar('decided_by').notNull(),
+  // The evidence key: `entity_name_key` and `entity_address_key` of a
+  // mention. An empty address_key matches the name at any address.
+  nameKey: varchar('name_key').notNull(),
+  addressKey: varchar('address_key').notNull(),
+  // 'is': the key names this entity alone. 'includes': it names this entity
+  // among others, as 'SMITH JOHN & JANE' names two people. 'is_not': it does
+  // not name this entity.
+  verdict: varchar('verdict').notNull(),
+  entityId: varchar('entity_id').notNull(),
+  // A raw name and address the key came from, so the file reads on its own
+  // and can be re-keyed if the normalization changes.
+  exampleName: varchar('example_name'),
+  exampleAddress: varchar('example_address'),
+  note: varchar('note'),
+});
+
+/** `entities/relations.csv`: one entity's relation to another, ENTITY_RELATIONS. */
+export const curatedEntityRelations = pgTable('curated_entity_relations', {
+  seq: integer('seq').primaryKey(),
+  decidedOn: day('decided_on').notNull(),
+  decidedBy: varchar('decided_by').notNull(),
+  entityId: varchar('entity_id').notNull(),
+  relation: varchar('relation').notNull(),
+  otherEntityId: varchar('other_entity_id').notNull(),
+  // 'is' or 'is_not', as for decisions.
+  verdict: varchar('verdict').notNull(),
+  note: varchar('note'),
+});
+
+/**
+ * `entities/mail_drops.csv`: address keys that unrelated entities share, such
+ * as a mailbox store. A shared one is not evidence of the same entity.
+ */
+export const curatedMailDrops = pgTable('curated_mail_drops', {
+  addressKey: varchar('address_key').primaryKey(),
+  decidedOn: day('decided_on').notNull(),
+  decidedBy: varchar('decided_by').notNull(),
+  note: varchar('note'),
+});
+
+/** One row per load of the files. */
+export const curatedLoadRuns = pgTable('curated_load_runs', {
+  loadedAt: naiveTimestamp('loaded_at').notNull(),
+  // The git commit the files were read at; NULL outside a checkout.
+  gitCommit: varchar('git_commit'),
+  entities: integer('entities').notNull(),
+  decisions: integer('decisions').notNull(),
+  relations: integer('relations').notNull(),
+  mailDrops: integer('mail_drops').notNull(),
+});
+
+// --------------------------------------------------------------------------
+// Derived: caches of the entity views' keys
+
+/** `nameKeySql` of each raw name an entity mention is made from. */
+export const derivedNameKeys = pgTable('derived_name_keys', {
+  name: varchar('name').primaryKey(),
+  // NULL for a name with no words.
+  nameKey: varchar('name_key'),
+});
+
+/** `addressKeySql` of each raw street line, zip and private mailbox number, '' for a missing part. */
+export const derivedAddressKeys = pgTable(
+  'derived_address_keys',
+  {
+    line: varchar('line').notNull(),
+    zip: varchar('zip').notNull(),
+    pmb: varchar('pmb').notNull(),
+    addressKey: varchar('address_key').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.line, t.zip, t.pmb] })],
+);

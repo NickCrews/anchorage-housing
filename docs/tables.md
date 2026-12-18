@@ -4,8 +4,9 @@ Each table name starts with its source: `airbnb_`, `muni_str_` (the
 Municipal Clerk's STR registration layer), `muni_license_` (the Muni's
 CityView license pages), `muni_address_` (the Muni's geocoder),
 `muni_permit_` (Development Services' monthly permit reports),
-`property_` (anchorage-property's parcels), or `state_` (the State of
-Alaska). Views have no prefix.
+`property_` (anchorage-property's parcels), `state_` (the State of
+Alaska), `curated_` (files a reviewer maintains in `entities/`) or
+`derived_` (caches computed from the others). Views have no prefix.
 
 For how the sources fit together, see [methodology.md](methodology.md).
 
@@ -243,6 +244,64 @@ database downloads, each replaced whole by every scrape. No history.
 - `state_scrape_runs`: one row per scrape, with
   `newest_license_issue_date`, the best sign of how current the downloads
   are.
+
+## Curated
+
+Loaded from `entities/` by `pnpm entities load`, replaced whole each time.
+The files are the record; see [CONTRIBUTING.md](../CONTRIBUTING.md#entities).
+
+- `curated_entities`: `entity_id`, `kind` (`person`, `company`, `trust`,
+  `government`, `nonprofit`, `none`), `name`, `note`.
+- `curated_entity_decisions`: the decision log. `seq` is the line order,
+  `name_key` and `address_key` the evidence key (an empty `address_key`:
+  the name at any address), `verdict` (`is`, `includes` or `is_not`),
+  `entity_id`, `decided_on`, `decided_by`, an example of the raw name and
+  address, `note`.
+- `curated_entity_relations`: `entity_id` `relation` `other_entity_id`, with
+  `verdict`, `decided_on`, `decided_by`, `note`.
+- `curated_mail_drops`: address keys that do not tie names together.
+- `curated_load_runs`: one row per load, with the git commit of `entities/`.
+- `derived_name_keys`, `derived_address_keys`: the keys of every name and
+  address in the sources, refreshed on each connection. The views compute
+  any key missing from them, so a stale cache is slower, not wrong.
+
+## Entities
+
+- `entity_mentions` *(view)*: one row per name in a source: `source`,
+  `record_key` (the parcel, registration, license or host id), `role`
+  (`owner`, `registrant`, `licensee`, `trade_name`, `host`), the raw `name`
+  and `address`, `name_key`, `address_key`, `str_active` (the record has an
+  active STR), `community_council`, `parcel_id`.
+- `entity_mentions_resolved` *(view)*: `entity_mentions` with `status`
+  (`linked`, `conflict`, `not_an_entity`, `unlinked`), `entity_ids` (one
+  entity, or each one a name lists), `conflict_entity_ids` and `linked_by`
+  (`name_and_address` or `name`).
+- `entity_mention_links` *(view)*: one row per linked mention and entity,
+  with `entities_named`, how many entities the mention names.
+- `entity_decisions` *(view)*: the decision in force for each evidence key
+  and entity.
+- `entity_decisions_unmatched` *(view)*: decisions no mention has the key of.
+- `entity_relations` *(view)*: the relations in force.
+- `entity_groups` *(view)*: each entity's `group_id`, the lowest entity id it
+  reaches through `member_of` and `trustee_of`.
+- `entities` *(view)*: one row per entity: kind, name, group, mention counts,
+  roles, example names, mailing places, whether any mail goes outside
+  Alaska, parcels and living units owned, STR parcels, homeowner-exemption
+  addresses, listings on owned parcels, listings hosted, owner entities
+  hosted for, active registrations, state business licenses. A parcel owned
+  by a couple counts for each of them.
+- `entity_group_holdings` *(view)*: the same totals by entity group, each
+  parcel and listing counted once.
+- `listings_active_with_entities` *(view)*: each active listing with its
+  host's, registrant's and parcel owners' entities, as lists.
+- `entity_unlinked_keys` *(view)*: evidence keys no decision covers, with
+  `priority` (STR mentions first).
+- `entity_link_proposals` *(view)*: for each unlinked key, the entities it
+  may name, by `rule`: `same_name`, `same_address` (with `shares_word`),
+  `owner_of_hosted`, or `new` with `related_keys`.
+- `entity_mail_drop_proposals` *(view)*: addresses used by many surnames.
+- `entity_linkage_stats` *(view)*: linked, conflicting and unlinked
+  mentions by source and role.
 
 ## Across sources
 

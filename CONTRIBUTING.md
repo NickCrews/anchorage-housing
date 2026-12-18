@@ -16,10 +16,11 @@ The workspace packages share the compiler options in `tsconfig.base.json`:
 
 | package | does | runtime dependencies |
 | --- | --- | --- |
-| `packages/cli` | the one command line, `anchorage-housing scrape <airbnb\|licenses\|parcels\|state-business\|permits>` | `airbnb-scraper`, `licenses-scraper`, `parcels-scraper`, `state-business-scraper`, `permits-scraper`, `utils` |
+| `packages/cli` | the one command line, `anchorage-housing scrape <airbnb\|licenses\|parcels\|state-business\|permits>` and `anchorage-housing entities` | `airbnb-scraper`, `licenses-scraper`, `parcels-scraper`, `state-business-scraper`, `permits-scraper`, `entities`, `utils` |
 | `packages/airbnb-scraper` | the Airbnb scrape over [airbnb-dlp](https://github.com/NickCrews/airbnb-dlp): decides what is fetched and stored, writes, checks | `db`, `airbnb-dlp`, `utils` |
 | `packages/licenses-scraper` | the license scrape over `licenses-client` and `muni-gis-client`: chooses which license ids to read, geocodes, writes, checks | `db`, `licenses-client`, `muni-gis-client`, `utils` |
 | `packages/state-business-scraper` | the State of Alaska scrape from the Division of Corporations' database downloads: downloads them, checks them, replaces `state_business_licenses`, `state_entities` and `state_entity_officials` | `db`, `utils` |
+| `packages/entities` | the review files in `entities/`: reads, checks and appends them, loads them into the `curated_` tables, and lists proposals | `db`, `utils` |
 | `packages/parcels-scraper` | the parcel scrape from anchorage-property's published database: reads it, checks it, replaces `property_parcels` | `db`, `utils` |
 | `packages/permits-scraper` | the permit scrape: chooses which monthly permit reports to read, checks each against its totals, writes | `db`, `permits-client`, `utils` |
 | `packages/db` | the DuckDB schema (Drizzle), its migrations, the views, and the connection | `utils`, `@duckdb/node-api`, `drizzle-orm`, `@duckdbfan/drizzle-duckdb` |
@@ -61,6 +62,7 @@ pnpm scrape parcels        # anchorage-property's current parcels, same database
 pnpm scrape parcels --verbose --db /tmp/scratch.duckdb
 pnpm scrape state-business # Alaska business licenses, corporations and their officials, same database
 pnpm scrape permits        # the Muni's monthly building permit reports, same database
+pnpm entities --help       # review entity links; see "Entities"
 pnpm scrape --help         # every source's options
 ```
 
@@ -337,6 +339,62 @@ lines. Most days the scrape reads only the page. See
 and, for the per-permit lookup this does not read yet,
 [docs/research/muni-building-permits.md](docs/research/muni-building-permits.md).
 
+## Entities
+
+An entity is one person or one organization (company, trust, government,
+nonprofit) a reviewer has recorded. The sources only name them: a parcel's
+owner of record, a registration's registrant, a license's licensee, a host.
+Linking a name to entities is a decision a person or an agent makes and
+records; the views apply the decisions and the proposal views suggest the next
+ones. Terms are in [TERMINOLOGY.md](docs/TERMINOLOGY.md#who-is-involved), views
+in [tables.md](docs/tables.md#entities).
+
+### The files
+
+`entities/` holds the record, edited only by appending:
+
+- `entities.csv`: `entity_id,kind,name,note`. `E000000` is "not an entity".
+  A couple is two `person` entities.
+- `decisions.csv`: `decided_on,decided_by,name_key,address_key,verdict,entity_id,example_name,example_address,note`.
+  A decision is about an evidence key, not a record, so it covers every
+  mention with that key, including those later scrapes add. An empty
+  `address_key` covers the name at any address. `verdict` is `is` (the key
+  names this entity alone), `includes` (it names this entity among others,
+  as `SMITH JOHN & JANE` names two people) or `is_not`. To undo a decision,
+  append another verdict; the latest decision for a key and entity holds.
+- `relations.csv`: `decided_on,decided_by,entity_id,relation,other_entity_id,verdict,note`.
+- `mail_drops.csv`: `address_key,decided_on,decided_by,note`.
+
+`pnpm entities load` checks the files and copies them into the `curated_`
+tables; a file that fails a check changes nothing. Every command that reads
+the database loads first. The key functions are `nameKeySql` and
+`addressKeySql` in `packages/db/src/entityViews.ts`. Changing them changes
+keys that decisions were made on; `entity_decisions_unmatched` lists the
+decisions left without a mention.
+
+### Reviewing
+
+```sh
+pnpm entities stats                        # linked and unlinked mentions by source and role
+pnpm entities propose --council Girdwood   # unlinked keys, STR mentions first, with proposed entities
+pnpm entities decide --name-key 'LLC SMITH' --any-address --new-kind company --new-name 'Smith LLC' --by nick
+pnpm entities decide --name-key 'JOHN SMITH' --address-key '123 MAIN ST 99501' --entity E000123 --by nick
+pnpm entities decide --name-key 'JANE JOHN SMITH' --any-address --entity E000123 --includes --by nick
+pnpm entities decide --name-key 'JOHN SMITH' --address-key '123 MAIN ST 99501' --entity E000123 --not --by nick
+pnpm entities relate E000123 member_of E000124 --by nick
+pnpm entities mail-drop '3705 ARCTIC BLVD 99503' --by nick --note 'mailbox store'
+pnpm entities merge E000124 E000123 --by nick   # re-points E000124's decisions at E000123
+pnpm entities apply decisions.jsonl --by claude # many decisions at once, for an agent
+```
+
+`propose --json` prints the proposals for an agent to review; `apply` takes
+one JSON decision per line, with `new_entity: {ref, kind, name}` to create an
+entity that later lines refer to by `ref`.
+
+An agent reviewing proposals records itself in `--by`, so its decisions can
+be audited or reverted as a set. Prefer leaving a key unlinked to guessing:
+an unlinked key stays in the backlog, a wrong link hides there.
+
 ## Inspecting the database
 
 ```sh
@@ -357,6 +415,7 @@ broken source stops only its own updates:
 | [`parcels.yml`](.github/workflows/parcels.yml) | anchorage-property's current parcels (`pnpm scrape parcels`) | 16:00 | Parcel scrape is failing |
 | [`state-business.yml`](.github/workflows/state-business.yml) | Alaska business licenses and entities (`pnpm scrape state-business`) | 20:00 Mondays | State business scrape is failing |
 | [`permits.yml`](.github/workflows/permits.yml) | Development Services' monthly permit reports (`pnpm scrape permits`) | 17:00 | Permit scrape is failing |
+| [`entities.yml`](.github/workflows/entities.yml) | `entities/` (`pnpm entities load`) | on a push to `main` that changes `entities/` | Loading entities is failing |
 
 Each first runs `pnpm typecheck` on `packages/cli` and the packages it
 imports, so a type error fails before any request.
@@ -593,6 +652,10 @@ pnpm typecheck
   muni.org, one per layout case the parser handles, and checks each against
   its own totals. `permits-scraper/test/scrape.test.ts` runs the scrape
   against injected reports, offline.
+- `entities/test/linking.test.ts` runs the decision rules against a real
+  DuckDB file: keys, specificity, `is_not`, `includes`, the latest decision,
+  conflicts, proposals, mail drops and entity groups; `files.test.ts` covers
+  the checks on `entities/`.
 - `db/test/connect.test.ts` checks that migrations apply once and that an
   incompatible file is rejected; `database.test.ts` checks how `appendRows`
   converts values; `sourceFreshness.test.ts` covers `source_freshness`.

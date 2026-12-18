@@ -1,5 +1,5 @@
 /**
- * The views, recreated on every `connect`. Everything downstream reads these
+ * The views, created by `connect` when they change. Everything downstream reads these
  * rather than the tables in `schema.ts`.
  *
  * `listings` is derived from `airbnb_listing_observations`: `listing_versions`
@@ -24,6 +24,8 @@
  */
 
 import { sqlList } from '@anchorage-housing/utils/sql';
+
+import { entityViewsSql } from './entityViews.ts';
 
 /**
  * Days a listing may be absent from search before `listings.is_active` goes
@@ -860,12 +862,12 @@ DROP VIEW IF EXISTS license_pages_latest;
 
 /**
  * Every view, in dependency order: `registrations` reads `licenses` and
- * `listings_active`.
+ * `listings_active`, and the entity views read both.
  */
 export function viewsSql(): string {
   const listingViews = LISTING_VIEWS_SQL.replaceAll('{grace}', String(RETIREMENT_GRACE_DAYS))
     .replaceAll('{hosting_start}', IMPLIED_HOSTING_START_SQL)
     .replace('{page_attrs}', PAGE_ATTRS_SQL)
     .replace('{version_key}', VERSION_KEY_SQL);
-  return DROPPED_VIEWS_SQL + listingViews + REGISTRY_VIEWS_SQL + FRESHNESS_VIEWS_SQL;
+  return DROPPED_VIEWS_SQL + listingViews + REGISTRY_VIEWS_SQL + FRESHNESS_VIEWS_SQL + entityViewsSql();
 }

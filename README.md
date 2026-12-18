@@ -229,6 +229,9 @@ send 60 requests a minute. How it works:
 - `muni_permits`: every building permit processed since January 2019, one row
   per line of the Muni's monthly reports: work type, contractor or owner,
   address, parcel, declared valuation
+- `entities`, `entity_mentions_resolved`: the people and organizations
+  behind owners, registrants, licensees and hosts, as reviewers have linked
+  them
 - `source_freshness`: when each source last updated
 
 ## Privacy
@@ -259,8 +262,6 @@ What this repo does not do:
 
 - Store anything about guests. A booked night is an estimate from the
   calendar and names no one.
-- Link people to voter files or other personal records. Downstream projects
-  that do so do it outside this repo.
 - Read anything that requires an account or is not public.
 
 To report a privacy problem with a specific record, email
