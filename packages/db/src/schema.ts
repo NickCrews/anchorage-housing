@@ -131,7 +131,7 @@
  * by the Facebook import. Each import replaces these tables whole, rebuilt
  * from every bundle in the private archive:
  *
- * - `facebook_posts`: one row per post occurrence (a post as seen in one
+ * - `facebook_post_occurrences`: one row per post occurrence (a post as seen in one
  *   group or Marketplace search), with keyed hashes in place of the author
  *   and text.
  * - `facebook_offers`: what each post offers or asks for, as the parser read
@@ -878,7 +878,7 @@ export const stateVoterListLoads = pgTable('state_voter_list_loads', {
  * `text_key` links. The author's name, the post's text and its photos are
  * not published; see `packages/facebook-import/README.md`.
  */
-export const facebookPosts = pgTable('facebook_posts', {
+export const facebookPostOccurrences = pgTable('facebook_post_occurrences', {
   // The export's id for this occurrence of the post.
   postOccurrenceId: varchar('post_occurrence_id').primaryKey(),
   // The facebook_fetch_windows row the occurrence is attributed to.
@@ -1042,7 +1042,7 @@ export const facebookFetchWindows = pgTable('facebook_fetch_windows', {
   windowEnd: naiveTimestamp('window_end').notNull(),
   pagesFetched: integer('pages_fetched'),
   // Posts Facebook returned to the pass, and the occurrences in
-  // facebook_posts attributed to it: those the export kept as possibly about
+  // facebook_post_occurrences attributed to it: those the export kept as possibly about
   // housing, each attributed to one pass.
   postsReturned: integer('posts_returned'),
   occurrencesKept: integer('occurrences_kept'),
@@ -1061,7 +1061,7 @@ export const facebookImportRuns = pgTable('facebook_import_runs', {
   // row wins for a post occurrence in two.
   bundleIds: varchar('bundle_ids'),
   parser: varchar('parser'),
-  postsWritten: integer('posts_written'),
+  postOccurrencesWritten: integer('post_occurrences_written'),
   offersWritten: integer('offers_written'),
   // Texts the parser read this run, and texts it reused from the cache.
   textsParsed: integer('texts_parsed'),

@@ -126,7 +126,7 @@ export async function importFacebook(options: ImportFacebookOptions): Promise<bo
         runFinishedAt: toSqlTimestamp(new Date()),
         bundleIds,
         parser: parserName,
-        postsWritten: rows.posts.length,
+        postOccurrencesWritten: rows.postOccurrences.length,
         offersWritten: rows.offers.length,
         textsParsed: parse.parsedNow,
         textsFromCache: parse.fromCache,
@@ -135,7 +135,7 @@ export async function importFacebook(options: ImportFacebookOptions): Promise<bo
       });
     });
     log.info(
-      `facebook_posts: ${rows.posts.length}; facebook_offers: ${rows.offers.length}; ` +
+      `facebook_post_occurrences: ${rows.postOccurrences.length}; facebook_offers: ${rows.offers.length}; ` +
         `prices: ${rows.prices.length}; geocoded ${geocodes.filter((g) => g.matchedAddress).length} of ${geocodes.length} new addresses`,
     );
     log.info(`=== Facebook import ${importDate}: PASSED ===`);
@@ -156,7 +156,7 @@ function failedRun(importDate: IsoDate, startedAt: string, bundleIds: string | n
     runFinishedAt: toSqlTimestamp(new Date()),
     bundleIds,
     parser,
-    postsWritten: null,
+    postOccurrencesWritten: null,
     offersWritten: null,
     textsParsed: null,
     textsFromCache: null,

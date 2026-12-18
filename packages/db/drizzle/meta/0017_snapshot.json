@@ -1,5 +1,5 @@
 {
-  "id": "0c4b41b1-da1b-4065-928a-70c3f17bc9b9",
+  "id": "8e62815e-9692-4dc2-a350-573d7aae8689",
   "prevId": "088daeea-066d-4cc6-94e1-3e8c5ee20e36",
   "version": "7",
   "dialect": "postgresql",
@@ -1016,8 +1016,8 @@
           "primaryKey": false,
           "notNull": false
         },
-        "posts_written": {
-          "name": "posts_written",
+        "post_occurrences_written": {
+          "name": "post_occurrences_written",
           "type": "integer",
           "primaryKey": false,
           "notNull": false
@@ -1334,8 +1334,8 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.facebook_posts": {
-      "name": "facebook_posts",
+    "public.facebook_post_occurrences": {
+      "name": "facebook_post_occurrences",
       "schema": "",
       "columns": {
         "post_occurrence_id": {

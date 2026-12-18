@@ -12,7 +12,7 @@ import {
   facebookOfferExcerpts,
   facebookOffers,
   facebookPostClassifications,
-  facebookPosts,
+  facebookPostOccurrences,
   muniAddressGeocodes,
 } from '@anchorage-housing/db/schema';
 
@@ -45,7 +45,7 @@ async function replaceTable<T extends Parameters<Database['appendRows']>[0]>(
 
 /** Replace the published Facebook tables with `rows`. */
 export async function replaceFacebookTables(db: Database, rows: Rows): Promise<void> {
-  await replaceTable(db, 'facebook_posts', facebookPosts, rows.posts);
+  await replaceTable(db, 'facebook_post_occurrences', facebookPostOccurrences, rows.postOccurrences);
   await replaceTable(db, 'facebook_offers', facebookOffers, rows.offers);
   await replaceTable(db, 'facebook_offer_prices', facebookOfferPrices, rows.prices);
   await replaceTable(db, 'facebook_offer_excerpts', facebookOfferExcerpts, rows.excerpts);

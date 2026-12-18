@@ -79,9 +79,9 @@ export function runChecks(rows: Rows, merged: Merged): CheckResult[] {
     detail: `${strayAddresses.length} addresses and ${strayAddressExcerpts.length} address excerpts on offers other than ${ADDRESS_OFFER_KINDS.join(' and ')}`,
   });
 
-  const unknownGroups = rows.posts.filter((p) => p.groupId && !rows.groups.some((g) => g.groupId === p.groupId));
+  const unknownGroups = rows.postOccurrences.filter((p) => p.groupId && !rows.groups.some((g) => g.groupId === p.groupId));
   results.push({
-    name: 'facebook_posts_in_known_groups',
+    name: 'facebook_post_occurrences_in_known_groups',
     severity: 'warn',
     passed: unknownGroups.length === 0,
     detail: `${unknownGroups.length} posts in a group no bundle describes`,
@@ -96,7 +96,7 @@ export function runChecks(rows: Rows, merged: Merged): CheckResult[] {
     }`,
   });
 
-  const withText = rows.posts.filter((p) => p.textKey !== null);
+  const withText = rows.postOccurrences.filter((p) => p.textKey !== null);
   const parsed = withText.filter((p) => p.parser !== null);
   results.push({
     name: 'facebook_texts_parsed',

@@ -73,7 +73,7 @@ A made-up post row in a bundle:
 With the rules parser, it is published as the rows below. The keys are
 HMACs under the private key, so they depend on it.
 
-`facebook_posts`:
+`facebook_post_occurrences`:
 
 | post_occurrence_id | surface | group_id | url | posted_at | author_key | text_key | normalized_text_key | text_length | photo_count | housing_probability | parser |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -141,7 +141,7 @@ into an id or a text.
 | `facebook_no_contact_details` | error | an excerpt or place hint holds an email address, a run of 7 or more digits, or a link |
 | `facebook_no_author_names` | error | an excerpt other than an address holds a word of four or more letters from its post's author's name. Addresses are exempt because streets are often named like people. |
 | `facebook_addresses_only_on_advertisements` | error | an address or address excerpt is on an offer other than `for_rent` or `for_sale` |
-| `facebook_posts_in_known_groups` | warn | a post's group is in no bundle's `groups.csv` |
+| `facebook_post_occurrences_in_known_groups` | warn | a post's group is in no bundle's `groups.csv` |
 | `facebook_recoveries_matched` | warn | a recovery row names an occurrence no bundle has |
 | `facebook_texts_parsed` | warn | some posts with text have no parse, as with `--parse-limit` |
 | `facebook_housing_share` | warn | under half the parsed posts are probably about housing, which suggests a parser fault |

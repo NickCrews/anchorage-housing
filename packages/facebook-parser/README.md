@@ -90,7 +90,7 @@ interface ParsedPrice {
 | `rulesParser` (`src/rules.ts`) | `rules` | `2` | Regular expressions and keyword lists. Offline and instant, at most one offer per post. A post under `MIN_HOUSING_PROBABILITY` (0.3) gets no offer. |
 
 The import records `<name>@<version>` on each post, in
-`facebook_posts.parser`.
+`facebook_post_occurrences.parser`.
 
 ## Examples
 

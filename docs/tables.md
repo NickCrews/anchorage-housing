@@ -282,9 +282,9 @@ these tables whole from every bundle on each run, with no names, photos,
 contact details or post text. What a column holds is what the parser read
 from the text, with its confidence; nothing here is cleaned up for a model.
 
-- `facebook_posts`: one row per post occurrence, a post as seen in one
-  group or one Marketplace search, so a post shared to three groups is
-  three rows. `surface` is `group` or `marketplace`, `media_type` is
+- `facebook_post_occurrences`: one row per post occurrence, a post as
+  seen in one group or one Marketplace search, so a post shared to three
+  groups is three rows. `surface` is `group` or `marketplace`, `media_type` is
   `text`, `share`, `photo`, `video` or `link`, and `fetch_window_id` names
   the pass it is attributed to. The author is `author_key` and the text is
   `text_key` and `normalized_text_key`: keyed hashes that are equal for the
@@ -317,7 +317,7 @@ from the text, with its confidence; nothing here is cleaned up for a model.
   with its dates and why it stopped; a window that stopped early read some
   of its posts and not others. A pass with `keyword` set read only the
   group's posts matching it. `posts_returned` counts the posts Facebook
-  gave the pass, and `occurrences_kept` the rows of `facebook_posts`
+  gave the pass, and `occurrences_kept` the rows of `facebook_post_occurrences`
   attributed to it: a post several keyword passes returned is attributed
   to one.
 - `facebook_import_runs`: one row per Facebook import, with the bundles

@@ -28,7 +28,7 @@ CREATE TABLE "facebook_import_runs" (
 	"run_finished_at" timestamp,
 	"bundle_ids" varchar,
 	"parser" varchar,
-	"posts_written" integer,
+	"post_occurrences_written" integer,
 	"offers_written" integer,
 	"texts_parsed" integer,
 	"texts_from_cache" integer,
@@ -83,7 +83,7 @@ CREATE TABLE "facebook_post_classifications" (
 	CONSTRAINT "facebook_post_classifications_post_occurrence_id_question_option_pk" PRIMARY KEY("post_occurrence_id","question","option")
 );
 --> statement-breakpoint
-CREATE TABLE "facebook_posts" (
+CREATE TABLE "facebook_post_occurrences" (
 	"post_occurrence_id" varchar PRIMARY KEY NOT NULL,
 	"fetch_window_id" varchar NOT NULL,
 	"surface" varchar NOT NULL,

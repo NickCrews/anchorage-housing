@@ -55,14 +55,14 @@ describe('importFacebook', () => {
 
     const db = await connect(dbPath);
     try {
-      expect(await db.count('SELECT count(*) FROM facebook_posts')).toBe(1);
+      expect(await db.count('SELECT count(*) FROM facebook_post_occurrences')).toBe(1);
       expect(
         await db.rows("SELECT offer_kind, bedrooms, address, geocoded_lat, parcel_id, parcel_appraised_total_value FROM facebook_offers_located"),
       ).toEqual([
         { offer_kind: 'for_rent', bedrooms: 3, address: '1234 Example St', geocoded_lat: 61.2, parcel_id: '00100100000', parcel_appraised_total_value: 400000 },
       ]);
-      expect(await db.rows('SELECT posts_written, offers_written, texts_parsed, error_summary FROM facebook_import_runs')).toEqual([
-        { posts_written: 1, offers_written: 1, texts_parsed: 1, error_summary: null },
+      expect(await db.rows('SELECT post_occurrences_written, offers_written, texts_parsed, error_summary FROM facebook_import_runs')).toEqual([
+        { post_occurrences_written: 1, offers_written: 1, texts_parsed: 1, error_summary: null },
       ]);
     } finally {
       db.close();
@@ -88,7 +88,7 @@ describe('importFacebook', () => {
     expect(await importFacebook({ dbPath, parser: rulesParser, archiveDir, skipGeocoding: true })).toBe(false);
     const db = await connect(dbPath);
     try {
-      expect(await db.count('SELECT count(*) FROM facebook_posts')).toBe(0);
+      expect(await db.count('SELECT count(*) FROM facebook_post_occurrences')).toBe(0);
       expect(await db.value('SELECT error_summary FROM facebook_import_runs')).toMatch(/failed validation/);
     } finally {
       db.close();

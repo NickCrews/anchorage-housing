@@ -889,7 +889,7 @@ SELECT
     pa.parcels_at_address, pa.parcel_id, pa.parcel_type,
     pa.parcel_appraised_total_value, pa.parcel_total_living_units
 FROM facebook_offers o
-JOIN facebook_posts p USING (post_occurrence_id)
+JOIN facebook_post_occurrences p USING (post_occurrence_id)
 LEFT JOIN facebook_groups g USING (group_id)
 LEFT JOIN muni_address_geocodes ge ON ge.address = o.address AND ge.matched_address IS NOT NULL
 LEFT JOIN parcel_addresses pa ON pa.street = upper(trim(split_part(ge.matched_address, ',', 1)));

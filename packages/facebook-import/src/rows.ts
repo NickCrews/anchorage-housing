@@ -29,13 +29,13 @@ import type {
   facebookOfferExcerpts,
   facebookOffers,
   facebookPostClassifications,
-  facebookPosts,
+  facebookPostOccurrences,
 } from '@anchorage-housing/db/schema';
 import { postText, type Extracted, type OfferKind, type ParsedPost } from '@anchorage-housing/facebook-parser/types';
 
 import { normalizeText, excerpt, type Hasher } from './anonymize.ts';
 
-export type PostRow = typeof facebookPosts.$inferInsert;
+export type PostOccurrenceRow = typeof facebookPostOccurrences.$inferInsert;
 export type OfferRow = typeof facebookOffers.$inferInsert;
 export type PriceRow = typeof facebookOfferPrices.$inferInsert;
 export type ExcerptRow = typeof facebookOfferExcerpts.$inferInsert;
@@ -124,7 +124,7 @@ export function mergeBundles(bundles: readonly Bundle[]): Merged {
 }
 
 export interface Rows {
-  posts: PostRow[];
+  postOccurrences: PostOccurrenceRow[];
   offers: OfferRow[];
   prices: PriceRow[];
   excerpts: ExcerptRow[];
@@ -139,13 +139,13 @@ export interface Rows {
  * no offer.
  */
 export function buildRows(merged: Merged, parsed: ReadonlyMap<string, ParsedPost>, hash: Hasher, parserName: string): Rows {
-  const rows: Rows = { posts: [], offers: [], prices: [], excerpts: [], classifications: [], groups: [], fetchWindows: [] };
+  const rows: Rows = { postOccurrences: [], offers: [], prices: [], excerpts: [], classifications: [], groups: [], fetchWindows: [] };
 
   for (const { post, bundleId, text, bodySource, recoveredBy } of merged.posts) {
     const textKey = text ? hash(text) : null;
     const result = textKey ? parsed.get(textKey) : undefined;
     const normalized = text ? normalizeText(text) : '';
-    rows.posts.push({
+    rows.postOccurrences.push({
       postOccurrenceId: post.post_occurrence_id,
       // The validator requires it on every row but a recovery row.
       fetchWindowId: post.fetch_window_id!,

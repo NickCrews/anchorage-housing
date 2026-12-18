@@ -49,7 +49,7 @@ export const MUNI_GROUP_PLACES: ReadonlySet<string> = new Set(['anchorage', 'gir
 /** The offer addresses to geocode: in the Muni, published, and not geocoded before. */
 export function addressesInMuni(rows: Rows, known: ReadonlySet<string>): string[] {
   const groupPlaces = new Map(rows.groups.map((g) => [g.groupId, g.placeHint ?? null]));
-  const postGroups = new Map(rows.posts.map((p) => [p.postOccurrenceId, p.groupId ?? null]));
+  const postGroups = new Map(rows.postOccurrences.map((p) => [p.postOccurrenceId, p.groupId ?? null]));
   const addresses = new Set<string>();
   for (const offer of rows.offers) {
     if (!offer.address || known.has(offer.address)) continue;

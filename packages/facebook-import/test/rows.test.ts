@@ -47,7 +47,7 @@ describe('buildRows', () => {
     expect(published).not.toContain('3000000000000001');
     expect(published).not.toContain('907-555-0100');
     expect(published).not.toContain('Spenard, $1,650/mo plus');
-    expect(rows.posts[0]).toMatchObject({ authorKey: hash('author:3000000000000001'), textLength: 83, parser: 'rules@2' });
+    expect(rows.postOccurrences[0]).toMatchObject({ authorKey: hash('author:3000000000000001'), textLength: 83, parser: 'rules@2' });
   });
 
   it('reads the offer with excerpts as evidence', () => {
@@ -73,8 +73,8 @@ describe('buildRows', () => {
     const newer = bundle([post({ body: '2 bed for rent $1,400/mo' })], 'new', '2026-12-01T00:00:00Z');
     const { rows, merged } = rowsFor([newer, older]);
     expect(merged.bundleIds).toEqual(['old', 'new']);
-    expect(rows.posts).toHaveLength(1);
-    expect(rows.posts[0]!.bundleId).toBe('new');
+    expect(rows.postOccurrences).toHaveLength(1);
+    expect(rows.postOccurrences[0]!.bundleId).toBe('new');
     expect(rows.prices[0]!.amount).toBe(1400);
   });
 
@@ -88,8 +88,8 @@ describe('buildRows', () => {
       body_source: 'browser',
     });
     const { rows, merged } = rowsFor([bundle([empty], 'old', '2026-11-01T00:00:00Z'), bundle([recovery], 'new')]);
-    expect(rows.posts).toHaveLength(1);
-    expect(rows.posts[0]).toMatchObject({
+    expect(rows.postOccurrences).toHaveLength(1);
+    expect(rows.postOccurrences[0]).toMatchObject({
       postOccurrenceId: empty.post_occurrence_id,
       mediaType: 'share',
       bodySource: 'browser',
@@ -103,13 +103,13 @@ describe('buildRows', () => {
   it('counts a recovery row whose occurrence no bundle has', () => {
     const recovery = post({ post_occurrence_id: 'test:recovered', recovers_occurrence_id: 'test:missing', fetch_window_id: null });
     const { rows, merged } = rowsFor([bundle([recovery])]);
-    expect(rows.posts).toEqual([]);
+    expect(rows.postOccurrences).toEqual([]);
     expect(merged.unmatchedRecoveries).toEqual(['test:recovered']);
   });
 
   it('gives a photo-only post a row and no offer', () => {
     const { rows } = rowsFor([bundle([post({ body: null, body_source: null, photo_urls: ['https://scontent.example/1.jpg'] })])]);
-    expect(rows.posts[0]).toMatchObject({ textKey: null, photoCount: 1, parser: null });
+    expect(rows.postOccurrences[0]).toMatchObject({ textKey: null, photoCount: 1, parser: null });
     expect(rows.offers).toEqual([]);
   });
 });
