@@ -17,7 +17,7 @@ the relationships do not.
 | **The Muni's CityView license portal** | every business license, including each Short-Term Rentals license and its STR Certificate (the registration): registrant, address, parcel id, description, issuances | `pnpm scrape licenses`, daily | `muni_license_*` |
 | **The Muni's geocoder** | a coordinate and community council for each license address | the license scrape's geocoding pass | `muni_address_geocodes` |
 | **anchorage-property** | every Muni parcel's current record: parcel type, living units, land use, zoning, owner of record, mailing address, exemptions, appraised value | `pnpm scrape parcels`, daily | `property_*` |
-| **The State of Alaska's business licenses** | every active Alaska business license: owner, trade name, physical and mailing address | `pnpm scrape state-licenses`, weekly | `state_business_licenses` |
+| **The State of Alaska's Division of Corporations** | every active Alaska business license (owner, trade name, physical and mailing address); every registered corporation, LLC and partnership; their members, officers and registered agents | `pnpm scrape state-business`, weekly | `state_*` |
 | **The State of Alaska's voter list** | every registered voter: name, residence and mailing address, party, registration dates, voting history | a CSV the Division of Elections provides on request, loaded by `pnpm scrape voters` | `state_voters` |
 | **Reviewers** | entities, and decisions linking the names in the sources to them | `entities/`, loaded by `pnpm entities load` | `curated_*` |
 | **The Clerk's registration layer** (archive) | registrations as the Municipal Clerk's ArcGIS layer published them, until it went private | nothing reads it now | `muni_str_*` |

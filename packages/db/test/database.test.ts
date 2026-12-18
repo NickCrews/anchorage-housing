@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -5,7 +6,7 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { connect } from '../src/connect.ts';
-import type { Database } from '../src/database.ts';
+import { Database } from '../src/database.ts';
 import { muniLicensePageReads, airbnbListingPhotos, muniStrRegistryRuns } from '../src/schema.ts';
 
 const temporary: string[] = [];
@@ -135,5 +136,18 @@ describe('orm', () => {
     ).rejects.toThrow('boom');
 
     expect(await db.count('SELECT count(*) FROM muni_str_registry_runs')).toBe(0);
+  });
+});
+
+describe('close', () => {
+  it('closes the instance, which checkpoints the write-ahead log', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'anchorage-housing-'));
+    temporary.push(dir);
+    const path = join(dir, 't.duckdb');
+    const db = await Database.open(path);
+    await db.run('CREATE TABLE t (i INTEGER)');
+    await db.run('INSERT INTO t VALUES (1)');
+    db.close();
+    expect(existsSync(`${path}.wal`)).toBe(false);
   });
 });
