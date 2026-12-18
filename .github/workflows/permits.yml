@@ -1,0 +1,79 @@
+name: Permit scrape
+
+on:
+  schedule:
+    # 17:00 UTC = 09:00 AKDT / 08:00 AKST, after the parcel scrape at 16:00.
+    # The Muni posts each month's report a few days into the next month; a
+    # daily run reads only the page and any report it has not stored.
+    - cron: "0 17 * * *"
+  workflow_dispatch:
+    inputs:
+      start_fresh:
+        description: Start a new, empty archive if latest-data has no database.
+        type: boolean
+        default: false
+
+# Never let two runs write to the database at once.
+concurrency:
+  group: db-write
+  cancel-in-progress: false
+
+jobs:
+  scrape:
+    runs-on: ubuntu-latest
+    # A day with no new report reads one page. Reading every report, about
+    # 17 MB of PDFs, takes about two minutes.
+    timeout-minutes: 15
+    permissions:
+      contents: write # to upload the updated database as a release asset
+      issues: write # to open an issue when a scrape fails
+    env:
+      DB_PATH: data/anchorage_housing.duckdb
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      # Node runs the TypeScript sources directly and ignores types, so check
+      # them here. `...` includes the workspace packages the CLI imports.
+      - run: pnpm --filter "@anchorage-housing/cli..." typecheck
+
+      # The runner starts clean, so restore the database from the release. A
+      # missing database fails the scrape unless `start_fresh` is set.
+      - name: Restore previous database
+        uses: ./.github/actions/restore-db
+        with:
+          db-path: ${{ env.DB_PATH }}
+          start-fresh: ${{ inputs.start_fresh }}
+
+      - name: Scrape permits + quality gate
+        run: node packages/cli/src/cli.ts scrape permits --db "$DB_PATH" --verbose
+
+      # Reached only if every new report passed its checks.
+      - name: Publish updated database
+        uses: ./.github/actions/publish-db
+        with:
+          db-path: ${{ env.DB_PATH }}
+
+      - name: Close the outage issue
+        continue-on-error: true
+        uses: ./.github/actions/outage-issue
+        with:
+          action: close
+          title: Permit scrape is failing
+          docs: '"CI" in CONTRIBUTING.md'
+
+      - name: Open an issue on failure
+        if: failure() || cancelled()
+        uses: ./.github/actions/outage-issue
+        with:
+          action: open
+          title: Permit scrape is failing
+          docs: '"CI" in CONTRIBUTING.md'
