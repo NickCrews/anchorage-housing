@@ -1,0 +1,78 @@
+name: State business scrape
+
+on:
+  schedule:
+    # Mondays 20:00 UTC, clear of the daily scrapes. The Division's files
+    # change slowly, so weekly is enough.
+    - cron: "0 20 * * 1"
+  workflow_dispatch:
+    inputs:
+      start_fresh:
+        description: Start a new, empty archive if latest-data has no database.
+        type: boolean
+        default: false
+
+# Never let two runs write to the database at once.
+concurrency:
+  group: db-write
+  cancel-in-progress: false
+
+jobs:
+  scrape:
+    runs-on: ubuntu-latest
+    # A scrape downloads four files, about 115 MB, and writes ~670,000 rows:
+    # under a minute.
+    timeout-minutes: 15
+    permissions:
+      contents: write # to upload the updated database as a release asset
+      issues: write # to open an issue when a scrape fails
+    env:
+      DB_PATH: data/anchorage_housing.duckdb
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      # Node runs the TypeScript sources directly and ignores types, so check
+      # them here. `...` includes the workspace packages the CLI imports.
+      - run: pnpm --filter "@anchorage-housing/cli..." typecheck
+
+      # The runner starts clean, so restore the database from the release. A
+      # missing database fails the scrape unless `start_fresh` is set.
+      - name: Restore previous database
+        uses: ./.github/actions/restore-db
+        with:
+          db-path: ${{ env.DB_PATH }}
+          start-fresh: ${{ inputs.start_fresh }}
+
+      - name: Scrape state business licenses and entities + quality gate
+        run: node packages/cli/src/cli.ts scrape state-business --db "$DB_PATH" --verbose
+
+      # Reached only if the downloads passed their checks and the scrape wrote.
+      - name: Publish updated database
+        uses: ./.github/actions/publish-db
+        with:
+          db-path: ${{ env.DB_PATH }}
+
+      - name: Close the outage issue
+        continue-on-error: true
+        uses: ./.github/actions/outage-issue
+        with:
+          action: close
+          title: State business scrape is failing
+          docs: '"CI" in CONTRIBUTING.md'
+
+      - name: Open an issue on failure
+        if: failure() || cancelled()
+        uses: ./.github/actions/outage-issue
+        with:
+          action: open
+          title: State business scrape is failing
+          docs: '"CI" in CONTRIBUTING.md'
