@@ -8,7 +8,7 @@
  * its HTML pages with a challenge, whatever the client.
  */
 
-import { fetchText, HttpStatusError } from '@anchorage-housing/utils/http';
+import { fetchText, statusError } from '@anchorage-housing/utils/http';
 import { Pacer } from '@anchorage-housing/utils/pace';
 import { withRetries } from '@anchorage-housing/utils/retry';
 
@@ -87,6 +87,6 @@ export function liveReportFetcher(pacer: Pacer = reportsPacer()): FetchReport {
 async function fetchBytes(url: string): Promise<Uint8Array> {
   const response = await fetch(url, { signal: AbortSignal.timeout(TIMEOUT_MS) });
   const body = new Uint8Array(await response.arrayBuffer());
-  if (!response.ok) throw new HttpStatusError(response.status, url);
+  if (!response.ok) throw statusError(response, url, new TextDecoder().decode(body));
   return body;
 }

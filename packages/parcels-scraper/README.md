@@ -68,4 +68,5 @@ anchorage-property last saw the parcel change; ask it for history.
 ## Tests
 
 `pnpm test` in this package runs offline: `parcels-scraper/test/scrape.test.ts` builds a
-small DuckDB file shaped like the source and scrapes it.
+small DuckDB file shaped like the source and scrapes it, passed as
+`scrapeParcels`' `sourceUrl`.

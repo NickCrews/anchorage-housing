@@ -27,6 +27,10 @@ Import by module path:
 import { addDays } from '@anchorage-housing/utils/dates';
 ```
 
+`muni_geography/municipality.sql` builds `municipality.geojson` from the
+Muni's community council polygons and explains the 1 km padding; rerun it
+rather than editing the GeoJSON by hand.
+
 Each service gets its own `Pacer`, made once with that service's limits and
 policy; every call to the service passes it to `withRetries`. By default a
 429 (`HttpStatusError`) halves the rate and is retried after a wait, honouring

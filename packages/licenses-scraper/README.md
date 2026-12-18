@@ -72,6 +72,16 @@ All reads come first, then one transaction writes them and the
 same day, visible or hidden, so re-running a day is safe. A failed scrape logs
 a `muni_license_scrape_runs` row with `error_summary` after the rollback.
 
+The reads are stored raw: `muni_license_page_reads` and the archived
+`muni_str_registration_observations` hold what the Muni publishes, with its
+field values unchanged. `licenses` derives one row per license and
+`registrations` one row per registration from them, and
+`listings_active_with_registration` joins Airbnb listings on
+`registration_id`, so a cleaning or join rule is fixed by editing a view. A
+license page read is a whole page, stored every time it is read, like
+`airbnb_listing_observations`, rather than change-only: the reads give exact
+first- and last-read dates.
+
 `licenses_new` counts visible pages of licenses with no visible read before
 the scrape date; `licenses_status_changed` counts those whose page status or
 issuance statuses differ from the license's previous visible read.
@@ -124,4 +134,5 @@ extension, and a council follows the coordinate it was found from.
 
 `pnpm test` in this package runs offline: `test/select.test.ts` covers the
 order above, and `test/scrape.test.ts` runs the scrape, geocoding pass included,
-against a real DuckDB file with injected page reads and GIS services.
+against a real DuckDB file with injected page reads and GIS services
+(`scrapeLicenses`' options).
