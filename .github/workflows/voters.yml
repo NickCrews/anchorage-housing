@@ -1,19 +1,13 @@
 name: Voter list load
 
-# Loads a statewide voter list into state_voters. The Division of Elections
-# provides the list on request, so this runs by hand with the file's URL,
-# such as a release asset of this repo.
+# Loads the newest voter list in voter_lists/ into state_voters. The
+# Division of Elections provides the list on request, so a new list arrives
+# as a commit that replaces the file.
 on:
+  push:
+    branches: [main]
+    paths: ["voter_lists/*.csv.gz"]
   workflow_dispatch:
-    inputs:
-      url:
-        description: URL of the voter list CSV, named as the Division names it (voterlist20260408.csv).
-        type: string
-        required: true
-      list_date:
-        description: The date the Division produced the list, YYYY-MM-DD, if the file name has none.
-        type: string
-        required: false
 
 # Never let two runs write to the database at once.
 concurrency:
@@ -50,12 +44,9 @@ jobs:
           start-fresh: false
 
       - name: Load the voter list + quality gate
-        env:
-          URL: ${{ inputs.url }}
-          LIST_DATE: ${{ inputs.list_date }}
         run: |
-          node packages/cli/src/cli.ts scrape voters --db "$DB_PATH" --source "$URL" \
-            ${LIST_DATE:+--list-date "$LIST_DATE"} --verbose
+          file=$(ls voter_lists/voterlist*.csv.gz | sort | tail -n 1)
+          node packages/cli/src/cli.ts scrape voters --db "$DB_PATH" --source "$file" --verbose
 
       # Reached only if the file passed its checks and the load wrote.
       - name: Publish updated database

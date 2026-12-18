@@ -87,6 +87,7 @@ async function writeFile(db: Database, path: string, shape: FileShape = {}): Pro
 describe('listDateFromName', () => {
   it('reads the date in the file name', () => {
     expect(listDateFromName('voterlist20260408.csv')).toBe('2026-04-08');
+    expect(listDateFromName('voterlist20260408.csv.gz')).toBe('2026-04-08');
     expect(listDateFromName('voters.csv')).toBeNull();
     expect(listDateFromName('voterlist20261399.csv')).toBeNull();
   });
@@ -100,7 +101,7 @@ describe('scrapeVoters', () => {
     await writeFile(await opened(dbPath), file);
     open.pop()?.close();
 
-    expect(await scrapeVoters({ dbPath, sourceUrl: file, scrapeDate: '2026-12-18', minVoters: MIN_VOTERS })).toBe(true);
+    expect(await scrapeVoters({ dbPath, sourcePath: file, scrapeDate: '2026-12-18', minVoters: MIN_VOTERS })).toBe(true);
 
     const db = await opened(dbPath);
     expect(await db.count('SELECT count(*) FROM state_voters')).toBe(VOTERS);
@@ -126,6 +127,19 @@ describe('scrapeVoters', () => {
     ).toEqual([{ source_name: 'voterlist20260408.csv', list_date: '2026-04-08', voters_written: VOTERS, error_summary: null }]);
   });
 
+  it('reads a gzipped list, as voter_lists/ keeps it', async () => {
+    const dir = await tempDir();
+    const dbPath = join(dir, 'db.duckdb');
+    const file = join(dir, 'voterlist20260408.csv.gz');
+    await writeFile(await opened(dbPath), file);
+    open.pop()?.close();
+
+    expect(await scrapeVoters({ dbPath, sourcePath: file, minVoters: MIN_VOTERS })).toBe(true);
+    const db = await opened(dbPath);
+    expect(await db.count('SELECT count(*) FROM state_voters')).toBe(VOTERS);
+    expect(await db.value('SELECT list_date::VARCHAR FROM state_voter_list_loads')).toBe('2026-04-08');
+  });
+
   it.each<[string, FileShape, string]>([
     ['a missing column', { voters: 10, without: ['GENDER'] }, 'voter_file_header'],
     ['too few voters', { voters: 99 }, 'voter_count'],
@@ -139,7 +153,7 @@ describe('scrapeVoters', () => {
     await writeFile(await opened(dbPath), file, shape);
     open.pop()?.close();
 
-    expect(await scrapeVoters({ dbPath, sourceUrl: file, minVoters: MIN_VOTERS })).toBe(false);
+    expect(await scrapeVoters({ dbPath, sourcePath: file, minVoters: MIN_VOTERS })).toBe(false);
 
     const db = await opened(dbPath);
     expect(await db.count('SELECT count(*) FROM state_voters')).toBe(0);
@@ -153,7 +167,7 @@ describe('scrapeVoters', () => {
     await writeFile(await opened(dbPath), file);
     open.pop()?.close();
 
-    expect(await scrapeVoters({ dbPath, sourceUrl: file })).toBe(false);
+    expect(await scrapeVoters({ dbPath, sourcePath: file })).toBe(false);
   });
 
   it('needs a list date, from the file name or the caller', async () => {
@@ -163,8 +177,8 @@ describe('scrapeVoters', () => {
     await writeFile(await opened(dbPath), file);
     open.pop()?.close();
 
-    expect(await scrapeVoters({ dbPath, sourceUrl: file, minVoters: MIN_VOTERS })).toBe(false);
-    expect(await scrapeVoters({ dbPath, sourceUrl: file, listDate: '2026-04-08', minVoters: MIN_VOTERS })).toBe(true);
+    expect(await scrapeVoters({ dbPath, sourcePath: file, minVoters: MIN_VOTERS })).toBe(false);
+    expect(await scrapeVoters({ dbPath, sourcePath: file, listDate: '2026-04-08', minVoters: MIN_VOTERS })).toBe(true);
   });
 
   it('refuses a list older than the one loaded', async () => {
@@ -177,8 +191,8 @@ describe('scrapeVoters', () => {
     await writeFile(db, older, { columns: { REG_DATE: "'06/02/2025'" } });
     open.pop()?.close();
 
-    expect(await scrapeVoters({ dbPath, sourceUrl: newer, minVoters: MIN_VOTERS })).toBe(true);
-    expect(await scrapeVoters({ dbPath, sourceUrl: older, minVoters: MIN_VOTERS })).toBe(false);
-    expect(await scrapeVoters({ dbPath, sourceUrl: newer, minVoters: MIN_VOTERS })).toBe(true);
+    expect(await scrapeVoters({ dbPath, sourcePath: newer, minVoters: MIN_VOTERS })).toBe(true);
+    expect(await scrapeVoters({ dbPath, sourcePath: older, minVoters: MIN_VOTERS })).toBe(false);
+    expect(await scrapeVoters({ dbPath, sourcePath: newer, minVoters: MIN_VOTERS })).toBe(true);
   });
 });

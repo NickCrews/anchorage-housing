@@ -38,8 +38,10 @@ export interface ScrapeOptions {
   readBudgetMs?: number;
   /** licenses only: milliseconds the geocoding may start requests for. */
   geocodeBudgetMs?: number;
-  /** parcels: anchorage-property's database; voters: the voter list CSV. A URL or a local path. */
+  /** parcels only: anchorage-property's database, a URL or a local path. */
   sourceUrl?: string;
+  /** voters only: the voter list, a CSV or .csv.gz file. */
+  sourcePath?: string;
   /** voters only: the date the Division of Elections produced the list. */
   listDate?: IsoDate;
 }
@@ -92,7 +94,7 @@ parcels options:
                   (default: ${ANCHORAGE_PROPERTY_URL})
 
 voters options:
-  --source PATH   the voter list CSV, a local path or a URL (required)
+  --source PATH   the voter list, a CSV or .csv.gz file (required)
   --list-date DATE
                   the date the Division produced the list (default: the date
                   in the file name, as in voterlist20260408.csv)
@@ -192,7 +194,7 @@ export async function main(argv: string[], scrapers: Scrapers = SCRAPERS): Promi
       dbPath,
       ...(date === undefined ? {} : { scrapeDate: date }),
       ...budgetsMs,
-      ...(values.source === undefined ? {} : { sourceUrl: values.source }),
+      ...(values.source === undefined ? {} : chosen === 'voters' ? { sourcePath: values.source } : { sourceUrl: values.source }),
       ...(listDate === undefined ? {} : { listDate }),
     });
     return ok ? 0 : 1;

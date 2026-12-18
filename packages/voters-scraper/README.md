@@ -11,14 +11,15 @@ current state: each load replaces the table.
 - `checks.ts`: the checks the file must pass before the table is replaced
 
 ```sh
-pnpm scrape voters --source ~/voterlist20260408.csv
-pnpm scrape voters --source https://example.org/voters.csv --list-date 2026-04-08 --db /tmp/scratch.duckdb
+pnpm scrape voters --source voter_lists/voterlist20260408.csv.gz
+pnpm scrape voters --source ~/voters.csv --list-date 2026-04-08 --db /tmp/scratch.duckdb
 ```
 
 ## The source
 
 The Division of Elections provides the list as a CSV on request, for a $20
-fee. There is no URL to fetch on a schedule. The file name carries the date
+fee. There is no URL to fetch on a schedule: the list is committed, gzipped,
+to [`voter_lists/`](../../voter_lists/README.md). The file name carries the date
 the Division produced it (`voterlist20260408.csv`); `--list-date` gives it
 when the name does not. The 2026-04-08 list has 593,241 voters, 233,627 of
 them with an Anchorage residence zip code (995xx).
@@ -63,7 +64,8 @@ The checks:
 - at least 180,000 Anchorage voters (a warning).
 
 In CI, the `Voter list load` workflow (`.github/workflows/voters.yml`) runs
-the load by hand, given the file's URL, and publishes the database.
+when a commit to `main` changes `voter_lists/`, loads the newest list there
+and publishes the database.
 
 ## Tests
 

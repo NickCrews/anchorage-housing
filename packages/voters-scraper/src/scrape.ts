@@ -4,7 +4,8 @@
  * the load in one transaction.
  *
  * The Division provides the list on request, for a fee, so there is no URL to
- * fetch on a schedule: a load reads the file it is given.
+ * fetch on a schedule: a load reads the file it is given, a CSV or a gzipped
+ * one, as kept in `voter_lists/`.
  */
 
 import { connect } from '@anchorage-housing/db/connect';
@@ -18,8 +19,8 @@ import { logRun, readSource, replaceVoters, type RunRow } from './store.ts';
 export interface ScrapeVotersOptions {
   dbPath: string;
   scrapeDate?: IsoDate;
-  /** The voter list CSV, a local path or an https URL. */
-  sourceUrl?: string;
+  /** The voter list: a CSV file, or a gzipped one (`.csv.gz`). */
+  sourcePath?: string;
   /** The date the Division produced the list; read from the file name when absent. */
   listDate?: IsoDate;
   /** Fewer voters than this fails the load; `MIN_VOTERS` by default. Tests pass a small one. */
@@ -32,7 +33,7 @@ export interface ScrapeVotersOptions {
  */
 export async function scrapeVoters(options: ScrapeVotersOptions): Promise<boolean> {
   const scrapeDate = options.scrapeDate ?? todayUtc();
-  const path = options.sourceUrl;
+  const path = options.sourcePath;
   if (!path) throw new Error('the voter list load needs the file: --source PATH');
   const startedAt = toSqlTimestamp(new Date());
   log.info(`=== anchorage-housing voter list load: ${scrapeDate} ===`);
