@@ -24,9 +24,12 @@ import {
  * Fewer rows than this in a download fails the scrape. On 2026-12-14 the
  * files held 99,871 licenses, 104,228 entities, 367,857 officials and
  * 101,300 agents, so a shortfall means a truncated or broken download.
+ * Licenses get more room: every license expires on December 31, and a
+ * third expire on 2026-12-31, so the count can dip each January
+ * until renewals are entered.
  */
 export const MIN_ROWS: Record<DownloadName, number> = {
-  licenses: 80_000,
+  licenses: 60_000,
   entities: 85_000,
   officials: 300_000,
   agents: 85_000,

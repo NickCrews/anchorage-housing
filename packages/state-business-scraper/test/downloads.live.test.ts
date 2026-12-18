@@ -62,10 +62,10 @@ describe('the live state business downloads', () => {
   describe('state_business_licenses', () => {
     const table = 'state_business_licenses';
 
-    it('holds 85,000 to 130,000 licenses, numbered in digits', async () => {
-      // 99,871 on 2026-12-14.
+    it('holds 60,000 to 130,000 licenses, numbered in digits', async () => {
+      // 99,871 on 2026-12-14. A third expire on 2026-12-31, so January may dip.
       const count = await db.count(`SELECT count(*) FROM ${table}`);
-      expect(count).toBeGreaterThan(85_000);
+      expect(count).toBeGreaterThan(60_000);
       expect(count).toBeLessThan(130_000);
       expect(await share(table, "regexp_full_match(license_number, '\\d+')")).toBe(1);
     });

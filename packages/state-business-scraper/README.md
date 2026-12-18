@@ -35,31 +35,129 @@ The Division's ArcGIS layer
 licenses whose physical address is outside Alaska or in a city it cannot
 match to a community, about 14% of them.
 
-**Licenses.** Active licenses only, wherever the business is: 12% have a
-physical address outside Alaska. `Owners` is the licensee: a person, several
-people separated by `;`, or a company. There is no entity number; a
-company's name usually matches `state_entities.legal_name`. `PhysicalZip`
-and `PhysicalZipPlus` are joined as `99501-1234`, and the mailing zip
-likewise. A business with several locations has one physical address.
+## What the data means
 
-**Entities.** Corporations, LLCs, partnerships, nonprofits and business
-name registrations in good standing, non-compliant, or (for names) active.
-`DURATIONEXPIRATIONDATE` is a date or `Perpetual`, stored as
-`duration_expiration_date` and `is_perpetual`. The entity's own addresses
-and its registered agent's are each a mailing and a physical address.
+[`docs/research/state-business/notebook.py`](../../docs/research/state-business/notebook.py)
+checks every statement in this section against the data as it runs, and
+shows the tables behind it. Open it on molab:
+<https://molab.marimo.io/github/NickCrews/anchorage-housing/blob/main/docs/research/state-business/notebook.py>.
+Its static preview shows the outputs from the committed session; *Run*
+starts a server that downloads the files live. The WebAssembly preview
+(append `/wasm`) reads the `state_` tables from the published database
+instead, since the Division's server sends no CORS headers. Locally:
 
-**Officials and agents.** One row per title: a person who is both member
-and manager has two. `OfficialLastOrEntityName` is a person's last name or
-an entity's whole name; `OfficialEntityNumber` is set for some officials that
-are themselves registered entities, not all. 698 officials belonged to trademarks and service
-marks, whose parent is not in `state_entities`. 246 official rows and one
-agent row are exact repeats; they are kept.
+```sh
+uvx marimo edit --sandbox docs/research/state-business/notebook.py
+```
 
-Dates are `M/D/YYYY`. A few license issue dates carry a local time of day
-(`10/4/2016 8:25:04 AM`), which is dropped. About 1% of licenses, the
-oldest, have no issue date.
+Figures below are from 2026-12-14 to 2026-12-18.
 
-### Example rows
+### `state_business_licenses`
+
+- **Rows.** One row per active license, keyed by `license_number` (digits).
+  `status` is always `Active`: a license that lapses drops out of the file,
+  so there is no history and no record of closed businesses.
+- **Where.** 12% of licenses are for businesses with a physical address
+  outside Alaska. That's why the ArcGIS layer has 14% fewer licenses: it
+  keeps only Alaska addresses it can match to a DCRA community.
+  `physical_city` is free text in any case (`Anchorage`, `ANCHORAGE`,
+  `anchorage`). The Municipality's communities appear under their own
+  names: `ANCHORAGE`, `EAGLE RIVER`, `CHUGIAK`, `GIRDWOOD`, `JBER`,
+  `INDIAN`, `BIRD CREEK`, and a few under `ELMENDORF AFB`, `PETERS CREEK`
+  or `FORT RICHARDSON`. To select the Muni, match those case-insensitively
+  or geocode the address. A zip prefix doesn't work. A business with
+  several locations has one physical address. Address lines hold whatever
+  was typed, phone numbers included.
+- **Terms.** Every license expires on December 31, one or two years after
+  it was issued or last renewed. `renew_date` is NULL for a license never
+  renewed, and every such license was issued since mid-2023.
+  `issue_date` is NULL for about 1% (1,082), the oldest licenses. A third
+  of licenses (33,563) expire on 2026-12-31, so the count may dip each
+  January until renewals are entered; `MIN_ROWS.licenses` leaves room for
+  that.
+- **Owners.** `owners` is the licensee in one of three forms. 58% are a
+  company with a suffix (`LLC`, `INC`, ...). 37% are a person, or a
+  company without a suffix. 5% are several people separated by `;`, often
+  with a trailing `;` and doubled spaces. `business_name` equals `owners`
+  for 41%, mostly companies; a person usually trades under another name.
+  Most owners hold one license (84,162 of 90,579 distinct owners). Chains
+  hold many: `Acrisure, LLC` has 144.
+- **Telemedicine.** `has_telemedicine` is always set; 2.7% say yes.
+
+### `state_entities`
+
+- **Rows.** One row per registered entity, keyed by `entity_number`:
+  - 68% LLCs, 18% business corporations, 8% nonprofits
+  - business name registrations, limited partnerships, professional
+    corporations and a few others
+- **Status.** Every entity is in good standing, non-compliant (2,391 LLCs,
+  539 nonprofits, 312 corporations) or, for names, active. Dissolved and
+  withdrawn entities are not in the file.
+- **Home state.** 79% were formed in Alaska; the rest are registered there
+  from elsewhere, 8% from Delaware. Use `home_state`, not the entity
+  number's suffix. Older numbers end in `D` (domestic), `F` (foreign), `PD`
+  or `PF` (partnerships), but newer numbers are all digits, wherever the
+  entity was formed.
+- **Business names.** A *Business Name Registration* is a registered name,
+  not a company; its holder is its `Owner` official. `assumed_name` is set
+  for 829 entities.
+- **Duration.** `is_perpetual` is true for 94% of entities. Otherwise
+  `duration_expiration_date` is set; 12 entities have neither.
+
+### `state_entity_officials`
+
+- **Rows.** One row per official per title, so a person who is president
+  and director has two rows. Registered agents come from the agents file
+  as `official_title = 'Registered Agent'`. There is no key: 732 rows (299
+  officials, 433 agents) repeat exactly after trimming, and they are kept.
+- **Titles by entity type:**
+  - LLCs: `Member` and `Manager`, sometimes `Organizer`
+  - corporations: `Director`, `President`, `Secretary`, `Treasurer`,
+    `Vice President`, `Shareholder`, `Incorporator`, and `Alien Affiliate`
+    for a foreign affiliate
+  - partnerships: `General Partner` and `Limited Partner`
+  - business names: `Owner`
+- **People and companies.** A person has `official_first_name` and
+  `official_last_or_entity_name`. A company has its whole name in
+  `official_last_or_entity_name` and no first name.
+- **Coverage.** Most entities name one or two officials. 3,141 of 70,579
+  LLCs name no member or manager.
+- **Registered agents.** These are concentrated: Corporation Service
+  Company, C T Corporation System, LMRA Services, Registered Agents Inc and
+  Northwest Registered Agent serve over 26,000 entities between them. An
+  agent tells you little about who is behind an entity.
+  `state_entities.registered_agent` is the agent official's name, first
+  then last, for 93.5% of agent rows.
+- **Parents outside `state_entities`.** About 700 officials belong to
+  trademarks and service marks, which are not entities.
+
+## Using the tables
+
+- **License to entity.** A license has no entity number; the only link is
+  the owner's name. `upper(owners) = upper(legal_name)` matches 91% of
+  company licensees. Comparing only letters and digits
+  (`regexp_replace(upper(x), '[^A-Z0-9]', '', 'g')`) matches 95%, because
+  `ACME, L.L.C.` then equals `ACME LLC`. People and several-people owners
+  match almost nothing, as they should: a sole proprietor has no entity.
+- **Ambiguous names.** Legal names are nearly unique. 22 names, case
+  ignored, belong to two entities each: mostly the same name formed in two
+  states (`EMS, LLC` in Alaska and Delaware), and a few that look
+  registered twice. 13 licenses therefore match two entities.
+  `state_entity_names_unique` warns if more than 100 names are shared.
+- **Entity to officials.** `state_entity_officials.parent_entity_number =
+  state_entities.entity_number`.
+- **Official to its own entity.** When an official is itself an entity,
+  `official_entity_number` is usually its entity number: 55,190 of 55,675
+  set numbers are in `state_entities`. It isn't always set: 3,451 officials
+  with neither a first name nor an entity number have an entity's exact
+  legal name (`Iridium Holdings LLC`, below). Follow those by name. Doing
+  this repeatedly walks a chain of holding companies to the people at the
+  top.
+- **Snapshots only.** Every table is replaced whole by each scrape. A
+  change of officials, a lapsed license or a dissolved entity leaves no
+  trace.
+
+## Example rows
 
 From the scrape of 2026-12-15, without `scrape_date`. Text is as published,
 case, stray spacing and phone numbers in address lines included.
@@ -166,7 +264,7 @@ WHERE l.license_number = '1073067';
 | 1073067 | ALASKA COTTAGE VACATION RENTALS, LLC | Toni | Walker | Member |
 | 1073067 | ALASKA COTTAGE VACATION RENTALS, LLC | Christina | Andresen | Registered Agent |
 
-### How current the files are
+## How current the files are
 
 The responses have no `Last-Modified` or `ETag` and are `Cache-Control:
 private`, so a scrape cannot ask whether a file changed. Two downloads
