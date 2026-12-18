@@ -40,8 +40,9 @@ and no issue date field.
 - **Permit Activity Reports**
   (`permits_inspections/permit_activity_reports.php` on muni.org): a
   "Detail" and a "Summary" PDF for each month, January 2019 to November
-  2026, and a weekly valuation summary. Cloudflare refuses curl's default
-  User-Agent and answers Node's `fetch`. The detailed report is described in
+  2026, and a weekly valuation summary. Cloudflare answers some networks'
+  requests for muni.org's HTML pages with a challenge, whatever the client.
+  The detailed report is described in
   the next section. Visser Construction's 2026 map of "the municipality's
   reported permit activity", with columns sized by valuation, is built from
   these.

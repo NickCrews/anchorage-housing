@@ -34,8 +34,9 @@ elevators, fire systems and earthquake repairs. Most trade permits
 lookup at `bsd.muni.org/Inspandreview` has those (see
 [the research note](../../docs/research/muni-building-permits.md)).
 
-muni.org is behind Cloudflare, which refuses curl's default User-Agent and
-answers Node's `fetch`.
+muni.org is behind Cloudflare, which answers some networks' requests for
+its HTML pages with a challenge (HTTP 403, `cf-mitigated: challenge`),
+whatever the client. The PDFs have not been challenged.
 
 ## Example
 

@@ -18,7 +18,7 @@ import {
 } from '@anchorage-housing/permits-client/reports';
 import { report } from '@anchorage-housing/utils/checks';
 import { toSqlTimestamp, todayUtc, type IsoDate } from '@anchorage-housing/utils/dates';
-import { describeError, log } from '@anchorage-housing/utils/log';
+import { describeError, log, rootCause } from '@anchorage-housing/utils/log';
 
 import { reportProblems, runStoredChecks } from './checks.ts';
 import { logRun, storedReportUrls, storeReport, type RunRow } from './store.ts';
@@ -61,8 +61,8 @@ export async function scrapePermits(options: ScrapePermitsOptions): Promise<bool
       try {
         parsed = await fetchReport(url);
       } catch (err) {
-        failures.push(`${url}: ${describeError(err)}`);
-        log.warn(`could not read ${url}: ${describeError(err)}`);
+        failures.push(`${url}: ${describeError(rootCause(err))}`);
+        log.warn(`could not read ${url}: ${describeError(rootCause(err))}`);
         continue;
       }
       const problems = reportProblems(parsed);
@@ -97,9 +97,9 @@ export async function scrapePermits(options: ScrapePermitsOptions): Promise<bool
     log.info(`=== permit scrape ${scrapeDate}: ${ok ? 'PASSED' : 'FAILED'} ===`);
     return ok;
   } catch (err) {
-    log.error(`permit scrape failed: ${describeError(err)}`);
+    log.error(`permit scrape failed: ${describeError(rootCause(err))}`);
     // After the rollback, so this row is kept.
-    await logRun(db, failedRunRow(scrapeDate, startedAt, describeError(err)));
+    await logRun(db, failedRunRow(scrapeDate, startedAt, describeError(rootCause(err))));
     throw err;
   } finally {
     db.close();

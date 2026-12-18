@@ -4,8 +4,8 @@
  * processed that month, parsed by `report.ts`) and a "Summary" report (counts by type), plus
  * a weekly valuation summary. Only the detailed reports are listed here.
  *
- * muni.org sits behind Cloudflare, which refuses curl's default User-Agent
- * but answers Node's `fetch`.
+ * muni.org sits behind Cloudflare, which answers some networks' requests for
+ * its HTML pages with a challenge, whatever the client.
  */
 
 import { fetchText, HttpStatusError } from '@anchorage-housing/utils/http';
