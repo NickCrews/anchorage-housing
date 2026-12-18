@@ -1,5 +1,5 @@
 {
-  "id": "cbf2c9c8-7fbd-4e40-a055-fa0c161ef4e0",
+  "id": "0c4b41b1-da1b-4065-928a-70c3f17bc9b9",
   "prevId": "088daeea-066d-4cc6-94e1-3e8c5ee20e36",
   "version": "7",
   "dialect": "postgresql",
@@ -870,6 +870,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "keyword": {
+          "name": "keyword",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
         "window_start": {
           "name": "window_start",
           "type": "timestamp",
@@ -894,8 +900,8 @@
           "primaryKey": false,
           "notNull": false
         },
-        "posts_kept": {
-          "name": "posts_kept",
+        "occurrences_kept": {
+          "name": "occurrences_kept",
           "type": "integer",
           "primaryKey": false,
           "notNull": false
@@ -1380,6 +1386,12 @@
           "primaryKey": false,
           "notNull": true
         },
+        "media_type": {
+          "name": "media_type",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
         "posted_at": {
           "name": "posted_at",
           "type": "timestamp",
@@ -1413,6 +1425,18 @@
         "text_length": {
           "name": "text_length",
           "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "body_source": {
+          "name": "body_source",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "recovered_by": {
+          "name": "recovered_by",
+          "type": "varchar",
           "primaryKey": false,
           "notNull": false
         },

@@ -1,11 +1,11 @@
 -- Each table of a bundle with its spec types, for a bundle whose columns
 -- phase passed. Reads macros from read.sql.
 
-CREATE OR REPLACE TEMP VIEW bundle_posts AS
+CREATE OR REPLACE TEMP VIEW bundle_post_occurrences AS
 SELECT
-  post_occurrence_id, fetch_window_id, surface, group_id, marketplace_query, source_post_id,
-  source_listing_id, url, utc(posted_at) AS posted_at, posted_at_text, utc(fetched_at) AS fetched_at,
-  author_id, author_name, title, body, price_text, beds_text, lease_text, location_text,
+  post_occurrence_id, recovers_occurrence_id, fetch_window_id, surface, group_id, marketplace_query,
+  source_post_id, source_listing_id, url, media_type, utc(posted_at) AS posted_at, posted_at_text,
+  utc(fetched_at) AS fetched_at, author_id, author_name, title, body, body_source, price_text, beds_text, lease_text, location_text,
   other_details, mls_number,
   CAST(listing_price AS DOUBLE) AS listing_price,
   CAST(listing_bedrooms AS DOUBLE) AS listing_bedrooms,
@@ -13,7 +13,7 @@ SELECT
   CAST(listing_sqft AS DOUBLE) AS listing_sqft,
   listing_address,
   CAST(json_extract_string(photo_urls, '$[*]') AS VARCHAR[]) AS photo_urls
-FROM bundle_csv('posts');
+FROM bundle_csv('post_occurrences');
 
 CREATE OR REPLACE TEMP VIEW bundle_groups AS
 SELECT
@@ -23,10 +23,10 @@ FROM bundle_csv('groups');
 
 CREATE OR REPLACE TEMP VIEW bundle_fetch_windows AS
 SELECT
-  fetch_window_id, group_id, marketplace_query, utc(window_start) AS window_start, utc(window_end) AS window_end,
+  fetch_window_id, group_id, marketplace_query, keyword, utc(window_start) AS window_start, utc(window_end) AS window_end,
   CAST(pages_fetched AS INTEGER) AS pages_fetched,
   CAST(posts_returned AS INTEGER) AS posts_returned,
-  CAST(posts_kept AS INTEGER) AS posts_kept,
+  CAST(occurrences_kept AS INTEGER) AS occurrences_kept,
   stop_reason
 FROM bundle_csv('fetch_windows');
 

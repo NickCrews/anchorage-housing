@@ -10,8 +10,8 @@ import { buildRows, mergeBundles } from '../src/rows.ts';
 
 const hash = hasher('test-key');
 
-function bundle(posts = [post()], id = 'b1', exportedAt = '2026-12-01T13:00:00'): Bundle {
-  return { dir: id, manifest: manifest({ bundle_id: id, exported_at: exportedAt }), posts, groups: [group()], fetchWindows: [] };
+function bundle(posts = [post()], id = 'b1', exportedAt = '2026-12-01T13:00:00Z'): Bundle {
+  return { dir: id, manifest: manifest({ bundle_id: id, exported_at: exportedAt }), postOccurrences: posts, groups: [group()], fetchWindows: [] };
 }
 
 function rowsFor(bundles: Bundle[]) {
@@ -69,8 +69,8 @@ describe('buildRows', () => {
   });
 
   it("keeps the later bundle's copy of a post", () => {
-    const older = bundle([post({ body: '2 bed for rent $1,500/mo' })], 'old', '2026-11-01T00:00:00');
-    const newer = bundle([post({ body: '2 bed for rent $1,400/mo' })], 'new', '2026-12-01T00:00:00');
+    const older = bundle([post({ body: '2 bed for rent $1,500/mo' })], 'old', '2026-11-01T00:00:00Z');
+    const newer = bundle([post({ body: '2 bed for rent $1,400/mo' })], 'new', '2026-12-01T00:00:00Z');
     const { rows, merged } = rowsFor([newer, older]);
     expect(merged.bundleIds).toEqual(['old', 'new']);
     expect(rows.posts).toHaveLength(1);
@@ -78,8 +78,37 @@ describe('buildRows', () => {
     expect(rows.prices[0]!.amount).toBe(1400);
   });
 
+  it('reads a recovery row as the text of the occurrence it names, in a later bundle', () => {
+    const empty = post({ body: null, body_source: null, media_type: 'share' });
+    const recovery = post({
+      post_occurrence_id: 'test:recovered',
+      recovers_occurrence_id: empty.post_occurrence_id,
+      fetch_window_id: null,
+      body: '2 bed for rent $1,300/mo',
+      body_source: 'browser',
+    });
+    const { rows, merged } = rowsFor([bundle([empty], 'old', '2026-11-01T00:00:00Z'), bundle([recovery], 'new')]);
+    expect(rows.posts).toHaveLength(1);
+    expect(rows.posts[0]).toMatchObject({
+      postOccurrenceId: empty.post_occurrence_id,
+      mediaType: 'share',
+      bodySource: 'browser',
+      recoveredBy: 'test:recovered',
+      bundleId: 'old',
+    });
+    expect(rows.prices[0]!.amount).toBe(1300);
+    expect(merged.unmatchedRecoveries).toEqual([]);
+  });
+
+  it('counts a recovery row whose occurrence no bundle has', () => {
+    const recovery = post({ post_occurrence_id: 'test:recovered', recovers_occurrence_id: 'test:missing', fetch_window_id: null });
+    const { rows, merged } = rowsFor([bundle([recovery])]);
+    expect(rows.posts).toEqual([]);
+    expect(merged.unmatchedRecoveries).toEqual(['test:recovered']);
+  });
+
   it('gives a photo-only post a row and no offer', () => {
-    const { rows } = rowsFor([bundle([post({ body: null, photo_urls: ['https://scontent.example/1.jpg'] })])]);
+    const { rows } = rowsFor([bundle([post({ body: null, body_source: null, photo_urls: ['https://scontent.example/1.jpg'] })])]);
     expect(rows.posts[0]).toMatchObject({ textKey: null, photoCount: 1, parser: null });
     expect(rows.offers).toEqual([]);
   });

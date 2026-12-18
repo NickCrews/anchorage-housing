@@ -14,8 +14,8 @@ CREATE OR REPLACE TEMP TABLE validation (
 );
 
 CREATE OR REPLACE TEMP TABLE spec_columns AS
-SELECT 'posts' AS table_name, c.name, c.type, c.nullable
-FROM (SELECT unnest(tables.posts.columns) AS c FROM read_json(getvariable('spec')))
+SELECT 'post_occurrences' AS table_name, c.name, c.type, c.nullable
+FROM (SELECT unnest(tables.post_occurrences.columns) AS c FROM read_json(getvariable('spec')))
 UNION ALL
 SELECT 'groups', c.name, c.type, c.nullable
 FROM (SELECT unnest(tables.groups.columns) AS c FROM read_json(getvariable('spec')))
@@ -29,7 +29,7 @@ UNION ALL SELECT 'manifest.json';
 
 INSERT INTO validation
 SELECT 'files_present', 'error',
-  'manifest.json, posts.csv, groups.csv and fetch_windows.csv are all in the bundle',
+  'manifest.json, post_occurrences.csv, groups.csv and fetch_windows.csv are all in the bundle',
   count(*), (list(f.file ORDER BY f.file))[1:5]
 FROM bundle_files f
 WHERE NOT EXISTS (

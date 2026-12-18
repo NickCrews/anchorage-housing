@@ -4,8 +4,8 @@
 --
 -- Reads macros from read.sql.
 
-CREATE OR REPLACE TEMP TABLE text_posts AS
-SELECT row_number() OVER () AS row_number, * FROM bundle_csv('posts');
+CREATE OR REPLACE TEMP TABLE text_post_occurrences AS
+SELECT row_number() OVER () AS row_number, * FROM bundle_csv('post_occurrences');
 CREATE OR REPLACE TEMP TABLE text_groups AS
 SELECT row_number() OVER () AS row_number, * FROM bundle_csv('groups');
 CREATE OR REPLACE TEMP TABLE text_fetch_windows AS
@@ -13,8 +13,8 @@ SELECT row_number() OVER () AS row_number, * FROM bundle_csv('fetch_windows');
 
 -- One row per field: table, row number, column name and the text written.
 CREATE OR REPLACE TEMP TABLE bundle_text AS
-SELECT 'posts' AS table_name, row_number, name, value
-FROM text_posts UNPIVOT INCLUDE NULLS (value FOR name IN (COLUMNS(* EXCLUDE (row_number))))
+SELECT 'post_occurrences' AS table_name, row_number, name, value
+FROM text_post_occurrences UNPIVOT INCLUDE NULLS (value FOR name IN (COLUMNS(* EXCLUDE (row_number))))
 UNION ALL
 SELECT 'groups', row_number, name, value
 FROM text_groups UNPIVOT INCLUDE NULLS (value FOR name IN (COLUMNS(* EXCLUDE (row_number))))
@@ -23,7 +23,7 @@ SELECT 'fetch_windows', row_number, name, value
 FROM text_fetch_windows UNPIVOT INCLUDE NULLS (value FOR name IN (COLUMNS(* EXCLUDE (row_number))));
 
 CREATE OR REPLACE TEMP TABLE bundle_columns AS
-SELECT 'posts' AS table_name, column_name AS name FROM (DESCRIBE text_posts) WHERE column_name <> 'row_number'
+SELECT 'post_occurrences' AS table_name, column_name AS name FROM (DESCRIBE text_post_occurrences) WHERE column_name <> 'row_number'
 UNION ALL
 SELECT 'groups', column_name FROM (DESCRIBE text_groups) WHERE column_name <> 'row_number'
 UNION ALL

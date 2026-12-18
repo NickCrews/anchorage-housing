@@ -15,7 +15,13 @@
  *   advertisements. A poster looking for a place may name where they live.
  */
 
-import type { Bundle, BundleGroup, BundleFetchWindow, BundlePost } from '@anchorage-housing/facebook-export/bundle';
+import type {
+  BodySource,
+  Bundle,
+  BundleFetchWindow,
+  BundleGroup,
+  BundlePostOccurrence,
+} from '@anchorage-housing/facebook-export/bundle';
 import type {
   facebookFetchWindows,
   facebookGroups,
@@ -40,16 +46,25 @@ export type FetchWindowRow = typeof facebookFetchWindows.$inferInsert;
 /** Offer kinds whose address is published: advertisements for a dwelling. */
 export const ADDRESS_OFFER_KINDS: readonly OfferKind[] = ['for_rent', 'for_sale'];
 
-/** A post from the newest bundle that has it, with that bundle's id. */
+/**
+ * A post occurrence from the newest bundle that has it, with that bundle's
+ * id, and its text from the newest recovery row for it when there is one.
+ */
 export interface MergedPost {
-  post: BundlePost;
+  post: BundlePostOccurrence;
   bundleId: string;
   /** The text the parser reads, '' for a post with none. */
   text: string;
+  /** Where `text`'s body came from. */
+  bodySource: BodySource | null;
+  /** The recovery row whose text replaced the occurrence's, if any. */
+  recoveredBy: string | null;
 }
 
 export interface Merged {
   posts: MergedPost[];
+  /** Recovery rows naming an occurrence no bundle has. */
+  unmatchedRecoveries: string[];
   groups: BundleGroup[];
   fetchWindows: (BundleFetchWindow & { bundleId: string })[];
   bundleIds: string[];
@@ -57,21 +72,51 @@ export interface Merged {
 
 /**
  * Combine bundles, oldest export first, so a later bundle's row replaces an
- * earlier one's for the same post occurrence, group or fetch window.
+ * earlier one's for the same post occurrence, group or fetch window. A
+ * recovery row is not a post of its own: its text, if it has any, replaces
+ * the text of the occurrence it names, and a later recovery replaces an
+ * earlier one.
  */
 export function mergeBundles(bundles: readonly Bundle[]): Merged {
   const ordered = [...bundles].sort((a, b) => a.manifest.exported_at.localeCompare(b.manifest.exported_at));
   const posts = new Map<string, MergedPost>();
   const groups = new Map<string, BundleGroup>();
   const fetchWindows = new Map<string, Merged['fetchWindows'][number]>();
+  const recoveries = new Map<string, BundlePostOccurrence>();
   for (const bundle of ordered) {
     const bundleId = bundle.manifest.bundle_id;
-    for (const post of bundle.posts) posts.set(post.post_occurrence_id, { post, bundleId, text: postText(post) });
+    for (const post of bundle.postOccurrences) {
+      if (post.recovers_occurrence_id !== null) {
+        recoveries.set(post.post_occurrence_id, post);
+        continue;
+      }
+      posts.set(post.post_occurrence_id, {
+        post,
+        bundleId,
+        text: postText(post),
+        bodySource: post.body_source,
+        recoveredBy: null,
+      });
+    }
     for (const group of bundle.groups) groups.set(group.group_id, group);
     for (const window of bundle.fetchWindows) fetchWindows.set(window.fetch_window_id, { ...window, bundleId });
   }
+  const unmatchedRecoveries: string[] = [];
+  for (const recovery of recoveries.values()) {
+    const target = posts.get(recovery.recovers_occurrence_id!);
+    if (!target) {
+      unmatchedRecoveries.push(recovery.post_occurrence_id);
+      continue;
+    }
+    const text = postText(recovery);
+    if (!text) continue;
+    target.text = text;
+    target.bodySource = recovery.body_source;
+    target.recoveredBy = recovery.post_occurrence_id;
+  }
   return {
     posts: [...posts.values()],
+    unmatchedRecoveries,
     groups: [...groups.values()],
     fetchWindows: [...fetchWindows.values()],
     bundleIds: ordered.map((b) => b.manifest.bundle_id),
@@ -96,25 +141,29 @@ export interface Rows {
 export function buildRows(merged: Merged, parsed: ReadonlyMap<string, ParsedPost>, hash: Hasher, parserName: string): Rows {
   const rows: Rows = { posts: [], offers: [], prices: [], excerpts: [], classifications: [], groups: [], fetchWindows: [] };
 
-  for (const { post, bundleId, text } of merged.posts) {
+  for (const { post, bundleId, text, bodySource, recoveredBy } of merged.posts) {
     const textKey = text ? hash(text) : null;
     const result = textKey ? parsed.get(textKey) : undefined;
     const normalized = text ? normalizeText(text) : '';
     rows.posts.push({
       postOccurrenceId: post.post_occurrence_id,
-      fetchWindowId: post.fetch_window_id,
+      // The validator requires it on every row but a recovery row.
+      fetchWindowId: post.fetch_window_id!,
       surface: post.surface,
       groupId: post.group_id,
       marketplaceQuery: post.marketplace_query,
       sourcePostId: post.source_post_id,
       sourceListingId: post.source_listing_id,
       url: post.url,
+      mediaType: post.media_type,
       postedAt: post.posted_at,
       fetchedAt: post.fetched_at,
       authorKey: post.author_id ? hash(`author:${post.author_id}`) : null,
       textKey,
       normalizedTextKey: normalized ? hash(`normalized:${normalized}`) : null,
       textLength: text ? text.length : null,
+      bodySource,
+      recoveredBy,
       photoCount: post.photo_urls?.length ?? 0,
       housingProbability: result?.housingProbability ?? null,
       parser: result ? parserName : null,
@@ -194,11 +243,12 @@ export function buildRows(merged: Merged, parsed: ReadonlyMap<string, ParsedPost
     fetchWindowId: w.fetch_window_id,
     groupId: w.group_id,
     marketplaceQuery: w.marketplace_query,
+    keyword: w.keyword,
     windowStart: w.window_start,
     windowEnd: w.window_end,
     pagesFetched: w.pages_fetched,
     postsReturned: w.posts_returned,
-    postsKept: w.posts_kept,
+    occurrencesKept: w.occurrences_kept,
     stopReason: w.stop_reason,
     bundleId: w.bundleId,
   }));

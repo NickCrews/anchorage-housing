@@ -284,13 +284,16 @@ from the text, with its confidence; nothing here is cleaned up for a model.
 
 - `facebook_posts`: one row per post occurrence, a post as seen in one
   group or one Marketplace search, so a post shared to three groups is
-  three rows. `surface` is `group` or `marketplace`, and
-  `fetch_window_id` names the pass that returned it. The author is
-  `author_key` and the text is `text_key` and `normalized_text_key`: keyed
-  hashes that are equal for the same author, the same text, and the same
-  text up to case, spacing and punctuation (a repost). `housing_probability`
-  is the parser's probability that the post is about housing at all, and
-  `parser` names the parser and its version.
+  three rows. `surface` is `group` or `marketplace`, `media_type` is
+  `text`, `share`, `photo`, `video` or `link`, and `fetch_window_id` names
+  the pass it is attributed to. The author is `author_key` and the text is
+  `text_key` and `normalized_text_key`: keyed hashes that are equal for the
+  same author, the same text, and the same text up to case, spacing and
+  punctuation (a repost). `body_source` says where the text came from
+  (`api`, `browser` or `ocr`); when the export later recovered text the
+  fetch did not return, `recovered_by` names the recovery row whose text
+  was read. `housing_probability` is the parser's probability that the post
+  is about housing at all, and `parser` names the parser and its version.
 - `facebook_offers`: one row per offer in a post, keyed by
   (`post_occurrence_id`, `offer_index`). `offer_kind` is `for_rent`,
   `room_for_rent`, `for_sale`, `wanted_to_rent` or `wanted_to_buy`;
@@ -312,9 +315,11 @@ from the text, with its confidence; nothing here is cleaned up for a model.
   says it covers (`place_hint`).
 - `facebook_fetch_windows`: each pass over a stretch of a group or search,
   with its dates and why it stopped; a window that stopped early read some
-  of its posts and not others. `posts_returned` counts the posts Facebook
-  gave the pass, and `posts_kept` those the export kept as possibly about
-  housing, which are the ones in `facebook_posts`.
+  of its posts and not others. A pass with `keyword` set read only the
+  group's posts matching it. `posts_returned` counts the posts Facebook
+  gave the pass, and `occurrences_kept` the rows of `facebook_posts`
+  attributed to it: a post several keyword passes returned is attributed
+  to one.
 - `facebook_import_runs`: one row per Facebook import, with the bundles
   and parser used and counts.
 - `facebook_offers_located` *(view)*: `facebook_offers` plus the post's

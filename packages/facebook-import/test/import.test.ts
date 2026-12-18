@@ -29,7 +29,7 @@ const rental = post({ body: 'House for rent, 3 bed 2 bath, $2,100/mo. 1234 Examp
 
 describe('importFacebook', () => {
   it('writes the tables, geocodes the rental, and matches its parcel', async () => {
-    const { archiveDir, dbPath } = await archiveWith([await writeBundle({ posts: [rental], groups: [group()] })]);
+    const { archiveDir, dbPath } = await archiveWith([await writeBundle({ postOccurrences: [rental], groups: [group()] })]);
     const setup = await connect(dbPath);
     await setup.appendRows(propertyParcels, [
       { parcelId: '00100100000', parcelAddress: '1234 EXAMPLE ST', parcelType: 'RESIDENTIAL', totalLivingUnits: 1, scrapeDate: '2026-12-01', appraisedTotalValue: 400000 },
@@ -83,7 +83,7 @@ describe('importFacebook', () => {
   });
 
   it('writes nothing when a bundle fails validation', async () => {
-    const bad = await writeBundle({ manifest: manifest({ spec_version: 99 }), posts: [rental] });
+    const bad = await writeBundle({ manifest: manifest({ spec_version: 99 }), postOccurrences: [rental] });
     const { archiveDir, dbPath } = await archiveWith([bad]);
     expect(await importFacebook({ dbPath, parser: rulesParser, archiveDir, skipGeocoding: true })).toBe(false);
     const db = await connect(dbPath);

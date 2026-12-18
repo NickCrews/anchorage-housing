@@ -33,7 +33,9 @@ in `src/import.ts` resolves to `true` when the tables were replaced.
    any bundle fails an error check, the import stops and writes nothing.
 2. **Merge** the bundles, oldest `exported_at` first, so a later bundle's
    copy of a post occurrence, group or fetch window wins (`mergeBundles`
-   in `src/rows.ts`).
+   in `src/rows.ts`). A recovery row is not published as a post: its text
+   replaces the text of the occurrence it names, and that occurrence's
+   `body_source` and `recovered_by` record it.
 3. **Parse** each distinct text, built with `postText`, through the
    parser's cache (`parseWithCache`), so only new texts are parsed.
 4. **Build** the published rows (`buildRows` in `src/rows.ts`). Each
@@ -140,6 +142,7 @@ into an id or a text.
 | `facebook_no_author_names` | error | an excerpt other than an address holds a word of four or more letters from its post's author's name. Addresses are exempt because streets are often named like people. |
 | `facebook_addresses_only_on_advertisements` | error | an address or address excerpt is on an offer other than `for_rent` or `for_sale` |
 | `facebook_posts_in_known_groups` | warn | a post's group is in no bundle's `groups.csv` |
+| `facebook_recoveries_matched` | warn | a recovery row names an occurrence no bundle has |
 | `facebook_texts_parsed` | warn | some posts with text have no parse, as with `--parse-limit` |
 | `facebook_housing_share` | warn | under half the parsed posts are probably about housing, which suggests a parser fault |
 | `facebook_prices_plausible` | warn | a price is not positive, or a monthly rent is over $50,000 |

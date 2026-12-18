@@ -8,16 +8,17 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { SPEC_PATH } from '../src/validate.ts';
-import type { BundleFetchWindow, BundleGroup, BundlePost, Manifest } from '../src/bundle.ts';
+import type { BundleFetchWindow, BundleGroup, BundlePostOccurrence, Manifest } from '../src/bundle.ts';
 
 export const GROUP_ID = '1000000000000001';
 export const WINDOW_ID = 'test:window:1';
 export const MARKETPLACE_WINDOW_ID = 'test:window:marketplace';
 
-export function post(overrides: Partial<BundlePost> = {}): BundlePost {
+export function post(overrides: Partial<BundlePostOccurrence> = {}): BundlePostOccurrence {
   const id = overrides.source_post_id ?? '2000000000000001';
   return {
     post_occurrence_id: `test:${id}`,
+    recovers_occurrence_id: null,
     fetch_window_id: WINDOW_ID,
     surface: 'group',
     group_id: GROUP_ID,
@@ -25,6 +26,7 @@ export function post(overrides: Partial<BundlePost> = {}): BundlePost {
     source_post_id: id,
     source_listing_id: null,
     url: `https://www.facebook.com/groups/${GROUP_ID}/posts/${id}/`,
+    media_type: 'text',
     posted_at: '2026-11-01 18:00:00',
     posted_at_text: 'November 1',
     fetched_at: '2026-12-01 12:00:00',
@@ -32,6 +34,7 @@ export function post(overrides: Partial<BundlePost> = {}): BundlePost {
     author_name: 'Pat Example',
     title: null,
     body: '2 bed 1 bath apartment in Spenard, $1,650/mo plus $1,650 deposit. Call 907-555-0100',
+    body_source: 'api',
     price_text: null,
     beds_text: null,
     lease_text: null,
@@ -48,7 +51,7 @@ export function post(overrides: Partial<BundlePost> = {}): BundlePost {
   };
 }
 
-export function marketplaceListing(overrides: Partial<BundlePost> = {}): BundlePost {
+export function marketplaceListing(overrides: Partial<BundlePostOccurrence> = {}): BundlePostOccurrence {
   const id = overrides.source_listing_id ?? '4000000000000001';
   return post({
     post_occurrence_id: `test:${id}`,
@@ -59,6 +62,7 @@ export function marketplaceListing(overrides: Partial<BundlePost> = {}): BundleP
     source_post_id: null,
     source_listing_id: id,
     url: `https://www.facebook.com/marketplace/item/${id}/`,
+    media_type: 'photo',
     title: '3 Beds 2 Baths House',
     body: 'House near Kincaid Park. Pets negotiable.',
     price_text: '$2,400/mo',
@@ -92,11 +96,12 @@ export function fetchWindow(overrides: Partial<BundleFetchWindow> = {}): BundleF
     fetch_window_id: WINDOW_ID,
     group_id: GROUP_ID,
     marketplace_query: null,
+    keyword: null,
     window_start: '2025-12-01 00:00:00',
     window_end: '2026-12-01 12:00:00',
     pages_fetched: 3,
     posts_returned: 1,
-    posts_kept: 1,
+    occurrences_kept: 1,
     stop_reason: 'complete',
     ...overrides,
   };
@@ -119,11 +124,11 @@ export function marketplaceWindow(overrides: Partial<BundleFetchWindow> = {}): B
   return fetchWindow({ fetch_window_id: MARKETPLACE_WINDOW_ID, group_id: null, marketplace_query: 'anchorage-rent', ...overrides });
 }
 
-type TableName = 'posts' | 'groups' | 'fetch_windows';
+type TableName = 'post_occurrences' | 'groups' | 'fetch_windows';
 
 export interface BundleContents {
   manifest?: Manifest;
-  posts?: BundlePost[];
+  postOccurrences?: BundlePostOccurrence[];
   groups?: BundleGroup[];
   fetchWindows?: BundleFetchWindow[];
   /** Columns to leave out of a table, or to add with one value in every row. */
@@ -190,7 +195,7 @@ export async function writeBundle(contents: BundleContents = {}): Promise<string
   await mkdir(dir);
   const without = new Set(contents.without ?? []);
   const tables: [TableName, readonly object[]][] = [
-    ['posts', contents.posts ?? [post()]],
+    ['post_occurrences', contents.postOccurrences ?? [post()]],
     ['groups', contents.groups ?? [group()]],
     ['fetch_windows', contents.fetchWindows ?? [fetchWindow()]],
   ];

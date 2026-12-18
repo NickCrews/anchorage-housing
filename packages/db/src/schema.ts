@@ -881,7 +881,7 @@ export const stateVoterListLoads = pgTable('state_voter_list_loads', {
 export const facebookPosts = pgTable('facebook_posts', {
   // The export's id for this occurrence of the post.
   postOccurrenceId: varchar('post_occurrence_id').primaryKey(),
-  // The facebook_fetch_windows row whose pass returned the post.
+  // The facebook_fetch_windows row the occurrence is attributed to.
   fetchWindowId: varchar('fetch_window_id').notNull(),
   // 'group' or 'marketplace'.
   surface: varchar('surface').notNull(),
@@ -892,6 +892,9 @@ export const facebookPosts = pgTable('facebook_posts', {
   sourcePostId: varchar('source_post_id'),
   sourceListingId: varchar('source_listing_id'),
   url: varchar('url').notNull(),
+  // 'text', 'share', 'photo', 'video' or 'link'; NULL when the export could
+  // not tell.
+  mediaType: varchar('media_type'),
   // Naive UTC. posted_at is NULL when the export could not resolve
   // Facebook's relative time ('3d').
   postedAt: naiveTimestamp('posted_at'),
@@ -907,6 +910,11 @@ export const facebookPosts = pgTable('facebook_posts', {
   // spaces removed, so a repost with a changed price or date still matches.
   normalizedTextKey: varchar('normalized_text_key'),
   textLength: integer('text_length'),
+  // Where the text's body came from: 'api', 'browser' or 'ocr'.
+  bodySource: varchar('body_source'),
+  // The export's id for the recovery row whose text replaced what the fetch
+  // returned; NULL when the text is the fetch's own.
+  recoveredBy: varchar('recovered_by'),
   photoCount: integer('photo_count'),
   // The parser's probability that the post offers or seeks housing. NULL
   // for a post with no text, which is not parsed.
@@ -1028,13 +1036,16 @@ export const facebookFetchWindows = pgTable('facebook_fetch_windows', {
   fetchWindowId: varchar('fetch_window_id').primaryKey(),
   groupId: varchar('group_id'),
   marketplaceQuery: varchar('marketplace_query'),
+  // The search term a group pass was limited to; NULL for an unfiltered pass.
+  keyword: varchar('keyword'),
   windowStart: naiveTimestamp('window_start').notNull(),
   windowEnd: naiveTimestamp('window_end').notNull(),
   pagesFetched: integer('pages_fetched'),
-  // Posts Facebook returned to the pass, and those the export kept as
-  // possibly about housing; facebook_posts has the kept ones.
+  // Posts Facebook returned to the pass, and the occurrences in
+  // facebook_posts attributed to it: those the export kept as possibly about
+  // housing, each attributed to one pass.
   postsReturned: integer('posts_returned'),
-  postsKept: integer('posts_kept'),
+  occurrencesKept: integer('occurrences_kept'),
   // Why reading stopped: 'complete', 'page_cap', 'result_cap',
   // 'rate_limited', 'error', or 'unknown' when the export did not say.
   stopReason: varchar('stop_reason').notNull(),

@@ -87,6 +87,15 @@ export function runChecks(rows: Rows, merged: Merged): CheckResult[] {
     detail: `${unknownGroups.length} posts in a group no bundle describes`,
   });
 
+  results.push({
+    name: 'facebook_recoveries_matched',
+    severity: 'warn',
+    passed: merged.unmatchedRecoveries.length === 0,
+    detail: `${merged.unmatchedRecoveries.length} recovery rows name an occurrence no bundle has${
+      merged.unmatchedRecoveries.length ? `; e.g. ${merged.unmatchedRecoveries.slice(0, 5).join(', ')}` : ''
+    }`,
+  });
+
   const withText = rows.posts.filter((p) => p.textKey !== null);
   const parsed = withText.filter((p) => p.parser !== null);
   results.push({
