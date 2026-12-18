@@ -51,6 +51,9 @@ even-odd ray casting (`utils`' `inRings`), or null. The polygons do not
 overlap: each of the archive's 2,564 geocoded coordinates fell in exactly
 one, the council the layer named.
 
+ArcGIS Online and the geocoder accept Node's `fetch`; the geocoder refuses
+Python's default `User-Agent`.
+
 The Municipal Clerk's STR registration layer
 (`ShortTermRental_Registrations_Hosted/FeatureServer`) answers only with a
 token. What it published is archived in `muni_str_registration_observations`
