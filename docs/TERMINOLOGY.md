@@ -119,6 +119,15 @@ nights"), not per night, so the price data is a **quote**: `quote_total` for
 `quote_nights` nights from `quote_check_in`.
 _Avoid_: booking, reservation, trip
 
+**Fair Market Rent**:
+HUD's estimate of the 40th-percentile gross rent (rent plus utilities) of a
+standard-quality dwelling with a given number of bedrooms (0, an
+efficiency, to 4) that a renter who moved in recently would pay. HUD sets
+one each fiscal year for each FMR area: in Alaska, the Anchorage,
+Matanuska-Susitna and Fairbanks metro areas, and each other borough or
+census area on its own. `hud_fair_market_rents`.
+_Avoid_: FMR (in UI copy), market rent, median rent, average rent
+
 ### Who is involved
 
 **Host**:
@@ -134,17 +143,18 @@ The legal owner of a dwelling or room. What this database has is the
 records give the owner of a parcel, with their mailing address. It reaches a
 listing only through the listing's registration and that registration's
 parcel. A name, not an identity, and the owner of the whole parcel, which
-may hold several dwellings. Never substitute host or registrant for it.
+may hold several dwellings. Never substitute host or registrant for it. The
+**entities** behind an owner of record come from a reviewer's decision.
 _Avoid_: using it for host or registrant; landlord, taxpayer
 
 **Registrant**:
-The entity named on a registration, as `business_name`. Typed text, not an
+The person or business named on a registration, as `business_name`. Typed text, not an
 identity: the same business is spelled several ways, and it is blank or
 `Airbnb` on some registrations.
 _Avoid_: applicant, owner, host, business
 
 **Licensee**:
-The entity a license is issued to, named on the license page as
+The person or business a license is issued to, named on the license page as
 `business_name`. Like the owner, the licensee is a name in this data, not an
 identity.
 _Avoid_: applicant, registrant, business, license holder
@@ -154,8 +164,9 @@ What one party holds. Both halves are ambiguous on their own, so name them
 unless the sentence has already fixed both: whose it is (**host** or
 **owner**) and what is counted (**listings** or **dwellings**). A host listing
 portfolio and an owner dwelling portfolio are different measurements. This
-database computes the first; the second can only be approximated, by
-grouping registered parcels on the owner of record's name.
+database computes the first; the second is counted by **entity** in
+`entities`, and by **entity group** in `entity_group_holdings`, for the
+owners a reviewer has linked.
 
 A portfolio is everything the party holds, wherever it is. A host running
 forty dwellings from Palmer has a portfolio of forty, and that is the number an
@@ -169,6 +180,70 @@ nothing Airbnb publishes to us carries a host's total — see
 to close, not what the word means: until it closes, call what the view holds
 an **Anchorage host listing portfolio** and never a portfolio unqualified.
 _Avoid_: empire, holdings, inventory, tycoon
+
+**Entity**:
+One person or one organization (company, trust, government, nonprofit) that
+a reviewer has recorded in `entities/entities.csv`, with an id such as
+`E000123`. The only identity in this database: owner, registrant, licensee
+and host are names in a source, and an entity is what a reviewer decided
+those names refer to. A couple is two entities. `E000000` means "not an
+entity" (blank, `Airbnb`, `None`).
+_Avoid_: party, person (for any entity), owner (for an entity that owns nothing)
+
+**Mention**:
+One appearance of a name in a source, in a role: a parcel's owner of record,
+a registration's registrant, a license's licensee, a state business license's
+licensee or trade name, an Airbnb host. `entity_mentions` holds them all.
+
+**Evidence key**:
+A mention's `(name_key, address_key)`: the name and mailing address
+normalized so that spellings of the same text compare equal. Word order,
+punctuation, apostrophes, `L.L.C.`/`LLC` and street suffixes do not matter. A
+registrant and a host have an empty `address_key`, because a registration's
+address is the rental's and a host has none.
+
+**Decision**:
+A reviewer's verdict on an evidence key and an entity, appended to
+`entities/decisions.csv` with who made it and when: the key names the entity
+alone (`is`), names it among others (`includes`, as `SMITH JOHN & JANE`
+names two people), or does not name it (`is_not`). It is about the evidence,
+not about records: every mention with that key, including ones a later
+scrape adds, takes the decision. An empty `address_key` means the name at
+any address. The decision on the name and address outranks the one on the
+name alone, and the latest decision for a key and entity holds.
+_Avoid_: match, merge, link (for the decision itself)
+
+**Linked**, **conflict**, **unlinked**:
+A mention's status in `entity_mentions_resolved`. Linked: its decisions name
+one entity with `is`, or several with `includes`. Conflict: they name more
+than one entity with `is`, or mix `is` and `includes`, at the same
+specificity, and a reviewer has to settle it. Unlinked: no decision covers
+its key.
+
+**Proposal**:
+An entity suggested for an unlinked evidence key by `entity_link_proposals`,
+from a shared name, a shared address or a host's listings. Never applied
+on its own: a reviewer turns it into a decision or ignores it.
+
+**Mail drop**:
+An address many unrelated names use: a mailbox store, an office, an apartment
+building without unit numbers. Listed in `entities/mail_drops.csv`, so a
+shared mail drop is not proposed as evidence that two names are one entity.
+
+**Voter**, **residence**:
+A voter is a row of the State of Alaska's voter list (`state_voters`). It is
+not a mention: a person entity is linked to the voter it is by a decision
+about the voter's name and residence, never the name alone, and
+`entity_voters` holds those links. The residence is the address a voter
+declares they live at, `PRIVATE` when it is confidential; it is the best
+evidence of where an owner or a host lives.
+_Avoid_: home address (for a mailing address)
+
+**Relation**, **entity group**:
+A relation records that one entity is `member_of`, `trustee_of`,
+`manages_for` or `agent_for` another. An entity group is the entities joined
+through `member_of` and `trustee_of`: a person with their LLCs and trusts.
+Count holdings by group when the question is who controls them.
 
 ### The Municipality
 
@@ -284,6 +359,28 @@ lapsed registration's id, or the id of a registration more than 500 m away.
 A lead to check, not a finding: only the Muni decides whether a rental breaks
 the rules, and a listing can be right in ways this data cannot see.
 _Avoid_: violation, offense, illegal listing
+
+**Building permit**:
+A permit Development Services issues for work on a building: a new
+building, an addition, an alteration, a reroof, a demolition, a change of
+use. One line of a month's **permit report**, identified by `permit_id`
+(`R26-3089`). Unrelated to registrations and licenses: say "building
+permit" or "permit" only for these.
+_Avoid_: license, registration, construction permit
+
+**Permit report**:
+Development Services' monthly "Building Permit Activity Detail" PDF, listing
+every building permit processed in one calendar month (`period_start`),
+though its header calls the month "Issued:". Not the
+monthly "Summary" report, which only counts them.
+_Avoid_: activity report (alone), permit list
+
+**Work type**:
+A building permit's `work_type`, as the permit report prints its "Worktype"
+column: `BldgNew`, `BldgAlter`, `BldgAdd`, `Reroof`, `Demolition`,
+`ChangeUse`. A **renovation** is a permit for work on an existing building:
+`BldgAlter`, `BldgAdd`, `Reroof`, `Deck`, `QuakeRep` or `FireRehab`.
+_Avoid_: permit type, category, remodel (for the set)
 
 ### Identifiers
 
@@ -409,6 +506,14 @@ or no answer, is no match, and the geocoded columns are NULL. A registration
 whose license has no match takes the archived registration layer's
 geocoding instead.
 _Avoid_: located, mapped, resolved
+
+**Borough**, **census area**:
+Alaska's county equivalents, identified by `county_fips` (`02020` for the
+Muni, which is a consolidated city and borough). Most of Alaska is in no
+borough; the Census Bureau splits it into census areas. Say "borough or
+census area" for any of them, and "county" only in a column name that
+follows the Census Bureau's.
+_Avoid_: county (in prose), region
 
 ### Lifecycle
 

@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "The one command line for every scraper: `anchorage-housing scrape <airbnb|licenses|parcels>`",
+  "description": "The one command line for every scraper: `anchorage-housing scrape <source>` and `anchorage-housing entities <command>`",
   "license": "MIT",
   "scripts": {
     "test": "vitest run",
@@ -13,6 +13,11 @@
     "@anchorage-housing/airbnb-scraper": "workspace:*",
     "@anchorage-housing/licenses-scraper": "workspace:*",
     "@anchorage-housing/parcels-scraper": "workspace:*",
+    "@anchorage-housing/entities": "workspace:*",
+    "@anchorage-housing/state-business-scraper": "workspace:*",
+    "@anchorage-housing/permits-scraper": "workspace:*",
+    "@anchorage-housing/voters-scraper": "workspace:*",
+    "@anchorage-housing/hud-scraper": "workspace:*",
     "@anchorage-housing/utils": "workspace:*"
   },
   "devDependencies": {

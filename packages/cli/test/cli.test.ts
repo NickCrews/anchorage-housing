@@ -33,7 +33,15 @@ function recorders(ok = true): { scrapers: Scrapers; calls: [Source, ScrapeOptio
   };
   return {
     calls,
-    scrapers: { airbnb: recorder('airbnb'), licenses: recorder('licenses'), parcels: recorder('parcels') },
+    scrapers: {
+      airbnb: recorder('airbnb'),
+      licenses: recorder('licenses'),
+      parcels: recorder('parcels'),
+      'state-business': recorder('state-business'),
+      permits: recorder('permits'),
+      voters: recorder('voters'),
+      hud: recorder('hud'),
+    },
   };
 }
 
@@ -46,6 +54,22 @@ describe('main', () => {
     expect(calls).toEqual([['airbnb', { dbPath: db, scrapeDate: '2026-11-14' }]]);
   });
 
+  it('runs the permit scrape', async () => {
+    const { scrapers, calls } = recorders();
+    const db = await dbPath();
+
+    expect(await main(['scrape', 'permits', '--db', db], scrapers)).toBe(0);
+    expect(calls).toEqual([['permits', { dbPath: db }]]);
+  });
+
+  it('runs the HUD scrape', async () => {
+    const { scrapers, calls } = recorders();
+    const db = await dbPath();
+
+    expect(await main(['scrape', 'hud', '--db', db], scrapers)).toBe(0);
+    expect(calls).toEqual([['hud', { dbPath: db }]]);
+  });
+
   it("passes each source's own option", async () => {
     const { scrapers, calls } = recorders();
     const db = await dbPath();
@@ -54,9 +78,13 @@ describe('main', () => {
       await main(['scrape', 'licenses', '--db', db, '--read-budget-seconds', '60', '--geocode-budget-seconds', '0'], scrapers),
     ).toBe(0);
     expect(await main(['scrape', 'parcels', '--db', db, '--source', './p.duckdb'], scrapers)).toBe(0);
+    expect(
+      await main(['scrape', 'voters', '--db', db, '--source', './v.csv', '--list-date', '2026-04-08'], scrapers),
+    ).toBe(0);
     expect(calls).toEqual([
       ['licenses', { dbPath: db, readBudgetMs: 60_000, geocodeBudgetMs: 0 }],
       ['parcels', { dbPath: db, sourceUrl: './p.duckdb' }],
+      ['voters', { dbPath: db, sourcePath: './v.csv', listDate: '2026-04-08' }],
     ]);
   });
 
@@ -73,9 +101,14 @@ describe('main', () => {
     [['scrape', 'airbnb', 'licenses']],
     [['scrape', 'airbnb', '--read-budget-seconds', '60']],
     [['scrape', 'licenses', '--source', './p.duckdb']],
+    [['scrape', 'permits', '--source', './p.duckdb']],
+    [['scrape', 'hud', '--source', './p.duckdb']],
     [['scrape', 'licenses', '--read-budget-seconds', '-1']],
     [['scrape', 'licenses', '--geocode-budget-seconds', '1.5']],
     [['scrape', 'parcels', '--date', '14/11/2026']],
+    [['scrape', 'voters']],
+    [['scrape', 'voters', '--source', './v.csv', '--list-date', '2026-4-8']],
+    [['scrape', 'parcels', '--list-date', '2026-04-08']],
   ])('rejects %j as a usage error', async (argv) => {
     vi.spyOn(process.stderr, 'write').mockReturnValue(true);
     const { scrapers, calls } = recorders();

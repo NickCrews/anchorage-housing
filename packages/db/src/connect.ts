@@ -1,8 +1,10 @@
 /**
  * Opening the database: reject an incompatible file, apply the migrations in
- * `../drizzle`, check the tables against `schema.ts`, and recreate the views.
+ * `../drizzle`, check the tables against `schema.ts`, and create the views
+ * if they differ from `views.ts`.
  */
 
+import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 
 import { migrate } from '@duckdbfan/drizzle-duckdb';
@@ -10,6 +12,7 @@ import { getTableName, is } from 'drizzle-orm';
 import { PgTable } from 'drizzle-orm/pg-core';
 
 import { Database } from './database.ts';
+import { refreshEntityKeysSql } from './entityViews.ts';
 import * as schema from './schema.ts';
 import { viewsSql } from './views.ts';
 
@@ -28,7 +31,9 @@ const NO_MIGRATION =
 
 /**
  * Open (or create) the database at `path`: apply the migrations it has not
- * recorded, reject tables that differ from the schema, and recreate the views.
+ * recorded, reject tables that differ from the schema, create the views
+ * unless the file already has these ones, and add the entity key caches'
+ * missing entries.
  */
 export async function connect(path: string): Promise<Database> {
   const db = await Database.open(path);
@@ -36,12 +41,35 @@ export async function connect(path: string): Promise<Database> {
     await rejectUnknownTables(db);
     await migrate(db.orm, { migrationsFolder: MIGRATIONS_FOLDER });
     await rejectMismatchedTables(db);
-    await db.run(viewsSql());
+    await createViews(db);
+    await db.run(refreshEntityKeysSql());
   } catch (err) {
     db.close();
     throw err;
   }
   return db;
+}
+
+/**
+ * The view holding the hash of the SQL that created the views. Creating
+ * every view binds each one, which takes seconds, so a file whose views
+ * came from the same SQL keeps them.
+ */
+const VIEWS_HASH_VIEW = 'views_sql_hash';
+
+async function createViews(db: Database): Promise<void> {
+  const sql = viewsSql();
+  const hash = createHash('sha256').update(sql).digest('hex');
+  const current = await db.value(
+    'SELECT count(*) FROM duckdb_views() ' +
+      "WHERE database_name = current_database() AND schema_name = 'main' AND view_name = ?",
+    [VIEWS_HASH_VIEW],
+  );
+  if (Number(current) > 0 && (await db.value(`SELECT hash FROM ${VIEWS_HASH_VIEW}`)) === hash) return;
+  await db.transaction(async () => {
+    await db.run(sql);
+    await db.run(`CREATE OR REPLACE VIEW ${VIEWS_HASH_VIEW} AS SELECT '${hash}' AS hash`);
+  });
 }
 
 const TABLE_NAMES: ReadonlySet<string> = new Set(

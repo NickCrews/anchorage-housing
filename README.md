@@ -60,7 +60,7 @@ summed up to any neighborhood, operator, month or season.
 ## Status
 
 What each question can answer today. The story site's chapters are at
-<https://nickcrews.github.io/anchorage-housing/>.
+<https://anchoragehousing.info>.
 
 | # | Answered today | Missing |
 | --- | --- | --- |
@@ -98,6 +98,11 @@ What each question can answer today. The story site's chapters are at
   [registration inference](docs/research/registration-inference/README.md)).
 - Detecting a host who deletes a listing and relists it under a new id.
 - A dated list of rule changes, and a view comparing before and after each.
+- Each building permit's status, inspections, work description and trade
+  permits, from the Muni's per-permit lookup
+  ([research](docs/research/muni-building-permits.md)), and apartment
+  dwelling counts, which the monthly reports stopped printing in December
+  2022.
 
 **Data from others**
 
@@ -118,7 +123,9 @@ What each question can answer today. The story site's chapters are at
 
 - One DuckDB file, `anchorage_housing.duckdb`, updated daily: Airbnb listings,
   hosts and nightly availability; the Muni's STR registrations and other
-  business licenses; and every Muni parcel with its owner of record.
+  business licenses; every Muni parcel with its owner of record; and every
+  building permit the Muni has processed since 2019, new buildings and
+  renovations, with its parcel and declared valuation.
   Listings that show a registration id link through it to a street
   address, a parcel and an owner of record. The file records what the
   sources publish and no estimates; the story site does the estimating
@@ -126,7 +133,9 @@ What each question can answer today. The story site's chapters are at
   Other projects can join it on the ids in
   [tables.md](docs/tables.md#join-keys).
 - Example queries in [`docs/policy_questions.sql`](docs/policy_questions.sql)
-- A browser story at <https://nickcrews.github.io/anchorage-housing/>, one
+- An MCP server at <https://mcp.anchoragehousing.info>, so an AI agent
+  can query the database in SQL ([setup](#query-it-from-an-ai-agent))
+- A browser story at <https://anchoragehousing.info>, one
   chapter per question, with earnings and occupancy estimated in the
   browser
 - A registration problems site at
@@ -146,6 +155,62 @@ FROM listings_active_with_registration l
 LEFT JOIN property_parcels p ON p.parcel_id = l.registration_parcel_id;
 ```
 
+## Query it from an AI agent
+
+The MCP server at `https://mcp.anchoragehousing.info` runs read-only
+DuckDB SQL against the latest database. It needs no account or key. It has
+two tools: `query`, which runs one SQL statement and returns up to 5,000
+rows as JSON, and `get_documentation`, which returns
+[tables.md](docs/tables.md), [TERMINOLOGY.md](docs/TERMINOLOGY.md),
+[methodology.md](docs/methodology.md) or the
+[example queries](docs/policy_questions.sql).
+
+Claude Code:
+
+```sh
+claude mcp add --transport http anchorage-housing https://mcp.anchoragehousing.info
+```
+
+Claude (web or desktop): Settings → Connectors → Add custom connector, with
+the URL `https://mcp.anchoragehousing.info`.
+
+Cursor, VS Code, Windsurf and other clients that read an `mcpServers` JSON
+config:
+
+```json
+{
+  "mcpServers": {
+    "anchorage-housing": {
+      "type": "http",
+      "url": "https://mcp.anchoragehousing.info"
+    }
+  }
+}
+```
+
+Then ask, for example, "Which hosts run the most active listings in
+Anchorage, and how many of those listings show a registration?"
+
+Where you can add it, as of December 2026:
+
+| Client | Add this server |
+| --- | --- |
+| Claude Free | Yes, as the one custom connector Free allows |
+| Claude Pro, Max, Team, Enterprise | Yes |
+| ChatGPT Free, Go | No: custom MCP servers aren't offered |
+| ChatGPT Business, Enterprise, Edu | Yes, on the web |
+| ChatGPT Plus, Pro | Through developer mode (beta), on the web |
+| Claude Code, Cursor, VS Code and other MCP clients | Yes |
+
+Sources: Claude's [custom connector](https://claude.com/docs/connectors/custom/remote-mcp)
+help, OpenAI's [custom MCP server](https://help.openai.com/en/articles/12584461-developer-mode-apps-and-full-mcp-connectors-in-chatgpt-beta)
+help and [pricing](https://chatgpt.com/pricing) pages.
+
+The first query after about ten idle minutes takes a few seconds while the
+server starts. A query is stopped after 30 seconds, and each client IP may
+send 60 requests a minute. How it works:
+[`packages/worker`](packages/worker/README.md).
+
 ## Main tables and views
 
 - `listings_active_with_host`: active listings with their host's name,
@@ -158,6 +223,20 @@ LEFT JOIN property_parcels p ON p.parcel_id = l.registration_parcel_id;
 - `property_parcels`: every Muni parcel: parcel type, living units,
   owner of record and mailing address, exemptions
 - `hosts`, `licenses`: Airbnb hosts, and every Muni license of any type
+- `state_business_licenses`, `state_entities`, `state_entity_officials`:
+  every active Alaska business license (owner, trade name, mailing address),
+  every registered corporation and LLC, and their members, officers and
+  registered agents
+- `muni_permits`: every building permit processed since January 2019, one row
+  per line of the Muni's monthly reports: work type, contractor or owner,
+  address, parcel, declared valuation
+- `state_voters`: the statewide voter list: name, residence and mailing
+  address, party, voting history
+- `hud_fair_market_rents`: HUD's Fair Market Rents by fiscal year and
+  bedroom count for every borough and census area in Alaska
+- `entities`, `entity_mentions_resolved`: the people and organizations
+  behind owners, registrants, licensees and hosts, as reviewers have linked
+  them
 - `source_freshness`: when each source last updated
 
 ## Privacy
@@ -184,12 +263,18 @@ registrations in bulk, among them
 and
 [New Orleans](https://data.nola.gov/Housing-Land-Use-and-Blight/Active-Short-Term-Rental-Licenses/ufdg-ajws/data_preview).
 
+The database also holds the State of Alaska's voter list, every column as
+the Division of Elections provides it: each voter's name, residence and
+mailing address, party and voting history. The list is a public record; the
+Division provides it to anyone who asks, for a $20 fee. It is how an owner of
+record or a host is matched to a person and a primary residence. A voter
+whose residence address is confidential is listed with `PRIVATE` in its
+place, and this repo has no other address for them.
+
 What this repo does not do:
 
 - Store anything about guests. A booked night is an estimate from the
   calendar and names no one.
-- Link people to voter files or other personal records. Downstream projects
-  that do so do it outside this repo.
 - Read anything that requires an account or is not public.
 
 To report a privacy problem with a specific record, email

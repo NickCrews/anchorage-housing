@@ -5,7 +5,9 @@
  * Each table name starts with its source: `airbnb_`, `muni_str_` for the
  * Municipal Clerk's STR registration layer, `muni_license_` for the Muni's
  * CityView license pages, `muni_address_` for the Muni's geocoder, and
- * `property_` for anchorage-property's parcel database. Views
+ * `muni_permit_` for Development Services' permit activity reports,
+ * `property_` for anchorage-property's parcel database, and `hud_` for
+ * HUD's Fair Market Rents. Views
  * are named for what they derive (`listings`, `registrations`) and carry no
  * prefix.
  *
@@ -73,6 +75,56 @@
  *   scrape. History stays in anchorage-property; `licenses` and
  *   `registrations` join it on `parcel_id`.
  * - `property_parcel_scrape_runs`: one row per parcel scrape.
+ *
+ * The State of Alaska's Division of Corporations, Business and Professional
+ * Licensing, from its database downloads, each replaced whole by every scrape:
+ *
+ * - `state_business_licenses`: one row per active state business license.
+ * - `state_entities`: one row per registered corporation, LLC, partnership,
+ *   nonprofit or business name.
+ * - `state_entity_officials`: one row per official or registered agent of an
+ *   entity.
+ * - `state_scrape_runs`: one row per scrape.
+ *
+ * Development Services' monthly building permit activity reports:
+ *
+ * - `muni_permit_reports`: one row per report file read, keyed by its URL.
+ * - `muni_permits`: one row per line of a report, every permit processed in
+ *   its month. A month's rows are replaced when the Muni uploads its report
+ *   again.
+ * - `muni_permit_scrape_runs`: one row per permit scrape.
+ *
+ * The State of Alaska's Division of Elections:
+ *
+ * - `state_voters`: one row per registered voter in the statewide voter
+ *   list, the list last loaded, replaced whole by each load.
+ * - `state_voter_list_loads`: one row per load.
+ *
+ * HUD's Fair Market Rents, from the HUD User API:
+ *
+ * - `hud_fair_market_rents`: one row per (fiscal year, Alaska borough or
+ *   census area, bedrooms). A fiscal year's rows are replaced whenever that
+ *   year is scraped again.
+ * - `hud_scrape_runs`: one row per HUD scrape.
+ *
+ * This repo's own hand-maintained files under `entities/`, loaded whole by
+ * `anchorage-housing entities load` (see `entity_` views and CONTRIBUTING):
+ *
+ * - `curated_entities`: one row per entity, a person or organization.
+ * - `curated_entity_decisions`: the append-only log of linking decisions,
+ *   each about an evidence key (a normalized name and address), not about a
+ *   source record.
+ * - `curated_entity_relations`: links between entities, such as a member of a
+ *   company.
+ * - `curated_mail_drops`: mailing addresses shared by unrelated entities.
+ * - `curated_load_runs`: one row per load.
+ *
+ * Derived, so that reading the published file needs no regexes:
+ *
+ * - `derived_name_keys`, `derived_address_keys`: the evidence key of every
+ *   raw name and address the entity views read (`entityViews.ts`). `connect`
+ *   adds the ones missing; the views compute any still missing themselves,
+ *   so a stale cache is slower, never wrong.
  *
  * Column order is the physical order: `appendRows` writes values in the
  * order the columns are declared here, and `connect` rejects a database
@@ -520,3 +572,420 @@ export const propertyParcelScrapeRuns = pgTable('property_parcel_scrape_runs', {
   sourceIngestRun: varchar('source_ingest_run'),
   errorSummary: varchar('error_summary'),
 });
+
+// --------------------------------------------------------------------------
+// State of Alaska Division of Corporations, Business and Professional Licensing
+
+/**
+ * One row per active state business license, from the Division's
+ * `BusinessLicenseDownload` CSV, as of the last scrape, which replaces every
+ * row. The file lists active licenses only, wherever the business is.
+ * Text is as published, trimmed, blanks as NULL.
+ */
+export const stateBusinessLicenses = pgTable('state_business_licenses', {
+  // The state business license number: '2189444'.
+  licenseNumber: varchar('license_number').primaryKey(),
+  // The licensee: a person ('Holly Buller'), several people separated by
+  // ';' ('Christina  Hardman; Jerry Hardman;'), or a company ('TRIPLE D,
+  // LLC'). The file calls it Owners. A company's name usually matches
+  // `state_entities.legal_name`; the file gives no entity number.
+  owners: varchar('owners'),
+  // The name the business operates under: 'Chugach Properties'.
+  businessName: varchar('business_name'),
+  status: varchar('status'),
+  issueDate: day('issue_date'),
+  renewDate: day('renew_date'),
+  expireDate: day('expire_date'),
+  hasTelemedicine: boolean('has_telemedicine'),
+  physicalLine1: varchar('physical_line1'),
+  physicalLine2: varchar('physical_line2'),
+  physicalCity: varchar('physical_city'),
+  physicalState: varchar('physical_state'),
+  // '99501' or '99501-1234'.
+  physicalZip: varchar('physical_zip'),
+  physicalCountry: varchar('physical_country'),
+  mailingLine1: varchar('mailing_line1'),
+  mailingLine2: varchar('mailing_line2'),
+  mailingCity: varchar('mailing_city'),
+  mailingState: varchar('mailing_state'),
+  mailingZip: varchar('mailing_zip'),
+  mailingCountry: varchar('mailing_country'),
+  // The scrape_date of the scrape that wrote the row.
+  scrapeDate: day('scrape_date').notNull(),
+});
+
+/**
+ * One row per entity registered with the Division (corporations, LLCs,
+ * partnerships, nonprofits, business name registrations), from its
+ * `CorporationsDownload` CSV, as of the last scrape, which replaces every
+ * row. The file lists entities in good standing, non-compliant ones and
+ * active name registrations; not dissolved ones.
+ */
+export const stateEntities = pgTable('state_entities', {
+  // The Division's entity number: '10029243', '50D', '237PD'.
+  entityNumber: varchar('entity_number').primaryKey(),
+  // 'Limited Liability Company', 'Business Corporation', ...
+  entityType: varchar('entity_type'),
+  legalName: varchar('legal_name'),
+  assumedName: varchar('assumed_name'),
+  // 'Good Standing', 'Non-Compliant' or 'Active Name'.
+  status: varchar('status'),
+  akFormedDate: day('ak_formed_date'),
+  // NULL when the entity is perpetual (`is_perpetual`).
+  durationExpirationDate: day('duration_expiration_date'),
+  isPerpetual: boolean('is_perpetual'),
+  // Where the entity was formed, spelled out: 'ALASKA', 'DELAWARE'.
+  homeState: varchar('home_state'),
+  homeCountry: varchar('home_country'),
+  nextBiennialReportDueDate: day('next_biennial_report_due_date'),
+  // The registered agent's name; `state_entity_officials` has it split.
+  registeredAgent: varchar('registered_agent'),
+  mailingLine1: varchar('mailing_line1'),
+  mailingLine2: varchar('mailing_line2'),
+  mailingCity: varchar('mailing_city'),
+  mailingState: varchar('mailing_state'),
+  mailingZip: varchar('mailing_zip'),
+  mailingCountry: varchar('mailing_country'),
+  physicalLine1: varchar('physical_line1'),
+  physicalLine2: varchar('physical_line2'),
+  physicalCity: varchar('physical_city'),
+  physicalState: varchar('physical_state'),
+  physicalZip: varchar('physical_zip'),
+  physicalCountry: varchar('physical_country'),
+  agentMailingLine1: varchar('agent_mailing_line1'),
+  agentMailingLine2: varchar('agent_mailing_line2'),
+  agentMailingCity: varchar('agent_mailing_city'),
+  agentMailingState: varchar('agent_mailing_state'),
+  agentMailingZip: varchar('agent_mailing_zip'),
+  agentMailingCountry: varchar('agent_mailing_country'),
+  agentPhysicalLine1: varchar('agent_physical_line1'),
+  agentPhysicalLine2: varchar('agent_physical_line2'),
+  agentPhysicalCity: varchar('agent_physical_city'),
+  agentPhysicalState: varchar('agent_physical_state'),
+  agentPhysicalZip: varchar('agent_physical_zip'),
+  agentPhysicalCountry: varchar('agent_physical_country'),
+  scrapeDate: day('scrape_date').notNull(),
+});
+
+/**
+ * One row per official of an entity: its members, managers, officers,
+ * directors, partners and shareholders from the Division's
+ * `OfficialsDownload` CSV, and its registered agents from
+ * `AgentsDownload`, as of the last scrape, which replaces every row. No
+ * key: the files repeat a few rows exactly, and a person holding several
+ * titles has a row for each.
+ */
+export const stateEntityOfficials = pgTable('state_entity_officials', {
+  // The entity the official serves; usually in `state_entities`. Officials
+  // of a trademark or service mark have a parent that is not.
+  parentEntityNumber: varchar('parent_entity_number'),
+  parentEntityName: varchar('parent_entity_name'),
+  // `state_entities.entity_type`, or 'Trademark', 'Service Mark', ...
+  parentEntityType: varchar('parent_entity_type'),
+  // The official's own entity number, for some officials that are
+  // themselves registered entities; not all have it.
+  officialEntityNumber: varchar('official_entity_number'),
+  // A person's last name, or an entity's whole name.
+  officialLastOrEntityName: varchar('official_last_or_entity_name'),
+  officialFirstName: varchar('official_first_name'),
+  // 'Member', 'Manager', 'President', 'Registered Agent', ...
+  officialTitle: varchar('official_title'),
+  scrapeDate: day('scrape_date').notNull(),
+});
+
+/**
+ * Counts are NULL on a failed scrape, which left the state_ tables as they
+ * were. The downloads carry no date of their own, so
+ * `newest_license_issue_date` stands for how current they are.
+ */
+export const stateScrapeRuns = pgTable('state_scrape_runs', {
+  scrapeDate: day('scrape_date').notNull(),
+  runStartedAt: naiveTimestamp('run_started_at').notNull(),
+  runFinishedAt: naiveTimestamp('run_finished_at'),
+  licensesWritten: integer('licenses_written'),
+  entitiesWritten: integer('entities_written'),
+  officialsWritten: integer('officials_written'),
+  // The latest issue_date in the license download; NULL when it was not read.
+  newestLicenseIssueDate: day('newest_license_issue_date'),
+  errorSummary: varchar('error_summary'),
+});
+
+// --------------------------------------------------------------------------
+// Development Services' permit activity reports
+
+/**
+ * One row per detailed report file read and stored. A report is read once:
+ * the Muni uploading it again changes its URL's `?t=`, and the new file is
+ * read as a new report.
+ */
+export const muniPermitReports = pgTable('muni_permit_reports', {
+  // As the reports page links it, with its `?t=`.
+  reportUrl: varchar('report_url').primaryKey(),
+  scrapeDate: day('scrape_date').notNull(),
+  // The report's `Issued:` range, '2026-11-01' to '2026-11-30': the month
+  // its permits were processed, not issued.
+  periodStart: day('period_start').notNull(),
+  periodEnd: day('period_end').notNull(),
+  // The report's own `Total Records:` and `Total Value:`.
+  totalRecords: integer('total_records').notNull(),
+  totalValuation: doublePrecision('total_valuation').notNull(),
+});
+
+/**
+ * One row per line of a month's newest stored report: every building permit
+ * processed that month. Text is as the report prints it; a value wrapped onto
+ * a second line is joined with a space.
+ */
+export const muniPermits = pgTable(
+  'muni_permits',
+  {
+    // The month: the report's period_start.
+    periodStart: day('period_start').notNull(),
+    // The line's position in the report, from 1. Four months list a permit
+    // twice, on identical lines.
+    line: integer('line').notNull(),
+    // 'R26-3089', 'C26-2026', 'RETROE201528'.
+    permitId: varchar('permit_id').notNull(),
+    // The section heading the line is under: 'Commercial', 'Residential' or 'Other'.
+    application: varchar('application').notNull(),
+    // 'BldgNew', 'BldgAlter', 'BldgAdd', 'Reroof', 'Demolition', 'ChangeUse', 'Fire'.
+    workType: varchar('work_type'),
+    // The report's "Issued To": a contractor ('SPINELL HOMES INC *R'28'),
+    // the owner, or "TBA '28".
+    issuedTo: varchar('issued_to'),
+    // House number and street, no suffix: '5967 TAKOTNA', 'E 4070 67TH'.
+    address: varchar('address'),
+    // The Muni's 11-digit Parcel_ID, as in property_parcels.
+    parcelId: varchar('parcel_id'),
+    // The Units column as printed: dwellings on most new buildings; blank
+    // on every Commercial line, apartment buildings included, from December
+    // 2022; square footage on a few; negative on some demolitions.
+    units: integer('units'),
+    legal: varchar('legal'),
+    // Dollars, as declared on the application.
+    valuation: doublePrecision('valuation'),
+    reportUrl: varchar('report_url').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.periodStart, t.line] })],
+);
+
+/**
+ * Counts are NULL on a scrape that stopped with an error, which wrote nothing
+ * else. A report that fails is counted in reports_failed and the others are
+ * stored.
+ */
+export const muniPermitScrapeRuns = pgTable('muni_permit_scrape_runs', {
+  scrapeDate: day('scrape_date').notNull(),
+  runStartedAt: naiveTimestamp('run_started_at').notNull(),
+  runFinishedAt: naiveTimestamp('run_finished_at'),
+  // Detailed reports the reports page links.
+  reportsListed: integer('reports_listed'),
+  // Reports read for the first time and stored in muni_permit_reports.
+  reportsStored: integer('reports_stored'),
+  // Reports that could not be downloaded or parsed, or failed a check.
+  reportsFailed: integer('reports_failed'),
+  // Rows written to muni_permits.
+  permitsWritten: integer('permits_written'),
+  errorSummary: varchar('error_summary'),
+});
+
+/**
+ * One row per registered voter in the State of Alaska's statewide voter
+ * list, as the Division of Elections provides it (a CSV, on request, for a
+ * fee), as of the last load, which replaces every row. Every column of the
+ * file is kept. Text is trimmed at both ends and '' is NULL; dates are the
+ * file's MM/DD/YYYY as dates.
+ */
+export const stateVoters = pgTable('state_voters', {
+  // ASCENSION: the Division's voter number, one per voter: '1172993'.
+  voterId: varchar('voter_id').primaryKey(),
+  // UN: '*' or '?' on some voters; the file does not say what it marks.
+  un: varchar('un'),
+  // PARTY: the party code, 'R', 'D', 'N' (nonpartisan), 'U' (undeclared), ....
+  party: varchar('party'),
+  // DP: house district and precinct, '23-825'.
+  districtPrecinct: varchar('district_precinct'),
+  lastName: varchar('last_name'),
+  firstName: varchar('first_name'),
+  middleName: varchar('middle_name'),
+  suffixName: varchar('suffix_name'),
+  // REG_DATE, ORG_REG_DATE, DIST_DATE: the latest registration, the first,
+  // and when the voter was placed in the current district.
+  registrationDate: day('registration_date'),
+  originalRegistrationDate: day('original_registration_date'),
+  districtDate: day('district_date'),
+  // Where the voter lives, as registered: '10120  CHICKALOON ST'. 'PRIVATE'
+  // for a voter whose residence address is confidential.
+  residenceAddress: varchar('residence_address'),
+  residenceCity: varchar('residence_city'),
+  residenceZip: varchar('residence_zip'),
+  mailingAddress1: varchar('mailing_address1'),
+  mailingAddress2: varchar('mailing_address2'),
+  mailingAddress3: varchar('mailing_address3'),
+  mailingCity: varchar('mailing_city'),
+  mailingState: varchar('mailing_state'),
+  mailingZip: varchar('mailing_zip'),
+  mailingCountry: varchar('mailing_country'),
+  gender: varchar('gender'),
+  // VH1..VH16, most recent first, without the empty ones: the elections the
+  // voter voted in and how, as the Division codes them ('24GENR E').
+  voteHistory: varcharList('vote_history'),
+  // The date the Division produced the list.
+  listDate: day('list_date').notNull(),
+});
+
+/** Counts are NULL on a failed load, which left state_voters as it was. */
+export const stateVoterListLoads = pgTable('state_voter_list_loads', {
+  scrapeDate: day('scrape_date').notNull(),
+  runStartedAt: naiveTimestamp('run_started_at').notNull(),
+  runFinishedAt: naiveTimestamp('run_finished_at'),
+  // The file name loaded: 'voterlist20260408.csv'.
+  sourceName: varchar('source_name').notNull(),
+  listDate: day('list_date'),
+  votersWritten: integer('voters_written'),
+  errorSummary: varchar('error_summary'),
+});
+
+// --------------------------------------------------------------------------
+// HUD's Fair Market Rents
+
+/**
+ * HUD's Fair Market Rents for every borough and census area in Alaska: the
+ * 40th-percentile gross rent (rent plus utilities) HUD sets each fiscal year
+ * for each FMR area, by bedroom count. A borough in a metro FMR area carries
+ * that area's rents. One row per (fiscal_year, county_fips, bedrooms).
+ */
+export const hudFairMarketRents = pgTable(
+  'hud_fair_market_rents',
+  {
+    // HUD's fiscal year, which starts October 1 of the year before.
+    fiscalYear: integer('fiscal_year').notNull(),
+    // The borough or census area's county FIPS code: '02020' for the
+    // Municipality of Anchorage.
+    countyFips: varchar('county_fips').notNull(),
+    // As HUD names it: 'Anchorage Municipality', 'Bethel Census Area'.
+    countyName: varchar('county_name').notNull(),
+    // HUD's code for the FMR area: 'METRO11260M11260' for a metro area, or
+    // the county's HUD entity id ('0205099999') where the county is its own
+    // FMR area.
+    fmrAreaCode: varchar('fmr_area_code').notNull(),
+    // 'Anchorage, AK HUD Metro FMR Area', 'Bethel Census Area, AK'.
+    fmrAreaName: varchar('fmr_area_name').notNull(),
+    // 0 for an efficiency, up to 4.
+    bedrooms: integer('bedrooms').notNull(),
+    // Whole dollars a month.
+    fairMarketRent: integer('fair_market_rent').notNull(),
+    scrapeDate: day('scrape_date').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.fiscalYear, t.countyFips, t.bedrooms] })],
+);
+
+/** Counts are NULL on a failed scrape, which left hud_fair_market_rents as it was. */
+export const hudScrapeRuns = pgTable('hud_scrape_runs', {
+  scrapeDate: day('scrape_date').notNull(),
+  runStartedAt: naiveTimestamp('run_started_at').notNull(),
+  runFinishedAt: naiveTimestamp('run_finished_at'),
+  // The HUD User API dataset read: 'fmr/statedata/AK'.
+  source: varchar('source').notNull(),
+  rowsWritten: integer('rows_written'),
+  errorSummary: varchar('error_summary'),
+});
+
+// --------------------------------------------------------------------------
+// Curated: this repo's hand-maintained files under entities/
+
+/** `entities/entities.csv`. */
+export const curatedEntities = pgTable('curated_entities', {
+  // 'E000123', assigned when the entity is created and never reused.
+  entityId: varchar('entity_id').primaryKey(),
+  // ENTITY_KINDS.
+  kind: varchar('kind').notNull(),
+  // A display name, chosen by whoever created the entity.
+  name: varchar('name').notNull(),
+  note: varchar('note'),
+});
+
+/**
+ * `entities/decisions.csv`, the append-only log. A decision says whether an
+ * evidence key names an entity. Every mention with that key, in any source
+ * and from any later scrape, follows it. The latest decision for a
+ * (name_key, address_key, entity_id) is the one that holds.
+ */
+export const curatedEntityDecisions = pgTable('curated_entity_decisions', {
+  // Line order in the file, from 1.
+  seq: integer('seq').primaryKey(),
+  decidedOn: day('decided_on').notNull(),
+  // Who decided: a person's handle, or 'claude' for an agent.
+  decidedBy: varchar('decided_by').notNull(),
+  // The evidence key: `entity_name_key` and `entity_address_key` of a
+  // mention. An empty address_key matches the name at any address.
+  nameKey: varchar('name_key').notNull(),
+  addressKey: varchar('address_key').notNull(),
+  // 'is': the key names this entity alone. 'includes': it names this entity
+  // among others, as 'SMITH JOHN & JANE' names two people. 'is_not': it does
+  // not name this entity.
+  verdict: varchar('verdict').notNull(),
+  entityId: varchar('entity_id').notNull(),
+  // A raw name and address the key came from, so the file reads on its own
+  // and can be re-keyed if the normalization changes.
+  exampleName: varchar('example_name'),
+  exampleAddress: varchar('example_address'),
+  note: varchar('note'),
+});
+
+/** `entities/relations.csv`: one entity's relation to another, ENTITY_RELATIONS. */
+export const curatedEntityRelations = pgTable('curated_entity_relations', {
+  seq: integer('seq').primaryKey(),
+  decidedOn: day('decided_on').notNull(),
+  decidedBy: varchar('decided_by').notNull(),
+  entityId: varchar('entity_id').notNull(),
+  relation: varchar('relation').notNull(),
+  otherEntityId: varchar('other_entity_id').notNull(),
+  // 'is' or 'is_not', as for decisions.
+  verdict: varchar('verdict').notNull(),
+  note: varchar('note'),
+});
+
+/**
+ * `entities/mail_drops.csv`: address keys that unrelated entities share, such
+ * as a mailbox store. A shared one is not evidence of the same entity.
+ */
+export const curatedMailDrops = pgTable('curated_mail_drops', {
+  addressKey: varchar('address_key').primaryKey(),
+  decidedOn: day('decided_on').notNull(),
+  decidedBy: varchar('decided_by').notNull(),
+  note: varchar('note'),
+});
+
+/** One row per load of the files. */
+export const curatedLoadRuns = pgTable('curated_load_runs', {
+  loadedAt: naiveTimestamp('loaded_at').notNull(),
+  // The git commit the files were read at; NULL outside a checkout.
+  gitCommit: varchar('git_commit'),
+  entities: integer('entities').notNull(),
+  decisions: integer('decisions').notNull(),
+  relations: integer('relations').notNull(),
+  mailDrops: integer('mail_drops').notNull(),
+});
+
+// --------------------------------------------------------------------------
+// Derived: caches of the entity views' keys
+
+/** `nameKeySql` of each raw name an entity mention is made from. */
+export const derivedNameKeys = pgTable('derived_name_keys', {
+  name: varchar('name').primaryKey(),
+  // NULL for a name with no words.
+  nameKey: varchar('name_key'),
+});
+
+/** `addressKeySql` of each raw street line, zip and private mailbox number, '' for a missing part. */
+export const derivedAddressKeys = pgTable(
+  'derived_address_keys',
+  {
+    line: varchar('line').notNull(),
+    zip: varchar('zip').notNull(),
+    pmb: varchar('pmb').notNull(),
+    addressKey: varchar('address_key').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.line, t.zip, t.pmb] })],
+);

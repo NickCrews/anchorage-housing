@@ -2,8 +2,11 @@
 
 Each table name starts with its source: `airbnb_`, `muni_str_` (the
 Municipal Clerk's STR registration layer), `muni_license_` (the Muni's
-CityView license pages), `muni_address_` (the Muni's geocoder), or
-`property_` (anchorage-property's parcels). Views have no prefix.
+CityView license pages), `muni_address_` (the Muni's geocoder),
+`muni_permit_` (Development Services' monthly permit reports),
+`property_` (anchorage-property's parcels), `state_` (the State of
+Alaska), `curated_` (files a reviewer maintains in `entities/`) or
+`derived_` (caches computed from the others). Views have no prefix.
 
 For how the sources fit together, see [methodology.md](methodology.md).
 
@@ -21,8 +24,8 @@ voter file, on these columns:
 - `registration_id`: the Muni's STR registration id, on `registrations` and
   on every listing that shows one.
 - `parcel_id`: the Muni's 11-digit Parcel_ID, on `registrations`,
-  `licenses` and `property_parcels`, and on a listing through its
-  registration.
+  `licenses`, `muni_permits` and `property_parcels`, and on a listing
+  through its registration.
 - A coordinate: a listing's `location_lat`/`location_lng`, with
   `location_is_exact` saying whether it is exact or jittered; a
   registration's geocoded coordinate.
@@ -171,6 +174,35 @@ stored as published:
     `is_active` false and NULL `license_*` columns. A registration whose
     license page goes hidden drops out unless the archive holds it.
 
+## Building permits
+
+Development Services publishes a
+[report](https://www.muni.org/departments/public_works_infrastructure/development_services/permits_inspections/permit_activity_reports.php)
+each month listing every building permit it processed, from January 2019.
+Its header says "Issued:", but a permit is listed in the month it was
+processed and is often issued weeks later. The
+Muni's page lacks February and April 2020 and October to December 2023.
+Stored as printed:
+
+- `muni_permits`: one row per line of a month's report: `period_start`
+  (the month), `permit_id`, `application` (the section:
+  `Commercial`, `Residential` or `Other`), `work_type` (`BldgNew`,
+  `BldgAlter`, `BldgAdd`, `Reroof`, `Deck`, `Demolition`, `ChangeUse`,
+  `Fire`, ...), `issued_to` (a contractor or the owner), `address`,
+  `parcel_id`, `units`, `legal` and `valuation` (dollars, as declared on
+  the application). Renovations are the `BldgAlter`, `BldgAdd`, `Reroof`,
+  `Deck`, `QuakeRep` and `FireRehab` rows. `units` is the dwellings a new
+  building adds on the Residential lines, with a few 0s and some square
+  footage. On Commercial lines, where apartment buildings are, it is
+  blank from December 2022 on. It is negative on some demolitions. Most mechanical, electrical and plumbing permits are not
+  in the reports. A month's rows come from its newest stored report; four
+  months print one permit twice, so `line` and not `permit_id` keys a
+  month.
+- `muni_permit_reports`: one row per report file read, with the report's
+  own `total_records` and `total_valuation`. A report is read once per URL;
+  a re-upload has a new URL and replaces its month's rows.
+- `muni_permit_scrape_runs`: one row per permit scrape
+
 ## From anchorage-property
 
 - `property_parcels`: one row per parcel, copied whole from
@@ -186,6 +218,123 @@ stored as published:
   `listings_active_with_registration.registration_parcel_id`.
 - `property_parcel_scrape_runs`: one row per parcel scrape, with the
   anchorage-property ingest run it copied
+
+## From the State of Alaska
+
+From the Division of Corporations, Business and Professional Licensing's
+database downloads, each replaced whole by every scrape. No history.
+
+- `state_business_licenses`: every active Alaska business license, wherever
+  the business is: `license_number`, `owners` (the licensee: a person,
+  people separated by `;`, or a company), `business_name` (the trade name),
+  `status`, issue, renew and expiry dates, `has_telemedicine`, and the
+  physical and mailing addresses. No entity number; a company licensee's
+  name usually matches `state_entities.legal_name`.
+- `state_entities`: every registered corporation, LLC, partnership,
+  nonprofit and business name: `entity_number`, `entity_type`,
+  `legal_name`, `assumed_name`, `status`, formation and expiration dates,
+  `home_state`, `registered_agent`, and the entity's and its agent's
+  mailing and physical addresses.
+- `state_entity_officials`: one row per official and title of an entity
+  (member, manager, officer, director, partner, shareholder) and per
+  registered agent (`official_title = 'Registered Agent'`):
+  `parent_entity_number` (joins `state_entities.entity_number`),
+  `official_last_or_entity_name`, `official_first_name`, and
+  `official_entity_number` for some officials that are themselves entities.
+- `state_scrape_runs`: one row per scrape, with
+  `newest_license_issue_date`, the best sign of how current the downloads
+  are.
+
+From the Division of Elections:
+
+- `state_voters`: every registered voter in the statewide voter list the
+  Division of Elections provides, every column, replaced whole by each load:
+  `voter_id` (the Division's number), name, `party`, `district_precinct`,
+  registration dates, residence address (`PRIVATE` when confidential),
+  mailing address, `gender`, `vote_history` (a list, most recent first) and
+  `list_date`. See
+  [`packages/voters-scraper/README.md`](../packages/voters-scraper/README.md).
+- `state_voter_list_loads`: one row per load, with the file name and list
+  date.
+
+From HUD:
+
+- `hud_fair_market_rents`: HUD's Fair Market Rents for every borough and
+  census area in Alaska, one row per (`fiscal_year`, `county_fips`,
+  `bedrooms`), FY2017 on: `county_name`, `fmr_area_code` and `fmr_area_name`
+  (the metro area for a borough in one, otherwise the borough itself), and
+  `fair_market_rent` in dollars a month. A fiscal year's rows are replaced
+  each time it is scraped. See
+  [`packages/hud-scraper/README.md`](../packages/hud-scraper/README.md).
+- `hud_scrape_runs`: one row per scrape.
+
+## Curated
+
+Loaded from `entities/` by `pnpm entities load`, replaced whole each time.
+The files are the record; see [CONTRIBUTING.md](../CONTRIBUTING.md#entities).
+
+- `curated_entities`: `entity_id`, `kind` (`person`, `company`, `trust`,
+  `government`, `nonprofit`, `none`), `name`, `note`.
+- `curated_entity_decisions`: the decision log. `seq` is the line order,
+  `name_key` and `address_key` the evidence key (an empty `address_key`:
+  the name at any address), `verdict` (`is`, `includes` or `is_not`),
+  `entity_id`, `decided_on`, `decided_by`, an example of the raw name and
+  address, `note`.
+- `curated_entity_relations`: `entity_id` `relation` `other_entity_id`, with
+  `verdict`, `decided_on`, `decided_by`, `note`.
+- `curated_mail_drops`: address keys that do not tie names together.
+- `curated_load_runs`: one row per load, with the git commit of `entities/`.
+- `derived_name_keys`, `derived_address_keys`: the keys of every name and
+  address in the sources, refreshed on each connection. The views compute
+  any key missing from them, so a stale cache is slower, not wrong.
+
+## Entities
+
+- `entity_mentions` *(view)*: one row per name in a source: `source`,
+  `record_key` (the parcel, registration, license or host id), `role`
+  (`owner`, `registrant`, `licensee`, `trade_name`, `host`), the raw `name`
+  and `address`, `name_key`, `address_key`, `str_active` (the record has an
+  active STR), `community_council`, `parcel_id`.
+- `entity_mentions_resolved` *(view)*: `entity_mentions` with `status`
+  (`linked`, `conflict`, `not_an_entity`, `unlinked`), `entity_ids` (one
+  entity, or each one a name lists), `conflict_entity_ids` and `linked_by`
+  (`name_and_address` or `name`).
+- `entity_mention_links` *(view)*: one row per linked mention and entity,
+  with `entities_named`, how many entities the mention names.
+- `entity_decisions` *(view)*: the decision in force for each evidence key
+  and entity.
+- `entity_decisions_unmatched` *(view)*: decisions no mention or voter has
+  the key of.
+- `entity_relations` *(view)*: the relations in force.
+- `entity_groups` *(view)*: each entity's `group_id`, the lowest entity id it
+  reaches through `member_of` and `trustee_of`.
+- `entities` *(view)*: one row per entity: kind, name, group, mention counts,
+  roles, example names, mailing places, whether any mail goes outside
+  Alaska, parcels and living units owned, STR parcels, homeowner-exemption
+  addresses, listings on owned parcels, listings hosted, owner entities
+  hosted for, active registrations, state business licenses. A parcel owned
+  by a couple counts for each of them.
+- `entity_group_holdings` *(view)*: the same totals by entity group, each
+  parcel and listing counted once.
+- `listings_active_with_entities` *(view)*: each active listing with its
+  host's, registrant's and parcel owners' entities, as lists.
+- `entity_unlinked_keys` *(view)*: evidence keys no decision covers, with
+  `priority` (STR mentions first).
+- `entity_link_proposals` *(view)*: for each unlinked key, the entities it
+  may name, by `rule`: `same_name`, `same_address` (with `shares_word`),
+  `owner_of_hosted`, or `new` with `related_keys`.
+- `entity_mail_drop_proposals` *(view)*: addresses used by many surnames.
+- `entity_voters` *(view)*: each voter in `state_voters` linked to a person
+  entity by a decision about the voter's name and residence (or mailing
+  address where the residence is `PRIVATE`), with the residence and mailing
+  address: where the person lives as of `list_date`.
+- `entity_voter_proposals` *(view)*: for each person entity with no linked
+  voter, the voters whose first name and surname are words of its name, with
+  `evidence` (`residence_is_mailing`, `mailing_is_mailing`,
+  `owns_residence`), `middle_name_agrees`, `name_matches` and the voter's
+  `name_key` and `address_key`.
+- `entity_linkage_stats` *(view)*: linked, conflicting and unlinked
+  mentions by source and role.
 
 ## Across sources
 
@@ -213,7 +362,9 @@ stored as published:
   not detected, and registrations at one address with no unit designator
   are one dwelling. See
   [methodology.md](methodology.md#limitations).
-- `source_freshness` *(view)*: one row per upstream source (`airbnb`,
-  `muni_licenses`, `property_parcels`) with the date and finish time of its
-  latest successful run. Each source runs on its own schedule, so the dates
+- `views_sql_hash` *(view)*: the hash of the SQL that created the views;
+  `connect` recreates them when it differs.
+- `source_freshness` *(view)*: one row per upstream source (`airbnb`, `hud`,
+  `muni_licenses`, `muni_permits`, `property_parcels`, `state_business`, `state_voters`)
+  with the date and finish time of its latest successful run. Each source runs on its own schedule, so the dates
   differ.

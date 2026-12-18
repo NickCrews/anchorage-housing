@@ -1,0 +1,69 @@
+name: Load entities
+
+# Copies the hand-maintained files under entities/ into the published
+# database, so the views and the viewer follow the decisions on main.
+on:
+  push:
+    branches: [main]
+    paths: ["entities/**"]
+  workflow_dispatch:
+
+# Never let two runs write to the database at once.
+concurrency:
+  group: db-write
+  cancel-in-progress: false
+
+jobs:
+  load:
+    runs-on: ubuntu-latest
+    # Reads a few small CSV files; the time is the database download and upload.
+    timeout-minutes: 15
+    permissions:
+      contents: write # to upload the updated database as a release asset
+      issues: write # to open an issue when the load fails
+    env:
+      DB_PATH: data/anchorage_housing.duckdb
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - run: pnpm --filter "@anchorage-housing/cli..." typecheck
+
+      - name: Restore previous database
+        uses: ./.github/actions/restore-db
+        with:
+          db-path: ${{ env.DB_PATH }}
+          start-fresh: false
+
+      # Fails on any problem in the files, before anything is written.
+      - name: Check and load the entities files
+        run: node packages/cli/src/cli.ts entities load --db "$DB_PATH"
+
+      - name: Publish updated database
+        uses: ./.github/actions/publish-db
+        with:
+          db-path: ${{ env.DB_PATH }}
+
+      - name: Close the outage issue
+        continue-on-error: true
+        uses: ./.github/actions/outage-issue
+        with:
+          action: close
+          title: Loading entities is failing
+          docs: '"Entities" in CONTRIBUTING.md'
+
+      - name: Open an issue on failure
+        if: failure() || cancelled()
+        uses: ./.github/actions/outage-issue
+        with:
+          action: open
+          title: Loading entities is failing
+          docs: '"Entities" in CONTRIBUTING.md'

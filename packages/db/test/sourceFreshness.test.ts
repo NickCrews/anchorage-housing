@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { connect } from '../src/connect.ts';
 import type { Database } from '../src/database.ts';
-import { airbnbScrapeRuns, muniLicenseScrapeRuns, propertyParcelScrapeRuns } from '../src/schema.ts';
+import { airbnbScrapeRuns, hudScrapeRuns, muniLicenseScrapeRuns, muniPermitScrapeRuns, propertyParcelScrapeRuns, stateVoterListLoads } from '../src/schema.ts';
 
 const temporary: string[] = [];
 const open: Database[] = [];
@@ -37,8 +37,12 @@ describe('source_freshness', () => {
 
     expect(await db.rows(QUERY)).toEqual([
       { source: 'airbnb', date: null, finished_at: null },
+      { source: 'hud', date: null, finished_at: null },
       { source: 'muni_licenses', date: null, finished_at: null },
+      { source: 'muni_permits', date: null, finished_at: null },
       { source: 'property_parcels', date: null, finished_at: null },
+      { source: 'state_business', date: null, finished_at: null },
+      { source: 'state_voters', date: null, finished_at: null },
     ]);
   });
 
@@ -60,11 +64,25 @@ describe('source_freshness', () => {
     await db.orm.insert(propertyParcelScrapeRuns).values([
       { scrapeDate: '2026-11-08', ...run('2026-11-08', '16', null) },
     ]);
+    await db.orm.insert(muniPermitScrapeRuns).values([
+      { scrapeDate: '2026-11-07', ...run('2026-11-07', '17', null) },
+      { scrapeDate: '2026-11-08', ...run('2026-11-08', '17', 'HTTP 403') },
+    ]);
+    await db.orm.insert(hudScrapeRuns).values([
+      { scrapeDate: '2026-11-08', source: 'fmr/statedata/AK', ...run('2026-11-08', '19', null) },
+    ]);
+    await db.orm.insert(stateVoterListLoads).values([
+      { scrapeDate: '2026-11-08', sourceName: 'voterlist20260408.csv', listDate: '2026-04-08', ...run('2026-11-08', '18', null) },
+    ]);
 
     expect(await db.rows(QUERY)).toEqual([
       { source: 'airbnb', date: '2026-11-07', finished_at: '2026-11-07 12:30' },
+      { source: 'hud', date: '2026-11-08', finished_at: '2026-11-08 19:30' },
       { source: 'muni_licenses', date: '2026-11-08', finished_at: '2026-11-08 08:30' },
+      { source: 'muni_permits', date: '2026-11-07', finished_at: '2026-11-07 17:30' },
       { source: 'property_parcels', date: '2026-11-08', finished_at: '2026-11-08 16:30' },
+      { source: 'state_business', date: null, finished_at: null },
+      { source: 'state_voters', date: '2026-04-08', finished_at: '2026-11-08 18:30' },
     ]);
   });
 });
