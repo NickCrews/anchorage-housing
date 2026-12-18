@@ -662,9 +662,13 @@ so start by investigating what is reachable. Then:
 ## Tests
 
 ```sh
-pnpm test        # vitest, every package
+pnpm test        # vitest, every package, one package at a time
 pnpm typecheck
 ```
+
+`pnpm test` runs one package at a time: each package's vitest already runs
+its files in parallel, and the DuckDB tests are CPU-bound, so running
+packages side by side only makes each test slower, past vitest's 5 s limit.
 
 - Parsing Airbnb is airbnb-dlp's, and tested there.
   `airbnb-scraper/test/e2e/scrape.test.ts` replays a recorded live scrape of

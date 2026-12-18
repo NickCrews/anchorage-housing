@@ -219,6 +219,15 @@ An address many unrelated names use: a mailbox store, an office, an apartment
 building without unit numbers. Listed in `entities/mail_drops.csv`, so a
 shared mail drop is not proposed as evidence that two names are one entity.
 
+**Voter**, **residence**:
+A voter is a row of the State of Alaska's voter list (`state_voters`). It is
+not a mention: a person entity is linked to the voter it is by a decision
+about the voter's name and residence, never the name alone, and
+`entity_voters` holds those links. The residence is the address a voter
+declares they live at, `PRIVATE` when it is confidential; it is the best
+evidence of where an owner or a host lives.
+_Avoid_: home address (for a mailing address)
+
 **Relation**, **entity group**:
 A relation records that one entity is `member_of`, `trustee_of`,
 `manages_for` or `agent_for` another. An entity group is the entities joined
