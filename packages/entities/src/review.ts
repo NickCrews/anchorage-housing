@@ -64,30 +64,51 @@ export async function linkageStats(db: Database): Promise<LinkageStats[]> {
   return db.rows<LinkageStats>('SELECT * FROM entity_linkage_stats ORDER BY source, role');
 }
 
-/** A raw name and address with this key, for a decision's example columns: a mention's, else a voter's. */
-export async function exampleMention(
-  db: Database,
-  nameKey: string,
-  addressKey: string,
-): Promise<{ name: string; address: string | null } | undefined> {
-  const [row] = await db.rows<{ name: string; address: string | null }>(
-    `SELECT name, address FROM entity_mentions
-     WHERE name_key = ? AND (? = '' OR address_key = ?)
-     ORDER BY source, record_key LIMIT 1`,
-    [nameKey, addressKey, addressKey],
+export interface EvidenceKey {
+  nameKey: string;
+  addressKey: string;
+}
+
+export interface Example {
+  name: string;
+  address: string | null;
+}
+
+/**
+ * For each key, a raw name and address with it, for a decision's example
+ * columns: a mention's, else a voter's (a voter only with an address);
+ * undefined for a key that neither has. One query for the mentions and one
+ * for the voters, however many keys.
+ */
+export async function exampleMentions(db: Database, keys: readonly EvidenceKey[]): Promise<(Example | undefined)[]> {
+  if (keys.length === 0) return [];
+  const values = keys.map((k, i) => `(${i}, ${sqlLiteral(k.nameKey)}, ${sqlLiteral(k.addressKey)})`).join(', ');
+  const found = new Map<number, Example>();
+  const mentions = await db.rows<{ i: number; example: Example }>(
+    `WITH k(i, name_key, address_key) AS (VALUES ${values})
+     SELECT k.i, min_by({'name': m.name, 'address': m.address}, m.source || ' ' || m.record_key) AS example
+     FROM k JOIN entity_mentions m ON m.name_key = k.name_key AND (k.address_key = '' OR m.address_key = k.address_key)
+     GROUP BY k.i`,
   );
-  if (row || addressKey === '') return row;
-  const [voter] = await db.rows<{ name: string; address: string | null }>(
-    `WITH v AS (${votersKeyedSql(`VALUES ${nameKey.split(' ').map((w) => `(${sqlLiteral(w)})`).join(', ')}`)})
-     SELECT concat_ws(' ', first_name, middle_name, last_name, suffix_name) AS name,
-       CASE WHEN upper(residence_address) = 'PRIVATE'
-         THEN concat_ws(', ', mailing_address1, mailing_city, concat_ws(' ', mailing_state, mailing_zip))
-         ELSE concat_ws(', ', residence_address, residence_city, residence_zip) END AS address
-     FROM v WHERE name_key = ? AND address_key = ?
-     ORDER BY voter_id LIMIT 1`,
-    [nameKey, addressKey],
-  );
-  return voter;
+  for (const row of mentions) found.set(Number(row.i), row.example);
+  const rest = keys.flatMap((k, i) => (found.has(i) || k.addressKey === '' ? [] : [{ ...k, i }]));
+  if (rest.length) {
+    const restValues = rest.map((k) => `(${k.i}, ${sqlLiteral(k.nameKey)}, ${sqlLiteral(k.addressKey)})`).join(', ');
+    const voters = await db.rows<{ i: number; example: Example }>(
+      `WITH k(i, name_key, address_key) AS (VALUES ${restValues}),
+       v AS (${votersKeyedSql("SELECT DISTINCT unnest(string_split(name_key, ' ')) FROM k")})
+       SELECT k.i, min_by({
+         'name': concat_ws(' ', v.first_name, v.middle_name, v.last_name, v.suffix_name),
+         'address': CASE WHEN upper(v.residence_address) = 'PRIVATE'
+           THEN concat_ws(', ', v.mailing_address1, v.mailing_city, concat_ws(' ', v.mailing_state, v.mailing_zip))
+           ELSE concat_ws(', ', v.residence_address, v.residence_city, v.residence_zip) END
+       }, v.voter_id) AS example
+       FROM k JOIN v USING (name_key, address_key)
+       GROUP BY k.i`,
+    );
+    for (const row of voters) found.set(Number(row.i), row.example);
+  }
+  return keys.map((_, i) => found.get(i));
 }
 
 export interface VoterProposal {

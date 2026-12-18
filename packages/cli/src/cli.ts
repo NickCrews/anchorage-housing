@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * `anchorage-housing scrape <airbnb|licenses|parcels|state-licenses|voters> [--db PATH] [--date YYYY-MM-DD] [-v] [source options]`
+ * `anchorage-housing scrape <airbnb|licenses|parcels|state-business|permits|voters> [--db PATH] [--date YYYY-MM-DD] [-v] [source options]`
  * `anchorage-housing entities <command> [options]`: see `@anchorage-housing/entities/cli`.
  */
 
@@ -14,7 +14,8 @@ import { GEOCODE_BUDGET_MS } from '@anchorage-housing/licenses-scraper/geocode';
 import { LICENSE_READ_BUDGET_MS, scrapeLicenses } from '@anchorage-housing/licenses-scraper/scrape';
 import { entitiesMain } from '@anchorage-housing/entities/cli';
 import { ANCHORAGE_PROPERTY_URL, scrapeParcels } from '@anchorage-housing/parcels-scraper/scrape';
-import { scrapeStateLicenses } from '@anchorage-housing/state-licenses-scraper/scrape';
+import { scrapeStateBusiness } from '@anchorage-housing/state-business-scraper/scrape';
+import { scrapePermits } from '@anchorage-housing/permits-scraper/scrape';
 import { scrapeVoters } from '@anchorage-housing/voters-scraper/scrape';
 import { parseIsoDate, type IsoDate } from '@anchorage-housing/utils/dates';
 import { describeError, log, setLevel } from '@anchorage-housing/utils/log';
@@ -27,7 +28,7 @@ const DEFAULT_DB_PATH = fileURLToPath(
 /** The repo's `entities/`, the hand-maintained entities files. */
 const DEFAULT_ENTITIES_DIR = fileURLToPath(new URL('../../../entities', import.meta.url));
 
-export const SOURCES = ['airbnb', 'licenses', 'parcels', 'state-licenses', 'voters'] as const;
+export const SOURCES = ['airbnb', 'licenses', 'parcels', 'state-business', 'permits', 'voters'] as const;
 export type Source = (typeof SOURCES)[number];
 
 export interface ScrapeOptions {
@@ -53,7 +54,8 @@ const SCRAPERS: Scrapers = {
   airbnb: scrapeAirbnb,
   licenses: scrapeLicenses,
   parcels: scrapeParcels,
-  'state-licenses': scrapeStateLicenses,
+  'state-business': scrapeStateBusiness,
+  permits: scrapePermits,
   voters: scrapeVoters,
 };
 
@@ -67,10 +69,12 @@ sources:
               pages, geocode new addresses, write them, run quality checks
   parcels     copy anchorage-property's current parcels into property_parcels,
               replacing them, if the source passes its checks
-  state-licenses
-              copy the State of Alaska's active business licenses into
-              state_business_licenses, replacing them, if the layer passes
-              its checks
+  state-business
+              copy the State of Alaska's business licenses, corporations and
+              their officials into the state_ tables, replacing them, if the
+              downloads pass their checks
+  permits     read each monthly building permit report not yet stored, check
+              it against its own totals, store the ones that pass
   voters      load the State of Alaska's statewide voter list, a CSV the
               Division of Elections provides on request, into state_voters,
               replacing it, if the file passes its checks

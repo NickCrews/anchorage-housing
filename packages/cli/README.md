@@ -7,6 +7,7 @@ The one command line for every scraper. It parses the options and calls a
 pnpm scrape airbnb      # scrapeAirbnb, packages/airbnb-scraper
 pnpm scrape licenses    # scrapeLicenses, packages/licenses-scraper
 pnpm scrape parcels     # scrapeParcels, packages/parcels-scraper
+pnpm scrape permits     # scrapePermits, packages/permits-scraper
 pnpm scrape --help
 ```
 

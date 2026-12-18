@@ -21,6 +21,8 @@ import { voterProposalGroups, voterProposals } from '../src/review.ts';
 let dir: string;
 let dbPath: string;
 let db: Database;
+/** Whether `db` is open: the CLI helper closes it. */
+let dbOpen = false;
 
 function parcel(parcelId: string, parcelAddress: string, ownerName: string, ownerAddress: string, ownerZip = '99587') {
   return {
@@ -89,6 +91,7 @@ beforeEach(async () => {
   dir = await mkdtemp(join(tmpdir(), 'anchorage-housing-voters-'));
   dbPath = join(dir, 'db.duckdb');
   db = await connect(dbPath);
+  dbOpen = true;
   await initFiles(dir);
   await appendEntities(dir, [
     { entityId: 'E000001', kind: 'person', name: 'Jane A Doe', note: '' },
@@ -121,13 +124,20 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
-  db.close();
+  if (dbOpen) db.close();
   await rm(dir, { recursive: true, force: true });
 });
 
-/** Run the entities CLI against the test files and database, with the test's connection closed meanwhile. */
+async function reopen(): Promise<Database> {
+  db = await connect(dbPath);
+  dbOpen = true;
+  return db;
+}
+
+/** Run the entities CLI against the test files and database, closing the test's connection; `reopen` opens it again. */
 async function cli(...argv: string[]): Promise<{ code: number; out: string; err: string }> {
-  db.close();
+  if (dbOpen) db.close();
+  dbOpen = false;
   let out = '';
   let err = '';
   const write = { out: process.stdout.write.bind(process.stdout), err: process.stderr.write.bind(process.stderr) };
@@ -139,7 +149,6 @@ async function cli(...argv: string[]): Promise<{ code: number; out: string; err:
   } finally {
     process.stdout.write = write.out;
     process.stderr.write = write.err;
-    db = await connect(dbPath);
   }
 }
 
@@ -172,22 +181,31 @@ describe('voter proposals', () => {
 });
 
 describe('linking a voter', () => {
-  it('links through the decision lines voters --json gives, and stops proposing for the entity', async () => {
+  it('voters --json prints one entity per line, each candidate with the line apply takes', async () => {
     const listed = await cli('voters', '--json', '--evidence');
-    expect(listed.code).toBe(0);
-    const groups = listed.out.trim().split('\n').map((line) => JSON.parse(line) as { candidates: { decision: object }[] });
+    expect(listed).toMatchObject({ code: 0, err: '' });
+    const groups = listed.out.trim().split('\n').map((line) => JSON.parse(line) as { entity_id: string; candidates: { decision: object }[] });
+    expect(groups.map((g) => [g.entity_id, g.candidates.map((c) => c.decision)])).toEqual([
+      ['E000001', [{ name_key: 'ANN DOE JANE', address_key: '1 ALYESKA HWY 99587', entity_id: 'E000001', verdict: 'is' }]],
+      ['E000002', [{ name_key: 'BOB ROE', address_key: '5 TANADA LOOP B 99587', entity_id: 'E000002', verdict: 'is' }]],
+    ]);
+  });
+
+  it('links through the lines apply takes, and stops proposing for the entity', async () => {
+    const groups = await voterProposalGroups(db, { limit: 10, evidence: true });
     const file = join(dir, 'decide.jsonl');
     await writeFile(file, groups.map((g) => JSON.stringify(g.candidates[0]!.decision)).join('\n'));
     const applied = await cli('apply', file, '--by', 'test');
     expect(applied).toMatchObject({ code: 0, err: '' });
-    await loadEntities(db, dir);
+    const db2 = await reopen();
+    await loadEntities(db2, dir);
 
-    expect(await db.rows('SELECT entity_id, voter_id, residence_address, residence_private FROM entity_voters ORDER BY entity_id')).toEqual([
+    expect(await db2.rows('SELECT entity_id, voter_id, residence_address, residence_private FROM entity_voters ORDER BY entity_id')).toEqual([
       { entity_id: 'E000001', voter_id: '1', residence_address: '1  ALYESKA HWY', residence_private: false },
       { entity_id: 'E000002', voter_id: '5', residence_address: '5  TANADA LP UNIT B', residence_private: false },
     ]);
-    expect(await voterProposals(db, { limit: 10 })).toEqual([]);
-    expect(await db.value('SELECT count(*) FROM entity_decisions_unmatched')).toBe('0');
+    expect(await voterProposals(db2, { limit: 10 })).toEqual([]);
+    expect(await db2.value('SELECT count(*) FROM entity_decisions_unmatched')).toBe('0');
     // The decision carries the voter as its example.
     expect(await readFile(join(dir, 'decisions.csv'), 'utf8')).toContain('JANE ANN DOE,"1  ALYESKA HWY, GIRDWOOD, 99587"');
   });

@@ -1,9 +1,9 @@
 {
-  "name": "@anchorage-housing/state-licenses-scraper",
+  "name": "@anchorage-housing/permits-scraper",
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Copies the State of Alaska's active business licenses from its public ArcGIS layer into the database",
+  "description": "Stores the Muni's monthly building permit activity reports in the database",
   "license": "MIT",
   "exports": {
     "./*": "./src/*.ts"
@@ -15,7 +15,7 @@
   },
   "dependencies": {
     "@anchorage-housing/db": "workspace:*",
-    "@anchorage-housing/muni-gis-client": "workspace:*",
+    "@anchorage-housing/permits-client": "workspace:*",
     "@anchorage-housing/utils": "workspace:*"
   },
   "devDependencies": {

@@ -97,6 +97,11 @@ What each question can answer today. The story site's chapters are at
   [registration inference](docs/research/registration-inference/README.md)).
 - Detecting a host who deletes a listing and relists it under a new id.
 - A dated list of rule changes, and a view comparing before and after each.
+- Each building permit's status, inspections, work description and trade
+  permits, from the Muni's per-permit lookup
+  ([research](docs/research/muni-building-permits.md)), and apartment
+  dwelling counts, which the monthly reports stopped printing in December
+  2022.
 
 **Data from others**
 
@@ -117,7 +122,9 @@ What each question can answer today. The story site's chapters are at
 
 - One DuckDB file, `anchorage_housing.duckdb`, updated daily: Airbnb listings,
   hosts and nightly availability; the Muni's STR registrations and other
-  business licenses; and every Muni parcel with its owner of record.
+  business licenses; every Muni parcel with its owner of record; and every
+  building permit the Muni has processed since 2019, new buildings and
+  renovations, with its parcel and declared valuation.
   Listings that show a registration id link through it to a street
   address, a parcel and an owner of record. The file records what the
   sources publish and no estimates; the story site does the estimating
@@ -215,8 +222,13 @@ send 60 requests a minute. How it works:
 - `property_parcels`: every Muni parcel: parcel type, living units,
   owner of record and mailing address, exemptions
 - `hosts`, `licenses`: Airbnb hosts, and every Muni license of any type
-- `state_business_licenses`: every active Alaska business license: owner,
-  trade name, mailing address
+- `state_business_licenses`, `state_entities`, `state_entity_officials`:
+  every active Alaska business license (owner, trade name, mailing address),
+  every registered corporation and LLC, and their members, officers and
+  registered agents
+- `muni_permits`: every building permit processed since January 2019, one row
+  per line of the Muni's monthly reports: work type, contractor or owner,
+  address, parcel, declared valuation
 - `state_voters`: the statewide voter list: name, residence and mailing
   address, party, voting history
 - `entities`, `entity_mentions_resolved`: the people and organizations

@@ -35,7 +35,7 @@ import {
   type Entity,
 } from './files.ts';
 import { loadEntities, EntityFilesError } from './load.ts';
-import { decidedKeys, exampleMention, linkageStats, proposals, voterProposalGroups } from './review.ts';
+import { decidedKeys, exampleMentions, linkageStats, proposals, voterProposalGroups } from './review.ts';
 
 export const ENTITIES_USAGE = `usage: anchorage-housing entities <command> [options]
 
@@ -290,7 +290,7 @@ export async function entitiesMain(argv: string[], defaults: EntitiesPaths): Pro
         } else if (!files.entities.some((p) => p.entityId === entityId)) {
           return usageError(`decide: ${entityId} is not in entities.csv`);
         }
-        const example = existsSync(values.db) ? await withDb((db) => exampleMention(db, nameKey, addressKey)) : undefined;
+        const example = existsSync(values.db) ? (await withDb((db) => exampleMentions(db, [{ nameKey, addressKey }])))[0] : undefined;
         if (existsSync(values.db) && !example) {
           process.stderr.write('decide: no mention or voter has this key; nothing recorded\n');
           return 1;
@@ -359,11 +359,7 @@ export async function entitiesMain(argv: string[], defaults: EntitiesPaths): Pro
           });
         }
         const examples = existsSync(values.db)
-          ? await withDb(async (db) => {
-              const found = [];
-              for (const d of decisions) found.push(await exampleMention(db, d.nameKey, d.addressKey));
-              return found;
-            })
+          ? await withDb((db) => exampleMentions(db, decisions))
           : undefined;
         const unmatched = examples ? decisions.flatMap((_, i) => (examples[i] ? [] : [`${file} line ${i + 1}`])) : [];
         if (unmatched.length) {
