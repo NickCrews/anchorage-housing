@@ -14,7 +14,8 @@
     "lint": "pnpm -r lint",
     "scrape": "node --env-file-if-exists=.env packages/cli/src/cli.ts scrape",
     "entities": "node packages/cli/src/cli.ts entities",
-    "dwellings": "node packages/cli/src/cli.ts dwellings"
+    "dwellings": "node packages/cli/src/cli.ts dwellings",
+    "model": "node packages/price-model/src/cli.ts"
   },
   "devDependencies": {
     "typescript": "5.9.2"

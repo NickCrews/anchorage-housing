@@ -23,10 +23,18 @@ export const log = {
   error: (message: string) => emit('error', message),
 };
 
-/** `"HttpError: HTTP 429 for …"` — the shape the run log records. */
-export function describeError(err: unknown): string {
-  if (err instanceof Error) return `${err.name}: ${err.message}`;
-  return String(err);
+/**
+ * `"HttpError: HTTP 429 for …"` — the shape the run log records. An error's
+ * `cause` chain follows it, so a `RetriesExhaustedError` names the last
+ * attempt's failure: `"RetriesExhaustedError: … failed after 3 attempts
+ * (caused by HttpStatusError: HTTP 403 …)"`.
+ */
+export function describeError(err: unknown, seen = new Set<unknown>()): string {
+  if (!(err instanceof Error)) return String(err);
+  seen.add(err);
+  const own = `${err.name}: ${err.message}`;
+  if (err.cause === undefined || seen.has(err.cause)) return own;
+  return `${own} (caused by ${describeError(err.cause, seen)})`;
 }
 
 /**
@@ -34,7 +42,11 @@ export function describeError(err: unknown): string {
  * "failed after 3 attempts".
  */
 export function rootCause(err: unknown): unknown {
+  const seen = new Set<unknown>();
   let current = err;
-  while (current instanceof Error && current.cause !== undefined) current = current.cause;
+  while (current instanceof Error && current.cause !== undefined && !seen.has(current.cause)) {
+    seen.add(current);
+    current = current.cause;
+  }
   return current;
 }

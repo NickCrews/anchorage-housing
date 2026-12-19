@@ -22,6 +22,7 @@ the relationships do not.
 | **HUD** | Fair Market Rents by bedroom count, every fiscal year since FY2017, for every borough and census area in Alaska | `pnpm scrape hud`, monthly, with a HUD User API token | `hud_*` |
 | **Reviewers** | entities, and decisions linking the names in the sources to them | `entities/`, loaded by `pnpm entities load` | `curated_*` |
 | **The Clerk's registration layer** (archive) | registrations as the Municipal Clerk's ArcGIS layer published them, until it went private | nothing reads it now | `muni_str_*` |
+| **Facebook** | posts offering or asking for housing in Anchorage-area groups and Marketplace: kind of offer, building, bedrooms, bathrooms, size, asking prices, and the address of an advertisement | `pnpm scrape facebook`, from private export bundles, whenever a new bundle arrives | `facebook_*` |
 
 **Airbnb.** Each run searches the Muni's bounding box, split into price
 bands so no query paginates
@@ -53,6 +54,21 @@ October 2026 ([research](research/muni-str-registry-source.md)). Its rows are
 kept. `registrations` takes `submitted_date` from it, falls back to its
 geocoding and parcel type when the license has none, and keeps the
 registrations only it holds, as not active.
+
+**Facebook.** A separate scraper, run by hand from a logged-in browser,
+reads housing groups and Marketplace searches and writes an export bundle
+in the format and validator defined in
+[facebook-export](../packages/facebook-export/README.md). Bundles hold
+names and full text, so they stay in `data/private/` and are never
+published. The Facebook import parses each distinct text
+([facebook-parser](../packages/facebook-parser/README.md)), keeps what the
+parser read and a short excerpt behind each value, replaces the author and
+text with keyed hashes, and publishes no names, photos or contact details
+([facebook-import](../packages/facebook-import/README.md#what-is-published)).
+A street address is published only on an advertisement to rent or sell,
+and is geocoded with the Muni's geocoder like a license address; an offer
+whose matched address belongs to exactly one parcel gets that `parcel_id`
+in `facebook_offers_located`.
 
 **HUD.** HUD sets a Fair Market Rent each fiscal year for each FMR area by
 bedroom count. The HUD scrape reads every Alaska borough and census area
@@ -260,7 +276,12 @@ Nothing is backfilled. History starts with the first scrape in the file.
 ## What the database leaves to analysis
 
 The database records what the sources publish and nothing more: no
-estimates, classifications or thresholds. The viewer
+estimates, classifications or thresholds. Facebook is the one source that
+cannot be published as it was read, because its text names people, so
+`facebook_offers` holds what a parser read from each post in place of the
+text: every value with its confidence and the excerpt it came from, and no
+threshold applied. Which posts are housing, which readings to trust, and
+how to treat reposts are the price model's decisions. The viewer
 ([`packages/ui`](../packages/ui/README.md)) does the interpreting in the
 browser, from the published tables:
 
@@ -272,6 +293,11 @@ browser, from the published tables:
 - **Owner kind and residence**: company, trust or person from the owner
   name, and whether the mailing address is in the Muni.
 - **Where a casual host ends and a commercial one begins.**
+- **Rent and sale prices.** The price model
+  ([`packages/price-model`](../packages/price-model/README.md)) fits rent and
+  sale estimates from Facebook offers, HUD's Fair Market Rents and the
+  parcels, with every filter and threshold a setting the viewer's Prices
+  page (`#prices`) can change and re-fit.
 
 ## Limitations
 
@@ -318,4 +344,10 @@ browser, from the published tables:
   gets a new `listing_id`.
 - **`first_available_date_est` can only be late.** It is the earlier of the
   first review and the first day we saw the listing.
+- **Facebook covers the groups and searches read.** An asking price is not
+  a signed lease or a sale price; posts are self-selected, and
+  `facebook_fetch_windows` says which stretches were read completely.
+- **Facebook values are a parser's reading.** A parser misreads some posts,
+  and two parsers disagree on others; `parser` on each post says which one
+  wrote it.
 - **The schema is not stable yet.**

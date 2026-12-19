@@ -66,7 +66,16 @@ anchorage-property last saw the parcel change; ask it for history.
 | `parcel_id_unique` | error | a `parcel_id` appears twice, or a row has none |
 | `parcel_source_fresh` | warn | the source's newest successful ingest run started more than 3 days before the scrape date, or it records none |
 
+## Community councils
+
+Before the write, each staged parcel gets `community_council`: the council
+whose polygon holds its centroid, from the Muni's council layer
+(`councilLocator` in `muni-gis-client`), about 1.4 s for every parcel. If the
+layer cannot be read, the scrape warns and each parcel keeps the council
+`property_parcels` gave it.
+
 ## Tests
 
 `pnpm test` in this package runs offline: `parcels-scraper/test/scrape.test.ts` builds a
-small DuckDB file shaped like the source and scrapes it.
+small DuckDB file shaped like the source and scrapes it, passed as
+`scrapeParcels`' `sourceUrl`.

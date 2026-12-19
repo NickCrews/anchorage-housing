@@ -24,3 +24,11 @@ pnpm --filter @anchorage-housing/db generate --name <change>
 
 See [CONTRIBUTING.md](../../CONTRIBUTING.md#changing-the-schema) before
 changing a table.
+
+## Tests
+
+`test/connect.test.ts` checks that migrations apply once and that an
+incompatible file is rejected; `test/database.test.ts` checks how
+`appendRows` converts values; `test/sourceFreshness.test.ts` covers
+`source_freshness`; `test/registrations.test.ts` runs the registration views
+against a real DuckDB file.

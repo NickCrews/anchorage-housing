@@ -1,5 +1,5 @@
 {
-  "id": "17312db7-c0fc-4bb1-9f58-518fc61ea27e",
+  "id": "7f2fa6fa-6728-4aa9-92e1-ee79abdf06dc",
   "prevId": "088daeea-066d-4cc6-94e1-3e8c5ee20e36",
   "version": "7",
   "dialect": "postgresql",
@@ -520,281 +520,6 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.curated_dwelling_corrections": {
-      "name": "curated_dwelling_corrections",
-      "schema": "",
-      "columns": {
-        "seq": {
-          "name": "seq",
-          "type": "integer",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "decided_on": {
-          "name": "decided_on",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "decided_by": {
-          "name": "decided_by",
-          "type": "varchar",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "dwelling_id": {
-          "name": "dwelling_id",
-          "type": "varchar",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "field": {
-          "name": "field",
-          "type": "varchar",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "value": {
-          "name": "value",
-          "type": "varchar",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "note": {
-          "name": "note",
-          "type": "varchar",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.curated_dwelling_decisions": {
-      "name": "curated_dwelling_decisions",
-      "schema": "",
-      "columns": {
-        "seq": {
-          "name": "seq",
-          "type": "integer",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "decided_on": {
-          "name": "decided_on",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "decided_by": {
-          "name": "decided_by",
-          "type": "varchar",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "source": {
-          "name": "source",
-          "type": "varchar",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "source_id": {
-          "name": "source_id",
-          "type": "varchar",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "verdict": {
-          "name": "verdict",
-          "type": "varchar",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "dwelling_id": {
-          "name": "dwelling_id",
-          "type": "varchar",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "room": {
-          "name": "room",
-          "type": "varchar",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "note": {
-          "name": "note",
-          "type": "varchar",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.curated_dwelling_load_runs": {
-      "name": "curated_dwelling_load_runs",
-      "schema": "",
-      "columns": {
-        "loaded_at": {
-          "name": "loaded_at",
-          "type": "timestamp",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "git_commit": {
-          "name": "git_commit",
-          "type": "varchar",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "dwellings": {
-          "name": "dwellings",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "decisions": {
-          "name": "decisions",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "corrections": {
-          "name": "corrections",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "merges": {
-          "name": "merges",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.curated_dwelling_merges": {
-      "name": "curated_dwelling_merges",
-      "schema": "",
-      "columns": {
-        "seq": {
-          "name": "seq",
-          "type": "integer",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "decided_on": {
-          "name": "decided_on",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "decided_by": {
-          "name": "decided_by",
-          "type": "varchar",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "dwelling_id": {
-          "name": "dwelling_id",
-          "type": "varchar",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "merged_into": {
-          "name": "merged_into",
-          "type": "varchar",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "note": {
-          "name": "note",
-          "type": "varchar",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.curated_dwellings": {
-      "name": "curated_dwellings",
-      "schema": "",
-      "columns": {
-        "dwelling_id": {
-          "name": "dwelling_id",
-          "type": "varchar",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "created_on": {
-          "name": "created_on",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_by": {
-          "name": "created_by",
-          "type": "varchar",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "street": {
-          "name": "street",
-          "type": "varchar",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "unit": {
-          "name": "unit",
-          "type": "varchar",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "parcel_id": {
-          "name": "parcel_id",
-          "type": "varchar",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "note": {
-          "name": "note",
-          "type": "varchar",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
     "public.curated_entities": {
       "name": "curated_entities",
       "schema": "",
@@ -1123,12 +848,128 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.dwelling_assign_runs": {
-      "name": "dwelling_assign_runs",
+    "public.facebook_fetch_windows": {
+      "name": "facebook_fetch_windows",
       "schema": "",
       "columns": {
-        "assigned_on": {
-          "name": "assigned_on",
+        "fetch_window_id": {
+          "name": "fetch_window_id",
+          "type": "varchar",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "group_id": {
+          "name": "group_id",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "marketplace_query": {
+          "name": "marketplace_query",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "keyword": {
+          "name": "keyword",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "window_start": {
+          "name": "window_start",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "window_end": {
+          "name": "window_end",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "posts_returned": {
+          "name": "posts_returned",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "occurrences_kept": {
+          "name": "occurrences_kept",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "stop_reason": {
+          "name": "stop_reason",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "bundle_id": {
+          "name": "bundle_id",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.facebook_groups": {
+      "name": "facebook_groups",
+      "schema": "",
+      "columns": {
+        "group_id": {
+          "name": "group_id",
+          "type": "varchar",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "url": {
+          "name": "url",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "member_count": {
+          "name": "member_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "place_hint": {
+          "name": "place_hint",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.facebook_import_runs": {
+      "name": "facebook_import_runs",
+      "schema": "",
+      "columns": {
+        "import_date": {
+          "name": "import_date",
           "type": "date",
           "primaryKey": false,
           "notNull": true
@@ -1145,20 +986,44 @@
           "primaryKey": false,
           "notNull": false
         },
-        "minted": {
-          "name": "minted",
+        "bundle_ids": {
+          "name": "bundle_ids",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "parser": {
+          "name": "parser",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "post_occurrences_written": {
+          "name": "post_occurrences_written",
           "type": "integer",
           "primaryKey": false,
           "notNull": false
         },
-        "assigned": {
-          "name": "assigned",
+        "offers_written": {
+          "name": "offers_written",
           "type": "integer",
           "primaryKey": false,
           "notNull": false
         },
-        "ended": {
-          "name": "ended",
+        "texts_parsed": {
+          "name": "texts_parsed",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "texts_from_cache": {
+          "name": "texts_from_cache",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "addresses_geocoded": {
+          "name": "addresses_geocoded",
           "type": "integer",
           "primaryKey": false,
           "notNull": false
@@ -1178,76 +1043,44 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.dwelling_assignments": {
-      "name": "dwelling_assignments",
+    "public.facebook_offer_excerpts": {
+      "name": "facebook_offer_excerpts",
       "schema": "",
       "columns": {
-        "assigned_on": {
-          "name": "assigned_on",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "source": {
-          "name": "source",
+        "post_occurrence_id": {
+          "name": "post_occurrence_id",
           "type": "varchar",
           "primaryKey": false,
           "notNull": true
         },
-        "source_id": {
-          "name": "source_id",
+        "offer_index": {
+          "name": "offer_index",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "field": {
+          "name": "field",
           "type": "varchar",
           "primaryKey": false,
           "notNull": true
         },
-        "dwelling_id": {
-          "name": "dwelling_id",
+        "excerpt": {
+          "name": "excerpt",
           "type": "varchar",
           "primaryKey": false,
           "notNull": true
-        },
-        "relation": {
-          "name": "relation",
-          "type": "varchar",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "room": {
-          "name": "room",
-          "type": "varchar",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "rule": {
-          "name": "rule",
-          "type": "varchar",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "evidence": {
-          "name": "evidence",
-          "type": "varchar",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "ended_on": {
-          "name": "ended_on",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": false
         }
       },
       "indexes": {},
       "foreignKeys": {},
       "compositePrimaryKeys": {
-        "dwelling_assignments_source_source_id_dwelling_id_relation_assigned_on_pk": {
-          "name": "dwelling_assignments_source_source_id_dwelling_id_relation_assigned_on_pk",
+        "facebook_offer_excerpts_post_occurrence_id_offer_index_field_pk": {
+          "name": "facebook_offer_excerpts_post_occurrence_id_offer_index_field_pk",
           "columns": [
-            "source",
-            "source_id",
-            "dwelling_id",
-            "relation",
-            "assigned_on"
+            "post_occurrence_id",
+            "offer_index",
+            "field"
           ]
         }
       },
@@ -1256,45 +1089,356 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.dwelling_ids": {
-      "name": "dwelling_ids",
+    "public.facebook_offer_prices": {
+      "name": "facebook_offer_prices",
       "schema": "",
       "columns": {
-        "dwelling_id": {
-          "name": "dwelling_id",
+        "post_occurrence_id": {
+          "name": "post_occurrence_id",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "offer_index": {
+          "name": "offer_index",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "price_index": {
+          "name": "price_index",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "amount": {
+          "name": "amount",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "role": {
+          "name": "role",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "period": {
+          "name": "period",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {
+        "facebook_offer_prices_post_occurrence_id_offer_index_price_index_pk": {
+          "name": "facebook_offer_prices_post_occurrence_id_offer_index_price_index_pk",
+          "columns": [
+            "post_occurrence_id",
+            "offer_index",
+            "price_index"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.facebook_offers": {
+      "name": "facebook_offers",
+      "schema": "",
+      "columns": {
+        "post_occurrence_id": {
+          "name": "post_occurrence_id",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "offer_index": {
+          "name": "offer_index",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "offer_kind": {
+          "name": "offer_kind",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "offer_kind_confidence": {
+          "name": "offer_kind_confidence",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "building_kind": {
+          "name": "building_kind",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "building_kind_confidence": {
+          "name": "building_kind_confidence",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "bedrooms": {
+          "name": "bedrooms",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "bedrooms_confidence": {
+          "name": "bedrooms_confidence",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "bathrooms": {
+          "name": "bathrooms",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "bathrooms_confidence": {
+          "name": "bathrooms_confidence",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "sqft": {
+          "name": "sqft",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "sqft_confidence": {
+          "name": "sqft_confidence",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "address": {
+          "name": "address",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "address_confidence": {
+          "name": "address_confidence",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "place_hint": {
+          "name": "place_hint",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "furnished": {
+          "name": "furnished",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "utilities_included": {
+          "name": "utilities_included",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {
+        "facebook_offers_post_occurrence_id_offer_index_pk": {
+          "name": "facebook_offers_post_occurrence_id_offer_index_pk",
+          "columns": [
+            "post_occurrence_id",
+            "offer_index"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.facebook_post_classifications": {
+      "name": "facebook_post_classifications",
+      "schema": "",
+      "columns": {
+        "post_occurrence_id": {
+          "name": "post_occurrence_id",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "question": {
+          "name": "question",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "option": {
+          "name": "option",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "probability": {
+          "name": "probability",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {
+        "facebook_post_classifications_post_occurrence_id_question_option_pk": {
+          "name": "facebook_post_classifications_post_occurrence_id_question_option_pk",
+          "columns": [
+            "post_occurrence_id",
+            "question",
+            "option"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.facebook_post_occurrences": {
+      "name": "facebook_post_occurrences",
+      "schema": "",
+      "columns": {
+        "post_occurrence_id": {
+          "name": "post_occurrence_id",
           "type": "varchar",
           "primaryKey": true,
           "notNull": true
         },
-        "minted_on": {
-          "name": "minted_on",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "minted_by": {
-          "name": "minted_by",
+        "fetch_window_id": {
+          "name": "fetch_window_id",
           "type": "varchar",
           "primaryKey": false,
           "notNull": true
         },
-        "street": {
-          "name": "street",
+        "surface": {
+          "name": "surface",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "group_id": {
+          "name": "group_id",
           "type": "varchar",
           "primaryKey": false,
           "notNull": false
         },
-        "unit": {
-          "name": "unit",
+        "marketplace_query": {
+          "name": "marketplace_query",
           "type": "varchar",
           "primaryKey": false,
           "notNull": false
         },
-        "parcel_id": {
-          "name": "parcel_id",
+        "facebook_id": {
+          "name": "facebook_id",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "url": {
+          "name": "url",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "media_type": {
+          "name": "media_type",
           "type": "varchar",
           "primaryKey": false,
           "notNull": false
+        },
+        "posted_at": {
+          "name": "posted_at",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "fetched_at": {
+          "name": "fetched_at",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "author_key": {
+          "name": "author_key",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "text_key": {
+          "name": "text_key",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "normalized_text_key": {
+          "name": "normalized_text_key",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "text_length": {
+          "name": "text_length",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "body_source": {
+          "name": "body_source",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "recovered_by": {
+          "name": "recovered_by",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "photo_count": {
+          "name": "photo_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "housing_probability": {
+          "name": "housing_probability",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "parser": {
+          "name": "parser",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "bundle_id": {
+          "name": "bundle_id",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": true
         }
       },
       "indexes": {},
@@ -2223,12 +2367,6 @@
         "appraised_total_value": {
           "name": "appraised_total_value",
           "type": "double precision",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "community_council": {
-          "name": "community_council",
-          "type": "varchar",
           "primaryKey": false,
           "notNull": false
         }

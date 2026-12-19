@@ -32,6 +32,13 @@ export const LAKE_TABLES = [
   'property_parcels',
 ] as const;
 
+/**
+ * Tables and views only a database built after the Facebook and HUD
+ * sources were added has. Each is exposed when present; the prices page
+ * (`prices/PricesPage.tsx`) says so when they are missing.
+ */
+export const OPTIONAL_LAKE_TABLES = ['facebook_offers_located', 'facebook_offer_prices', 'hud_fair_market_rents'] as const;
+
 const DB_FILE_URL = `${import.meta.env.BASE_URL}anchorage_housing.duckdb`;
 const DB_FILE_NAME = 'anchorage_housing.duckdb';
 const ATTACHED_SCHEMA = 'str';
@@ -86,6 +93,18 @@ export function createDataInitSlice(): StateCreator<
           ).result;
 
           for (const table of LAKE_TABLES) {
+            await connector.execute(
+              `CREATE OR REPLACE VIEW ${table} AS SELECT * FROM ${ATTACHED_SCHEMA}.${table}`,
+            ).result;
+          }
+
+          const present = await connector.query(
+            `SELECT table_name FROM duckdb_tables() WHERE database_name = '${ATTACHED_SCHEMA}'
+             UNION SELECT view_name FROM duckdb_views() WHERE database_name = '${ATTACHED_SCHEMA}'`,
+          );
+          const names = new Set(present.getChild('table_name')?.toArray() as string[]);
+          for (const table of OPTIONAL_LAKE_TABLES) {
+            if (!names.has(table)) continue;
             await connector.execute(
               `CREATE OR REPLACE VIEW ${table} AS SELECT * FROM ${ATTACHED_SCHEMA}.${table}`,
             ).result;

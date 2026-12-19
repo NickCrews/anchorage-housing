@@ -1,0 +1,79 @@
+{
+  "spec_version": 1,
+  "csv": {
+    "encoding": "UTF-8",
+    "description": "Each table is a CSV file: a header row naming the table's columns, in any order, then one line per row. Fields are separated by commas. A field containing a comma, a double quote or a line break is wrapped in double quotes, with each double quote inside it doubled (RFC 4180). An empty field is NULL.",
+    "types": {
+      "VARCHAR": "Any text.",
+      "INTEGER": "A whole number, digits with an optional leading '-': '1200'.",
+      "DOUBLE": "A number: '2400', '1.5'.",
+      "TIMESTAMP": "A UTC time in ISO 8601 with a trailing Z, to the second or finer: '2026-12-01T18:00:00Z'.",
+      "VARCHAR[]": "A JSON array of strings: '[\"https://scontent.xx.fbcdn.net/a.jpg\"]', or '[]' for none."
+    }
+  },
+  "manifest": [
+    {"name": "spec_version", "type": "INTEGER", "nullable": false, "description": "1 for this spec."},
+    {"name": "bundle_id", "type": "VARCHAR", "nullable": false, "description": "A name for this bundle, never reused: 'fb-2026-12-07'."},
+    {"name": "exported_at", "type": "TIMESTAMP", "nullable": false, "description": "When the bundle was written, as a JSON string: '2026-12-07T13:00:00Z'."},
+    {"name": "scraper_name", "type": "VARCHAR", "nullable": false, "description": "The program that wrote the bundle."},
+    {"name": "scraper_version", "type": "VARCHAR", "nullable": false, "description": "Its version or git commit."},
+    {"name": "notes", "type": "VARCHAR", "nullable": true, "description": "Anything a reader should know, such as a pass that was cut short."}
+  ],
+  "tables": {
+    "post_occurrences": {
+      "file": "post_occurrences.csv",
+      "description": "One row per post occurrence: a group post or a Marketplace listing, as one fetch window returned it. A post shared to three groups is three rows. A post several keyword passes over one group returned is one row, attributed to one of those windows. Posts the scraper judges are not about housing may be left out. A row that supplies text missing from an earlier occurrence is a recovery row: a new row that names the original in recovers_occurrence_id, which stays as it was.",
+      "columns": [
+        {"name": "post_occurrence_id", "type": "VARCHAR", "nullable": false, "description": "This row's id, never reused. Sending the same occurrence again in a later bundle keeps the id, and the later row replaces the earlier."},
+        {"name": "recovers_occurrence_id", "type": "VARCHAR", "nullable": true, "description": "On a recovery row only: the post_occurrence_id of the occurrence whose text it supplies, in this bundle or an earlier one."},
+        {"name": "fetch_window_id", "type": "VARCHAR", "nullable": true, "description": "The fetch window the occurrence is attributed to. Empty on a recovery row, required on every other."},
+        {"name": "surface", "type": "VARCHAR", "nullable": false, "values": ["group", "marketplace"], "description": "Where the post was found."},
+        {"name": "group_id", "type": "VARCHAR", "nullable": true, "description": "For a group post: the group's Facebook id, the digits in facebook.com/groups/<id>."},
+        {"name": "marketplace_query", "type": "VARCHAR", "nullable": true, "description": "For a Marketplace listing: the scraper's name for the search that found it, such as 'anchorage-rent'."},
+        {"name": "facebook_id", "type": "VARCHAR", "nullable": false, "description": "The post's or listing's own Facebook id, digits."},
+        {"name": "url", "type": "VARCHAR", "nullable": false, "description": "The post's or listing's facebook.com URL."},
+        {"name": "media_type", "type": "VARCHAR", "nullable": true, "values": ["text", "share", "photo", "video", "link"], "description": "What the post is: words only, a share of another post, a photo, a video, or a link. Empty when the scraper can't tell, as for a deleted post."},
+        {"name": "posted_at", "type": "TIMESTAMP", "nullable": true, "description": "When the post was published. Empty when Facebook shows no exact time."},
+        {"name": "fetched_at", "type": "TIMESTAMP", "nullable": false, "description": "When this row was fetched, or, on a recovery row, when its text was recovered."},
+        {"name": "author_id", "type": "VARCHAR", "nullable": true, "description": "The poster's Facebook user id, digits."},
+        {"name": "author_name", "type": "VARCHAR", "nullable": true, "description": "The poster's display name. Never published; the import checks that no published excerpt contains it."},
+        {"name": "title", "type": "VARCHAR", "nullable": true, "description": "The listing's title, or a group post's title if it has one."},
+        {"name": "body", "type": "VARCHAR", "nullable": true, "description": "The post's text, unedited."},
+        {"name": "body_source", "type": "VARCHAR", "nullable": true, "values": ["api", "browser", "ocr"], "description": "How body was read: from the fetch's response, from the page in a browser, or by OCR of an image. Set exactly when body is."},
+        {"name": "price_text", "type": "VARCHAR", "nullable": true, "description": "The price Facebook shows in its own field, as shown, on a listing or a group sale post: '$2,200/mo'. Not a price copied out of the body."},
+        {"name": "location_text", "type": "VARCHAR", "nullable": true, "description": "The location Facebook shows in its own field, as shown: 'Girdwood, AK'. Not a place copied out of the body."},
+        {"name": "listing_address", "type": "VARCHAR", "nullable": true, "description": "For a Marketplace listing: the street address from the listing's own field."},
+        {"name": "listing_bedrooms", "type": "DOUBLE", "nullable": true, "description": "For a Marketplace listing: bedrooms, from the listing's own field."},
+        {"name": "listing_bathrooms", "type": "DOUBLE", "nullable": true, "description": "For a Marketplace listing: bathrooms, from the listing's own field."},
+        {"name": "listing_sqft", "type": "DOUBLE", "nullable": true, "description": "For a Marketplace listing: square feet, from the listing's own field."},
+        {"name": "photo_count", "type": "INTEGER", "nullable": false, "description": "How many photos the post has."},
+        {"name": "photo_urls", "type": "VARCHAR[]", "nullable": true, "description": "The photos' URLs, in order, when the scraper can get them. When set, it has photo_count entries."}
+      ]
+    },
+    "groups": {
+      "file": "groups.csv",
+      "description": "One row per group the scraper reads. Groups it can't read are left out.",
+      "columns": [
+        {"name": "group_id", "type": "VARCHAR", "nullable": false, "description": "The group's Facebook id, digits."},
+        {"name": "name", "type": "VARCHAR", "nullable": false, "description": "The group's name."},
+        {"name": "member_count", "type": "INTEGER", "nullable": true, "description": "How many members it has."},
+        {"name": "place_hint", "type": "VARCHAR", "nullable": true, "description": "The place the group is about, in the scraper's words: 'girdwood', 'juneau'."}
+      ]
+    },
+    "fetch_windows": {
+      "file": "fetch_windows.csv",
+      "description": "One row per pass: one read of one group or Marketplace search, for posts published in one range of time. It records what was looked at, so a quiet group can be told from one that was never read.",
+      "columns": [
+        {"name": "fetch_window_id", "type": "VARCHAR", "nullable": false, "description": "This pass's id, never reused. Sending the same pass again in a later bundle keeps the id, and the later row replaces the earlier."},
+        {"name": "group_id", "type": "VARCHAR", "nullable": true, "description": "The group read. Exactly one of group_id and marketplace_query is set."},
+        {"name": "marketplace_query", "type": "VARCHAR", "nullable": true, "description": "The Marketplace search read."},
+        {"name": "keyword", "type": "VARCHAR", "nullable": true, "description": "For a pass that searched a group for a term: the term. The pass saw only posts matching it."},
+        {"name": "window_start", "type": "TIMESTAMP", "nullable": false, "description": "The earliest publish time the pass asked for."},
+        {"name": "window_end", "type": "TIMESTAMP", "nullable": false, "description": "The latest publish time the pass asked for; the fetch time if it asked for everything since window_start."},
+        {"name": "posts_returned", "type": "INTEGER", "nullable": true, "description": "Posts Facebook returned to the pass, counting ones left out and ones another pass also returned."},
+        {"name": "occurrences_kept", "type": "INTEGER", "nullable": true, "description": "Rows in post_occurrences attributed to this pass."},
+        {"name": "stop_reason", "type": "VARCHAR", "nullable": false, "values": ["complete", "limit", "rate_limited", "error", "unknown"], "description": "Why the pass stopped. 'complete': it read every post in the window (with a keyword, every matching post). 'limit': it reached the scraper's own page or result limit."}
+      ]
+    }
+  }
+}
