@@ -36,6 +36,7 @@ jobs:
       - run: node .github/probe-muni/probe.mjs
 
   browser:
+    if: false
     strategy:
       fail-fast: false
       matrix:
@@ -50,3 +51,48 @@ jobs:
       - run: npm install --no-save --prefix .github/probe-muni playwright impit@0.14.9
       - run: npx --prefix .github/probe-muni playwright install --with-deps firefox
       - run: node .github/probe-muni/browser.mjs
+
+  egress:
+    strategy:
+      fail-fast: false
+      matrix:
+        n: [1, 2]
+    name: egress ${{ matrix.n }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+      - run: npm install --no-save --prefix .github/probe-muni impit@0.14.9
+      - name: Install Tor and Cloudflare WARP
+        run: |
+          curl -fsSL https://pkg.cloudflareclient.com/pubkey.gpg | sudo gpg --yes --dearmor --output /usr/share/keyrings/cloudflare-warp-archive-keyring.gpg
+          echo "deb [signed-by=/usr/share/keyrings/cloudflare-warp-archive-keyring.gpg] https://pkg.cloudflareclient.com/ $(lsb_release -cs) main" | sudo tee /etc/apt/sources.list.d/cloudflare-client.list
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq tor cloudflare-warp
+      - name: Connect WARP in proxy mode
+        run: |
+          for _ in $(seq 30); do warp-cli --accept-tos status && break; sleep 1; done
+          warp-cli --accept-tos registration new
+          warp-cli --accept-tos mode proxy
+          warp-cli --accept-tos connect
+          for _ in $(seq 60); do
+            curl -s --max-time 2 --proxy socks5h://127.0.0.1:40000 https://www.cloudflare.com/cdn-cgi/trace | grep -q '^warp=on' && exit 0
+            sleep 1
+          done
+          echo "WARP did not connect"; warp-cli --accept-tos status
+      - name: Wait for Tor
+        run: |
+          for _ in $(seq 60); do
+            curl -s --max-time 5 --proxy socks5h://127.0.0.1:9050 https://check.torproject.org/api/ip | grep -q '"IsTor":true' && exit 0
+            sleep 2
+          done
+          echo "Tor did not bootstrap"
+      - run: |
+          .github/probe-muni/egress.sh direct
+          .github/probe-muni/egress.sh warp socks5://127.0.0.1:40000
+          .github/probe-muni/egress.sh tor socks5h://127.0.0.1:9050
+          node .github/probe-muni/impit.mjs direct
+          node .github/probe-muni/impit.mjs warp socks5://127.0.0.1:40000
+          node .github/probe-muni/impit.mjs tor socks5://127.0.0.1:9050
