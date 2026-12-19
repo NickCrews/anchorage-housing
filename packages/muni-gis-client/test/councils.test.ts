@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { councilAt, fetchCommunityCouncils, type CouncilPolygon } from '../src/councils.ts';
+import { councilAt, councilLocator, fetchCommunityCouncils, type CouncilPolygon } from '../src/councils.ts';
 
 /** A unit square with a hole, and a square beside it. */
 const COUNCILS: CouncilPolygon[] = [
@@ -23,6 +23,15 @@ describe('councilAt', () => {
   it('is null in a hole or outside every council', () => {
     expect(councilAt(COUNCILS, 0.5, 0.5)).toBeNull();
     expect(councilAt(COUNCILS, 5, 5)).toBeNull();
+  });
+});
+
+describe('councilLocator', () => {
+  it('agrees with councilAt', () => {
+    const at = councilLocator(COUNCILS);
+    for (const [lat, lng] of [[0.2, 0.2], [0.5, 1.5], [0.5, 0.5], [5, 5], [1, 1.5]] as const) {
+      expect(at(lat, lng)).toBe(councilAt(COUNCILS, lat, lng));
+    }
   });
 });
 

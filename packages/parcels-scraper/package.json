@@ -15,6 +15,7 @@
   },
   "dependencies": {
     "@anchorage-housing/db": "workspace:*",
+    "@anchorage-housing/muni-gis-client": "workspace:*",
     "@anchorage-housing/utils": "workspace:*"
   },
   "devDependencies": {

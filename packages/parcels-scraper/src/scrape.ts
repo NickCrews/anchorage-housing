@@ -9,12 +9,13 @@
  */
 
 import { connect } from '@anchorage-housing/db/connect';
+import { councilLocator, fetchCommunityCouncils, type CouncilPolygon } from '@anchorage-housing/muni-gis-client/councils';
 import { report } from '@anchorage-housing/utils/checks';
 import { toSqlTimestamp, todayUtc, type IsoDate } from '@anchorage-housing/utils/dates';
 import { describeError, log } from '@anchorage-housing/utils/log';
 
 import { runSourceChecks } from './checks.ts';
-import { logRun, readSource, replaceParcels, type RunRow } from './store.ts';
+import { addCouncils, logRun, readSource, replaceParcels, type RunRow } from './store.ts';
 
 /**
  * anchorage-property's current-rows file (~36 MB, refreshed daily). DuckDB
@@ -29,6 +30,18 @@ export interface ScrapeParcelsOptions {
   scrapeDate?: IsoDate;
   /** The source database, an https URL or a local path; `ANCHORAGE_PROPERTY_URL` by default. */
   sourceUrl?: string;
+  /** The community council polygons; the Muni's layer by default. */
+  fetchCouncils?: () => Promise<CouncilPolygon[]>;
+}
+
+/** The council locator, or null with a warning when the polygons cannot be read. */
+async function locator(fetchCouncils: () => Promise<CouncilPolygon[]>): Promise<((lat: number, lng: number) => string | null) | null> {
+  try {
+    return councilLocator(await fetchCouncils());
+  } catch (err) {
+    log.warn(`community councils could not be read; parcels keep their councils: ${describeError(err)}`);
+    return null;
+  }
 }
 
 /**
@@ -61,6 +74,9 @@ export async function scrapeParcels(options: ScrapeParcelsOptions): Promise<bool
       log.info(`=== parcel scrape ${scrapeDate}: FAILED ===`);
       return false;
     }
+
+    const withCouncil = await addCouncils(db, await locator(options.fetchCouncils ?? (() => fetchCommunityCouncils())));
+    log.info(`community councils: ${withCouncil} parcels`);
 
     // ---- write phase -----------------------------------------------------
     const parcelsWritten = await db.transaction(async () => {
