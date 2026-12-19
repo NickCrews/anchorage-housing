@@ -1,6 +1,6 @@
 /**
- * The `registration_addresses`, `dwelling_members` and `dwellings` views over
- * license page reads and listing observations, seeded directly.
+ * The dwelling views over license page reads, listing observations, rule
+ * assignments and curated decisions, all seeded directly.
  */
 
 import { mkdtemp, rm } from 'node:fs/promises';
@@ -11,7 +11,16 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { connect } from '../src/connect.ts';
 import type { Database } from '../src/database.ts';
-import { airbnbListingObservations, airbnbScrapeRuns, muniLicensePageReads } from '../src/schema.ts';
+import {
+  airbnbListingObservations,
+  airbnbScrapeRuns,
+  curatedDwellingCorrections,
+  curatedDwellingDecisions,
+  curatedDwellingMerges,
+  dwellingAssignments,
+  dwellingIds,
+  muniLicensePageReads,
+} from '../src/schema.ts';
 
 const SCRAPE_DATE = '2026-12-01';
 
@@ -102,81 +111,150 @@ describe('registration_addresses view', () => {
   });
 });
 
-describe('dwellings view', () => {
-  it('groups registrations by address and listings by the registration they print', async () => {
+const A = 'dwlAAAAAAAAAAAAAAAAAAAAAA';
+const B = 'dwlBBBBBBBBBBBBBBBBBBBBBB';
+const C = 'dwlCCCCCCCCCCCCCCCCCCCCCC';
+
+/** Dwellings A, B and C minted by address@1 on SCRAPE_DATE. */
+async function mint(db: Database): Promise<void> {
+  await db.appendRows(
+    dwellingIds,
+    [
+      [A, '400 TURPIN ST', '8'],
+      [B, '7730 MAYFAIR DR', '1'],
+      [C, null, null],
+    ].map(([dwellingId, street, unit]) => ({ dwellingId: dwellingId!, mintedOn: SCRAPE_DATE, mintedBy: 'address@1', street, unit, parcelId: null })),
+  );
+}
+
+type Row = { source: string; sourceId: string; dwellingId: string; relation?: string; rule: string; room?: string; endedOn?: string };
+
+async function assign(db: Database, rows: Row[]): Promise<void> {
+  await db.appendRows(
+    dwellingAssignments,
+    rows.map((r) => ({
+      assignedOn: SCRAPE_DATE,
+      source: r.source,
+      sourceId: r.sourceId,
+      dwellingId: r.dwellingId,
+      relation: r.relation ?? 'is',
+      room: r.room ?? null,
+      rule: r.rule,
+      evidence: null,
+      endedOn: r.endedOn ?? null,
+    })),
+  );
+}
+
+async function members(db: Database): Promise<unknown[]> {
+  return db.rows('SELECT source, source_id, dwelling_id, relation, rule FROM dwelling_members ORDER BY ALL');
+}
+
+describe('dwelling_members view', () => {
+  it('keeps open rule rows and prefers another rule over unlinked@1', async () => {
     const db = await freshDb();
+    await mint(db);
+    await assign(db, [
+      { source: 'registration', sourceId: 'STR1', dwellingId: A, rule: 'address@1' },
+      { source: 'listing', sourceId: '11', dwellingId: A, rule: 'printed_id@1' },
+      { source: 'listing', sourceId: '11', dwellingId: C, rule: 'unlinked@1' },
+      { source: 'listing', sourceId: '12', dwellingId: B, rule: 'printed_id@1', endedOn: '2026-12-02' },
+    ]);
+    expect(await members(db)).toEqual([
+      { source: 'listing', source_id: '11', dwelling_id: A, relation: 'is', rule: 'printed_id@1' },
+      { source: 'registration', source_id: 'STR1', dwelling_id: A, relation: 'is', rule: 'address@1' },
+    ]);
+  });
+
+  it('lets the latest decision outrank the rules', async () => {
+    const db = await freshDb();
+    await mint(db);
+    await assign(db, [
+      { source: 'listing', sourceId: '11', dwellingId: A, rule: 'printed_id@1' },
+      { source: 'listing', sourceId: '12', dwellingId: A, rule: 'printed_id@1' },
+    ]);
+    const decide = (seq: number, sourceId: string, verdict: string, dwellingId: string) => ({
+      seq,
+      decidedOn: '2026-12-03',
+      decidedBy: 'nick',
+      source: 'listing',
+      sourceId,
+      verdict,
+      dwellingId,
+      room: null,
+      note: null,
+    });
+    await db.appendRows(curatedDwellingDecisions, [
+      decide(1, '11', 'is', B),
+      decide(2, '12', 'is_not', A),
+      decide(3, '12', 'is', C),
+      decide(4, '12', 'is_not', C),
+    ]);
+    expect(await members(db)).toEqual([{ source: 'listing', source_id: '11', dwelling_id: B, relation: 'is', rule: 'decision' }]);
+  });
+
+  it('drops the is rows of a listing that covers dwellings, and follows merges', async () => {
+    const db = await freshDb();
+    await mint(db);
+    await assign(db, [
+      { source: 'listing', sourceId: '11', dwellingId: A, rule: 'printed_id@1' },
+      { source: 'listing', sourceId: '12', dwellingId: B, rule: 'unlinked@1' },
+      { source: 'listing', sourceId: '20', dwellingId: C, rule: 'unlinked@1' },
+      { source: 'listing', sourceId: '20', dwellingId: A, relation: 'covers', rule: 'combo@1' },
+      { source: 'listing', sourceId: '20', dwellingId: B, relation: 'covers', rule: 'combo@1' },
+    ]);
+    await db.appendRows(curatedDwellingMerges, [
+      { seq: 1, decidedOn: '2026-12-03', decidedBy: 'nick', dwellingId: B, mergedInto: A, note: null },
+    ]);
+    expect(await members(db)).toEqual([
+      { source: 'listing', source_id: '11', dwelling_id: A, relation: 'is', rule: 'printed_id@1' },
+      { source: 'listing', source_id: '12', dwelling_id: A, relation: 'is', rule: 'unlinked@1' },
+      { source: 'listing', source_id: '20', dwelling_id: A, relation: 'covers', rule: 'combo@1' },
+    ]);
+    expect(await db.rows('SELECT dwelling_id, redirect_to, reason FROM dwelling_redirects ORDER BY 1')).toEqual([
+      { dwelling_id: B, redirect_to: A, reason: 'merged' },
+      { dwelling_id: C, redirect_to: null, reason: 'emptied' },
+    ]);
+  });
+});
+
+describe('dwellings view', () => {
+  it('rolls up members, applies corrections and reads the STR status', async () => {
+    const db = await freshDb();
+    await mint(db);
     await register(db, 1, 'STR20262058', '400 TURPIN ST, Unit:APT 8, ANCHORAGE, AK 99504');
     await register(db, 2, 'STR20262059', '400 Turpin St, Unit 8, Bedroom B, Anchorage AK 99504');
-    await register(db, 3, 'STR20262179', '4011 TURNAGAIN BLVD E, Unit:3A, ANCHORAGE, AK 99517');
-    await register(db, 4, 'STR20262180', '4011 TURNAGAIN BLVD E, Unit:4A, ANCHORAGE, AK 99517');
     await list(db, [
-      { listingId: 11n, registrationId: 'STR20262059', listingType: 'private_room' },
-      // Listed twice, by a property manager and by the owner.
-      { listingId: 21n, registrationId: 'STR20262179', listingType: 'entire_home' },
-      { listingId: 22n, registrationId: 'STR20262179', listingType: 'entire_home' },
-      { listingId: 31n, registrationId: null, listingType: 'entire_home' },
+      { listingId: 11n, registrationId: 'STR20262058', listingType: 'entire_home' },
+      { listingId: 12n, registrationId: 'STR20262059', listingType: 'private_room' },
     ]);
-
+    await assign(db, [
+      { source: 'registration', sourceId: 'STR20262058', dwellingId: A, rule: 'address@1' },
+      { source: 'registration', sourceId: 'STR20262059', dwellingId: A, rule: 'address@1', room: 'B' },
+      { source: 'listing', sourceId: '11', dwellingId: A, rule: 'printed_id@1' },
+      { source: 'listing', sourceId: '12', dwellingId: A, rule: 'printed_id@1', room: 'B' },
+    ]);
+    await db.appendRows(curatedDwellingCorrections, [
+      { seq: 1, decidedOn: '2026-12-03', decidedBy: 'nick', dwellingId: A, field: 'bedrooms', value: '3', note: null },
+    ]);
     expect(
       await db.rows(
-        'SELECT dwelling_key, registration_id, listing_id, room, rule FROM dwelling_members ORDER BY 1, 2, 3',
-      ),
-    ).toEqual([
-      { dwelling_key: '400 TURPIN ST #8', registration_id: 'STR20262058', listing_id: null, room: null, rule: 'address' },
-      { dwelling_key: '400 TURPIN ST #8', registration_id: 'STR20262059', listing_id: null, room: 'B', rule: 'address' },
-      { dwelling_key: '400 TURPIN ST #8', registration_id: null, listing_id: '11', room: null, rule: 'printed_id' },
-      { dwelling_key: '4011 TURNAGAIN BLVD E #3A', registration_id: 'STR20262179', listing_id: null, room: null, rule: 'address' },
-      { dwelling_key: '4011 TURNAGAIN BLVD E #3A', registration_id: null, listing_id: '21', room: null, rule: 'printed_id' },
-      { dwelling_key: '4011 TURNAGAIN BLVD E #3A', registration_id: null, listing_id: '22', room: null, rule: 'printed_id' },
-      { dwelling_key: '4011 TURNAGAIN BLVD E #4A', registration_id: 'STR20262180', listing_id: null, room: null, rule: 'address' },
-      { dwelling_key: 'airbnb:31', registration_id: null, listing_id: '31', room: null, rule: 'unlinked' },
-    ]);
-
-    expect(
-      await db.rows(
-        'SELECT dwelling_key, street, unit, registration_ids, room_registrations, listing_ids, ' +
-          'entire_home_listings, room_listings FROM dwellings ORDER BY 1',
+        `SELECT dwelling_id, address, str_status, bedrooms, registration_ids, room_registrations,
+                listing_ids, entire_home_listings, room_listings, corrected_fields
+         FROM dwellings`,
       ),
     ).toEqual([
       {
-        dwelling_key: '400 TURPIN ST #8',
-        street: '400 TURPIN ST',
-        unit: '8',
+        dwelling_id: A,
+        address: '400 TURPIN ST #8',
+        str_status: 'listed_whole',
+        bedrooms: 3,
         registration_ids: ['STR20262058', 'STR20262059'],
         room_registrations: 1,
-        listing_ids: ['11'],
-        entire_home_listings: 0,
-        room_listings: 1,
-      },
-      {
-        dwelling_key: '4011 TURNAGAIN BLVD E #3A',
-        street: '4011 TURNAGAIN BLVD E',
-        unit: '3A',
-        registration_ids: ['STR20262179'],
-        room_registrations: 0,
-        listing_ids: ['21', '22'],
-        entire_home_listings: 2,
-        room_listings: 0,
-      },
-      {
-        dwelling_key: '4011 TURNAGAIN BLVD E #4A',
-        street: '4011 TURNAGAIN BLVD E',
-        unit: '4A',
-        registration_ids: ['STR20262180'],
-        room_registrations: 0,
-        listing_ids: [],
-        entire_home_listings: 0,
-        room_listings: 0,
-      },
-      {
-        dwelling_key: 'airbnb:31',
-        street: null,
-        unit: null,
-        registration_ids: [],
-        room_registrations: 0,
-        listing_ids: ['31'],
+        listing_ids: ['11', '12'],
         entire_home_listings: 1,
-        room_listings: 0,
+        room_listings: 1,
+        corrected_fields: ['bedrooms'],
       },
     ]);
   });
