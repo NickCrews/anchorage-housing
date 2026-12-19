@@ -28,11 +28,11 @@ with its own sleeping, eating, cooking and sanitation. What it is used for is
 a separate question: a dwelling may be a short-term rental, a long-term
 rental, or owner-occupied, and nothing here sees the ones that are not STRs.
 The cross-source concept: a dwelling may have listings on several platforms,
-a registration, both, or neither. The `dwellings` view approximates them
-from registration addresses and the registration each listing prints; see
-[methodology](./methodology.md#limitations) for what it misses. A
-`dwelling_key` is the street and unit designator, recomputed each time, and
-not a persistent id.
+a registration, both, or neither. Every dwelling the project knows of has a
+**dwelling id**, `dwl` and 22 characters (`dwlq2Zk7W1nT0yb3Xv8rJp4m9A`),
+minted once and kept when its address is corrected, so it can be linked to.
+Each single-unit parcel is a dwelling; in other parcels only the units a
+registration or listing names are. See [Dwellings](#dwellings).
 _Avoid_: unit, property, rental, home, STR
 
 **Room**:
@@ -81,10 +81,12 @@ The 700 M St triplex (STR20261828), by bedroom count:
 | M Street Triplex \| Full 5BR Compound | 5 | all of the above | — |
 
 The three atomic listings are the triplex's three dwellings. The 3BR Combo
-is both a combo and a component. Nothing in the data marks a combo yet
-([#38](https://github.com/NickCrews/anchorage-housing/issues/38)); the sixth
-listing at the address, Bootleggers Landing Villa, fits none of these slots
-and is undecided.
+is both a combo and a component. `listing_components` finds combos from
+their calendars ([research](./research/combo-listings/README.md)), and finds
+both of these. The triplex has one registration with no unit designators,
+so the rules make it one dwelling that both combos cover; telling its three
+dwellings apart is a dwelling decision. The sixth listing at the address,
+Bootleggers Landing Villa, fits none of these slots and is undecided.
 _Avoid_: parent/child listing, bundle, package, divisible
 
 **Listing type**:
@@ -128,7 +130,29 @@ Matanuska-Susitna and Fairbanks metro areas, and each other borough or
 census area on its own. `hud_fair_market_rents`.
 _Avoid_: FMR (in UI copy), market rent, median rent, average rent
 
-### Who is involved
+### Dwellings
+
+**Placement**:
+A record (a parcel, a registration or a listing) in a dwelling. `is`: the
+record is the dwelling, or names one of its rooms (`room`). `covers`: a combo
+listing over the dwelling. A record may have several placements: a combo
+listing covers several dwellings.
+
+**Rule**:
+What placed a record without a person: `parcel@1`, `address@1`,
+`printed_id@1`, `unlinked@1`, `combo@1`. The suffix is the rule's version; a
+changed rule gets a new name, so placements say which version made them. The
+rules run in the assign step and write `dwelling_assignments`.
+
+**Dwelling decision**:
+A placement, removal (`is_not`), correction or merge a person or an agent
+recorded in `dwellings/`. A decision outranks every rule.
+
+**Merge**:
+Two dwelling ids found to be one home. The merged id keeps resolving to the
+one it was merged into, so links to it still work.
+
+
 
 **Host**:
 The Airbnb account a listing is run from, identified by `host_id` and stable

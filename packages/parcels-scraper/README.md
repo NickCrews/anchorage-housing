@@ -10,8 +10,9 @@ package: DuckDB attaches the published file and copies its rows directly.
 anchorage-property reads the Muni's parcel layer and keeps each parcel's
 history, and this repo keeps only the current state.
 
-- `scrape.ts`: the scrape: read the source, check it, replace the table
-- `store.ts`: reading the source, the write and the run log
+- `scrape.ts`: the scrape: read the source, check it, give each parcel its
+  community council, replace the table
+- `store.ts`: reading the source, the councils, the write and the run log
 - `checks.ts`: the checks the source must pass before the table is replaced
 
 ```sh

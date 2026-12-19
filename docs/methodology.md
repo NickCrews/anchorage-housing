@@ -289,24 +289,28 @@ browser, from the published tables:
 - **Listings without a registered id have no address** (128 of 2,249
   above: an id not in the registry, an exemption claim, or nothing), and a
   registered listing's address is only as good as the id the host typed.
-- **Dwelling counts are approximate.** `dwellings` groups registrations by
-  street and unit designator and puts each listing with the registration it
-  prints. On 2026-12-13 it turns 1,943 active entire-home listings into
-  1,729 dwellings listed whole. It cannot see past three things, and each
-  makes the count wrong in a known direction:
-  - A combo listing joins the dwelling of the registration it prints, which
-    hides the dwellings it covers. The 700 M St triplex, registered once, is
-    one dwelling with 6 listings. This undercounts.
-  - Registrations at one address with no unit designator are one dwelling,
-    even where the parcel holds more living units than that. 119 dwellings
-    have more such registrations than living units. Some are rooms, some
-    are separate dwellings. This undercounts.
+- **Dwellings are found, not counted.** Every single-unit parcel is a
+  dwelling. In a parcel with more living units, only the units a
+  registration or listing names are, so `parcel_dwellings.dwellings_unidentified`
+  holds the rest, and a share of STRs among homes uses the parcels' living
+  units (`council_housing`) as the denominator. On 2026-12-13 the rules found
+  75,469 dwellings: 73,972 single-unit parcels and the units registrations
+  and listings named. 1,729 are listed whole, from 1,943 active entire-home
+  listings; Girdwood's 234 are 12.1% of its 1,936 living units. Where the
+  rules go wrong, they go wrong in known ways, and `dwelling_conflicts` lists
+  each case for a decision:
+  - Registrations at one address with no unit designator join one
+    dwelling, even where they are separate homes (152 dwellings have
+    several active entire-home listings). This undercounts.
+  - More dwellings than the parcel's living units (65 dwellings): an
+    accessory unit the parcel record does not count, rooms registered as
+    units, or a registration whose parcel is wrong.
   - A listing that prints no registration in the registry is a dwelling of
-    its own (143 listings), even when it duplicates a registered one. This
-    overcounts.
-
-  The [design](research/rental-units/README.md) for a persisted dwelling
-  table with combo detection is not built.
+    its own (142), even when it duplicates a registered one, and has no
+    council: Airbnb's coordinates are approximate. This overcounts.
+  - Combos are found only among active listings with calendars, by the
+    rule in the [combo research](research/combo-listings/README.md): 34
+    combo listings covering 41 dwellings.
 - **Host portfolios count Anchorage only.** A host with 2 listings here and
   40 elsewhere reads as 2
   ([#34](https://github.com/NickCrews/anchorage-housing/issues/34)).

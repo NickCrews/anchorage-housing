@@ -212,8 +212,10 @@ Stored as printed:
   `zoning_district`, the parcel's centroid, `valid_from`, when
   anchorage-property last saw it change, the owner of record and mailing
   address (`owner_name`, `owner_address`, `owner_city`, `owner_state`,
-  `owner_zip`), `exemption_types_all` (`OWNERS PRIMARY RESIDENCE`, ...) and
-  `appraised_total_value`. No history; that stays in anchorage-property.
+  `owner_zip`), `exemption_types_all` (`OWNERS PRIMARY RESIDENCE`, ...),
+  `appraised_total_value`, and `community_council`, the council whose polygon
+  holds the centroid (NULL for the few parcels outside every council). No
+  history; that stays in anchorage-property.
   Join on `parcel_id` from `licenses`, `registrations` or
   `listings_active_with_registration.registration_parcel_id`.
 - `property_parcel_scrape_runs`: one row per parcel scrape, with the
@@ -336,6 +338,87 @@ The files are the record; see [CONTRIBUTING.md](../CONTRIBUTING.md#entities).
 - `entity_linkage_stats` *(view)*: linked, conflicting and unlinked
   mentions by source and role.
 
+## Dwellings
+
+A dwelling's id is minted once and kept. The rules place records in
+dwellings and write the database; people and agents write `dwellings/`. See
+[TERMINOLOGY.md](TERMINOLOGY.md#dwellings) and
+[CONTRIBUTING.md](../CONTRIBUTING.md#dwellings).
+
+Written by the assign step (`pnpm dwellings assign`), never by hand:
+
+- `dwelling_ids`: one row per dwelling a rule minted: `dwelling_id`
+  (`dwl` and 22 base64url characters), `minted_on`, `minted_by` (the rule),
+  and the `street`, `unit` and `parcel_id` it was minted for.
+- `dwelling_assignments`: one row per placement a rule made: `source`
+  (`parcel`, `registration`, `listing`), `source_id`, `dwelling_id`,
+  `relation` (`is` or `covers`), `room`, `rule`, `evidence` (JSON: what it
+  matched on), `assigned_on`, and `ended_on` once the rule no longer makes
+  it. Rows are never deleted.
+- `dwelling_assign_runs`: one row per assign run: dwellings minted,
+  placements made and ended, or `error_summary`.
+
+Loaded from `dwellings/` by `pnpm dwellings load`, replaced whole each time:
+
+- `curated_dwellings`: dwellings a person or agent created.
+- `curated_dwelling_decisions`: `seq`, `source`, `source_id`, `verdict`
+  (`is`, `covers`, `is_not`), `dwelling_id`, `room`, `decided_on`,
+  `decided_by`, `note`.
+- `curated_dwelling_corrections`: a `field` (`street`, `unit`, `parcel_id`,
+  `bedrooms`) and its `value` for a dwelling; an empty value clears it.
+- `curated_dwelling_merges`: `dwelling_id` and the `merged_into` it resolves to.
+- `curated_dwelling_load_runs`: one row per load, with the git commit.
+
+Views:
+
+- `registration_addresses` *(view)*: each registration's
+  `registered_address` as `street`, `unit` (the unit designator: `APT 1`,
+  `#501`, `Unit:COND 5B` give `1`, `501`, `5B`) and `room` (`ROOM 4`,
+  `Bedroom B`), normalized so the parcel record's style and typed text
+  agree. An address with no unit takes the unit the registration's earlier
+  addresses on the archived layer gave at the same street, when they agree.
+- `parcel_addresses` *(view)*: each parcel's address, normalized the same way.
+- `listing_components` *(view)*: pairs of active listings where
+  `combo_listing_id` covers `component_listing_id`, from their calendars,
+  with the evidence: `same_registration`, `meters`, `violations`,
+  `matched_stretches`, `combo_name_says_combo`. See
+  [the research](research/combo-listings/README.md).
+- `dwelling_identities` *(view)*: every dwelling id, minted or created by
+  hand, with its identity when made.
+- `dwelling_decisions` *(view)*: the latest decision for each record and dwelling.
+- `dwelling_merge_targets` *(view)*: each merged dwelling and where it
+  resolves, through chains of merges.
+- `dwelling_members` *(view)*: one row per placement in force: open rule
+  rows, with decisions applied (a decision outranks every rule; an `is`
+  decision replaces every rule's `is` placement of that record) and merges
+  followed. A listing that covers dwellings is not also one of them. `rule`
+  is the rule, or `decision`.
+- `dwellings` *(view)*: one row per dwelling not merged away and with
+  members (or created by hand): `address`, `street`, `unit`, `parcel_id`
+  (corrections applied), `community_council`, `lat`/`lng`, `str_status`
+  (`listed_whole`, `listed_rooms`, `registered`, `none`), `bedrooms` (from its
+  entire-home listings, or a correction), its registrations, listings,
+  covering combo listings and hosts, its parcel's facts and owner of record,
+  `owner_mail_outside_alaska`, `has_homeowner_exemption`, and the entities
+  linked to its owner, registrants and hosts. Owners belong to the parcel,
+  which may hold other dwellings.
+- `dwelling_redirects` *(view)*: each dwelling id `dwellings` does not
+  show, and `redirect_to`: where it was merged, or where most of its last
+  members are now.
+- `dwelling_conflicts` *(view)*: dwellings to review, by `kind`:
+  `parcel_over` (more dwellings on a parcel than living units),
+  `several_whole_listings`, `registration_elsewhere` (a member
+  registration's address moved off the dwelling's), `listing_only`.
+- `dwelling_history` *(view)*: one row per event: created, joined, left,
+  decision, correction, merged, and each address the Muni published for a
+  member registration. Includes the events of dwellings merged into it.
+- `parcel_dwellings` *(view)*: every parcel with its living units, the
+  dwellings identified on it by STR status, and `dwellings_unidentified`:
+  living units no dwelling names.
+- `council_housing` *(view)*: by community council: living units,
+  owner-occupied single-unit parcels (homeowner exemption), and dwellings
+  listed whole, by the room, or registered only; `share_listed_whole`.
+
 ## Across sources
 
 - `listings_active_with_registration` *(view)*: `listings_active` plus
@@ -346,22 +429,6 @@ The files are the record; see [CONTRIBUTING.md](../CONTRIBUTING.md#entities).
   listing shows no id, claims an exemption, or shows an id not in the
   registry, which includes ids issued since the last license scrape. See
   [methodology.md](methodology.md#how-a-listing-gets-an-address-a-parcel-and-an-owner).
-- `registration_addresses` *(view)*: each registration's
-  `registered_address` as `street`, `unit` (the unit designator: `APT 1`,
-  `#501`, `Unit:COND 5B`) and `room` (`ROOM 4`, `Bedroom B`), normalized so
-  the parcel record's style and typed text agree.
-- `dwelling_members` *(view)*: one row per active registration and active
-  listing, with its `dwelling_key` and the `rule` that placed it: `address`
-  (registrations with the same street and unit are one dwelling),
-  `printed_id` (a listing joins the dwelling of the registration it prints)
-  or `unlinked` (a listing with no registration in the registry is a
-  dwelling of its own).
-- `dwellings` *(view)*: one row per dwelling in `dwelling_members`: its
-  registrations and listings, how many of the listings are `entire_home`
-  and how many are rooms, and its parcel's living units. Combo listings are
-  not detected, and registrations at one address with no unit designator
-  are one dwelling. See
-  [methodology.md](methodology.md#limitations).
 - `views_sql_hash` *(view)*: the hash of the SQL that created the views;
   `connect` recreates them when it differs.
 - `source_freshness` *(view)*: one row per upstream source (`airbnb`, `hud`,
