@@ -1,22 +1,25 @@
 import { RoomShell } from '@sqlrooms/room-shell';
 import { ThemeProvider } from '@sqlrooms/ui';
-import { useSyncExternalStore } from 'react';
 import { Linkage } from './linkage/Linkage';
+import { RecordDialogs } from './records/Dialogs';
+import { Records } from './records/Records';
+import { useRoute } from './records/route';
 import { Story } from './story/Story';
 import { roomStore } from './store';
 
-const subscribeHash = (onChange: () => void) => {
-  window.addEventListener('hashchange', onChange);
-  return () => window.removeEventListener('hashchange', onChange);
+/** `#/linkage` is the admin linkage page, `#/records/...` the records pages; any other URL is the story. */
+const Page = () => {
+  const { page } = useRoute();
+  if (page === '/linkage') return <Linkage />;
+  if (page === '/records' || page.startsWith('/records/')) return <Records />;
+  return <Story />;
 };
-
-/** `#/linkage` opens the admin linkage page; any other URL is the story. */
-const useAdminPage = () => useSyncExternalStore(subscribeHash, () => window.location.hash === '#/linkage');
 
 export const Room = () => (
   <ThemeProvider defaultTheme="light" storageKey="sqlrooms-ui-theme">
     <RoomShell className="h-screen" roomStore={roomStore}>
-      {useAdminPage() ? <Linkage /> : <Story />}
+      <Page />
+      <RecordDialogs />
       <RoomShell.LoadingProgress />
     </RoomShell>
   </ThemeProvider>

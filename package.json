@@ -13,7 +13,8 @@
     "typecheck": "pnpm -r typecheck",
     "lint": "pnpm -r lint",
     "scrape": "node --env-file-if-exists=.env packages/cli/src/cli.ts scrape",
-    "entities": "node packages/cli/src/cli.ts entities"
+    "entities": "node packages/cli/src/cli.ts entities",
+    "dwellings": "node packages/cli/src/cli.ts dwellings"
   },
   "devDependencies": {
     "typescript": "5.9.2"

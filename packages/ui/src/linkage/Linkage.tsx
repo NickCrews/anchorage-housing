@@ -2,7 +2,7 @@ import { SpinnerPane } from '@sqlrooms/ui';
 import { useEffect, useState, type FC, type ReactNode } from 'react';
 import { DataStatusGate } from '../components/DataStatusGate';
 import { useRoomStore } from '../store';
-import { prepareLinkage } from './prepare';
+import { ensureLinkage } from './prepare';
 import { int, isoDate, pct1 } from '../format';
 import { useRows } from '../lib/query';
 import { Select } from '../story/ui';
@@ -22,8 +22,6 @@ export const Linkage: FC = () => (
   </DataStatusGate>
 );
 
-let preparing: Promise<void> | null = null;
-
 const PreparedGate: FC<{ children: ReactNode }> = ({ children }) => {
   const getConnector = useRoomStore((s) => s.db.getConnector);
   const [state, setState] = useState<{ ready: boolean; error: string | null }>({
@@ -31,8 +29,7 @@ const PreparedGate: FC<{ children: ReactNode }> = ({ children }) => {
     error: null,
   });
   useEffect(() => {
-    preparing ??= getConnector().then(prepareLinkage);
-    preparing.then(
+    getConnector().then(ensureLinkage).then(
       () => setState({ ready: true, error: null }),
       (err: unknown) =>
         setState({
@@ -57,7 +54,8 @@ const Dashboard: FC = () => {
             <h1 className="text-xl font-semibold">Entity linkage</h1>
             <p className="text-muted-foreground">
               Mentions of owners, registrants, licensees and hosts, and the entities they are linked to. Decide with{' '}
-              <code>pnpm entities</code>; see <code>docs/tables.md</code> for the views.
+              <code>pnpm entities</code>; see <code>docs/tables.md</code> for the views. Every entity, dwelling and source
+              record is browsable at <a className="text-primary underline" href="#/records/entities">Records</a>.
             </p>
           </div>
           <CouncilSelect value={council} onChange={setCouncil} />
