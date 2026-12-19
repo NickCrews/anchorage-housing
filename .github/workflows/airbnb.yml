@@ -58,6 +58,11 @@ jobs:
       - name: Scrape + merge + quality gate
         run: node packages/cli/src/cli.ts scrape airbnb --db "$DB_PATH" --verbose
 
+      # Places new parcels, registrations and listings in dwellings; see
+      # "Dwellings" in CONTRIBUTING.md.
+      - name: Assign dwellings
+        run: node packages/cli/src/cli.ts dwellings assign --db "$DB_PATH"
+
       # Reached only if the quality checks passed.
       - name: Publish updated database
         uses: ./.github/actions/publish-db

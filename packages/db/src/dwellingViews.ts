@@ -158,18 +158,40 @@ export const BEDROOMS_SQL = String.raw`CASE WHEN bedrooms = 'Studio' THEN 0 ELSE
 export function dwellingViewsSql(): string {
   return String.raw`
 -- Each registration's registered_address as a street, a unit designator and
--- a room. An address typed as a parcel id takes the parcel's address.
+-- a room. An address typed as a parcel id takes the parcel's address. An
+-- address with no unit takes the unit the registration's earlier addresses
+-- on the archived registration layer gave at the same street, when they agree.
 CREATE OR REPLACE VIEW registration_addresses AS
-SELECT id AS registration_id, street, unit, room
-FROM (${addressPartsSql(String.raw`
-    SELECT
-        r.registration_id AS id,
-        CASE WHEN regexp_full_match(trim(r.registered_address), '[0-9-]{11,14}')
-             THEN coalesce(p.parcel_address, r.registered_address)
-             ELSE r.registered_address END AS address
-    FROM registrations r
-    LEFT JOIN property_parcels p
-        ON p.parcel_id = replace(trim(r.registered_address), '-', '')`)});
+WITH current_parts AS (
+    SELECT id AS registration_id, street, unit, room
+    FROM (${addressPartsSql(String.raw`
+        SELECT
+            r.registration_id AS id,
+            CASE WHEN regexp_full_match(trim(r.registered_address), '[0-9-]{11,14}')
+                 THEN coalesce(p.parcel_address, r.registered_address)
+                 ELSE r.registered_address END AS address
+        FROM registrations r
+        LEFT JOIN property_parcels p
+            ON p.parcel_id = replace(trim(r.registered_address), '-', '')`)})
+),
+earlier_parts AS (
+    SELECT split_part(id, '|', 1) AS registration_id, street, unit
+    FROM (${addressPartsSql(String.raw`
+        SELECT DISTINCT registration_id || '|' || registered_address AS id, registered_address AS address
+        FROM muni_str_registration_observations
+        WHERE registered_address IS NOT NULL`)})
+    WHERE unit IS NOT NULL
+)
+SELECT
+    c.registration_id,
+    c.street,
+    coalesce(c.unit, (
+        SELECT CASE WHEN count(DISTINCT e.unit) = 1 THEN min(e.unit) END
+        FROM earlier_parts e
+        WHERE e.registration_id = c.registration_id AND e.street = c.street
+    )) AS unit,
+    c.room
+FROM current_parts c;
 
 -- Each parcel's parcel_address as a street and unit designator, normalized
 -- as registration_addresses is.
@@ -531,7 +553,7 @@ SELECT
     p.zoning_district,
     p.appraised_total_value,
     p.owner_name,
-    concat_ws(', ', p.owner_address, p.owner_city, concat_ws(' ', p.owner_state, p.owner_zip)) AS owner_mailing_address,
+    concat_ws(', ', p.owner_address, p.owner_city, concat_ws(' ', p.owner_state, nullif(rtrim(trim(p.owner_zip), '-'), ''))) AS owner_mailing_address,
     p.parcel_id IS NOT NULL AND upper(trim(p.owner_state)) IS DISTINCT FROM 'AK' AS owner_mail_outside_alaska,
     coalesce(p.exemption_types_all ILIKE '%${HOMEOWNER_EXEMPTION}%', false) AS has_homeowner_exemption,
     coalesce(e.owner_entity_ids, []) AS owner_entity_ids,
@@ -674,57 +696,69 @@ SELECT 'listing_only', dwelling_id, 'known only from listing ' || listing_ids[1]
 FROM d
 WHERE len(registration_ids) = 0 AND parcel_id IS NULL AND len(listing_ids) > 0;
 
--- A dwelling's history, one row per event: when it was made, when a record
+-- A dwelling's history, one row per event, with the events of the dwellings
+-- merged into it (recorded_dwelling_id names the one an event was recorded on): when it was made, when a record
 -- joined or left it by a rule, decisions, corrections and merges, and each change of address
 -- the Muni published for a member registration.
 CREATE OR REPLACE VIEW dwelling_history AS
-SELECT dwelling_id, created_on AS on_date, 'created' AS event, created_by AS by,
-    concat_ws(' #', street, unit) AS detail
-FROM dwelling_identities
-UNION ALL
-SELECT dwelling_id, assigned_on, 'joined', rule, source || ' ' || source_id || CASE relation WHEN 'covers' THEN ' covers it' ELSE '' END
-FROM dwelling_assignments
-UNION ALL
-SELECT dwelling_id, ended_on, 'left', rule, source || ' ' || source_id || CASE relation WHEN 'covers' THEN ' no longer covers it' ELSE '' END
-FROM dwelling_assignments
-WHERE ended_on IS NOT NULL
-UNION ALL
-SELECT dwelling_id, decided_on, 'decision', decided_by, source || ' ' || source_id || ' ' || verdict || coalesce(': ' || note, '')
-FROM curated_dwelling_decisions
-UNION ALL
-SELECT dwelling_id, decided_on, 'correction', decided_by, field || ' = ' || coalesce(value, '(cleared)') || coalesce(': ' || note, '')
-FROM curated_dwelling_corrections
-UNION ALL
-SELECT dwelling_id, decided_on, 'merged', decided_by, 'into ' || merged_into || coalesce(': ' || note, '')
-FROM curated_dwelling_merges
-UNION ALL
-SELECT m.dwelling_id, a.first_seen, 'registration_address', 'muni', a.registration_id || ' at ' || a.address
-FROM (
-    SELECT registration_id, address, min(scrape_date) AS first_seen
+WITH events AS (
+    SELECT dwelling_id, created_on AS on_date, 'created' AS event, created_by AS actor,
+        concat_ws(' #', street, unit) AS detail
+    FROM dwelling_identities
+    UNION ALL
+    SELECT dwelling_id, assigned_on, 'joined', rule, source || ' ' || source_id || CASE relation WHEN 'covers' THEN ' covers it' ELSE '' END
+    FROM dwelling_assignments
+    UNION ALL
+    SELECT dwelling_id, ended_on, 'left', rule, source || ' ' || source_id || CASE relation WHEN 'covers' THEN ' no longer covers it' ELSE '' END
+    FROM dwelling_assignments
+    WHERE ended_on IS NOT NULL
+    UNION ALL
+    SELECT dwelling_id, decided_on, 'decision', decided_by, source || ' ' || source_id || ' ' || verdict || coalesce(': ' || note, '')
+    FROM curated_dwelling_decisions
+    UNION ALL
+    SELECT dwelling_id, decided_on, 'correction', decided_by, field || ' = ' || coalesce(value, '(cleared)') || coalesce(': ' || note, '')
+    FROM curated_dwelling_corrections
+    UNION ALL
+    SELECT dwelling_id, decided_on, 'merged', decided_by, 'into ' || merged_into || coalesce(': ' || note, '')
+    FROM curated_dwelling_merges
+    UNION ALL
+    SELECT m.dwelling_id, a.first_seen, 'registration_address', 'muni', a.registration_id || ' at ' || a.address
     FROM (
-        SELECT i.number AS registration_id, x.value AS address, p.scrape_date
-        FROM muni_license_page_reads p, unnest(p.issuances) AS u(i), unnest(p.locations) AS v(x)
-        WHERE i.type = 'STR Certificate' AND x.label = 'Address'
-        UNION ALL
-        SELECT registration_id, registered_address, scrape_date
-        FROM muni_str_registration_observations
+        SELECT registration_id, address, min(scrape_date) AS first_seen
+        FROM (
+            SELECT i.number AS registration_id, x.value AS address, p.scrape_date
+            FROM muni_license_page_reads p, unnest(p.issuances) AS u(i), unnest(p.locations) AS v(x)
+            WHERE i.type = 'STR Certificate' AND x.label = 'Address'
+            UNION ALL
+            SELECT registration_id, registered_address, scrape_date
+            FROM muni_str_registration_observations
+        )
+        WHERE address IS NOT NULL
+        GROUP BY ALL
+    ) a
+    JOIN dwelling_members m ON m.source = 'registration' AND m.source_id = a.registration_id
+    WHERE a.registration_id IN (
+        SELECT registration_id FROM (
+            SELECT i.number AS registration_id, x.value AS address
+            FROM muni_license_page_reads p, unnest(p.issuances) AS u(i), unnest(p.locations) AS v(x)
+            WHERE i.type = 'STR Certificate' AND x.label = 'Address'
+            UNION
+            SELECT registration_id, registered_address FROM muni_str_registration_observations
+        )
+        GROUP BY registration_id HAVING count(DISTINCT address) > 1
     )
-    WHERE address IS NOT NULL
-    GROUP BY ALL
-) a
-JOIN dwelling_members m ON m.source = 'registration' AND m.source_id = a.registration_id
-WHERE a.registration_id IN (
-    SELECT registration_id FROM (
-        SELECT i.number AS registration_id, x.value AS address
-        FROM muni_license_page_reads p, unnest(p.issuances) AS u(i), unnest(p.locations) AS v(x)
-        WHERE i.type = 'STR Certificate' AND x.label = 'Address'
-        UNION
-        SELECT registration_id, registered_address FROM muni_str_registration_observations
-    )
-    GROUP BY registration_id HAVING count(DISTINCT address) > 1
-);
+)
+SELECT
+    coalesce(t.merged_into, e.dwelling_id) AS dwelling_id,
+    e.dwelling_id AS recorded_dwelling_id,
+    e.on_date,
+    e.event,
+    e.actor,
+    e.detail
+FROM events e
+LEFT JOIN dwelling_merge_targets t USING (dwelling_id);
 
-COMMENT ON VIEW registration_addresses IS 'One row per registration: registered_address as street, unit (the unit designator: APT 1, #501, Unit:COND 5B) and room (ROOM 4, Bedroom B), normalized so the parcel-record and typed styles of one address agree. An address typed as a parcel id takes property_parcels.parcel_address.';
+COMMENT ON VIEW registration_addresses IS 'One row per registration: registered_address as street, unit (the unit designator: APT 1, #501, Unit:COND 5B) and room (ROOM 4, Bedroom B), normalized so the parcel-record and typed styles of one address agree. An address typed as a parcel id takes property_parcels.parcel_address. With no unit, the unit of the registration''s earlier addresses at the same street, when they agree.';
 COMMENT ON VIEW parcel_addresses IS 'One row per parcel: parcel_address as street and unit, normalized as registration_addresses is.';
 COMMENT ON VIEW listing_components IS 'Pairs of active listings where combo_listing_id covers component_listing_id, from the calendars: docs/research/combo-listings.';
 COMMENT ON VIEW dwelling_identities IS 'Every dwelling id: minted by a rule (dwelling_ids) or created in dwellings/dwellings.csv (curated_dwellings), with its street, unit and parcel when made.';
@@ -736,6 +770,6 @@ COMMENT ON VIEW dwelling_redirects IS 'One row per dwelling id dwellings does no
 COMMENT ON VIEW parcel_dwellings IS 'One row per parcel: living units, homeowner exemption, the dwellings identified on it by STR status, and how many living units no dwelling names.';
 COMMENT ON VIEW council_housing IS 'Homes by community council: living units on parcels, owner-occupied single-unit parcels, and STR dwellings listed whole, by room, or registered only.';
 COMMENT ON VIEW dwelling_conflicts IS 'Dwellings to review: kind parcel_over, several_whole_listings, registration_elsewhere or listing_only, with a detail.';
-COMMENT ON VIEW dwelling_history IS 'One row per event in a dwelling''s life: created, joined, left, decision, correction, merged, registration_address.';
+COMMENT ON VIEW dwelling_history IS 'One row per event in a dwelling''s life: created, joined, left, decision, correction, merged, registration_address. actor is the rule, the person or agent, or muni. Events of dwellings merged into it are included; recorded_dwelling_id is the dwelling an event was recorded on.';
 `;
 }

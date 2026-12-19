@@ -2,6 +2,7 @@
 /**
  * `anchorage-housing scrape <airbnb|licenses|parcels|state-business|permits|voters|hud> [--db PATH] [--date YYYY-MM-DD] [-v] [source options]`
  * `anchorage-housing entities <command> [options]`: see `@anchorage-housing/entities/cli`.
+ * `anchorage-housing dwellings <command> [options]`: see `@anchorage-housing/dwellings/cli`.
  */
 
 import { mkdir } from 'node:fs/promises';
@@ -12,6 +13,7 @@ import { parseArgs } from 'node:util';
 import { scrapeAirbnb } from '@anchorage-housing/airbnb-scraper/scrape';
 import { GEOCODE_BUDGET_MS } from '@anchorage-housing/licenses-scraper/geocode';
 import { LICENSE_READ_BUDGET_MS, scrapeLicenses } from '@anchorage-housing/licenses-scraper/scrape';
+import { dwellingsMain } from '@anchorage-housing/dwellings/cli';
 import { entitiesMain } from '@anchorage-housing/entities/cli';
 import { ANCHORAGE_PROPERTY_URL, scrapeParcels } from '@anchorage-housing/parcels-scraper/scrape';
 import { scrapeStateBusiness } from '@anchorage-housing/state-business-scraper/scrape';
@@ -28,6 +30,9 @@ const DEFAULT_DB_PATH = fileURLToPath(
 
 /** The repo's `entities/`, the hand-maintained entities files. */
 const DEFAULT_ENTITIES_DIR = fileURLToPath(new URL('../../../entities', import.meta.url));
+
+/** The repo's `dwellings/`, the hand-maintained dwelling decisions. */
+const DEFAULT_DWELLINGS_DIR = fileURLToPath(new URL('../../../dwellings', import.meta.url));
 
 export const SOURCES = ['airbnb', 'licenses', 'parcels', 'state-business', 'permits', 'voters', 'hud'] as const;
 export type Source = (typeof SOURCES)[number];
@@ -63,6 +68,7 @@ const SCRAPERS: Scrapers = {
 
 const USAGE = `usage: anchorage-housing scrape <source> [options]
        anchorage-housing entities <command> [options]   (entities --help)
+       anchorage-housing dwellings <command> [options]  (dwellings --help)
 
 sources:
   airbnb      search Anchorage, fetch each listing's calendar and page, merge,
@@ -125,6 +131,9 @@ function usageError(message: string): number {
 export async function main(argv: string[], scrapers: Scrapers = SCRAPERS): Promise<number> {
   if (argv[0] === 'entities') {
     return entitiesMain(argv.slice(1), { dir: DEFAULT_ENTITIES_DIR, db: DEFAULT_DB_PATH });
+  }
+  if (argv[0] === 'dwellings') {
+    return dwellingsMain(argv.slice(1), { dir: DEFAULT_DWELLINGS_DIR, db: DEFAULT_DB_PATH });
   }
   let parsed;
   try {
