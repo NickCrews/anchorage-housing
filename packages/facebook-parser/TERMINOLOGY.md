@@ -3,7 +3,7 @@
 The words for what is read from Facebook housing posts. They extend the
 repo's [TERMINOLOGY.md](../../docs/TERMINOLOGY.md), in the same format: an
 `_Avoid_` list names words that are wrong, not synonyms. The Facebook
-import uses them too.
+import and the price model use them too.
 
 **Offer**:
 One thing a Facebook post offers or asks for, keyed by

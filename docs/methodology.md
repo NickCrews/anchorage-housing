@@ -281,7 +281,7 @@ cannot be published as it was read, because its text names people, so
 `facebook_offers` holds what a parser read from each post in place of the
 text: every value with its confidence and the excerpt it came from, and no
 threshold applied. Which posts are housing, which readings to trust, and
-how to treat reposts are left to whoever reads the tables. The viewer
+how to treat reposts are the price model's decisions. The viewer
 ([`packages/ui`](../packages/ui/README.md)) does the interpreting in the
 browser, from the published tables:
 
@@ -293,6 +293,11 @@ browser, from the published tables:
 - **Owner kind and residence**: company, trust or person from the owner
   name, and whether the mailing address is in the Muni.
 - **Where a casual host ends and a commercial one begins.**
+- **Rent and sale prices.** The price model
+  ([`packages/price-model`](../packages/price-model/README.md)) fits rent and
+  sale estimates from Facebook offers, HUD's Fair Market Rents and the
+  parcels, with every filter and threshold a setting the viewer's Prices
+  page (`#prices`) can change and re-fit.
 
 ## Limitations
 

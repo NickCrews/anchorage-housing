@@ -11,7 +11,7 @@ import { parseArgs } from 'node:util';
 
 import { scrapeAirbnb } from '@anchorage-housing/airbnb-scraper/scrape';
 import { DEFAULT_ARCHIVE_DIR, importFacebook } from '@anchorage-housing/facebook-import/import';
-import { makeParser, PARSER_NAMES, type ParserName } from '@anchorage-housing/facebook-import/parsers';
+import { DEFAULT_CLEF_URL, makeParser, PARSER_NAMES, type ParserName } from '@anchorage-housing/facebook-import/parsers';
 import { scrapeHud } from '@anchorage-housing/hud-scraper/scrape';
 import { GEOCODE_BUDGET_MS } from '@anchorage-housing/licenses-scraper/geocode';
 import { LICENSE_READ_BUDGET_MS, scrapeLicenses } from '@anchorage-housing/licenses-scraper/scrape';
@@ -50,6 +50,10 @@ export interface ScrapeOptions {
   listDate?: IsoDate;
   /** facebook only: which parser reads the posts. */
   parser?: ParserName;
+  /** facebook only, parser local: the Clef endpoint. */
+  clefUrl?: string;
+  /** facebook only: also extract fields with Clairic. */
+  clairic?: boolean;
   /** facebook only: the private archive. */
   archiveDir?: string;
   /** facebook only: parse at most this many new texts. */
@@ -64,7 +68,11 @@ export type Scrapers = Record<Source, (options: ScrapeOptions) => Promise<boolea
 async function scrapeFacebook(options: ScrapeOptions): Promise<boolean> {
   return importFacebook({
     dbPath: options.dbPath,
-    parser: await makeParser({ name: options.parser ?? 'rules' }),
+    parser: await makeParser({
+      name: options.parser ?? 'rules',
+      ...(options.clefUrl ? { clefUrl: options.clefUrl } : {}),
+      ...(options.clairic ? { clairic: true } : {}),
+    }),
     ...(options.scrapeDate ? { importDate: options.scrapeDate } : {}),
     ...(options.archiveDir ? { archiveDir: options.archiveDir } : {}),
     ...(options.parseLimit !== undefined ? { parseLimit: options.parseLimit } : {}),
@@ -135,6 +143,9 @@ voters options:
 
 facebook options:
   --parser NAME   ${PARSER_NAMES.join(', ')} (default: rules)
+  --clef-url URL  the Clef-Flash /v1/systemone server for --parser local
+                  (default: ${DEFAULT_CLEF_URL})
+  --clairic       also extract fields with Clairic (slow)
   --archive DIR   the private archive (default: ${DEFAULT_ARCHIVE_DIR})
   --parse-limit N parse at most N new texts; the rest get no offers
   --no-geocode    skip geocoding offer addresses
@@ -147,6 +158,8 @@ const SOURCE_OPTIONS = {
   source: ['parcels', 'voters'],
   'list-date': ['voters'],
   parser: ['facebook'],
+  'clef-url': ['facebook'],
+  clairic: ['facebook'],
   archive: ['facebook'],
   'parse-limit': ['facebook'],
   'no-geocode': ['facebook'],
@@ -173,6 +186,8 @@ export async function main(argv: string[], scrapers: Scrapers = SCRAPERS): Promi
         source: { type: 'string' },
         'list-date': { type: 'string' },
         parser: { type: 'string' },
+        'clef-url': { type: 'string' },
+        clairic: { type: 'boolean' },
         archive: { type: 'string' },
         'parse-limit': { type: 'string' },
         'no-geocode': { type: 'boolean' },
@@ -253,6 +268,8 @@ export async function main(argv: string[], scrapers: Scrapers = SCRAPERS): Promi
       ...(values.source === undefined ? {} : chosen === 'voters' ? { sourcePath: values.source } : { sourceUrl: values.source }),
       ...(listDate === undefined ? {} : { listDate }),
       ...(values.parser === undefined ? {} : { parser: values.parser as ParserName }),
+      ...(values['clef-url'] === undefined ? {} : { clefUrl: values['clef-url'] }),
+      ...(values.clairic ? { clairic: true } : {}),
       ...(values.archive === undefined ? {} : { archiveDir: values.archive }),
       ...(parseLimit === undefined ? {} : { parseLimit }),
       ...(values['no-geocode'] ? { skipGeocoding: true } : {}),
