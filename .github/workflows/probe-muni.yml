@@ -39,7 +39,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        n: [1, 2]
+        n: [1]
     name: browser ${{ matrix.n }}
     runs-on: ubuntu-latest
     steps:
