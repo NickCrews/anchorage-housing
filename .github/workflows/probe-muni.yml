@@ -13,6 +13,7 @@ permissions:
 
 jobs:
   probe:
+    if: false
     strategy:
       fail-fast: false
       matrix:
@@ -46,6 +47,6 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: "24"
-      - run: npm install --no-save --prefix .github/probe-muni playwright
-      - run: npx --prefix .github/probe-muni playwright install --with-deps chromium firefox
+      - run: npm install --no-save --prefix .github/probe-muni playwright impit@0.14.9
+      - run: npx --prefix .github/probe-muni playwright install --with-deps firefox
       - run: node .github/probe-muni/browser.mjs

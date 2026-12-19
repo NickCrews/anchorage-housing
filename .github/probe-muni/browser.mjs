@@ -1,28 +1,51 @@
-// Loads CityView in headless Chromium and Firefox and reports whether
-// Cloudflare's challenge resolves.
-import { chromium, firefox } from 'playwright';
+// Gets Cloudflare's clearance for CityView in headless Firefox, then tries
+// the clearance cookies from the browser itself, from impit emulating
+// Firefox, and from Node's fetch.
+import { Impit } from 'impit';
+import { firefox } from 'playwright';
 
-const URLS = [
-  'https://www.muni.org/CityViewPortal/License/Locator',
-  'https://www.muni.org/CityViewPortal/License/Status?licenseId=13923&category=B',
-];
+const ORIGIN = 'https://www.muni.org';
+const LOCATOR = `${ORIGIN}/CityViewPortal/License/Locator`;
+const PAGES = [13923, 16427, 50].map((id) => `${ORIGIN}/CityViewPortal/License/Status?licenseId=${id}&category=B`);
+const RESULTS = `${ORIGIN}/CityViewPortal/License/LocatorResults?searchValue=*&jurisdictionFilter=&licenseType=&pageNumber=0`;
 
-for (const [name, type] of [['chromium', chromium], ['firefox', firefox]]) {
-  const browser = await type.launch();
-  const page = await browser.newPage();
-  for (const url of URLS) {
+const notChallenged = () => !document.title.startsWith('Just a moment');
+
+const browser = await firefox.launch();
+const page = await browser.newPage();
+const start = Date.now();
+await page.goto(LOCATOR, { timeout: 60_000 });
+await page.waitForFunction(notChallenged, null, { timeout: 60_000 }).catch(() => {});
+console.log(`RESULT browser locator "${await page.title()}" after ${Date.now() - start} ms`);
+
+for (const url of PAGES) {
+  const t = Date.now();
+  const response = await page.goto(url, { timeout: 60_000 });
+  await page.waitForFunction(notChallenged, null, { timeout: 60_000 }).catch(() => {});
+  console.log(`RESULT browser ${url.split('?')[1]} first=${response?.status()} "${await page.title()}" after ${Date.now() - t} ms`);
+}
+
+const cookies = await page.context().cookies();
+const cookie = cookies.map((c) => `${c.name}=${c.value}`).join('; ');
+const userAgent = await page.evaluate(() => navigator.userAgent);
+console.log(`clearance ${cookies.some((c) => c.name === 'cf_clearance')} ua=${userAgent}`);
+await browser.close();
+
+const headers = { Cookie: cookie, 'User-Agent': userAgent };
+const clients = {
+  'impit-firefox': (url, extra = {}) => new Impit({ browser: 'firefox', timeout: 30_000 }).fetch(url, { headers: { ...headers, ...extra } }),
+  fetch: (url, extra = {}) => fetch(url, { headers: { ...headers, ...extra }, redirect: 'manual' }),
+};
+for (const [name, client] of Object.entries(clients)) {
+  for (const url of [...PAGES, RESULTS]) {
     try {
-      const response = await page.goto(url, { timeout: 60_000 });
-      // A solved challenge reloads the page with the real title.
-      await page.waitForFunction(() => !document.title.startsWith('Just a moment'), null, { timeout: 30_000 }).catch(() => {});
-      const title = await page.title();
-      const passed = !title.startsWith('Just a moment');
-      console.log(`RESULT ${name} ${new URL(url).pathname} first=${response?.status()} ${passed ? 'passed' : 'challenged'} title="${title}"`);
+      const extra = url === RESULTS ? { 'X-Requested-With': 'XMLHttpRequest' } : {};
+      const res = await client(url, extra);
+      const body = await res.text();
+      const title = /<title[^>]*>([^<]*)/i.exec(body)?.[1]?.trim() ?? body.slice(0, 40);
+      console.log(`RESULT ${name} ${url.split('/').pop().slice(0, 40)} ${res.status} ${res.headers.get('cf-mitigated') ?? 'no-challenge'} "${title}"`);
     } catch (err) {
-      console.log(`RESULT ${name} ${new URL(url).pathname} error ${err.message.split('\n')[0]}`);
+      console.log(`RESULT ${name} ${url.split('/').pop().slice(0, 40)} error ${err.message}`);
     }
   }
-  const cookies = (await page.context().cookies()).map((c) => c.name);
-  console.log(`cookies ${name}: ${cookies.join(', ')}`);
-  await browser.close();
 }
