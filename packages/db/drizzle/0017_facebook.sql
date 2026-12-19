@@ -5,7 +5,6 @@ CREATE TABLE "facebook_fetch_windows" (
 	"keyword" varchar,
 	"window_start" timestamp NOT NULL,
 	"window_end" timestamp NOT NULL,
-	"pages_fetched" integer,
 	"posts_returned" integer,
 	"occurrences_kept" integer,
 	"stop_reason" varchar NOT NULL,
@@ -16,10 +15,8 @@ CREATE TABLE "facebook_groups" (
 	"group_id" varchar PRIMARY KEY NOT NULL,
 	"name" varchar,
 	"url" varchar,
-	"visibility" varchar,
 	"member_count" integer,
-	"place_hint" varchar,
-	"checked_at" timestamp
+	"place_hint" varchar
 );
 --> statement-breakpoint
 CREATE TABLE "facebook_import_runs" (
@@ -89,8 +86,7 @@ CREATE TABLE "facebook_post_occurrences" (
 	"surface" varchar NOT NULL,
 	"group_id" varchar,
 	"marketplace_query" varchar,
-	"source_post_id" varchar,
-	"source_listing_id" varchar,
+	"facebook_id" varchar NOT NULL,
 	"url" varchar NOT NULL,
 	"media_type" varchar,
 	"posted_at" timestamp,

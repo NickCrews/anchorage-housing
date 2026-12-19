@@ -132,17 +132,13 @@ export interface Parser {
 
 /**
  * The text a parser reads for a post: the title, then the body unless the
- * body repeats the title, then each line shown apart from the body (price,
- * beds, lease, other details, and a marketplace listing's location) that the
- * body lacks.
+ * body repeats the title, then the price Facebook shows in its own field,
+ * and a Marketplace listing's location, when the body lacks them.
  */
 export function postText(post: {
   title: string | null;
   body: string | null;
   price_text: string | null;
-  beds_text?: string | null;
-  lease_text?: string | null;
-  other_details?: string | null;
   location_text?: string | null;
   surface?: string;
 }): string {
@@ -153,7 +149,7 @@ export function postText(post: {
   if (body) parts.push(body);
   const joined = parts.join('\n\n');
   const location = post.surface === 'marketplace' ? post.location_text : null;
-  for (const line of [post.price_text, post.beds_text, post.lease_text, post.other_details, location]) {
+  for (const line of [post.price_text, location]) {
     const text = line?.trim();
     if (text && !joined.includes(text)) parts.push(text);
   }

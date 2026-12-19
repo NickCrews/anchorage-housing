@@ -27,7 +27,7 @@ async function failing(contents: BundleContents): Promise<string[]> {
 
 const valid: BundleContents = {
   postOccurrences: [
-    post({ body: 'Room for rent, "quiet", $900\nCall, text, or comment', photo_urls: ['https://example.com/a.jpg'] }),
+    post({ body: 'Room for rent, "quiet", $900\nCall, text, or comment', photo_count: 1, photo_urls: ['https://example.com/a.jpg'] }),
     marketplaceListing(),
   ],
   fetchWindows: [fetchWindow(), marketplaceWindow()],
@@ -39,7 +39,7 @@ describe('validateBundle', () => {
   });
 
   it('passes keyword passes over a group, each attributed its own occurrences', async () => {
-    const second = post({ source_post_id: '2000000000000002', fetch_window_id: 'test:window:2' });
+    const second = post({ facebook_id: '2000000000000002', fetch_window_id: 'test:window:2' });
     const fetchWindows = [
       fetchWindow({ keyword: 'rent', posts_returned: 3 }),
       fetchWindow({ fetch_window_id: 'test:window:2', keyword: 'cabin', posts_returned: 2 }),
@@ -63,8 +63,8 @@ describe('validateBundle', () => {
 
   it('stops at a value not written as its type', async () => {
     const cases: BundleContents[] = [
-      { fields: { fetch_windows: { 0: { pages_fetched: '1.5' } } } },
-      { fields: { post_occurrences: { 0: { listing_price: '$900' } } } },
+      { fields: { fetch_windows: { 0: { posts_returned: '1.5' } } } },
+      { fields: { post_occurrences: { 0: { photo_count: 'two' } } } },
       { fields: { post_occurrences: { 0: { fetched_at: '2026-12-01 12:00:00' } } } },
       { fields: { post_occurrences: { 0: { posted_at: '2026-11-01T18:00:00-09:00' } } } },
       { fields: { post_occurrences: { 0: { photo_urls: 'https://example.com/a.jpg' } } } },
@@ -89,17 +89,19 @@ describe('validateBundle', () => {
     const id = '2000000000000002';
     const cases: [Partial<Parameters<typeof post>[0]>, string][] = [
       [{ surface: 'page' as never }, 'bundle_surface_values'],
-      [{ source_post_id: null }, 'bundle_surface_ids'],
+      [{ marketplace_query: 'anchorage-rent' }, 'bundle_surface_fields'],
+      [{ listing_bedrooms: 2 }, 'bundle_surface_fields'],
+      [{ photo_count: 2, photo_urls: ['https://example.com/a.jpg'] }, 'bundle_photo_urls_counted'],
       [{ author_id: 'pat.example' }, 'bundle_id_digits'],
       [{ url: 'https://example.com/post/2000000000000001' }, 'bundle_facebook_urls'],
       [{ posted_at: '2003-01-01 00:00:00' }, 'bundle_plausible_dates'],
-      [{ listing_price: -1 }, 'bundle_non_negative'],
+      [{ photo_count: -1, photo_urls: null }, 'bundle_non_negative'],
       [{ fetch_window_id: 'test:window:none' }, 'bundle_known_windows'],
     ];
     for (const [overrides, check] of cases) {
       expect(await failing({ postOccurrences: [post(overrides)] }), check).toContain(check);
     }
-    expect(await failing({ postOccurrences: [post(), post({ source_post_id: id, post_occurrence_id: 'test:2000000000000001' })] }))
+    expect(await failing({ postOccurrences: [post(), post({ facebook_id: id, post_occurrence_id: 'test:2000000000000001' })] }))
       .toContain('bundle_unique_occurrences');
   });
 
@@ -126,7 +128,7 @@ describe('validateBundle', () => {
     const recovery = (overrides: Parameters<typeof post>[0]) =>
       post({ post_occurrence_id: 'test:recovered', recovers_occurrence_id: original.post_occurrence_id, fetch_window_id: null, ...overrides });
     expect(await failing({ postOccurrences: [original, recovery({ fetch_window_id: 'test:window:1' })] })).toContain('bundle_recovery_rows');
-    expect(await failing({ postOccurrences: [original, recovery({ source_post_id: '2000000000000009', url: 'https://www.facebook.com/groups/1000000000000001/posts/2000000000000009/' })] }))
+    expect(await failing({ postOccurrences: [original, recovery({ facebook_id: '2000000000000009', url: 'https://www.facebook.com/groups/1000000000000001/posts/2000000000000009/' })] }))
       .toEqual(['bundle_recovery_rows']);
   });
 
@@ -143,7 +145,7 @@ describe('validateBundle', () => {
   });
 
   it('fails a post in a group the bundle does not list', async () => {
-    expect(await failing({ groups: [group({ group_id: '1000000000000009', url: 'https://www.facebook.com/groups/1000000000000009/' })] }))
+    expect(await failing({ groups: [group({ group_id: '1000000000000009' })] }))
       .toContain('bundle_known_groups');
   });
 

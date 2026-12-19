@@ -152,8 +152,7 @@ export function buildRows(merged: Merged, parsed: ReadonlyMap<string, ParsedPost
       surface: post.surface,
       groupId: post.group_id,
       marketplaceQuery: post.marketplace_query,
-      sourcePostId: post.source_post_id,
-      sourceListingId: post.source_listing_id,
+      facebookId: post.facebook_id,
       url: post.url,
       mediaType: post.media_type,
       postedAt: post.posted_at,
@@ -164,7 +163,7 @@ export function buildRows(merged: Merged, parsed: ReadonlyMap<string, ParsedPost
       textLength: text ? text.length : null,
       bodySource,
       recoveredBy,
-      photoCount: post.photo_urls?.length ?? 0,
+      photoCount: post.photo_count,
       housingProbability: result?.housingProbability ?? null,
       parser: result ? parserName : null,
       bundleId,
@@ -217,12 +216,7 @@ export function buildRows(merged: Merged, parsed: ReadonlyMap<string, ParsedPost
       addExcerpt('furnished', offer.furnished);
       addExcerpt('utilities_included', offer.utilitiesIncluded);
 
-      const prices = offer.prices.length
-        ? offer.prices
-        : post.listing_price !== null && post.listing_price > 0
-          ? [{ amount: post.listing_price, role: offer.offerKind === 'for_sale' ? ('sale' as const) : ('rent' as const), period: null, span: null }]
-          : [];
-      prices.forEach((price, priceIndex) => {
+      offer.prices.forEach((price, priceIndex) => {
         rows.prices.push({ ...key, priceIndex, amount: price.amount, role: price.role, period: price.period });
         const q = excerpt(text, price.span);
         if (q) rows.excerpts.push({ ...key, field: `price_${priceIndex}`, excerpt: q });
@@ -233,11 +227,9 @@ export function buildRows(merged: Merged, parsed: ReadonlyMap<string, ParsedPost
   rows.groups = merged.groups.map((g) => ({
     groupId: g.group_id,
     name: g.name,
-    url: g.url,
-    visibility: g.visibility,
+    url: `https://www.facebook.com/groups/${g.group_id}`,
     memberCount: g.member_count,
     placeHint: g.place_hint,
-    checkedAt: g.checked_at,
   }));
   rows.fetchWindows = merged.fetchWindows.map((w) => ({
     fetchWindowId: w.fetch_window_id,
@@ -246,7 +238,6 @@ export function buildRows(merged: Merged, parsed: ReadonlyMap<string, ParsedPost
     keyword: w.keyword,
     windowStart: w.window_start,
     windowEnd: w.window_end,
-    pagesFetched: w.pages_fetched,
     postsReturned: w.posts_returned,
     occurrencesKept: w.occurrences_kept,
     stopReason: w.stop_reason,
