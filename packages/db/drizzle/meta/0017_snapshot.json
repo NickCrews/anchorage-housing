@@ -1,5 +1,5 @@
 {
-  "id": "8e62815e-9692-4dc2-a350-573d7aae8689",
+  "id": "7f2fa6fa-6728-4aa9-92e1-ee79abdf06dc",
   "prevId": "088daeea-066d-4cc6-94e1-3e8c5ee20e36",
   "version": "7",
   "dialect": "postgresql",
@@ -888,12 +888,6 @@
           "primaryKey": false,
           "notNull": true
         },
-        "pages_fetched": {
-          "name": "pages_fetched",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
         "posts_returned": {
           "name": "posts_returned",
           "type": "integer",
@@ -949,12 +943,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "visibility": {
-          "name": "visibility",
-          "type": "varchar",
-          "primaryKey": false,
-          "notNull": false
-        },
         "member_count": {
           "name": "member_count",
           "type": "integer",
@@ -964,12 +952,6 @@
         "place_hint": {
           "name": "place_hint",
           "type": "varchar",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "checked_at": {
-          "name": "checked_at",
-          "type": "timestamp",
           "primaryKey": false,
           "notNull": false
         }
@@ -1368,17 +1350,11 @@
           "primaryKey": false,
           "notNull": false
         },
-        "source_post_id": {
-          "name": "source_post_id",
+        "facebook_id": {
+          "name": "facebook_id",
           "type": "varchar",
           "primaryKey": false,
-          "notNull": false
-        },
-        "source_listing_id": {
-          "name": "source_listing_id",
-          "type": "varchar",
-          "primaryKey": false,
-          "notNull": false
+          "notNull": true
         },
         "url": {
           "name": "url",

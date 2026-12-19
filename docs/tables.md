@@ -30,8 +30,8 @@ voter file, on these columns:
 - A coordinate: a listing's `location_lat`/`location_lng`, with
   `location_is_exact` saying whether it is exact or jittered; a
   registration's geocoded coordinate.
-- `post_occurrence_id`, `url`, `source_post_id` and `source_listing_id`: a
-  Facebook post's own ids and link. `author_key` links one author's posts
+- `post_occurrence_id`, `facebook_id` and `url`: a Facebook post
+  occurrence's ids and link. `author_key` links one author's posts
   without naming them.
 
 ## From Airbnb

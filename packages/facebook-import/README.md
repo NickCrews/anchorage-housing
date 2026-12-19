@@ -52,21 +52,21 @@ in `src/import.ts` resolves to `true` when the tables were replaced.
 
 ## Example: one post
 
-A made-up post row in a bundle:
+A made-up row of `post_occurrences.csv`, shown as JSON, with times as `readBundle` gives them:
 
 ```json
 {
   "post_occurrence_id": "test:2000000000000001",
   "surface": "group",
   "group_id": "1000000000000001",
-  "source_post_id": "2000000000000001",
+  "facebook_id": "2000000000000001",
   "url": "https://www.facebook.com/groups/1000000000000001/posts/2000000000000001/",
   "posted_at": "2026-11-01 18:00:00",
   "fetched_at": "2026-12-01 12:00:00",
   "author_id": "3000000000000001",
   "author_name": "Pat Example",
   "body": "2 bed 1 bath apartment in Spenard, $1,650/mo plus $1,650 deposit. 1234 Example St. Call 907-555-0100",
-  "photo_urls": []
+  "photo_count": 0
 }
 ```
 

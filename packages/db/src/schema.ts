@@ -888,9 +888,8 @@ export const facebookPostOccurrences = pgTable('facebook_post_occurrences', {
   groupId: varchar('group_id'),
   // The Marketplace search that returned the post: 'anchorage-rentals'.
   marketplaceQuery: varchar('marketplace_query'),
-  // Facebook's own ids for the post or Marketplace listing.
-  sourcePostId: varchar('source_post_id'),
-  sourceListingId: varchar('source_listing_id'),
+  // Facebook's own id for the post or Marketplace listing.
+  facebookId: varchar('facebook_id').notNull(),
   url: varchar('url').notNull(),
   // 'text', 'share', 'photo', 'video' or 'link'; NULL when the export could
   // not tell.
@@ -1018,13 +1017,10 @@ export const facebookGroups = pgTable('facebook_groups', {
   groupId: varchar('group_id').primaryKey(),
   name: varchar('name'),
   url: varchar('url'),
-  // 'public' or 'private'.
-  visibility: varchar('visibility'),
   memberCount: integer('member_count'),
   // Where the group says it is, in the export's words: 'anchorage',
   // 'mat_su', 'alaska_statewide'.
   placeHint: varchar('place_hint'),
-  checkedAt: naiveTimestamp('checked_at'),
 });
 
 /**
@@ -1040,14 +1036,14 @@ export const facebookFetchWindows = pgTable('facebook_fetch_windows', {
   keyword: varchar('keyword'),
   windowStart: naiveTimestamp('window_start').notNull(),
   windowEnd: naiveTimestamp('window_end').notNull(),
-  pagesFetched: integer('pages_fetched'),
   // Posts Facebook returned to the pass, and the occurrences in
   // facebook_post_occurrences attributed to it: those the export kept as possibly about
   // housing, each attributed to one pass.
   postsReturned: integer('posts_returned'),
   occurrencesKept: integer('occurrences_kept'),
-  // Why reading stopped: 'complete', 'page_cap', 'result_cap',
-  // 'rate_limited', 'error', or 'unknown' when the export did not say.
+  // Why reading stopped: 'complete', 'limit' (the scraper's own page or
+  // result limit), 'rate_limited', 'error', or 'unknown' when the export
+  // did not say.
   stopReason: varchar('stop_reason').notNull(),
   bundleId: varchar('bundle_id').notNull(),
 });

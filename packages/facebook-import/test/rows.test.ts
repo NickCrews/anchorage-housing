@@ -108,7 +108,7 @@ describe('buildRows', () => {
   });
 
   it('gives a photo-only post a row and no offer', () => {
-    const { rows } = rowsFor([bundle([post({ body: null, body_source: null, photo_urls: ['https://scontent.example/1.jpg'] })])]);
+    const { rows } = rowsFor([bundle([post({ body: null, body_source: null, photo_count: 1, photo_urls: ['https://scontent.example/1.jpg'] })])]);
     expect(rows.postOccurrences[0]).toMatchObject({ textKey: null, photoCount: 1, parser: null });
     expect(rows.offers).toEqual([]);
   });

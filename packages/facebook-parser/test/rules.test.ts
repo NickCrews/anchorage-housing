@@ -67,11 +67,6 @@ describe('postText', () => {
     );
     expect(postText({ title: null, body: 'Cabin', price_text: null, location_text: 'Anchorage Rentals', surface: 'group' })).toBe('Cabin');
   });
-
-  it('adds the beds, lease and other detail lines the body lacks', () => {
-    const post = { title: null, body: 'House, 3 beds', price_text: null, beds_text: '3 beds', lease_text: '12 months', other_details: 'Pets: cats OK' };
-    expect(postText(post)).toBe('House, 3 beds\n\n12 months\n\nPets: cats OK');
-  });
 });
 
 describe('rules parser on advertisement wording', () => {

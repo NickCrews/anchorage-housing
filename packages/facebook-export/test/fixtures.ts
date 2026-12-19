@@ -15,7 +15,7 @@ export const WINDOW_ID = 'test:window:1';
 export const MARKETPLACE_WINDOW_ID = 'test:window:marketplace';
 
 export function post(overrides: Partial<BundlePostOccurrence> = {}): BundlePostOccurrence {
-  const id = overrides.source_post_id ?? '2000000000000001';
+  const id = overrides.facebook_id ?? '2000000000000001';
   return {
     post_occurrence_id: `test:${id}`,
     recovers_occurrence_id: null,
@@ -23,12 +23,10 @@ export function post(overrides: Partial<BundlePostOccurrence> = {}): BundlePostO
     surface: 'group',
     group_id: GROUP_ID,
     marketplace_query: null,
-    source_post_id: id,
-    source_listing_id: null,
+    facebook_id: id,
     url: `https://www.facebook.com/groups/${GROUP_ID}/posts/${id}/`,
     media_type: 'text',
     posted_at: '2026-11-01 18:00:00',
-    posted_at_text: 'November 1',
     fetched_at: '2026-12-01 12:00:00',
     author_id: '3000000000000001',
     author_name: 'Pat Example',
@@ -36,44 +34,38 @@ export function post(overrides: Partial<BundlePostOccurrence> = {}): BundlePostO
     body: '2 bed 1 bath apartment in Spenard, $1,650/mo plus $1,650 deposit. Call 907-555-0100',
     body_source: 'api',
     price_text: null,
-    beds_text: null,
-    lease_text: null,
     location_text: null,
-    other_details: null,
-    mls_number: null,
-    listing_price: null,
+    listing_address: null,
     listing_bedrooms: null,
     listing_bathrooms: null,
     listing_sqft: null,
-    listing_address: null,
+    photo_count: 0,
     photo_urls: [],
     ...overrides,
   };
 }
 
 export function marketplaceListing(overrides: Partial<BundlePostOccurrence> = {}): BundlePostOccurrence {
-  const id = overrides.source_listing_id ?? '4000000000000001';
+  const id = overrides.facebook_id ?? '4000000000000001';
   return post({
     post_occurrence_id: `test:${id}`,
     fetch_window_id: MARKETPLACE_WINDOW_ID,
     surface: 'marketplace',
     group_id: null,
     marketplace_query: 'anchorage-rent',
-    source_post_id: null,
-    source_listing_id: id,
+    facebook_id: id,
     url: `https://www.facebook.com/marketplace/item/${id}/`,
     media_type: 'photo',
     title: '3 Beds 2 Baths House',
     body: 'House near Kincaid Park. Pets negotiable.',
     price_text: '$2,400/mo',
-    beds_text: '3 beds 2 baths',
-    lease_text: '12 months',
     location_text: 'Anchorage, AK',
-    listing_price: 2400,
+    listing_address: '1234 Example Loop',
     listing_bedrooms: 3,
     listing_bathrooms: 2,
     listing_sqft: 1400,
-    listing_address: '1234 Example Loop',
+    photo_count: 1,
+    photo_urls: null,
     ...overrides,
   });
 }
@@ -82,11 +74,8 @@ export function group(overrides: Partial<BundleGroup> = {}): BundleGroup {
   return {
     group_id: GROUP_ID,
     name: 'Example Housing Group',
-    url: `https://www.facebook.com/groups/${GROUP_ID}/`,
-    visibility: 'public',
     member_count: 1200,
     place_hint: 'anchorage',
-    checked_at: '2026-12-01 12:00:00',
     ...overrides,
   };
 }
@@ -99,7 +88,6 @@ export function fetchWindow(overrides: Partial<BundleFetchWindow> = {}): BundleF
     keyword: null,
     window_start: '2025-12-01 00:00:00',
     window_end: '2026-12-01 12:00:00',
-    pages_fetched: 3,
     posts_returned: 1,
     occurrences_kept: 1,
     stop_reason: 'complete',
