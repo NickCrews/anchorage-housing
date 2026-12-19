@@ -39,3 +39,29 @@ export async function fetchCommunityCouncils(fetchJson: FetchJson = liveMuniArcg
 export function councilAt(councils: readonly CouncilPolygon[], lat: number, lng: number): string | null {
   return councils.find(({ rings }) => inRings(rings, lat, lng))?.council ?? null;
 }
+
+/**
+ * `councilAt` for many coordinates: each polygon's bounding box is checked
+ * before its rings, so a point is tested against the few polygons near it.
+ */
+export function councilLocator(councils: readonly CouncilPolygon[]): (lat: number, lng: number) => string | null {
+  const boxed = councils.map((polygon) => {
+    let minLng = Infinity;
+    let maxLng = -Infinity;
+    let minLat = Infinity;
+    let maxLat = -Infinity;
+    for (const ring of polygon.rings) {
+      for (const [lng, lat] of ring) {
+        if (lng < minLng) minLng = lng;
+        if (lng > maxLng) maxLng = lng;
+        if (lat < minLat) minLat = lat;
+        if (lat > maxLat) maxLat = lat;
+      }
+    }
+    return { polygon, minLng, maxLng, minLat, maxLat };
+  });
+  return (lat, lng) =>
+    boxed.find(
+      (b) => lat >= b.minLat && lat <= b.maxLat && lng >= b.minLng && lng <= b.maxLng && inRings(b.polygon.rings, lat, lng),
+    )?.polygon.council ?? null;
+}

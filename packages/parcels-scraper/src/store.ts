@@ -16,7 +16,8 @@ export const SOURCE_TABLE = 'parcels_current';
 /**
  * The columns read from `parcels_current`, with the type each is cast to and,
  * where it differs, the name `property_parcels` gives it: those of
- * `property_parcels`, in its order, without `scrape_date`. `replaceParcels`
+ * `property_parcels`, in its order, without `community_council` (from
+ * `addCouncils`) and `scrape_date`. `replaceParcels`
  * names every column, so `scrape_date` sitting between `valid_from` and the
  * owner columns does not matter.
  */
@@ -107,7 +108,45 @@ async function newestIngestRun(db: Database): Promise<IngestRun | null> {
 }
 
 /**
- * Replace every row of `property_parcels` with the staged parcels. Returns
+ * Add `community_council` to the staged parcels: the council whose polygon
+ * holds each centroid, by `locate`. With no `locate` (the polygons could not
+ * be read), each parcel keeps the council `property_parcels` gives it now.
+ * Returns how many staged parcels have a council.
+ */
+export async function addCouncils(db: Database, locate: ((lat: number, lng: number) => string | null) | null): Promise<number> {
+  await db.run(`ALTER TABLE ${STAGED_PARCELS} ADD COLUMN community_council VARCHAR`);
+  if (locate) {
+    const parcels = await db.rows<{ parcel_id: string; centroid_lat: number; centroid_lon: number }>(
+      `SELECT parcel_id, centroid_lat, centroid_lon FROM ${STAGED_PARCELS}
+       WHERE centroid_lat IS NOT NULL AND centroid_lon IS NOT NULL`,
+    );
+    await db.run('CREATE OR REPLACE TEMP TABLE stg_parcel_councils (parcel_id VARCHAR, community_council VARCHAR)');
+    const appender = await db.appender('stg_parcel_councils');
+    for (const p of parcels) {
+      const council = locate(p.centroid_lat, p.centroid_lon);
+      if (council === null) continue;
+      appender.appendVarchar(p.parcel_id);
+      appender.appendVarchar(council);
+      appender.endRow();
+    }
+    appender.closeSync();
+    await db.run(
+      `UPDATE ${STAGED_PARCELS} s SET community_council = c.community_council
+       FROM stg_parcel_councils c WHERE c.parcel_id = s.parcel_id`,
+    );
+    await db.run('DROP TABLE stg_parcel_councils');
+  } else {
+    await db.run(
+      `UPDATE ${STAGED_PARCELS} s SET community_council = p.community_council
+       FROM property_parcels p WHERE p.parcel_id = s.parcel_id`,
+    );
+  }
+  return db.count(`SELECT count(*) FROM ${STAGED_PARCELS} WHERE community_council IS NOT NULL`);
+}
+
+/**
+ * Replace every row of `property_parcels` with the staged parcels, which
+ * `addCouncils` has given their councils. Returns
  * how many were written.
  *
  * The table is dropped and recreated from its own DDL rather than emptied
@@ -115,7 +154,7 @@ async function newestIngestRun(db: Database): Promise<IngestRun | null> {
  * a DELETE of every row grew the file by about 2.5 MB a scrape.
  */
 export async function replaceParcels(db: Database, scrapeDate: IsoDate): Promise<number> {
-  const columns = [...SOURCE_COLUMNS.map(([source, , column]) => column ?? source), 'scrape_date'].join(', ');
+  const columns = [...SOURCE_COLUMNS.map(([source, , column]) => column ?? source), 'community_council', 'scrape_date'].join(', ');
   const ddl = await db.value(
     'SELECT sql FROM duckdb_tables() ' +
       "WHERE database_name = current_database() AND schema_name = 'main' AND table_name = 'property_parcels'",

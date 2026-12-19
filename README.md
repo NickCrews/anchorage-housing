@@ -71,7 +71,7 @@ What each question can answer today. The story site's chapters are at
 | 5 | Open or closed for every listing and night; closed nights estimated as booked or owner-closed ("How often are they booked?") | Airbnb does not say why a night is closed, so booked nights are a range |
 | 6 | Owner kind and where their tax bill goes, for registered listings; hosts by number of listings ("Who earns the money?") | Owners of listings that show no registration |
 | 7 | One month of earnings against HUD fair market rent, per entire home ("Would owners earn more renting long-term?") | A full year of earnings; actual Anchorage rents |
-| 8 | Entire homes by community council, and those whose owner has no homeowner exemption ("What do they take from neighborhoods?") | Counts of homes rather than listings ([#40](https://github.com/NickCrews/anchorage-housing/issues/40)) |
+| 8 | Entire homes by community council, and those whose owner has no homeowner exemption ("What do they take from neighborhoods?"). `dwellings` counts homes rather than listings, approximately | Combo listings, and whether several registrations at one address are rooms or separate homes |
 | 9 | Guest nights and guest capacity per night ("How many visitors do they house?") | Hotel rooms and occupancy by night |
 | 10 | Estimated room tax by listing, and the share the busiest pay ("What do they pay the Muni in room tax?") | The room tax the Muni actually collected, to check the estimate |
 | 11 | Every active listing with a registration problem, at <https://anchorage-str-problems.nickcrews.workers.dev> | |
@@ -81,9 +81,10 @@ What each question can answer today. The story site's chapters are at
 
 **Work in this repo**
 
-- One row per home, resolving listings and registrations to dwellings
-  ([#40](https://github.com/NickCrews/anchorage-housing/issues/40)), so
-  questions 1 and 8 count homes rather than listings.
+- Exact dwelling counts: detecting combo listings
+  ([research](docs/research/combo-listings/README.md)) and telling rooms from
+  separate homes at an address with several registrations, so `dwellings`
+  stops approximating.
 - Long-term rentals, owner-occupied and vacant homes, so question 1 covers
   every home and not only short-term rentals.
 - Vrbo and other platforms. A registration with no Airbnb listing may be

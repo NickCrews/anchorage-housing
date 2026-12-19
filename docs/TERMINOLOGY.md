@@ -28,9 +28,11 @@ with its own sleeping, eating, cooking and sanitation. What it is used for is
 a separate question: a dwelling may be a short-term rental, a long-term
 rental, or owner-occupied, and nothing here sees the ones that are not STRs.
 The cross-source concept: a dwelling may have listings on several platforms,
-a registration, both, or neither. No table holds dwellings yet; see
-[rental-units](./research/rental-units/README.md) for the design
-([#40](https://github.com/NickCrews/anchorage-housing/issues/40)).
+a registration, both, or neither. The `dwellings` view approximates them
+from registration addresses and the registration each listing prints; see
+[methodology](./methodology.md#limitations) for what it misses. A
+`dwelling_key` is the street and unit designator, recomputed each time, and
+not a persistent id.
 _Avoid_: unit, property, rental, home, STR
 
 **Room**:
