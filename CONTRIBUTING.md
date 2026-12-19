@@ -16,7 +16,7 @@ The workspace packages share the compiler options in `tsconfig.base.json`:
 
 | package | does | runtime dependencies |
 | --- | --- | --- |
-| `packages/cli` | the one command line, `anchorage-housing scrape <airbnb\|licenses\|parcels\|state-business\|permits\|voters\|hud>` and `anchorage-housing entities` | `airbnb-scraper`, `licenses-scraper`, `parcels-scraper`, `state-business-scraper`, `permits-scraper`, `voters-scraper`, `hud-scraper`, `entities`, `utils` |
+| `packages/cli` | the one command line, `anchorage-housing scrape <airbnb\|licenses\|parcels\|state-business\|permits\|voters\|facebook\|hud>` and `anchorage-housing entities` | `airbnb-scraper`, `licenses-scraper`, `parcels-scraper`, `state-business-scraper`, `permits-scraper`, `voters-scraper`, `facebook-import`, `hud-scraper`, `entities`, `utils` |
 | `packages/airbnb-scraper` | the Airbnb scrape over [airbnb-dlp](https://github.com/NickCrews/airbnb-dlp): decides what is fetched and stored, writes, checks | `db`, `airbnb-dlp`, `utils` |
 | `packages/licenses-scraper` | the license scrape over `licenses-client` and `muni-gis-client`: chooses which license ids to read, geocodes, writes, checks | `db`, `licenses-client`, `muni-gis-client`, `utils` |
 | `packages/state-business-scraper` | the State of Alaska scrape from the Division of Corporations' database downloads: downloads them, checks them, replaces `state_business_licenses`, `state_entities` and `state_entity_officials` | `db`, `utils` |
@@ -25,6 +25,9 @@ The workspace packages share the compiler options in `tsconfig.base.json`:
 | `packages/entities` | the review files in `entities/`: reads, checks and appends them, loads them into the `curated_` tables, and lists proposals | `db`, `utils` |
 | `packages/parcels-scraper` | the parcel scrape from anchorage-property's published database: reads it, checks it, replaces `property_parcels` | `db`, `utils` |
 | `packages/permits-scraper` | the permit scrape: chooses which monthly permit reports to read, checks each against its totals, writes | `db`, `permits-client`, `utils` |
+| `packages/facebook-export` | the Facebook export bundle format and its DuckDB SQL validator, the contract with the separate Facebook scraper | `utils`, `@duckdb/node-api` |
+| `packages/facebook-parser` | reads offers from post text with regex rules, and caches parse results | `utils` |
+| `packages/facebook-import` | the Facebook import: validates bundles, parses, strips personal information, checks, geocodes, replaces the `facebook_` tables | `db`, `facebook-export`, `facebook-parser`, `muni-gis-client`, `utils` |
 | `packages/db` | the DuckDB schema (Drizzle), its migrations, the views, and the connection | `utils`, `@duckdb/node-api`, `drizzle-orm`, `@duckdbfan/drizzle-duckdb` |
 | `packages/licenses-client` | fetches and parses the Muni's CityView license pages, and finds the newest license id | `utils` |
 | `packages/permits-client` | lists Development Services' monthly building permit reports and parses each PDF | `utils`, `pdfjs-dist` |
@@ -66,6 +69,8 @@ pnpm scrape state-business # Alaska business licenses, corporations and their of
 pnpm scrape permits        # the Muni's monthly building permit reports, same database
 pnpm scrape voters --source voter_lists/voterlist20260408.csv.gz  # the statewide voter list
 pnpm scrape hud            # HUD's Fair Market Rents for Alaska; needs HUD_API_TOKEN in .env
+pnpm scrape facebook       # every export bundle in data/private/facebook/exports/
+pnpm scrape facebook --parse-limit 200 --db /tmp/scratch.duckdb
 pnpm entities --help       # review entity links; see "Entities"
 pnpm scrape --help         # every source's options
 ```
@@ -151,6 +156,23 @@ scraper's README says what a failed request does to its run.
 
 Some sources sit behind Cloudflare, which can refuse a network the scrape
 runs from; see [docs/scraping-cloudflare.md](docs/scraping-cloudflare.md).
+
+## The Facebook import
+
+`pnpm scrape facebook` reads export bundles from
+`data/private/facebook/exports/`, which is git-ignored: a bundle holds
+names and full post text and is never committed or published. The bundle
+format and its validator are in
+[`packages/facebook-export`](packages/facebook-export/README.md); the
+Facebook scraper is a separate project that writes bundles to that spec.
+What the import publishes, and the privacy checks that stop it, are in
+[`packages/facebook-import`](packages/facebook-import/README.md).
+
+The parser is chosen with `--parser`; `rules`, the default and only
+parser, uses regular expressions and keyword lists. Results are
+cached per parser and version in `data/private/facebook/parse-cache/`, so
+a re-import parses only new texts. `--parse-limit N` parses at most N new
+texts; posts whose text is left unparsed are published with no offers.
 
 ## Entities
 
