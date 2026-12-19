@@ -863,8 +863,8 @@ COMMENT ON VIEW source_freshness IS 'One row per upstream source (airbnb, facebo
  * `property_parcels.parcel_address`. Several parcels share an address (the
  * units of a condo building), so the parcel's id and value are set only
  * when exactly one parcel has the address; `parcels_at_address` says how
- * many did. A plain join: it does not decide which offers to trust or how
- * to combine reposts.
+ * many did. A plain join: which offers to trust, and how to combine
+ * reposts, is the price model's decision.
  */
 const FACEBOOK_VIEWS_SQL = `
 CREATE OR REPLACE VIEW facebook_offers_located AS

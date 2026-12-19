@@ -26,14 +26,15 @@ The workspace packages share the compiler options in `tsconfig.base.json`:
 | `packages/parcels-scraper` | the parcel scrape from anchorage-property's published database: reads it, checks it, replaces `property_parcels` | `db`, `utils` |
 | `packages/permits-scraper` | the permit scrape: chooses which monthly permit reports to read, checks each against its totals, writes | `db`, `permits-client`, `utils` |
 | `packages/facebook-export` | the Facebook export bundle format and its DuckDB SQL validator, the contract with the separate Facebook scraper | `utils`, `@duckdb/node-api` |
-| `packages/facebook-parser` | reads offers from post text with regex rules, and caches parse results | `utils` |
+| `packages/facebook-parser` | reads offers from post text: regex rules, optionally with Clef-Flash and Clairic-Flash run locally | `utils`, `@mlx-node/lm` |
 | `packages/facebook-import` | the Facebook import: validates bundles, parses, strips personal information, checks, geocodes, replaces the `facebook_` tables | `db`, `facebook-export`, `facebook-parser`, `muni-gis-client`, `utils` |
+| `packages/price-model` | rent and sale estimates from Facebook, HUD and parcels, with every setting changeable at runtime; runs in Node and the browser | `db`, `utils` |
 | `packages/db` | the DuckDB schema (Drizzle), its migrations, the views, and the connection | `utils`, `@duckdb/node-api`, `drizzle-orm`, `@duckdbfan/drizzle-duckdb` |
 | `packages/licenses-client` | fetches and parses the Muni's CityView license pages, and finds the newest license id | `utils` |
 | `packages/permits-client` | lists Development Services' monthly building permit reports and parses each PDF | `utils`, `pdfjs-dist` |
 | `packages/muni-gis-client` | queries the Muni's ArcGIS services: feature layers, the address geocoder, community councils | `utils` |
 | `packages/utils` | dates, logging, check results, concurrency, request pacing and retries, `fetch`, the Municipality boundary | none |
-| `packages/ui` | the browser story and its estimates | `utils`, SQLRooms (DuckDB-WASM, Mosaic, deck.gl), Recharts, React |
+| `packages/ui` | the browser story and its estimates, and the Prices page (`#prices`) | `utils`, `price-model`, SQLRooms (DuckDB-WASM, Mosaic, deck.gl), Recharts, React |
 | `packages/worker` | the Cloudflare Worker at anchoragehousing.info: the story site, the database file, and the SQL MCP server at mcp.anchoragehousing.info | `sql-server`, MCP TypeScript SDK, Wrangler |
 | `packages/sql-server` | read-only DuckDB query service that runs in a Cloudflare Container behind the MCP server | DuckDB |
 | `packages/problems` | the registration problems site, on a Cloudflare Worker | `@duckdb/duckdb-wasm`, Leaflet, React |
@@ -70,9 +71,11 @@ pnpm scrape permits        # the Muni's monthly building permit reports, same da
 pnpm scrape voters --source voter_lists/voterlist20260408.csv.gz  # the statewide voter list
 pnpm scrape hud            # HUD's Fair Market Rents for Alaska; needs HUD_API_TOKEN in .env
 pnpm scrape facebook       # every export bundle in data/private/facebook/exports/
-pnpm scrape facebook --parse-limit 200 --db /tmp/scratch.duckdb
+pnpm scrape facebook --parser local --db /tmp/scratch.duckdb
+pnpm model evaluate        # cross-validate the price model on the database
 pnpm entities --help       # review entity links; see "Entities"
 pnpm scrape --help         # every source's options
+pnpm model evaluate        # cross-validate the price model on the database
 ```
 
 The default `--db` is resolved from the CLI's source file, so it is the repo's
@@ -168,11 +171,35 @@ Facebook scraper is a separate project that writes bundles to that spec.
 What the import publishes, and the privacy checks that stop it, are in
 [`packages/facebook-import`](packages/facebook-import/README.md).
 
-The parser is chosen with `--parser`; `rules`, the default and only
-parser, uses regular expressions and keyword lists. Results are
-cached per parser and version in `data/private/facebook/parse-cache/`, so
-a re-import parses only new texts. `--parse-limit N` parses at most N new
-texts; posts whose text is left unparsed are published with no offers.
+The parser is chosen with `--parser`:
+
+- `rules` (the default): regular expressions, instant, no model.
+- `local`: the rules, then Clef-Flash for whether a post is housing and
+  what it offers, through a local `llama-server`; with `--clairic`, also
+  Clairic-Flash for every field, in-process through `@mlx-node/lm` on Apple
+  silicon. Setup and speeds are in
+  [`packages/facebook-parser`](packages/facebook-parser/README.md).
+- `workers-ai`: the same models on Cloudflare Workers AI, with
+  `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN`.
+
+Results are cached per parser and version in
+`data/private/facebook/parse-cache/`, so a slow parser's work survives an
+interrupted run and a re-import parses only new texts. `--parse-limit N`
+parses at most N new texts and leaves the rest to the rules.
+
+## The price model
+
+[`packages/price-model`](packages/price-model/README.md) is the only place
+the Facebook, HUD and parcel data are combined into estimates. Every filter
+and threshold is a field of `ModelSettings`, so the viewer's Prices page
+can change one and re-fit in the browser, and `pnpm model` runs the same
+code in Node:
+
+```sh
+pnpm model evaluate                       # cross-validated errors
+pnpm model rent --bedrooms 2 --area spenard
+pnpm model sale --parcel 00103211000
+```
 
 ## Entities
 

@@ -123,7 +123,7 @@ export interface PostText {
  * so a remote backend can batch requests; results come back in input order.
  */
 export interface Parser {
-  /** Names the parser, e.g. `rules`. */
+  /** Names the backend and model, e.g. `rules` or `workers-ai:clairic+clef-flash`. */
   readonly name: string;
   /** Changes whenever the parser's output for the same text could change. */
   readonly version: string;
