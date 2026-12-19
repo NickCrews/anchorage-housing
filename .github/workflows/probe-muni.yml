@@ -1,7 +1,7 @@
 name: Probe muni.org
 
 # Whether Cloudflare challenges GitHub's runners on CityView, across runners
-# and clients. Makes six requests per job.
+# and clients. Makes six requests per probe job and four per browser job.
 on:
   workflow_dispatch:
   push:
@@ -33,3 +33,19 @@ jobs:
           node-version: "24"
       - run: npm install --no-save --prefix .github/probe-muni impit@0.14.9
       - run: node .github/probe-muni/probe.mjs
+
+  browser:
+    strategy:
+      fail-fast: false
+      matrix:
+        n: [1, 2]
+    name: browser ${{ matrix.n }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+      - run: npm install --no-save --prefix .github/probe-muni playwright
+      - run: npx --prefix .github/probe-muni playwright install --with-deps chromium firefox
+      - run: node .github/probe-muni/browser.mjs
