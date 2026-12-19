@@ -1,0 +1,35 @@
+name: Probe muni.org
+
+# Whether Cloudflare challenges GitHub's runners on CityView, across runners
+# and clients. Makes six requests per job.
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/intelligent-wright-dolnm0]
+    paths: [.github/workflows/probe-muni.yml, .github/probe-muni/**]
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: ubuntu-latest, n: 1 }
+          - { runner: ubuntu-latest, n: 2 }
+          - { runner: ubuntu-latest, n: 3 }
+          - { runner: ubuntu-latest, n: 4 }
+          - { runner: ubuntu-24.04-arm, n: 1 }
+          - { runner: windows-latest, n: 1 }
+          - { runner: macos-latest, n: 1 }
+    name: ${{ matrix.runner }} ${{ matrix.n }}
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+      - run: npm install --no-save --prefix .github/probe-muni impit@0.14.9
+      - run: node .github/probe-muni/probe.mjs
