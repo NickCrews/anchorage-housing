@@ -25,6 +25,7 @@
 
 import { sqlList } from '@anchorage-housing/utils/sql';
 
+import { dwellingViewsSql } from './dwellingViews.ts';
 import { entityViewsSql } from './entityViews.ts';
 
 /**
@@ -913,12 +914,21 @@ DROP VIEW IF EXISTS license_pages_latest;
 
 /**
  * Every view, in dependency order: `registrations` reads `licenses` and
- * `listings_active`, and the entity views read both.
+ * `listings_active`, the entity views read both, and the
+ * dwelling views read the entity views.
  */
 export function viewsSql(): string {
   const listingViews = LISTING_VIEWS_SQL.replaceAll('{grace}', String(RETIREMENT_GRACE_DAYS))
     .replaceAll('{hosting_start}', IMPLIED_HOSTING_START_SQL)
     .replace('{page_attrs}', PAGE_ATTRS_SQL)
     .replace('{version_key}', VERSION_KEY_SQL);
-  return DROPPED_VIEWS_SQL + listingViews + REGISTRY_VIEWS_SQL + FRESHNESS_VIEWS_SQL + entityViewsSql() + FACEBOOK_VIEWS_SQL;
+  return (
+    DROPPED_VIEWS_SQL +
+    listingViews +
+    REGISTRY_VIEWS_SQL +
+    FRESHNESS_VIEWS_SQL +
+    entityViewsSql() +
+    dwellingViewsSql() +
+    FACEBOOK_VIEWS_SQL
+  );
 }

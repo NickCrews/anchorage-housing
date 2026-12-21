@@ -581,6 +581,9 @@ export const propertyParcels = pgTable('property_parcels', {
   // RESIDENCE, SENIOR CITIZEN'. Empty or NULL when there is none.
   exemptionTypesAll: varchar('exemption_types_all'),
   appraisedTotalValue: doublePrecision('appraised_total_value'),
+  // The community council whose polygon holds the centroid, set by the
+  // parcel scrape; NULL where no council's polygon does.
+  communityCouncil: varchar('community_council'),
 });
 
 /** Counts are NULL on a failed scrape, which left property_parcels as it was. */
@@ -1209,3 +1212,129 @@ export const derivedAddressKeys = pgTable(
   },
   (t) => [primaryKey({ columns: [t.line, t.zip, t.pmb] })],
 );
+
+// --------------------------------------------------------------------------
+// Dwellings: ids and memberships the rules assign, written by
+// `anchorage-housing dwellings assign`. Append-only: a record keeps its
+// dwelling once assigned, and the curated decisions below override it.
+
+/**
+ * One row per dwelling id a rule minted. The street, unit and parcel are the
+ * dwelling's identity when it was minted; `curated_dwelling_corrections`
+ * changes them.
+ */
+export const dwellingIds = pgTable('dwelling_ids', {
+  // 'dwl' and a random UUID in base64url: 'dwlq2Zk7W1nT0yb3Xv8rJp4m9A'.
+  dwellingId: varchar('dwelling_id').primaryKey(),
+  mintedOn: day('minted_on').notNull(),
+  // The rule that minted it: DWELLING_RULES.
+  mintedBy: varchar('minted_by').notNull(),
+  // The normalized street and unit designator: '400 TURPIN ST', '8'.
+  street: varchar('street'),
+  unit: varchar('unit'),
+  parcelId: varchar('parcel_id'),
+});
+
+/**
+ * One row per record a rule placed in a dwelling. A record is a parcel, a
+ * registration or a listing. relation 'is': the record is this dwelling (or
+ * one of its rooms). 'covers': a combo listing that covers this dwelling.
+ * ended_on is set when the rule no longer places it there; the row stays.
+ */
+export const dwellingAssignments = pgTable(
+  'dwelling_assignments',
+  {
+    assignedOn: day('assigned_on').notNull(),
+    // 'parcel', 'registration' or 'listing'.
+    source: varchar('source').notNull(),
+    // parcel_id, registration_id or listing_id as text.
+    sourceId: varchar('source_id').notNull(),
+    dwellingId: varchar('dwelling_id').notNull(),
+    relation: varchar('relation').notNull(),
+    // The room a registration's address names: 'B'.
+    room: varchar('room'),
+    // DWELLING_RULES: 'parcel@1', 'address@1', 'printed_id@1', 'unlinked@1', 'combo@1'.
+    rule: varchar('rule').notNull(),
+    // JSON: what the rule matched on.
+    evidence: varchar('evidence'),
+    endedOn: day('ended_on'),
+  },
+  (t) => [primaryKey({ columns: [t.source, t.sourceId, t.dwellingId, t.relation, t.assignedOn] })],
+);
+
+/** One row per run of the assign step. Counts are NULL on a failed run. */
+export const dwellingAssignRuns = pgTable('dwelling_assign_runs', {
+  assignedOn: day('assigned_on').notNull(),
+  runStartedAt: naiveTimestamp('run_started_at').notNull(),
+  runFinishedAt: naiveTimestamp('run_finished_at'),
+  minted: integer('minted'),
+  assigned: integer('assigned'),
+  ended: integer('ended'),
+  errorSummary: varchar('error_summary'),
+});
+
+// --------------------------------------------------------------------------
+// Curated: this repo's hand-maintained files under dwellings/
+
+/** `dwellings/dwellings.csv`: dwellings a person or agent created. */
+export const curatedDwellings = pgTable('curated_dwellings', {
+  dwellingId: varchar('dwelling_id').primaryKey(),
+  createdOn: day('created_on').notNull(),
+  createdBy: varchar('created_by').notNull(),
+  street: varchar('street'),
+  unit: varchar('unit'),
+  parcelId: varchar('parcel_id'),
+  note: varchar('note'),
+});
+
+/**
+ * `dwellings/decisions.csv`, append-only. A decision places a record in a
+ * dwelling ('is', 'covers') or takes it out ('is_not'). The latest decision
+ * for a (source, source_id, dwelling_id) holds, and outranks the rules.
+ */
+export const curatedDwellingDecisions = pgTable('curated_dwelling_decisions', {
+  seq: integer('seq').primaryKey(),
+  decidedOn: day('decided_on').notNull(),
+  decidedBy: varchar('decided_by').notNull(),
+  source: varchar('source').notNull(),
+  sourceId: varchar('source_id').notNull(),
+  verdict: varchar('verdict').notNull(),
+  dwellingId: varchar('dwelling_id').notNull(),
+  room: varchar('room'),
+  note: varchar('note'),
+});
+
+/**
+ * `dwellings/corrections.csv`, append-only: a value for one of a dwelling's
+ * DWELLING_CORRECTABLE_FIELDS. The latest for a (dwelling_id, field) holds;
+ * an empty value clears it.
+ */
+export const curatedDwellingCorrections = pgTable('curated_dwelling_corrections', {
+  seq: integer('seq').primaryKey(),
+  decidedOn: day('decided_on').notNull(),
+  decidedBy: varchar('decided_by').notNull(),
+  dwellingId: varchar('dwelling_id').notNull(),
+  field: varchar('field').notNull(),
+  value: varchar('value'),
+  note: varchar('note'),
+});
+
+/** `dwellings/merges.csv`: a dwelling that is the same as another. Its id keeps resolving to merged_into. */
+export const curatedDwellingMerges = pgTable('curated_dwelling_merges', {
+  seq: integer('seq').primaryKey(),
+  decidedOn: day('decided_on').notNull(),
+  decidedBy: varchar('decided_by').notNull(),
+  dwellingId: varchar('dwelling_id').notNull(),
+  mergedInto: varchar('merged_into').notNull(),
+  note: varchar('note'),
+});
+
+/** One row per load of the dwellings files. */
+export const curatedDwellingLoadRuns = pgTable('curated_dwelling_load_runs', {
+  loadedAt: naiveTimestamp('loaded_at').notNull(),
+  gitCommit: varchar('git_commit'),
+  dwellings: integer('dwellings').notNull(),
+  decisions: integer('decisions').notNull(),
+  corrections: integer('corrections').notNull(),
+  merges: integer('merges').notNull(),
+});

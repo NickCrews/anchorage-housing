@@ -10,8 +10,9 @@ package: DuckDB attaches the published file and copies its rows directly.
 anchorage-property reads the Muni's parcel layer and keeps each parcel's
 history, and this repo keeps only the current state.
 
-- `scrape.ts`: the scrape: read the source, check it, replace the table
-- `store.ts`: reading the source, the write and the run log
+- `scrape.ts`: the scrape: read the source, check it, give each parcel its
+  community council, replace the table
+- `store.ts`: reading the source, the councils, the write and the run log
 - `checks.ts`: the checks the source must pass before the table is replaced
 
 ```sh
@@ -64,6 +65,14 @@ anchorage-property last saw the parcel change; ask it for history.
 | `parcel_count` | error | the source has fewer than 90,000 parcels (the Muni has about 98,500) |
 | `parcel_id_unique` | error | a `parcel_id` appears twice, or a row has none |
 | `parcel_source_fresh` | warn | the source's newest successful ingest run started more than 3 days before the scrape date, or it records none |
+
+## Community councils
+
+Before the write, each staged parcel gets `community_council`: the council
+whose polygon holds its centroid, from the Muni's council layer
+(`councilLocator` in `muni-gis-client`), about 1.4 s for every parcel. If the
+layer cannot be read, the scrape warns and each parcel keeps the council
+`property_parcels` gave it.
 
 ## Tests
 

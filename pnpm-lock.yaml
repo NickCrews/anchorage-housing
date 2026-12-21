@@ -42,6 +42,9 @@ importers:
       '@anchorage-housing/airbnb-scraper':
         specifier: workspace:*
         version: link:../airbnb-scraper
+      '@anchorage-housing/dwellings':
+        specifier: workspace:*
+        version: link:../dwellings
       '@anchorage-housing/entities':
         specifier: workspace:*
         version: link:../entities
@@ -101,6 +104,28 @@ importers:
       drizzle-kit:
         specifier: 0.31.10
         version: 0.31.10
+      typescript:
+        specifier: 5.9.2
+        version: 5.9.2
+      vitest:
+        specifier: ^4.1.11
+        version: 4.1.11(@opentelemetry/api@1.9.1)(@types/node@24.13.4)(vite@8.3.0(@types/node@24.13.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.13)(yaml@2.9.1))
+
+  packages/dwellings:
+    dependencies:
+      '@anchorage-housing/db':
+        specifier: workspace:*
+        version: link:../db
+      '@anchorage-housing/entities':
+        specifier: workspace:*
+        version: link:../entities
+      '@anchorage-housing/utils':
+        specifier: workspace:*
+        version: link:../utils
+    devDependencies:
+      '@types/node':
+        specifier: ^24.0.0
+        version: 24.13.4
       typescript:
         specifier: 5.9.2
         version: 5.9.2
@@ -277,6 +302,9 @@ importers:
       '@anchorage-housing/db':
         specifier: workspace:*
         version: link:../db
+      '@anchorage-housing/muni-gis-client':
+        specifier: workspace:*
+        version: link:../muni-gis-client
       '@anchorage-housing/utils':
         specifier: workspace:*
         version: link:../utils

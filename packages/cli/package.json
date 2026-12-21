@@ -16,6 +16,7 @@
     "@anchorage-housing/licenses-scraper": "workspace:*",
     "@anchorage-housing/parcels-scraper": "workspace:*",
     "@anchorage-housing/entities": "workspace:*",
+    "@anchorage-housing/dwellings": "workspace:*",
     "@anchorage-housing/state-business-scraper": "workspace:*",
     "@anchorage-housing/permits-scraper": "workspace:*",
     "@anchorage-housing/voters-scraper": "workspace:*",

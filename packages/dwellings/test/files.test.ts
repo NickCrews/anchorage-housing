@@ -1,0 +1,58 @@
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import { afterEach, describe, expect, it } from 'vitest';
+
+import { appendDecisions, appendMerges, checkFiles, initFiles, readFiles, type DwellingFiles } from '../src/files.ts';
+
+const A = 'dwlAAAAAAAAAAAAAAAAAAAAAA';
+const B = 'dwlBBBBBBBBBBBBBBBBBBBBBB';
+
+const temporary: string[] = [];
+afterEach(async () => {
+  for (const dir of temporary.splice(0)) await rm(dir, { recursive: true, force: true });
+});
+
+const empty = (): DwellingFiles => ({ dwellings: [], decisions: [], corrections: [], merges: [] });
+const by = { decidedOn: '2026-12-19', decidedBy: 'nick', note: '' };
+
+describe('checkFiles', () => {
+  it('accepts decisions about known dwellings', () => {
+    const files = empty();
+    files.dwellings.push({ dwellingId: B, createdOn: '2026-12-19', createdBy: 'nick', street: '1 A ST', unit: '', parcelId: '', note: '' });
+    files.decisions.push({ ...by, source: 'listing', sourceId: '11', verdict: 'is', dwellingId: B, room: '' });
+    files.corrections.push({ ...by, dwellingId: A, field: 'bedrooms', value: '3' });
+    expect(checkFiles(files, new Set([A]))).toEqual([]);
+  });
+
+  it('reports bad ids, unknown dwellings, bad values and merge cycles', () => {
+    const files = empty();
+    files.dwellings.push({ dwellingId: 'dwl123', createdOn: '2026-12-19', createdBy: 'nick', street: '', unit: '', parcelId: '', note: '' });
+    files.decisions.push({ ...by, source: 'parcel', sourceId: '1', verdict: 'covers', dwellingId: B, room: '' });
+    files.corrections.push({ ...by, dwellingId: A, field: 'bedrooms', value: 'three' });
+    files.merges.push({ ...by, dwellingId: A, mergedInto: 'dwlCCCCCCCCCCCCCCCCCCCCCC' }, { ...by, dwellingId: 'dwlCCCCCCCCCCCCCCCCCCCCCC', mergedInto: A });
+    expect(checkFiles(files, new Set([A, 'dwlCCCCCCCCCCCCCCCCCCCCCC']))).toEqual([
+      'dwellings.csv line 2: dwelling_id "dwl123" is not dwl and 22 base64url characters',
+      'dwellings.csv line 2: no street and no parcel_id',
+      `decisions.csv line 2: dwelling_id ${B} is not a known dwelling`,
+      'decisions.csv line 2: only a listing covers dwellings',
+      'corrections.csv line 2: bedrooms "three" is not a whole number',
+      `merges.csv: the merges form a cycle: ${A} -> dwlCCCCCCCCCCCCCCCCCCCCCC -> ${A}`,
+    ]);
+  });
+});
+
+describe('appending', () => {
+  it('writes rows that read back', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'anchorage-housing-dwelling-files-'));
+    temporary.push(dir);
+    await initFiles(dir);
+    await appendDecisions(dir, [{ ...by, source: 'registration', sourceId: 'STR1', verdict: 'is_not', dwellingId: A, room: '', note: 'a, quoted "note"' }]);
+    await appendMerges(dir, [{ ...by, dwellingId: A, mergedInto: B }]);
+    const files = await readFiles(dir);
+    expect(files.decisions[0]!.note).toBe('a, quoted "note"');
+    expect(files.merges).toEqual([{ ...by, dwellingId: A, mergedInto: B }]);
+    expect(await readFile(join(dir, 'merges.csv'), 'utf8')).toBe(`decided_on,decided_by,dwelling_id,merged_into,note\n2026-12-19,nick,${A},${B},\n`);
+  });
+});

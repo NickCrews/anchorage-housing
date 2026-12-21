@@ -72,3 +72,11 @@ export async function prepareLinkage(connector: DuckDbConnector): Promise<void> 
     }
   }
 }
+
+let prepared: Promise<void> | null = null;
+
+/** `prepareLinkage`, run once per page load however many pages ask for it. */
+export function ensureLinkage(connector: DuckDbConnector): Promise<void> {
+  prepared ??= prepareLinkage(connector);
+  return prepared;
+}

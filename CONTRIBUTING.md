@@ -16,14 +16,15 @@ The workspace packages share the compiler options in `tsconfig.base.json`:
 
 | package | does | runtime dependencies |
 | --- | --- | --- |
-| `packages/cli` | the one command line, `anchorage-housing scrape <airbnb\|licenses\|parcels\|state-business\|permits\|voters\|facebook\|hud>` and `anchorage-housing entities` | `airbnb-scraper`, `licenses-scraper`, `parcels-scraper`, `state-business-scraper`, `permits-scraper`, `voters-scraper`, `facebook-import`, `hud-scraper`, `entities`, `utils` |
+| `packages/cli` | the one command line, `anchorage-housing scrape <airbnb\|licenses\|parcels\|state-business\|permits\|voters\|facebook\|hud>`, `anchorage-housing entities` and `anchorage-housing dwellings` | `airbnb-scraper`, `licenses-scraper`, `parcels-scraper`, `state-business-scraper`, `permits-scraper`, `voters-scraper`, `facebook-import`, `hud-scraper`, `entities`, `dwellings`, `utils` |
 | `packages/airbnb-scraper` | the Airbnb scrape over [airbnb-dlp](https://github.com/NickCrews/airbnb-dlp): decides what is fetched and stored, writes, checks | `db`, `airbnb-dlp`, `utils` |
 | `packages/licenses-scraper` | the license scrape over `licenses-client` and `muni-gis-client`: chooses which license ids to read, geocodes, writes, checks | `db`, `licenses-client`, `muni-gis-client`, `utils` |
 | `packages/state-business-scraper` | the State of Alaska scrape from the Division of Corporations' database downloads: downloads them, checks them, replaces `state_business_licenses`, `state_entities` and `state_entity_officials` | `db`, `utils` |
 | `packages/hud-scraper` | the HUD scrape: Fair Market Rents for every Alaska borough and census area from the HUD User API, checked, replacing the years read in `hud_fair_market_rents` | `db`, `utils` |
 | `packages/voters-scraper` | the State of Alaska voter list load from the Division of Elections' CSV: reads it, checks it, replaces `state_voters` | `db`, `utils` |
 | `packages/entities` | the review files in `entities/`: reads, checks and appends them, loads them into the `curated_` tables, and lists proposals | `db`, `utils` |
-| `packages/parcels-scraper` | the parcel scrape from anchorage-property's published database: reads it, checks it, replaces `property_parcels` | `db`, `utils` |
+| `packages/dwellings` | the assign step that places records in dwellings, and the decision files in `dwellings/`: reads, checks, appends and loads them | `db`, `entities`, `utils` |
+| `packages/parcels-scraper` | the parcel scrape from anchorage-property's published database: reads it, checks it, gives each parcel its community council, replaces `property_parcels` | `db`, `muni-gis-client`, `utils` |
 | `packages/permits-scraper` | the permit scrape: chooses which monthly permit reports to read, checks each against its totals, writes | `db`, `permits-client`, `utils` |
 | `packages/facebook-export` | the Facebook export bundle format and its DuckDB SQL validator, the contract with the separate Facebook scraper | `utils`, `@duckdb/node-api` |
 | `packages/facebook-parser` | reads offers from post text: regex rules, optionally with Clef-Flash and Clairic-Flash run locally | `utils`, `@mlx-node/lm` |
@@ -74,6 +75,7 @@ pnpm scrape facebook       # every export bundle in data/private/facebook/export
 pnpm scrape facebook --parser local --db /tmp/scratch.duckdb
 pnpm model evaluate        # cross-validate the price model on the database
 pnpm entities --help       # review entity links; see "Entities"
+pnpm dwellings --help      # place records in dwellings and record decisions; see "Dwellings"
 pnpm scrape --help         # every source's options
 pnpm model evaluate        # cross-validate the price model on the database
 ```
@@ -280,6 +282,50 @@ as a line. A voter whose residence or mailing address is one the entity's
 mentions give, or whose residence is a parcel it owns, is good evidence; a
 name alone is not, however rare. `decide` and `apply` refuse a key that no
 mention or voter has.
+
+## Dwellings
+
+A dwelling is one home; terms are in
+[TERMINOLOGY.md](docs/TERMINOLOGY.md#dwellings), tables and views in
+[tables.md](docs/tables.md#dwellings). Machines and people write to
+different places:
+
+- The **assign step** (`pnpm dwellings assign`) runs the rules and writes
+  the database: it mints ids into `dwelling_ids` and records placements in
+  `dwelling_assignments`, closing those a rule no longer makes. It runs after
+  the airbnb, licenses and parcels scrapes, and in `dwellings.yml` after a
+  push to `dwellings/`. The rules are in `packages/dwellings/src/assign.ts`.
+  A changed rule gets a new name (`address@2`), so the placements say which
+  version made them.
+- **Decisions** go in `dwellings/`, edited only by appending:
+  - `dwellings.csv`: `dwelling_id,created_on,created_by,street,unit,parcel_id,note`,
+    a home no rule found.
+  - `decisions.csv`: `decided_on,decided_by,source,source_id,verdict,dwelling_id,room,note`.
+    `verdict` is `is`, `covers` (a combo listing) or `is_not`. The latest
+    decision for a record and dwelling holds, and outranks every rule.
+  - `corrections.csv`: `decided_on,decided_by,dwelling_id,field,value,note`,
+    for `street`, `unit`, `parcel_id` or `bedrooms`; an empty value clears it.
+  - `merges.csv`: `decided_on,decided_by,dwelling_id,merged_into,note`.
+
+A dwelling's id never changes: correct its address rather than making a new
+dwelling, and merge two ids rather than deleting one, so links keep working.
+A registration whose address changes stays in its dwelling, and
+`dwelling_conflicts` shows it (`registration_elsewhere`) for a decision.
+
+```sh
+pnpm dwellings stats                                  # dwellings by STR status, placements by rule, conflicts
+pnpm dwellings conflicts --kind several_whole_listings
+pnpm dwellings show dwlq2Zk7W1nT0yb3Xv8rJp4m9A         # a dwelling, its members and history
+pnpm dwellings decide listing 53815925 --dwelling dwlq2Zk7W1nT0yb3Xv8rJp4m9A --by nick --note "same unit"
+pnpm dwellings decide registration STR20260959 --new --street "1008 TIMBERLINE DR" --unit C --by nick
+pnpm dwellings decide listing 53815925 --dwelling dwlq2Zk7W1nT0yb3Xv8rJp4m9A --not --by claude
+pnpm dwellings correct dwlq2Zk7W1nT0yb3Xv8rJp4m9A bedrooms 3 --by nick
+pnpm dwellings merge dwlFROM… dwlINTO… --by nick
+```
+
+The viewer's records pages, `#/records/dwellings` in `pnpm dev`, show every
+dwelling, listing, registration, parcel, host and entity with their links,
+and a dwelling's page prints these commands for it.
 
 ## Inspecting the database
 

@@ -12,8 +12,16 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { connect } from '@anchorage-housing/db/connect';
 import { Database } from '@anchorage-housing/db/database';
 
+import type { CouncilPolygon } from '@anchorage-housing/muni-gis-client/councils';
+
 import { MIN_PARCELS } from '../src/checks.ts';
 import { scrapeParcels } from '../src/scrape.ts';
+
+/** No council polygons, and one around every test parcel's centroid. */
+const noCouncils = async (): Promise<CouncilPolygon[]> => [];
+const downtown = async (): Promise<CouncilPolygon[]> => [
+  { council: 'Downtown', rings: [[[-150, 61], [-150, 62], [-149, 62], [-149, 61], [-150, 61]]] },
+];
 
 const temporary: string[] = [];
 const open: Database[] = [];
@@ -111,7 +119,7 @@ describe('scrapeParcels', () => {
   it('copies every parcel and logs the scrape', async () => {
     const path = await dbPath();
 
-    expect(await scrapeParcels({ dbPath: path, scrapeDate: '2026-11-14', sourceUrl: await sourceFile() })).toBe(true);
+    expect(await scrapeParcels({ dbPath: path, scrapeDate: '2026-11-14', fetchCouncils: downtown, sourceUrl: await sourceFile() })).toBe(true);
 
     const db = await opened(path);
     expect(await db.count('SELECT count(*) FROM property_parcels')).toBe(MIN_PARCELS);
@@ -134,6 +142,7 @@ describe('scrapeParcels', () => {
         owner_zip: '99587',
         exemption_types_all: null,
         appraised_total_value: 5000,
+        community_council: 'Downtown',
       },
     ]);
     expect(
@@ -143,10 +152,21 @@ describe('scrapeParcels', () => {
     ]);
   });
 
+  it('keeps each parcel\'s council when the polygons cannot be read', async () => {
+    const path = await dbPath();
+    await scrapeParcels({ dbPath: path, scrapeDate: '2026-11-13', fetchCouncils: downtown, sourceUrl: await sourceFile() });
+    const unreadable = async (): Promise<CouncilPolygon[]> => {
+      throw new Error('503');
+    };
+    expect(await scrapeParcels({ dbPath: path, scrapeDate: '2026-11-14', fetchCouncils: unreadable, sourceUrl: await sourceFile() })).toBe(true);
+    const db = await opened(path);
+    expect(await db.count("SELECT count(*) FROM property_parcels WHERE community_council = 'Downtown'")).toBe(MIN_PARCELS);
+  });
+
   it('replaces the whole table each scrape', async () => {
     const path = await dbPath();
-    await scrapeParcels({ dbPath: path, scrapeDate: '2026-11-13', sourceUrl: await sourceFile({ parcels: MIN_PARCELS + 1 }) });
-    await scrapeParcels({ dbPath: path, scrapeDate: '2026-11-14', sourceUrl: await sourceFile() });
+    await scrapeParcels({ dbPath: path, scrapeDate: '2026-11-13', fetchCouncils: noCouncils, sourceUrl: await sourceFile({ parcels: MIN_PARCELS + 1 }) });
+    await scrapeParcels({ dbPath: path, scrapeDate: '2026-11-14', fetchCouncils: noCouncils, sourceUrl: await sourceFile() });
 
     const db = await opened(path);
     expect(
@@ -165,7 +185,7 @@ describe('scrapeParcels', () => {
     const path = await dbPath();
 
     expect(
-      await scrapeParcels({ dbPath: path, scrapeDate: '2026-11-14', sourceUrl: await sourceFile({ ingestRuns: false }) }),
+      await scrapeParcels({ dbPath: path, scrapeDate: '2026-11-14', fetchCouncils: noCouncils, sourceUrl: await sourceFile({ ingestRuns: false }) }),
     ).toBe(true);
     expect(await runs(path)).toEqual([
       { scrape_date: '2026-11-14', parcels_written: MIN_PARCELS, source_ingest_run: null, error_summary: null },
@@ -175,9 +195,9 @@ describe('scrapeParcels', () => {
   describe('refuses a source that looks wrong and keeps the table', () => {
     async function afterRefusal(source: SourceShape, check: string): Promise<void> {
       const path = await dbPath();
-      await scrapeParcels({ dbPath: path, scrapeDate: '2026-11-13', sourceUrl: await sourceFile() });
+      await scrapeParcels({ dbPath: path, scrapeDate: '2026-11-13', fetchCouncils: noCouncils, sourceUrl: await sourceFile() });
 
-      expect(await scrapeParcels({ dbPath: path, scrapeDate: '2026-11-14', sourceUrl: await sourceFile(source) })).toBe(false);
+      expect(await scrapeParcels({ dbPath: path, scrapeDate: '2026-11-14', fetchCouncils: noCouncils, sourceUrl: await sourceFile(source) })).toBe(false);
 
       const db = await opened(path);
       expect(
