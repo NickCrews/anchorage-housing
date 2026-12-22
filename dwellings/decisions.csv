@@ -89,3 +89,42 @@ decided_on,decided_by,source,source_id,verdict,dwelling_id,room,note
 2026-12-22,claude,listing,1668926817471594875,is,dwlnyzUVkZSQgyvWZQ74mJJnw,,"within 112 m of 10120 Caribou St, where the same host lists Eagle Nest Apt; it shows the id of a home 29 km away"
 2026-12-22,claude,listing,1228353732495290140,is,dwltp_mzN87Rs6vFAWNzHATVw,,"the host created the studios' listings in unit order; this one falls between #2 and #4, and #3 has no listing"
 2026-12-22,claude,listing,1228481875307392607,is,dwlLfev7rTDSsShzIEDZBqigQ,,"the host created the studios' listings in unit order; this one falls between #4 and #6, and #5 has no listing"
+2026-12-22,claude,registration,STR20262445,is,dwlAwjZ2pPJRvq_cE_hrhaWqA,,"the 4-bedroom listing has the sum of the bedrooms and baths of the 2-bath home and the 1-bath first-floor unit, each with its own kitchen"
+2026-12-22,claude,listing,53115827,covers,dwlIEBPw8wCQBqWWf3qG5baNg,,"the 4-bedroom listing has the sum of the bedrooms and baths of the 2-bath home and the 1-bath first-floor unit, each with its own kitchen"
+2026-12-22,claude,listing,53115827,covers,dwlAwjZ2pPJRvq_cE_hrhaWqA,,"the 4-bedroom listing has the sum of the bedrooms and baths of the 2-bath home and the 1-bath first-floor unit, each with its own kitchen"
+2026-12-22,claude,registration,STR20260338,is,dwl0-o7lUKkRhmtbyPLOs95hQ,,"a tiny house and the 2-bedroom main floor, each registered, each with its own kitchen and stove"
+2026-12-22,claude,listing,32791919,is,dwlNx6TEEpDQ4WIQQEZlhzHqA,,"the listings describe a house remodeled into three private units, one per floor, each with its own kitchen; this is the bottom floor"
+2026-12-22,claude,listing,51065876,is,dwl5Y1Qgp7kQ6S9W4sX5MTnMg,,"the listings describe a house remodeled into three private units, one per floor, each with its own kitchen; this is the third-floor loft"
+2026-12-22,claude,listing,713918178202292082,is,dwlpuSW9DGsQLi5ZHWKYzPYPQ,,this 2-bedroom listing says the adjacent space is Rustic Urban Cabin; each has its own kitchen and stove
+2026-12-22,claude,registration,STR20261112,is,dwlo20nnC6_Sz6i1-ZE4VgVWA,,"a secondary unit under the house with its own entrance, kitchen and stove, registered separately"
+2026-12-22,claude,listing,19330686,is,dwlT97tLO-iQe6QCpW1fycDbQ,,the house listing says the mother-in-law suite below has its own entrance and no interior access; it has its own kitchen and stove
+2026-12-22,claude,registration,STR20261049,is,dwl9RnQRHDsT8-ziiTGp8ywZQ,,"the lower unit and the upper unit are each registered, each with its own kitchen and stove"
+2026-12-22,claude,listing,1380053303429174065,is,dwlgLGcdK3HSGCPOep_UECQeA,,"a tiny home on the same lot as the 4-bedroom house, with its own bath, kitchen and stove"
+2026-12-22,claude,registration,STR20262273,is,dwlX678TqWHTaO72zzLMnUJSg,,"duplex: the licenses name upstairs and downstairs, each with its own kitchen and stove"
+2026-12-22,claude,registration,STR20261553,is,dwlmjW7BxBcQja06L5dNI8T0Q,,"two private suites with separate entrances, kitchens and stoves, each registered"
+2026-12-22,claude,registration,STR20261551,is,dwlwHhIMiUTT26Ws_Be3MaAWw,,"two private studios with separate entrances, kitchens and stoves, each registered"
+2026-12-22,claude,registration,STR20260944,is,dwlZ2bf8PwCQ2ixPrvts-veWQ,,the first floor is a separate apartment with its own entrance and kitchen; the 6-bedroom listing covers it and the 3-bedroom upper floors
+2026-12-22,claude,listing,1198119671985284940,covers,dwlMiJ2JlDVSVmbFrNpYAUQ3A,,the first floor is a separate apartment with its own entrance and kitchen; the 6-bedroom listing covers it and the 3-bedroom upper floors
+2026-12-22,claude,listing,1198119671985284940,covers,dwlZ2bf8PwCQ2ixPrvts-veWQ,,the first floor is a separate apartment with its own entrance and kitchen; the 6-bedroom listing covers it and the 3-bedroom upper floors
+2026-12-22,claude,listing,1212744819280993896,is,dwlCC45-jB_TV2DMR062IrbgQ,,"the listings say the two floors are closed off from each other, with separate entrances and a full kitchen each"
+2026-12-22,claude,registration,STR20262456,is,dwlDn3hzDWRQHOI1lHhK7JEBg,,"the studio is attached to the house but separate, with its own kitchen and stove, registration and host"
+2026-12-22,claude,registration,STR20260824,is,dwlLCpt5BpRR2WJNh6qyWrBXg,,"a guest house above a detached workshop, registered separately, with its own kitchen and stove"
+2026-12-22,claude,listing,1206608243376149637,is,dwlFgdloWqrQKyKsPRZyBzENQ,,"duplex: the listings name an upper level, a lower level and the whole estate; each level has its own kitchen"
+2026-12-22,claude,listing,1197715784748015844,covers,dwljeExNW5lQ32MT7LApXCksA,,"duplex: the listings name an upper level, a lower level and the whole estate; each level has its own kitchen"
+2026-12-22,claude,listing,1197715784748015844,covers,dwlFgdloWqrQKyKsPRZyBzENQ,,"duplex: the listings name an upper level, a lower level and the whole estate; each level has its own kitchen"
+2026-12-22,claude,registration,STR20261692,is,dwlv_YA5LdCSzyJY0YKXYaSRQ,,"the licenses name an upper level, a lower level and the entire property; each level has its own kitchen"
+2026-12-22,claude,listing,1738194660982977114,covers,dwlayaECko_RHWbJ5FNBJGToQ,,"the licenses name an upper level, a lower level and the entire property; each level has its own kitchen"
+2026-12-22,claude,listing,1738194660982977114,covers,dwlv_YA5LdCSzyJY0YKXYaSRQ,,"the licenses name an upper level, a lower level and the entire property; each level has its own kitchen"
+2026-12-22,claude,listing,643542495964848801,is,dwl3LRAnSlUTS6z71mx2EZtNg,,the listing for the upstairs unit describes a two-unit home; each unit has its own kitchen and stove
+2026-12-22,claude,registration,STR20262329,is,dwlrUuqvT64R9-3-ww0Zajc_w,,the Chalet and the lower-level Hideaway are each registered and have their own kitchens; Hygge House is both
+2026-12-22,claude,listing,832278111770365732,covers,dwl7mXG4TdgR_6I7yndXQvJdg,,the Chalet and the lower-level Hideaway are each registered and have their own kitchens; Hygge House is both
+2026-12-22,claude,listing,832278111770365732,covers,dwlrUuqvT64R9-3-ww0Zajc_w,,the Chalet and the lower-level Hideaway are each registered and have their own kitchens; Hygge House is both
+2026-12-22,claude,registration,STR20262024,is,dwl4ektlnzmSrSMh-YbWIT7kg,,"the downstairs mother-in-law apartment and the top floor are each registered, each with its own entrance, kitchen and stove"
+2026-12-22,claude,registration,STR20261715,is,dwlh4wiu2daTCmQ3wCGQsXxDA,,"the listings name unit A and unit B, each with its own registration, entrance, kitchen and stove"
+2026-12-22,claude,registration,STR20262109,is,dwlrzwKENTnRgeztZQU4p2pww,,"a cabin on the same lot as the 2-bedroom apartment, registered separately, with its own bath, kitchen and oven"
+2026-12-22,claude,listing,1414034228053858066,is,dwl6P7r9VEnRkWTgAnlb0ltMQ,,"the listings put the Bear Den to the left of the stairs and the Alaska Life Suite to the right; each has its own bath, kitchen and stove"
+2026-12-22,claude,listing,54146890,is,dwlrF8CBlV_SvGkn2d2PNRsdw,,"the license is for two rental units; the lower level is separate, with its own entrance, kitchen and stove"
+2026-12-22,claude,registration,STR20261499,is,dwl24lr6KWkSauKBKXivBitrg,,the 1-bedroom Urban Cottage is registered apart from the house and has its own kitchen and stove
+2026-12-22,claude,listing,1449651775128895243,is,dwluiGjjn45REOfqIqC_5w1Ng,,"11 m from 293 Brighton Rd, whose registration number its description quotes; it shows the id of a home 346 m away"
+2026-12-22,claude,listing,1694447358610619121,is,dwl90RLxx6ZREqRinNa2s2Fcg,,"titled K201; neighbouring owners give the third door of a building as its 201, which is 5615, registered to the same business; it shows the id of 5613"
+2026-12-22,claude,listing,1694447430865895452,is,dwlHNI43p9GSpuUDGKMTOB3ww,,"titled L201; neighbouring owners give the third door of a building as its 201, which is 5625, registered to the same business; it shows the id of 5605"
