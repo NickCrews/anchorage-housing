@@ -10,10 +10,11 @@ configured in [`wrangler.jsonc`](wrangler.jsonc):
 | `anchoragehousing.info/*` | the story site's static assets, `packages/ui/dist` |
 | `mcp.anchoragehousing.info` | the SQL MCP server, [`src/mcp.ts`](src/mcp.ts) |
 
-Workers static assets cap a file at 25 MiB and the database is ~66 MB, so
-`packages/ui/public/.assetsignore` keeps it out of the assets upload and
-[`src/index.ts`](src/index.ts) serves it from R2, with an ETag, Range
-support and a five-minute `Cache-Control`.
+The R2 object is the production database: the source workflows read it, add
+to it and replace it (see "CI" in [CONTRIBUTING.md](../../CONTRIBUTING.md#ci)).
+[`src/index.ts`](src/index.ts) serves it with an ETag, Range support and a
+five-minute `Cache-Control`. It is not a static asset because those are capped
+at 25 MiB a file.
 
 ## MCP server
 
@@ -53,14 +54,14 @@ and each hour past that costs about $0.01.
 ## Deploying
 
 [`.github/workflows/deploy.yml`](../../.github/workflows/deploy.yml) runs on
-every push to `main` and after each source workflow publishes. It builds the
-story site, uploads the `latest-data` database to R2, and runs `wrangler
-deploy`. That deploy builds the container image from
-`packages/sql-server/Dockerfile` with the runner's Docker and pushes it to
-Cloudflare's registry. `wrangler deploy` also attaches the three hostnames as
+every push to `main`. It migrates the database in R2 if the commit has
+migrations or views it lacks, builds the story site, and runs `wrangler
+deploy`. New data needs no deploy. `wrangler deploy` builds the container
+image from `packages/sql-server/Dockerfile` with the runner's Docker and pushes
+it to Cloudflare's registry. It also attaches the three hostnames as
 custom domains and creates their DNS records.
 
-The workflow needs two repository secrets:
+The workflow needs these repository secrets:
 
 - `CLOUDFLARE_ACCOUNT_ID`: the account that owns the `anchoragehousing.info`
   zone.
@@ -68,16 +69,20 @@ The workflow needs two repository secrets:
   Workers R2 Storage: Edit, Containers: Edit and, on the
   `anchoragehousing.info` zone, Workers Routes: Edit and DNS: Edit.
 
-To deploy by hand, after `wrangler login`, with Docker running and a
-database in `data/`:
+These are the only Cloudflare credentials in CI. The source and backup
+workflows use the same token to reach R2: `.github/actions/r2-credentials.sh`
+derives R2's S3 credentials from it.
+
+To deploy by hand, after `wrangler login` and with Docker running:
 
 ```sh
 pnpm --filter @anchorage-housing/ui build
 cd packages/worker
-pnpm exec wrangler r2 object put anchorage-housing/anchorage_housing.duckdb \
-  --remote --file ../../data/anchorage_housing.duckdb --content-type application/octet-stream
-pnpm deploy
+pnpm run deploy
 ```
+
+This does not migrate the database. Never upload a local copy over the
+production one: it would discard whatever was published since the download.
 
 ## Running locally
 

@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "The one command line for every scraper: `anchorage-housing scrape <source>` and `anchorage-housing entities <command>`",
+  "description": "The one command line for every scraper: `anchorage-housing scrape <source>`, and the `entities`, `dwellings` and `db` commands",
   "license": "MIT",
   "scripts": {
     "test": "vitest run",
@@ -11,6 +11,7 @@
   },
   "dependencies": {
     "@anchorage-housing/airbnb-scraper": "workspace:*",
+    "@anchorage-housing/db": "workspace:*",
     "@anchorage-housing/facebook-import": "workspace:*",
     "@anchorage-housing/hud-scraper": "workspace:*",
     "@anchorage-housing/licenses-scraper": "workspace:*",

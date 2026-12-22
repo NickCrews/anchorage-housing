@@ -42,6 +42,9 @@ importers:
       '@anchorage-housing/airbnb-scraper':
         specifier: workspace:*
         version: link:../airbnb-scraper
+      '@anchorage-housing/db':
+        specifier: workspace:*
+        version: link:../db
       '@anchorage-housing/dwellings':
         specifier: workspace:*
         version: link:../dwellings
@@ -394,9 +397,6 @@ importers:
         specifier: ^19.2.0
         version: 19.3.0(react@19.3.0)
     devDependencies:
-      '@cloudflare/workers-types':
-        specifier: ^5.20261127.1
-        version: 5.20261128.1
       '@eslint/js':
         specifier: ^9.36.0
         version: 9.39.5
@@ -438,7 +438,7 @@ importers:
         version: 8.3.0(@types/node@24.13.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.13)(yaml@2.9.1)
       wrangler:
         specifier: ^4.169.0
-        version: 4.169.0(@cloudflare/workers-types@5.20261128.1)(@types/node@24.13.4)(vitest@4.1.11(@opentelemetry/api@1.9.1)(@types/node@24.13.4)(vite@8.3.0(@types/node@24.13.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.13)(yaml@2.9.1)))
+        version: 4.169.0(@cloudflare/workers-types@5.20261210.1)(@types/node@24.13.4)(vitest@4.1.11(@opentelemetry/api@1.9.1)(@types/node@24.13.4)(vite@8.3.0(@types/node@24.13.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.13)(yaml@2.9.1)))
 
   packages/sql-server:
     dependencies:
@@ -790,9 +790,6 @@ packages:
     engines: {node: '>=16'}
     cpu: [x64]
     os: [win32]
-
-  '@cloudflare/workers-types@5.20261128.1':
-    resolution: {integrity: sha512-1GwY0jj8lJU7QjaAq0JMETVcJL868XetjLpH05a1RcL+ggROf5KTWTlDuVdxljU2mPBcjY5KlA5snCbB6d31jg==}
 
   '@cloudflare/workers-types@5.20261208.1':
     resolution: {integrity: sha512-ydbxtJZ76JPAYAOsziih9KRqm3V+e7/qdKwPu7hl3yaEbINqwM+QzdzT9Y1o5hhEgUEZANtF2BjCYrFJCZt38w==}
@@ -6583,8 +6580,6 @@ snapshots:
 
   '@cloudflare/workerd-windows-64@1.20261208.1':
     optional: true
-
-  '@cloudflare/workers-types@5.20261128.1': {}
 
   '@cloudflare/workers-types@5.20261208.1': {}
 
@@ -12582,7 +12577,7 @@ snapshots:
       '@cloudflare/workerd-linux-arm64': 1.20261208.1
       '@cloudflare/workerd-windows-64': 1.20261208.1
 
-  wrangler@4.169.0(@cloudflare/workers-types@5.20261128.1)(@types/node@24.13.4)(vitest@4.1.11(@opentelemetry/api@1.9.1)(@types/node@24.13.4)(vite@8.3.0(@types/node@24.13.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.13)(yaml@2.9.1))):
+  wrangler@4.169.0(@cloudflare/workers-types@5.20261210.1)(@types/node@24.13.4)(vitest@4.1.11(@opentelemetry/api@1.9.1)(@types/node@24.13.4)(vite@8.3.0(@types/node@24.13.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.13)(yaml@2.9.1))):
     dependencies:
       '@cloudflare/kv-asset-handler': 0.5.1
       '@cloudflare/unenv-preset': 2.16.2(unenv@2.0.0-rc.24)(workerd@1.20261127.1)
@@ -12598,7 +12593,7 @@ snapshots:
       unenv: 2.0.0-rc.24
       workerd: 1.20261127.1
     optionalDependencies:
-      '@cloudflare/workers-types': 5.20261128.1
+      '@cloudflare/workers-types': 5.20261210.1
       fsevents: 2.3.3
     transitivePeerDependencies:
       - '@types/node'

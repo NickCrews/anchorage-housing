@@ -98,9 +98,8 @@ The Methodology menu explains them to readers.
 [`packages/worker`](../worker/README.md) serves the build at
 <https://anchoragehousing.info>, and
 [`.github/workflows/deploy.yml`](../../.github/workflows/deploy.yml) rebuilds
-and deploys it on every push to `main` and after each source workflow
-publishes. [`public/.assetsignore`](public/.assetsignore) keeps the database
-out of the deployed assets; the Worker serves it from R2.
+and deploys it on every push to `main`. The build does not contain the
+database: the Worker serves it from R2, where the source workflows publish it.
 
 ## Running locally
 
@@ -109,7 +108,7 @@ The viewer reads the repo's `data/anchorage_housing.duckdb`. From the repo root:
 ```sh
 # Only without a local database: download the latest published one.
 mkdir -p data
-gh release download latest-data --repo NickCrews/anchorage-housing -O data/anchorage_housing.duckdb
+curl -fL -o data/anchorage_housing.duckdb https://anchoragehousing.info/anchorage_housing.duckdb
 
 pnpm --filter @anchorage-housing/ui dev
 ```
@@ -121,8 +120,8 @@ database whose last parcel scrape predates them needs `pnpm scrape parcels` firs
 ## Data loading
 
 The `serveDatabase` plugin in [`vite.config.ts`](vite.config.ts) serves
-`data/anchorage_housing.duckdb` at `/anchorage_housing.duckdb` in dev and copies it
-into `dist/` on build; a build without it fails. On startup,
+`data/anchorage_housing.duckdb` at `/anchorage_housing.duckdb` in dev and preview;
+in production the Worker serves that path. On startup,
 [`src/dataInitSlice.ts`](src/dataInitSlice.ts) fetches that file, attaches it
 read-only, creates a view in the main schema for each name in `LAKE_TABLES`,
 and builds the estimate tables.

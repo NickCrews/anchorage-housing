@@ -3,8 +3,8 @@
  *
  * - www.anchoragehousing.info redirects to the bare domain.
  * - mcp.anchoragehousing.info/ is the SQL MCP server (mcp.ts).
- * - /anchorage_housing.duckdb is served from R2: at ~66 MB it is over the
- *   25 MiB per-file limit for static assets. The deploy workflow uploads it.
+ * - /anchorage_housing.duckdb is served from R2, where the source workflows
+ *   publish it. It is over the 25 MiB per-file limit for static assets.
  *   Any origin may read it (CORS), so notebooks running in the browser, such
  *   as marimo's WebAssembly previews, can attach it.
  * - Everything else is the story site's static assets.

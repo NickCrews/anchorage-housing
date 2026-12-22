@@ -1,7 +1,7 @@
 -- Writes the CSVs in public/ that notebook.py reads.
 --
 -- Run from this directory against the published database:
---   gh release download latest-data --repo NickCrews/anchorage-housing -O /tmp/anchorage_housing.duckdb
+--   curl -fL -o /tmp/anchorage_housing.duckdb https://anchoragehousing.info/anchorage_housing.duckdb
 --   duckdb -readonly /tmp/anchorage_housing.duckdb < extract.sql
 --
 -- Girdwood is every parcel in a Girdwood zoning district (Title 21 chapter 9,

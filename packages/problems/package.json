@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "The registration problems site: every active listing with a registration problem, served by a Cloudflare Worker",
+  "description": "The registration problems site: every active listing with a registration problem, served as Cloudflare Workers static assets",
   "license": "MIT",
   "scripts": {
     "build": "tsc -b && vite build",
@@ -20,7 +20,6 @@
     "react-dom": "^19.2.0"
   },
   "devDependencies": {
-    "@cloudflare/workers-types": "^5.20261127.1",
     "@eslint/js": "^9.36.0",
     "@types/leaflet": "1.9.20",
     "@types/node": "^24.0.0",

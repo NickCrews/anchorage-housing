@@ -1,8 +1,10 @@
 import * as duckdb from '@duckdb/duckdb-wasm';
 import { useEffect, useState } from 'react';
 
-/** Served by `vite.config.ts` in dev and by the Worker in production. */
-const DB_URL = '/anchorage_housing.duckdb';
+/** The repo's own copy in dev (`vite.config.ts`), and the published database, which allows any origin, in a build. */
+const DB_URL = import.meta.env.DEV
+  ? '/anchorage_housing.duckdb'
+  : 'https://anchoragehousing.info/anchorage_housing.duckdb';
 const DB_FILE = 'anchorage_housing.duckdb';
 
 /**

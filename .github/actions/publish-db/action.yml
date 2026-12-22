@@ -1,22 +1,34 @@
 name: Publish the database
-description: Upload the DuckDB file to the latest-data release, replacing the previous one.
+description: >-
+  Compact the DuckDB file and upload it to the R2 bucket, replacing the
+  production database. Needs the workspace's dependencies installed.
 inputs:
   db-path:
     description: The database to upload.
+    required: true
+  account-id:
+    description: The Cloudflare account that owns the bucket.
+    required: true
+  api-token:
+    description: A Cloudflare API token with edit access to R2.
     required: true
 runs:
   using: composite
   steps:
     - shell: bash
       env:
-        GH_TOKEN: ${{ github.token }}
+        DB_PATH: ${{ inputs.db-path }}
+      run: node packages/cli/src/cli.ts db compact --db "$DB_PATH"
+
+    # `aws s3 cp` uploads in parts, and the new file replaces the old one only
+    # when every part has arrived, so readers never find it missing or partial.
+    - shell: bash
+      env:
+        CLOUDFLARE_ACCOUNT_ID: ${{ inputs.account-id }}
+        CLOUDFLARE_API_TOKEN: ${{ inputs.api-token }}
+        AWS_ENDPOINT_URL: https://${{ inputs.account-id }}.r2.cloudflarestorage.com
         DB_PATH: ${{ inputs.db-path }}
       run: |
-        tag=latest-data
-        if gh release view "$tag" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
-          gh release upload "$tag" "$DB_PATH" --repo "$GITHUB_REPOSITORY" --clobber
-        else
-          gh release create "$tag" "$DB_PATH" --repo "$GITHUB_REPOSITORY" \
-            --title "Latest data" \
-            --notes "The database after the most recent successful run of any workflow that writes it, replaced on every run."
-        fi
+        source "$GITHUB_ACTION_PATH/../r2-credentials.sh"
+        aws s3 cp "$DB_PATH" s3://anchorage-housing/anchorage_housing.duckdb \
+          --content-type application/octet-stream --no-progress

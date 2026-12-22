@@ -21,7 +21,7 @@ export const DataStatusGate: FC<{ children: ReactNode }> = ({ children }) => {
         </pre>
         <p className="text-muted-foreground text-xs">
           If this mentions a missing table, <code>data/anchorage_housing.duckdb</code>{' '}
-          predates the current schema; the next scraper run migrates it.
+          predates the current schema; <code>pnpm db migrate</code> updates it.
         </p>
       </div>
     );

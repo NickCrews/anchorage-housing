@@ -31,7 +31,7 @@ Run locally, it reads `public/` beside it; in the browser it fetches
 ## Reproducing
 
 ```sh
-gh release download latest-data --repo NickCrews/anchorage-housing -O anchorage_housing.duckdb
+curl -fLO https://anchoragehousing.info/anchorage_housing.duckdb
 duckdb anchorage_housing.duckdb -c ".read docs/research/airbnb/jitter/extract.sql"
 uvx marimo edit --sandbox docs/research/airbnb/jitter/notebook.py
 ```

@@ -1,26 +1,107 @@
 name: Deploy to Cloudflare
 
+# Only code changes deploy. The Worker reads the database from R2 on each
+# request, so the site and the MCP server have new data as soon as a source
+# workflow publishes it.
 on:
   push:
     branches: [main]
-  # Rebuild after each source workflow publishes, so the site carries every
-  # source's newest data whichever ones are failing. The names are the
-  # workflows' `name:` fields.
-  workflow_run:
-    workflows: ["Airbnb scrape", "Muni license scrape", "Parcel scrape", "State business scrape", "Permit scrape", "Load entities", "Voter list load", "HUD scrape"]
-    types: [completed]
   workflow_dispatch:
 
-# One deploy at a time, so a database upload never lands between another
-# run's upload and deploy.
 concurrency:
   group: deploy
   cancel-in-progress: false
 
 jobs:
+  # Compares the production database with this commit's migrations and views,
+  # rather than looking at which files a push changed, so a migration whose own
+  # deploy was cancelled or failed is still applied by the next one. It only
+  # reads, so it does not wait for a scrape.
+  check:
+    outputs:
+      needs-migration: ${{ steps.check.outputs.needs-migration }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    env:
+      DB_PATH: data/anchorage_housing.duckdb
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Restore the database
+        uses: ./.github/actions/restore-db
+        with:
+          db-path: ${{ env.DB_PATH }}
+          account-id: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          api-token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+
+      - name: Check for unapplied migrations and views
+        id: check
+        run: |
+          needed=$(node packages/cli/src/cli.ts db needs-migration --db "$DB_PATH")
+          echo "needs migration: $needed"
+          echo "needs-migration=$needed" >> "$GITHUB_OUTPUT"
+
+  # Before the deploy, so the new site never queries columns or views the
+  # database lacks. It can wait over an hour for a running Airbnb scrape.
+  migrate:
+    needs: check
+    if: needs.check.outputs.needs-migration == 'true'
+    concurrency:
+      group: db-write
+      cancel-in-progress: false
+      queue: max
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    env:
+      DB_PATH: data/anchorage_housing.duckdb
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Restore the database
+        uses: ./.github/actions/restore-db
+        with:
+          db-path: ${{ env.DB_PATH }}
+          account-id: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          api-token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+
+      - name: Migrate
+        run: node packages/cli/src/cli.ts db migrate --db "$DB_PATH"
+
+      - name: Publish the migrated database
+        uses: ./.github/actions/publish-db
+        with:
+          db-path: ${{ env.DB_PATH }}
+          account-id: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          api-token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+
   deploy:
-    # A failed source run published nothing new.
-    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    needs: [check, migrate]
+    # `migrate` is skipped when nothing needs migrating.
+    if: >-
+      !cancelled() && needs.check.result == 'success' &&
+      (needs.migrate.result == 'success' || needs.migrate.result == 'skipped')
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -29,7 +110,6 @@ jobs:
       name: cloudflare
       url: https://anchoragehousing.info
     env:
-      GH_TOKEN: ${{ github.token }}
       # An account API token; see packages/worker/README.md for its
       # permissions.
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -51,26 +131,8 @@ jobs:
 
       - run: pnpm typecheck
 
-      # The build copies data/anchorage_housing.duckdb into dist/ and fails
-      # without it.
-      - name: Download latest database
-        working-directory: .
-        run: |
-          mkdir -p data
-          gh release download latest-data --repo "$GITHUB_REPOSITORY" \
-            --pattern anchorage_housing.duckdb --output data/anchorage_housing.duckdb
-
       - name: Build the story site
         run: pnpm --filter @anchorage-housing/ui build
-
-      # The database is over the 25 MiB per-asset limit, so the UI's
-      # public/.assetsignore keeps it out of the assets upload; the Worker
-      # serves it from R2, and the SQL container loads it from there.
-      - name: Upload database to R2
-        run: >-
-          pnpm exec wrangler r2 object put anchorage-housing/anchorage_housing.duckdb
-          --remote --file ../../data/anchorage_housing.duckdb
-          --content-type application/octet-stream
 
       # Builds the DuckDB container image with the runner's Docker and pushes
       # it to Cloudflare's registry along with the Worker and assets.

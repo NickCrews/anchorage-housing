@@ -1,7 +1,7 @@
 # @anchorage-housing/problems
 
 A site listing every active Airbnb listing in Anchorage with a registration
-problem, served by a Cloudflare Worker at
+problem, served from Cloudflare Workers static assets at
 <https://anchorage-str-problems.nickcrews.workers.dev>. It is separate from
 the story site in [`packages/ui`](../ui) and shares no code with it.
 
@@ -38,10 +38,10 @@ The page does not mention a problem that no listing has.
 
 ## How it works
 
-- [`worker/index.ts`](worker/index.ts) serves `/anchorage_housing.duckdb` from the
-  repo's `latest-data` release. The page always reads the newest published
-  data, so a scrape needs no redeploy. Every other path is a static file from
-  `vite build`.
+- `vite build` writes static files, which Cloudflare serves as Workers static
+  assets; the site has no Worker code of its own. The page fetches the
+  published database from `anchoragehousing.info`, which allows any origin, so
+  a scrape needs no redeploy.
 - [`src/db.ts`](src/db.ts) starts DuckDB-WASM (loaded from jsDelivr, since its
   `.wasm` files exceed the 25 MiB static asset limit), fetches the database and
   attaches it read-only.
@@ -58,13 +58,13 @@ The page does not mention a problem that no listing has.
 ```sh
 # Only without a local database: download the latest published one.
 mkdir -p data
-gh release download latest-data --repo NickCrews/anchorage-housing -O data/anchorage_housing.duckdb
+curl -fL -o data/anchorage_housing.duckdb https://anchoragehousing.info/anchorage_housing.duckdb
 
 pnpm --filter @anchorage-housing/problems dev
 ```
 
 `pnpm --filter @anchorage-housing/problems run preview` builds the page and
-runs the Worker in `wrangler dev`, reading the database from the release.
+serves it with `wrangler dev`, reading the published database.
 
 ## Deploying
 

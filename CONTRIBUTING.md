@@ -112,7 +112,8 @@ To change a table:
 4. Run the tests. `packages/db/test/connect.test.ts` builds a database from
    the migrations.
 
-The next run applies the migration to the published database.
+The deploy that follows the merge applies the migration to the production
+database; run `pnpm db migrate` for your local copy.
 
 To **rename** a column, hand-write the migration instead: drizzle-kit reads a
 rename as a drop and an add, which would discard the archive.
@@ -122,7 +123,8 @@ COLUMN` keeps each column's position, which `appendRows` depends on. Edit
 entry, and cover it the way `connect.test.ts` covers 0001: seed a database
 from `0000_baseline.sql` under the old names and assert the rows survive.
 
-Views are SQL in `packages/db/src/views.ts`. They need no migration. To
+Views are SQL in `packages/db/src/views.ts`. They need no migration file: the same
+deploy step recreates them when their SQL changes. To
 **rename** one, add its old name to `DROPPED_VIEWS_SQL` there: `CREATE OR
 REPLACE VIEW` cannot remove a view, so the published database would keep
 answering queries under the old name from a definition nothing maintains.
@@ -354,52 +356,68 @@ broken source stops only its own updates:
 Each first runs `pnpm typecheck` on `packages/cli` and the packages it
 imports, so a type error fails before any request.
 
-All of them write the one database. Runners are ephemeral, so each run
-downloads it from the `latest-data` release, writes its own tables, and
-re-uploads it if its checks pass. They share the concurrency group
-`db-write`, so one waits for another rather than uploading over its writes.
-GitHub keeps only one pending run per group and cancels the older one, so
-the schedules are spread to keep a run from waiting behind another; a manual
-dispatch while one source is running and another is queued cancels the
-queued one.
+All of them write the one production database, `anchorage_housing.duckdb` in
+the `anchorage-housing` R2 bucket. Runners are ephemeral, so each run
+downloads it, writes its own tables, and uploads it if its checks pass. They
+share the concurrency group `db-write`, so one waits for another rather than
+uploading over its writes. The group sets `queue: max`, without which GitHub
+keeps one pending run and cancels the rest; a new workflow that writes the
+database must use the same three settings. The schedules are spread to keep a
+run from waiting behind another.
 
-Publishing is separate from fetching:
+The story site, the registration problems site and the MCP server read that
+same file, so a source's data is live once its run succeeds. The Overview's
+"Last fetched" card reads the `source_freshness` view, which has each source's
+latest successful run. Two more workflows use the file:
 
-- [`deploy.yml`](.github/workflows/deploy.yml) rebuilds the viewer with the
-  `latest-data` database and deploys it to <https://anchoragehousing.info>
-  after any source workflow succeeds, and on every push to `main`. The Overview's "Last fetched" card reads the
-  `source_freshness` view, which has each source's latest successful run.
+- [`deploy.yml`](.github/workflows/deploy.yml) deploys the code to
+  <https://anchoragehousing.info> on every push to `main`. If the commit has
+  migrations or views the production database lacks, it first applies them, in
+  the `db-write` group, so that deploy waits for any running scrape. The live
+  site runs its old code between the two steps, so removing or renaming a
+  column or view it queries breaks it for the few minutes until the deploy
+  finishes.
 - [`backup.yml`](.github/workflows/backup.yml) runs daily at 06:00 UTC and
-  copies `latest-data` to a `backup-YYYY-MM-DD` release when the newest
+  copies the database to a `backup-YYYY-MM-DD` GitHub release when the newest
   backup is 7 or more days old; a manual run always makes one. The rule keys
   on the newest backup, not the weekday, so a failed backup is retried the
-  next day. It only reads `latest-data`, so it is not in `db-write`.
+  next day. It only reads the database, so it is not in `db-write`.
 
-Backups are kept indefinitely. At ~45 MB each (November 2026) that is ~2.3
-GB a year. GitHub puts no cap on total release storage, only 2 GiB per asset,
+Backups are kept indefinitely. At ~150 MiB each (December 2026) that is ~8 GB
+a year. GitHub puts no cap on total release storage, only 2 GiB per asset,
 and an old backup is often the only copy of history from before a breaking
-schema change. Revisit if the asset grows past a few hundred MB.
+schema change. R2 keeps no old versions, so a backup is also the only way back
+from a bad publish.
 
 A failed run opens its workflow's outage issue ("Weekly database backup is
 failing" for backups), labelled `cron-down`, or comments on it if it is
 already open; the next successful run of the same workflow closes it. Every
 scheduled workflow uses the one label, and the title tells their issues
-apart. If `latest-data` has no database, each source workflow fails unless
+apart. If R2 has no database, each source workflow fails unless
 dispatched with `start_fresh=true`.
 
 The steps the workflows share are composite actions in `.github/actions/`:
-`restore-db` (download from `latest-data`), `publish-db` (upload to it) and
+`restore-db` (download from R2), `publish-db` (compact, then upload to R2) and
 `outage-issue` (open or close the workflow's outage issue).
 
-The workflows need no secrets; `gh` uses the automatic `GITHUB_TOKEN`.
+`publish-db` compacts because DuckDB files do not shrink: a table a scraper
+replaces leaves free space behind, which every download would carry. `pnpm db
+compact` rewrites the file and checks the copy before replacing it.
+
+The workflows read and write R2 with the repository secrets
+`CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN`, the same ones the deploy
+uses; see [`packages/worker`](packages/worker/README.md#deploying). `gh` uses the
+automatic `GITHUB_TOKEN`.
 
 ### When the published database has an incompatible schema
 
 Every run fails with `LegacySchemaError` until someone:
 
-1. Copies the `latest-data` asset to its own release, named for the schema
-   it holds (e.g. `archive-<date>`).
-2. Deletes it: `gh release delete-asset latest-data anchorage_housing.duckdb`
+1. Downloads the database and publishes it as its own GitHub release, named
+   for the schema it holds (e.g. `archive-<date>`).
+2. Deletes it from R2, which takes the site's data and the MCP server down
+   until the next step finishes:
+   `pnpm --filter @anchorage-housing/worker exec wrangler r2 object delete anchorage-housing/anchorage_housing.duckdb --remote`
 3. Starts over: `gh workflow run airbnb.yml -f start_fresh=true`
 
 ## Design decisions
