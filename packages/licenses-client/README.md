@@ -110,7 +110,9 @@ share the same pacer.
 `pnpm test` in this package reads the pages above and the License Locator
 from the live portal, about 30 requests. The expected values are the pages
 as of 2026-09-14 (Short-Term Rentals) and 2026-11-10 (the rest); a failure on
-one field can also mean a licensee edited their license.
+one field can also mean a licensee edited their license. These tests are
+tagged `blocks-datacenter-ips`; `--tags-filter='!blocks-datacenter-ips'` skips
+them.
 `test/newestLicenseId.test.ts` runs offline: which id the Locator parser
 takes from a response, and what it rejects. So does `test/rateLimit.test.ts`,
 with `fetch` stubbed: a 429 slows the pacer and is retried, and a read fails

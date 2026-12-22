@@ -34,7 +34,7 @@ async function read(cityviewLicenseId: number): Promise<LicensePage> {
   return page;
 }
 
-describe('license pages on the live portal', () => {
+describe('license pages on the live portal', { tags: ['network', 'blocks-datacenter-ips'] }, () => {
   it('reads every summary field, a parcel and an address, and an issuance', async () => {
     expect(await read(13923)).toEqual({
       hidden: false,
@@ -238,7 +238,7 @@ describe('license pages on the live portal', () => {
   });
 });
 
-describe('fetchLicensePages', () => {
+describe('fetchLicensePages', { tags: ['network', 'blocks-datacenter-ips'] }, () => {
   it('returns each page, a hidden page as hidden, and the error for a page that could not be read', async () => {
     const results = await fetchLicensePages([13923, 50, 0], {
       fetchOne: (id) => (id === 0 ? Promise.reject(new Error('no such page')) : fetchOne(id)),
@@ -258,7 +258,7 @@ describe('fetchLicensePages', () => {
   });
 });
 
-describe('fetchNewestCityviewLicenseId', () => {
+describe('fetchNewestCityviewLicenseId', { tags: ['network', 'blocks-datacenter-ips'] }, () => {
   it('finds the newest license id in the License Locator', async () => {
     const newest = await fetchNewestCityviewLicenseId();
 
