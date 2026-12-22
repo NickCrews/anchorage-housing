@@ -18,6 +18,48 @@
  * keeps an example name and address for that.
  */
 
+import { sql, type SQL, type SQLWrapper } from 'drizzle-orm';
+import { boolean, integer, varchar } from 'drizzle-orm/pg-core';
+
+import { day, id, varcharList } from './columnTypes.ts';
+import {
+  aliased,
+  columnsOf,
+  cte,
+  defineView,
+  omit,
+  recursiveCte,
+  renderQuery,
+  replaceAll,
+  select,
+  selectDistinct,
+  sqlText,
+  union,
+  unionAll,
+  unnest,
+  withCtes,
+  type Query,
+} from './query.ts';
+import {
+  curatedEntities,
+  curatedEntityDecisions,
+  curatedEntityRelations,
+  curatedMailDrops,
+  derivedAddressKeys,
+  derivedNameKeys,
+  propertyParcels,
+  stateBusinessLicenses,
+  stateVoters,
+} from './schema.ts';
+import {
+  hosts,
+  licenses,
+  listingsActiveWithRegistration,
+  registrations,
+  registrationsActive,
+  SHORT_TERM_RENTALS,
+} from './views.ts';
+
 /** The entity a decision links a key to when the key names no entity: 'Airbnb', 'None'. */
 export const NOT_AN_ENTITY_ID = 'E000000';
 
@@ -36,10 +78,10 @@ export type EntityRelation = (typeof ENTITY_RELATIONS)[number];
 export const VERDICTS = ['is', 'includes', 'is_not'] as const;
 export type Verdict = (typeof VERDICTS)[number];
 
-/** Nest `regexp_replace` calls over `expr`, one per [pattern, replacement], each global. */
-function replaceAll(expr: string, pairs: readonly (readonly [string, string])[]): string {
-  return pairs.reduce((inner, [pattern, replacement]) => `regexp_replace(${inner}, '${pattern}', '${replacement}', 'g')`, expr);
-}
+/** A relation, or the columns of one, that has at least the columns `K`. */
+type With<K extends string> = SQLWrapper & { readonly [P in K]: SQLWrapper };
+
+const NULL = sql`NULL`;
 
 /**
  * A name's key: upper case, without apostrophes ('LET'S' is 'LETS'), shares ('50%'), care-of agents (after
@@ -48,9 +90,9 @@ function replaceAll(expr: string, pairs: readonly (readonly [string, string])[])
  * deduplicated, so 'SMITH JOHN & JANE', 'Jane and John Smith' and 'SMITH
  * JANE & JOHN' share one key. NULL for a name with no words.
  */
-export function nameKeySql(expr: string): string {
-  const cleaned = replaceAll(`upper(${expr})`, [
-    ["[''’]", ''],
+export function nameKeySql(name: SQLWrapper): SQL {
+  const cleaned = replaceAll(sql`upper(${name})`, [
+    ["['’]", ''],
     [String.raw`\d+(\.\d+)?\s*%\s*(EACH\b|EA\b)?`, ' '],
     ['%.*$', ''],
     [String.raw`\bPMB\s*#?\s*\S+`, ' '],
@@ -63,7 +105,7 @@ export function nameKeySql(expr: string): string {
     [String.raw`\b(THE|AND)\b|&`, ' '],
     [String.raw`\s+`, ' '],
   ]);
-  return `nullif(array_to_string(list_sort(list_distinct(string_split(trim(${cleaned}), ' '))), ' '), '')`;
+  return sql`nullif(array_to_string(list_sort(list_distinct(string_split(trim(${cleaned}), ' '))), ' '), '')`;
 }
 
 /**
@@ -73,8 +115,8 @@ export function nameKeySql(expr: string): string {
  * street line, so a decision with an empty address_key ("any address")
  * covers mentions with none.
  */
-export function addressKeySql(line: string, zip: string, pmb = 'NULL'): string {
-  const street = replaceAll(`upper(${line})`, [
+export function addressKeySql(line: SQLWrapper, zip: SQLWrapper, pmb: SQLWrapper = NULL): SQL {
+  const street = replaceAll(sql`upper(${line})`, [
     ['[.,#]', ' '],
     [String.raw`\bP\s*O\s*BOX\b|\bPOST OFFICE BOX\b`, 'PO BOX'],
     [String.raw`\bAVENUE\b`, 'AVE'],
@@ -100,23 +142,23 @@ export function addressKeySql(line: string, zip: string, pmb = 'NULL'): string {
     [String.raw`\b(SUITE|STE|UNIT|APT|APARTMENT|NO)\b`, ' '],
     [String.raw`\s+`, ' '],
   ]);
-  const zip5 = `coalesce(left(regexp_replace(${zip}, '[^0-9]', '', 'g'), 5), '')`;
-  return (
-    `CASE WHEN nullif(trim(${line}), '') IS NULL THEN '' ` +
-    `ELSE trim(trim(${street}) || ' ' || ${zip5} || coalesce(' PMB ' || ${pmb}, '')) END`
-  );
+  const zip5 = sql`coalesce(left(regexp_replace(${zip}, '[^0-9]', '', 'g'), 5), '')`;
+  return sql`CASE WHEN nullif(trim(${line}), '') IS NULL THEN ''
+    ELSE trim(trim(${street}) || ' ' || ${zip5} || coalesce(' PMB ' || ${pmb}, '')) END`;
 }
 
 /** The private mailbox number an owner name carries ('JONES DONALD G  PMB 715'), or NULL. */
-const PMB_SQL = String.raw`nullif(regexp_extract(upper(owner_name), '\bPMB\s*#?\s*(\S+)', 1), '')`;
+function mailboxSql(ownerName: SQLWrapper): SQL {
+  return sql`nullif(regexp_extract(upper(${ownerName}), ${String.raw`\bPMB\s*#?\s*(\S+)`}, 1), '')`;
+}
 
 /**
  * A name key's distinctive words, as a space-separated string: without
  * company and trust words, place names and single letters. Two names that
  * share one are worth a reviewer's look; names that share only 'LLC' are not.
  */
-export function significantWordsSql(nameKey: string): string {
-  return `trim(${replaceAll(nameKey, [
+function significantWordsSql(nameKey: SQLWrapper): SQL {
+  return sql`trim(${replaceAll(nameKey, [
     [
       String.raw`\b(LLC|INC|CORP|CO|LP|LLP|LTD|TRUST|TRUSTEE|TRUSTEES|REVOCABLE|IRREVOCABLE|LIVING|FAMILY|ESTATE|PROPERTIES|PROPERTY|RENTALS|RENTAL|HOLDINGS|INVESTMENTS|GROUP|MANAGEMENT|ALASKA|AK|ANCHORAGE|GIRDWOOD|JR|SR|II|III|[A-Z0-9])\b`,
       ' ',
@@ -126,154 +168,193 @@ export function significantWordsSql(nameKey: string): string {
 }
 
 /** Whether two significant-words strings share a word. */
-function sharesWordSql(a: string, b: string): string {
-  return `(${a} <> '' AND ${b} <> '' AND len(list_intersect(string_split(${a}, ' '), string_split(${b}, ' '))) > 0)`;
+function sharesWordSql(a: SQLWrapper, b: SQLWrapper): SQL {
+  return sql`(${a} <> '' AND ${b} <> '' AND len(list_intersect(string_split(${a}, ' '), string_split(${b}, ' '))) > 0)`;
 }
 
 /** Address keys at which more than this many distinct surnames get mail are proposed as mail drops. */
 export const MAIL_DROP_MIN_SURNAMES = 8;
 
-/**
- * One branch of `entity_mentions`: a source's records under one role. `name`
- * and the address parts are SQL over `from`'s alias `x`.
- */
+// --------------------------------------------------------------------------
+// Mentions
+
+/** One branch of `entity_mentions`: a source's records under one role. */
 interface MentionSource {
   source: string;
   role: string;
-  from: string;
-  where: string;
-  recordKey: string;
-  name: string;
+  from: SQL;
+  where: SQL;
+  recordKey: SQLWrapper;
+  name: SQLWrapper;
   /** For display: the address as the source gives it. */
-  address: string;
-  city: string;
-  state: string;
+  address: SQLWrapper;
+  city: SQLWrapper;
+  state: SQLWrapper;
   /** The street line, zip and private mailbox number the address key is made from. */
-  line: string;
-  zip: string;
-  pmb: string;
-  strActive: string;
-  communityCouncil: string;
-  parcelId: string;
+  line: SQLWrapper;
+  zip: SQLWrapper;
+  pmb: SQLWrapper;
+  strActive: SQL;
+  communityCouncil: SQLWrapper;
+  parcelId: SQLWrapper;
 }
 
-const ZIP_AT_END = String.raw`regexp_extract({}, '(\d{5})(-\d{4})?\s*$', 1)`;
+/** Parcels with an active registration. A query over `MENTION_SOURCES` defines this CTE. */
+const strParcels = (() => {
+  const r = aliased(registrationsActive, 'r');
+  return cte(
+    'str_parcels',
+    select(
+      { parcelId: r.parcelId, communityCouncil: sql`min(${r.communityCouncil})` },
+      sql`FROM ${r} WHERE ${r.parcelId} IS NOT NULL GROUP BY ${r.parcelId}`,
+    ),
+  );
+})();
 
-const MENTION_SOURCES: readonly MentionSource[] = [
-  {
+function parcelOwners(): MentionSource {
+  const p = aliased(propertyParcels, 'p');
+  return {
     source: 'property_parcels',
     role: 'owner',
-    from: 'property_parcels x LEFT JOIN str_parcels s USING (parcel_id)',
-    where: "x.owner_name IS NOT NULL AND upper(x.owner_name) <> 'PROPERTY OWNER OF RECORD'",
-    recordKey: 'x.parcel_id',
-    name: 'x.owner_name',
-    address: "concat_ws(', ', x.owner_address, x.owner_city, concat_ws(' ', x.owner_state, x.owner_zip))",
-    city: 'x.owner_city',
-    state: 'x.owner_state',
-    line: 'x.owner_address',
-    zip: 'x.owner_zip',
-    pmb: PMB_SQL.replaceAll('owner_name', 'x.owner_name'),
-    strActive: 's.parcel_id IS NOT NULL',
-    communityCouncil: 's.community_council',
-    parcelId: 'x.parcel_id',
-  },
-  {
+    from: sql`${p} LEFT JOIN ${strParcels} ON ${strParcels.parcelId} = ${p.parcelId}`,
+    where: sql`${p.ownerName} IS NOT NULL AND upper(${p.ownerName}) <> 'PROPERTY OWNER OF RECORD'`,
+    recordKey: p.parcelId,
+    name: p.ownerName,
+    address: sql`concat_ws(', ', ${p.ownerAddress}, ${p.ownerCity}, concat_ws(' ', ${p.ownerState}, ${p.ownerZip}))`,
+    city: p.ownerCity,
+    state: p.ownerState,
+    line: p.ownerAddress,
+    zip: p.ownerZip,
+    pmb: mailboxSql(p.ownerName),
+    strActive: sql`${strParcels.parcelId} IS NOT NULL`,
+    communityCouncil: strParcels.communityCouncil,
+    parcelId: p.parcelId,
+  };
+}
+
+function registrants(): MentionSource {
+  const r = aliased(registrations, 'r');
+  return {
     source: 'registrations',
     role: 'registrant',
-    from: 'registrations x',
-    where: 'x.business_name IS NOT NULL',
-    recordKey: 'x.registration_id',
-    name: 'x.business_name',
+    from: sql`${r}`,
+    where: sql`${r.businessName} IS NOT NULL`,
+    recordKey: r.registrationId,
+    name: r.businessName,
     // The rental's address, not the registrant's, so it is shown but not
     // part of the key: two registrants of units in one building share
     // nothing but the building.
-    address: 'x.registered_address',
-    city: 'NULL',
-    state: 'NULL',
-    line: 'NULL',
-    zip: 'NULL',
-    pmb: 'NULL',
-    strActive: 'coalesce(x.is_active, false)',
-    communityCouncil: 'x.community_council',
-    parcelId: 'x.parcel_id',
-  },
-  {
+    address: r.registeredAddress,
+    city: NULL,
+    state: NULL,
+    line: NULL,
+    zip: NULL,
+    pmb: NULL,
+    strActive: sql`coalesce(${r.isActive}, false)`,
+    communityCouncil: r.communityCouncil,
+    parcelId: r.parcelId,
+  };
+}
+
+function muniLicensees(): MentionSource {
+  const l = aliased(licenses, 'l');
+  return {
     source: 'licenses',
     role: 'licensee',
-    from: 'licenses x',
-    where: "x.business_name IS NOT NULL AND x.license_type IS DISTINCT FROM 'Short-Term Rentals'",
-    recordKey: 'x.cityview_license_id::VARCHAR',
-    name: 'x.business_name',
-    address: 'x.address',
-    city: 'NULL',
-    state: 'NULL',
-    line: "split_part(x.address, ',', 1)",
-    zip: ZIP_AT_END.replace('{}', 'x.address'),
-    pmb: 'NULL',
-    strActive: 'false',
-    communityCouncil: 'x.community_council',
-    parcelId: 'x.parcel_id',
-  },
-  {
+    from: sql`${l}`,
+    where: sql`${l.businessName} IS NOT NULL AND ${l.licenseType} IS DISTINCT FROM ${SHORT_TERM_RENTALS}`,
+    recordKey: sql`${l.cityviewLicenseId}::VARCHAR`,
+    name: l.businessName,
+    address: l.address,
+    city: NULL,
+    state: NULL,
+    line: sql`split_part(${l.address}, ',', 1)`,
+    zip: sql`regexp_extract(${l.address}, ${String.raw`(\d{5})(-\d{4})?\s*$`}, 1)`,
+    pmb: NULL,
+    strActive: sql`false`,
+    communityCouncil: l.communityCouncil,
+    parcelId: l.parcelId,
+  };
+}
+
+/** A state business license's licensee, or the name the business trades under. */
+function stateLicenseNames(role: 'licensee' | 'trade_name'): MentionSource {
+  const s = aliased(stateBusinessLicenses, 's');
+  const name = role === 'licensee' ? s.owners : s.businessName;
+  return {
     source: 'state_business_licenses',
-    role: 'licensee',
-    from: 'state_business_licenses x',
-    where: 'x.owners IS NOT NULL',
-    recordKey: 'x.license_number',
-    name: 'x.owners',
-    address: "concat_ws(', ', x.mailing_line1, x.mailing_city, concat_ws(' ', x.mailing_state, x.mailing_zip))",
-    city: 'x.mailing_city',
-    state: 'x.mailing_state',
-    line: 'x.mailing_line1',
-    zip: 'x.mailing_zip',
-    pmb: 'NULL',
-    strActive: 'false',
-    communityCouncil: 'NULL',
-    parcelId: 'NULL',
-  },
-  {
-    // The name the business trades under; entity_mentions drops it where its
-    // key is the licensee's.
-    source: 'state_business_licenses',
-    role: 'trade_name',
-    from: 'state_business_licenses x',
-    where: 'x.business_name IS NOT NULL',
-    recordKey: 'x.license_number',
-    name: 'x.business_name',
-    address: "concat_ws(', ', x.mailing_line1, x.mailing_city, concat_ws(' ', x.mailing_state, x.mailing_zip))",
-    city: 'x.mailing_city',
-    state: 'x.mailing_state',
-    line: 'x.mailing_line1',
-    zip: 'x.mailing_zip',
-    pmb: 'NULL',
-    strActive: 'false',
-    communityCouncil: 'NULL',
-    parcelId: 'NULL',
-  },
+    role,
+    from: sql`${s}`,
+    where: sql`${name} IS NOT NULL`,
+    recordKey: s.licenseNumber,
+    name,
+    address: sql`concat_ws(', ', ${s.mailingLine1}, ${s.mailingCity}, concat_ws(' ', ${s.mailingState}, ${s.mailingZip}))`,
+    city: s.mailingCity,
+    state: s.mailingState,
+    line: s.mailingLine1,
+    zip: s.mailingZip,
+    pmb: NULL,
+    strActive: sql`false`,
+    communityCouncil: NULL,
+    parcelId: NULL,
+  };
+}
+
+const MENTION_SOURCES: readonly MentionSource[] = [
+  parcelOwners(),
+  registrants(),
+  muniLicensees(),
+  stateLicenseNames('licensee'),
+  // entity_mentions drops a trade name whose key is the licensee's.
+  stateLicenseNames('trade_name'),
 ];
 
-const STR_PARCELS_CTE = `str_parcels AS (
-    SELECT parcel_id, min(community_council) AS community_council
-    FROM registrations_active WHERE parcel_id IS NOT NULL GROUP BY parcel_id
-)`;
+const mentionColumns = {
+  source: varchar('source'),
+  recordKey: varchar('record_key'),
+  role: varchar('role'),
+  name: varchar('name'),
+  address: varchar('address'),
+  city: varchar('city'),
+  state: varchar('state'),
+  nameKey: varchar('name_key'),
+  addressKey: varchar('address_key'),
+  strActive: boolean('str_active'),
+  communityCouncil: varchar('community_council'),
+  parcelId: varchar('parcel_id'),
+};
+
+type MentionFields = Record<keyof typeof mentionColumns, SQLWrapper>;
 
 /**
  * A source's mentions, with keys from the caches where they hold the value
  * and computed here where they do not. CASE runs the computation only for
  * the rows that need it.
  */
-function mentionBranchSql(m: MentionSource): string {
-  return `SELECT
-        '${m.source}' AS source, ${m.recordKey} AS record_key, '${m.role}' AS role,
-        ${m.name} AS name, ${m.address} AS address, ${m.city} AS city, ${m.state} AS state,
-        CASE WHEN nk.name IS NULL THEN ${nameKeySql(m.name)} ELSE nk.name_key END AS name_key,
-        CASE WHEN ak.line IS NULL THEN ${addressKeySql(m.line, m.zip, m.pmb)} ELSE ak.address_key END AS address_key,
-        ${m.strActive} AS str_active, ${m.communityCouncil} AS community_council, ${m.parcelId} AS parcel_id
-    FROM ${m.from}
-    LEFT JOIN derived_name_keys nk ON nk.name = ${m.name}
-    LEFT JOIN derived_address_keys ak
-        ON ak.line = coalesce(${m.line}, '') AND ak.zip = coalesce(${m.zip}, '') AND ak.pmb = coalesce(${m.pmb}, '')
-    WHERE ${m.where}`;
+function mentionsOf(m: MentionSource): Query<MentionFields> {
+  const nk = aliased(derivedNameKeys, 'nk');
+  const ak = aliased(derivedAddressKeys, 'ak');
+  return select(
+    {
+      source: sql`${m.source}`,
+      recordKey: m.recordKey,
+      role: sql`${m.role}`,
+      name: m.name,
+      address: m.address,
+      city: m.city,
+      state: m.state,
+      nameKey: sql`CASE WHEN ${nk.name} IS NULL THEN ${nameKeySql(m.name)} ELSE ${nk.nameKey} END`,
+      addressKey: sql`CASE WHEN ${ak.line} IS NULL THEN ${addressKeySql(m.line, m.zip, m.pmb)} ELSE ${ak.addressKey} END`,
+      strActive: m.strActive,
+      communityCouncil: m.communityCouncil,
+      parcelId: m.parcelId,
+    },
+    sql`FROM ${m.from}
+      LEFT JOIN ${nk} ON ${nk.name} = ${m.name}
+      LEFT JOIN ${ak} ON ${ak.line} = coalesce(${m.line}, '') AND ${ak.zip} = coalesce(${m.zip}, '')
+        AND ${ak.pmb} = coalesce(${m.pmb}, '')
+      WHERE ${m.where}`,
+  );
 }
 
 /**
@@ -282,753 +363,1412 @@ function mentionBranchSql(m: MentionSource): string {
  * needs no regexes to read `entity_mentions`.
  */
 export function refreshEntityKeysSql(): string {
-  const names = MENTION_SOURCES.map((m) => `SELECT ${m.name} AS name FROM ${m.from} WHERE ${m.where}`).join('\n    UNION\n    ');
-  const addresses = MENTION_SOURCES.map(
-    (m) =>
-      `SELECT coalesce(${m.line}, '') AS line, coalesce(${m.zip}, '') AS zip, coalesce(${m.pmb}, '') AS pmb FROM ${m.from} WHERE ${m.where}`,
-  ).join('\n    UNION\n    ');
-  return `
-INSERT INTO derived_name_keys
-WITH ${STR_PARCELS_CTE}, names AS (
-    ${names}
-)
-SELECT name, ${nameKeySql('name')} FROM names
-WHERE name NOT IN (SELECT name FROM derived_name_keys);
+  const [first, ...rest] = MENTION_SOURCES.map((m) =>
+    select({ name: m.name }, sql`FROM ${m.from} WHERE ${m.where}`),
+  );
+  const names = cte('names', union(first!, ...rest));
+  const nk = aliased(derivedNameKeys, 'nk');
+  const newNames = withCtes(
+    [strParcels, names],
+    select(
+      { name: names.name, nameKey: nameKeySql(names.name) },
+      sql`FROM ${names} WHERE ${names.name} NOT IN (SELECT ${nk.name} FROM ${nk})`,
+    ),
+  );
 
-INSERT INTO derived_address_keys
-WITH ${STR_PARCELS_CTE}, addresses AS (
-    ${addresses}
-)
-SELECT line, zip, pmb, ${addressKeySql("nullif(line, '')", "nullif(zip, '')", "nullif(pmb, '')")} FROM addresses a
-WHERE NOT EXISTS (
-    SELECT 1 FROM derived_address_keys k WHERE k.line = a.line AND k.zip = a.zip AND k.pmb = a.pmb
-);
-`;
+  const [firstAddress, ...restAddresses] = MENTION_SOURCES.map((m) =>
+    select(
+      {
+        line: sql`coalesce(${m.line}, '')`,
+        zip: sql`coalesce(${m.zip}, '')`,
+        pmb: sql`coalesce(${m.pmb}, '')`,
+      },
+      sql`FROM ${m.from} WHERE ${m.where}`,
+    ),
+  );
+  const a = cte('addresses', union(firstAddress!, ...restAddresses));
+  const ak = aliased(derivedAddressKeys, 'ak');
+  const newAddresses = withCtes(
+    [strParcels, a],
+    select(
+      {
+        ...columnsOf(a),
+        addressKey: addressKeySql(sql`nullif(${a.line}, '')`, sql`nullif(${a.zip}, '')`, sql`nullif(${a.pmb}, '')`),
+      },
+      sql`FROM ${a} WHERE NOT EXISTS (
+        SELECT 1 FROM ${ak} WHERE ${ak.line} = ${a.line} AND ${ak.zip} = ${a.zip} AND ${ak.pmb} = ${a.pmb}
+      )`,
+    ),
+  );
+
+  const column = (c: { name: string }) => sql.identifier(c.name);
+  const { name, nameKey } = derivedNameKeys;
+  const { line, zip, pmb, addressKey } = derivedAddressKeys;
+  return [
+    sql`INSERT INTO ${derivedNameKeys} (${column(name)}, ${column(nameKey)}) ${renderQuery(newNames)}`,
+    sql`INSERT INTO ${derivedAddressKeys} (${column(line)}, ${column(zip)}, ${column(pmb)}, ${column(addressKey)})
+      ${renderQuery(newAddresses)}`,
+  ]
+    .map((statement) => `${sqlText(statement)};`)
+    .join('\n');
 }
+
+/**
+ * One row per mention: an entity's appearance in a source, under a role. The
+ * record_key identifies the record within its source.
+ */
+export const entityMentions = defineView(
+  'entity_mentions',
+  mentionColumns,
+  () => {
+    const l = aliased(listingsActiveWithRegistration, 'l');
+    const hostCouncils = cte(
+      'host_councils',
+      select(
+        { hostId: l.hostId, communityCouncil: sql`min(${l.registrationCommunityCouncil})` },
+        sql`FROM ${l} WHERE ${l.hostId} IS NOT NULL GROUP BY ${l.hostId}`,
+      ),
+    );
+    const h = aliased(hosts, 'h');
+    // A host account is its own evidence: Airbnb shows only a first name.
+    const hostMentions = select(
+      {
+        source: sql`'hosts'`,
+        recordKey: sql`${h.hostId}::VARCHAR`,
+        role: sql`'host'`,
+        name: h.name,
+        address: NULL,
+        city: NULL,
+        state: NULL,
+        nameKey: hostNameKey(h.hostId),
+        addressKey: sql`''`,
+        strActive: sql`${h.isActive} AND ${hostCouncils.hostId} IS NOT NULL`,
+        communityCouncil: hostCouncils.communityCouncil,
+        parcelId: NULL,
+      },
+      sql`FROM ${h} LEFT JOIN ${hostCouncils} ON ${hostCouncils.hostId} = ${h.hostId} WHERE ${h.validTo} IS NULL`,
+    );
+    const [first, ...rest] = MENTION_SOURCES.map(mentionsOf);
+    const m = cte('raw', unionAll(first!, ...rest, hostMentions));
+    return withCtes(
+      [strParcels, hostCouncils, m],
+      select(
+        columnsOf(m),
+        // A trade name that is the licensee's own name adds nothing.
+        sql`FROM ${m} WHERE ${m.nameKey} IS NOT NULL
+          QUALIFY NOT (${m.role} = 'trade_name' AND bool_or(${m.role} = 'licensee') OVER (
+            PARTITION BY ${m.source}, ${m.recordKey}, ${m.nameKey}
+          ))`,
+      ),
+    );
+  },
+  {
+    comment:
+      'One row per appearance of a person or organization in a source (owner of record, registrant, licensee, Airbnb host, state business licensee or trade name), with its evidence key (name_key, address_key).',
+  },
+);
+
+/** The evidence key of a host account. */
+function hostNameKey(hostId: SQLWrapper): SQL {
+  return sql`('AIRBNB HOST ' || ${hostId}::VARCHAR)`;
+}
+
+const decisionColumns = {
+  seq: integer('seq'),
+  decidedOn: day('decided_on'),
+  decidedBy: varchar('decided_by'),
+  nameKey: varchar('name_key'),
+  addressKey: varchar('address_key'),
+  verdict: varchar('verdict'),
+  entityId: varchar('entity_id'),
+  exampleName: varchar('example_name'),
+  exampleAddress: varchar('example_address'),
+  note: varchar('note'),
+};
+
+/** The decisions that hold: the latest for each (name_key, address_key, entity_id). */
+export const entityDecisions = defineView('entity_decisions', decisionColumns, () => {
+  const d = aliased(curatedEntityDecisions, 'd');
+  return select(
+    columnsOf(d),
+    sql`FROM ${d} QUALIFY row_number() OVER (
+      PARTITION BY ${d.nameKey}, ${d.addressKey}, ${d.entityId} ORDER BY ${d.seq} DESC
+    ) = 1`,
+  );
+});
+
+/**
+ * Every mention with the entities its key is linked to. status: 'linked' to
+ * entity_ids, one entity or the several a name lists; 'conflict' when the
+ * decisions disagree, with the entities they name in conflict_entity_ids;
+ * 'not_an_entity' when linked to NOT_AN_ENTITY_ID; 'unlinked' when no
+ * decision covers its key.
+ *
+ * A decision about a name at one address is more specific than one about the
+ * name at any address (address_key ''), and the most specific level with a
+ * decision for an entity decides for that entity; an 'is_not' there cancels
+ * an 'is' or 'includes' at the other. Among the entities linked, only those at
+ * the most specific level count. The key is linked when they are one 'is', or
+ * any number of 'includes' (a name listing several entities); anything else
+ * is a conflict.
+ */
+export const entityMentionsResolved = defineView(
+  'entity_mentions_resolved',
+  {
+    ...mentionColumns,
+    entityIds: varcharList('entity_ids'),
+    conflictEntityIds: varcharList('conflict_entity_ids'),
+    linkedBy: varchar('linked_by'),
+    status: varchar('status'),
+  },
+  () => {
+    const m = cte('m', select(columnsOf(entityMentions), sql`FROM ${entityMentions}`));
+    const k = cte('keys', selectDistinct({ nameKey: m.nameKey, addressKey: m.addressKey }, sql`FROM ${m}`));
+    const d = aliased(entityDecisions, 'd');
+    const c = cte(
+      'candidates',
+      select(
+        {
+          nameKey: k.nameKey,
+          addressKey: k.addressKey,
+          entityId: d.entityId,
+          verdict: d.verdict,
+          seq: d.seq,
+          specificity: sql`CASE WHEN ${d.addressKey} = ${k.addressKey} THEN 2 ELSE 1 END`,
+        },
+        sql`FROM ${k} JOIN ${d}
+          ON ${d.nameKey} = ${k.nameKey} AND (${d.addressKey} = ${k.addressKey} OR ${d.addressKey} = '')`,
+      ),
+    );
+    const perEntity = cte(
+      'per_entity',
+      select(
+        columnsOf(c),
+        sql`FROM ${c} QUALIFY row_number() OVER (
+          PARTITION BY ${c.nameKey}, ${c.addressKey}, ${c.entityId} ORDER BY ${c.specificity} DESC, ${c.seq} DESC
+        ) = 1`,
+      ),
+    );
+    const linked = cte(
+      'linked',
+      select(
+        columnsOf(perEntity),
+        sql`FROM ${perEntity} WHERE ${perEntity.verdict} IN ('is', 'includes')
+          QUALIFY ${perEntity.specificity} = max(${perEntity.specificity}) OVER (
+            PARTITION BY ${perEntity.nameKey}, ${perEntity.addressKey}
+          )`,
+      ),
+    );
+    const l = cte(
+      'links',
+      select(
+        {
+          nameKey: linked.nameKey,
+          addressKey: linked.addressKey,
+          entityIds: sql`list(${linked.entityId} ORDER BY ${linked.entityId})`,
+          status: sql`CASE
+            WHEN count(*) FILTER (${linked.verdict} = 'is') = 1 AND count(*) = 1 THEN
+              CASE WHEN min(${linked.entityId}) = ${NOT_AN_ENTITY_ID} THEN 'not_an_entity' ELSE 'linked' END
+            WHEN count(*) FILTER (${linked.verdict} = 'is') = 0 THEN 'linked'
+            ELSE 'conflict'
+          END`,
+          linkedBy: sql`CASE max(${linked.specificity}) WHEN 2 THEN 'name_and_address' ELSE 'name' END`,
+        },
+        sql`FROM ${linked} GROUP BY ${linked.nameKey}, ${linked.addressKey}`,
+      ),
+    );
+    return withCtes(
+      [m, k, c, perEntity, linked, l],
+      select(
+        {
+          ...columnsOf(m),
+          entityIds: sql`CASE WHEN ${l.status} = 'linked' THEN ${l.entityIds} END`,
+          conflictEntityIds: sql`CASE WHEN ${l.status} = 'conflict' THEN ${l.entityIds} END`,
+          linkedBy: l.linkedBy,
+          status: sql`coalesce(${l.status}, 'unlinked')`,
+        },
+        sql`FROM ${m} LEFT JOIN ${l} ON ${l.nameKey} = ${m.nameKey} AND ${l.addressKey} = ${m.addressKey}`,
+      ),
+    );
+  },
+  {
+    comment:
+      'entity_mentions with the entities the decisions in entities/decisions.csv link its evidence key to (entity_ids), and status: linked, conflict, not_an_entity or unlinked.',
+  },
+);
+
+/**
+ * One row per linked mention and entity: a mention of 'SMITH JOHN & JANE'
+ * linked to both is two rows. entities_named is how many entities the
+ * mention names.
+ */
+export const entityMentionLinks = defineView(
+  'entity_mention_links',
+  {
+    ...mentionColumns,
+    linkedBy: varchar('linked_by'),
+    entityId: varchar('entity_id'),
+    entitiesNamed: integer('entities_named'),
+  },
+  () => {
+    const m = aliased(entityMentionsResolved, 'm');
+    return select(
+      {
+        ...omit(columnsOf(m), 'entityIds', 'conflictEntityIds', 'status'),
+        entityId: unnest(m.entityIds),
+        entitiesNamed: sql`len(${m.entityIds})::INTEGER`,
+      },
+      sql`FROM ${m} WHERE ${m.status} = 'linked'`,
+    );
+  },
+  { comment: 'One row per linked mention and entity: a name listing two people, linked to both, is two rows.' },
+);
+
+// --------------------------------------------------------------------------
+// Voters' evidence keys
 
 /** A voter name part's words, for matching against an entity's name: upper case, without apostrophes, split at anything else. */
-function nameWordsSql(expr: string): string {
-  return `string_split(trim(regexp_replace(regexp_replace(upper(coalesce(${expr}, '')), '[''’]', '', 'g'), '[^A-Z0-9]+', ' ', 'g')), ' ')`;
+function nameWordsSql(name: SQLWrapper): SQL {
+  const words = replaceAll(sql`upper(coalesce(${name}, ''))`, [
+    ["['’]", ''],
+    ['[^A-Z0-9]+', ' '],
+  ]);
+  return sql`string_split(trim(${words}), ' ')`;
 }
 
-/** A voter's evidence key, over `state_voters` columns. */
-const VOTER_NAME_KEY_SQL = nameKeySql("concat_ws(' ', first_name, middle_name, last_name, suffix_name)");
+type VoterName = With<'firstName' | 'middleName' | 'lastName' | 'suffixName'>;
+type VoterAddress = With<'residenceAddress' | 'residenceZip' | 'mailingAddress1' | 'mailingZip'>;
+
+function voterNameSql(v: VoterName): SQL {
+  return sql`concat_ws(' ', ${v.firstName}, ${v.middleName}, ${v.lastName}, ${v.suffixName})`;
+}
 
 /** A voter's residence street line, with the list's 'LP' and 'WY' spelled as owners and parcels spell them. */
-const VOTER_RESIDENCE_SQL = replaceAll('upper(residence_address)', [
-  [String.raw`\bLP\b`, 'LOOP'],
-  [String.raw`\bWY\b`, 'WAY'],
-]);
+function residenceSql(v: VoterAddress): SQL {
+  return replaceAll(sql`upper(${v.residenceAddress})`, [
+    [String.raw`\bLP\b`, 'LOOP'],
+    [String.raw`\bWY\b`, 'WAY'],
+  ]);
+}
+
+/** Whether the voter's residence is confidential. */
+function residenceIsPrivate(v: VoterAddress): SQL {
+  return sql`upper(${v.residenceAddress}) = 'PRIVATE'`;
+}
 
 /** The residence, or the mailing address where the residence is confidential ('PRIVATE'). */
-const VOTER_ADDRESS_KEY_SQL = `CASE WHEN upper(residence_address) = 'PRIVATE' OR nullif(trim(residence_address), '') IS NULL
-    THEN ${addressKeySql('mailing_address1', 'mailing_zip')}
-    ELSE ${addressKeySql(VOTER_RESIDENCE_SQL, 'residence_zip')} END`;
+function voterAddressKeySql(v: VoterAddress): SQL {
+  return sql`CASE WHEN ${residenceIsPrivate(v)} OR nullif(trim(${v.residenceAddress}), '') IS NULL
+    THEN ${addressKeySql(v.mailingAddress1, v.mailingZip)}
+    ELSE ${addressKeySql(residenceSql(v), v.residenceZip)} END`;
+}
+
+function voterMailingAddressSql(
+  v: With<
+    | 'mailingAddress1'
+    | 'mailingAddress2'
+    | 'mailingAddress3'
+    | 'mailingCity'
+    | 'mailingState'
+    | 'mailingZip'
+    | 'mailingCountry'
+  >,
+): SQL {
+  return sql`concat_ws(', ', ${v.mailingAddress1}, ${v.mailingAddress2}, ${v.mailingAddress3}, ${v.mailingCity},
+    concat_ws(' ', ${v.mailingState}, ${v.mailingZip}), ${v.mailingCountry})`;
+}
 
 /**
  * Voters whose surname's first word is one of the words in `words` (a query
- * with a column \`word\`), with their evidence keys. Computing keys for every
+ * of one column), with their evidence keys. Computing keys for every
  * voter takes a second or two; this computes them for the voters a set of
  * decisions could name.
  */
-export function votersKeyedSql(words: string): string {
-  return `SELECT
-        v.*,
-        ${VOTER_NAME_KEY_SQL} AS name_key,
-        ${VOTER_ADDRESS_KEY_SQL} AS address_key
-    FROM state_voters v
-    WHERE ${nameWordsSql('v.last_name')}[1] IN (${words})`;
+function votersKeyed(words: SQL) {
+  const v = aliased(stateVoters, 'v');
+  return select(
+    { ...columnsOf(v), nameKey: nameKeySql(voterNameSql(v)), addressKey: voterAddressKeySql(v) },
+    sql`FROM ${v} WHERE ${nameWordsSql(v.lastName)}[1] IN (${words})`,
+  );
 }
 
-const MENTION_VIEWS_SQL = `
--- One row per mention: an entity's appearance in a source, under a role. The
--- record_key identifies the record within its source.
-CREATE OR REPLACE VIEW entity_mentions AS
-WITH ${STR_PARCELS_CTE},
-host_councils AS (
-    SELECT host_id, min(registration_community_council) AS community_council
-    FROM listings_active_with_registration WHERE host_id IS NOT NULL GROUP BY host_id
-),
-raw AS (
-    ${MENTION_SOURCES.map(mentionBranchSql).join('\n    UNION ALL\n    ')}
-    UNION ALL
-    -- A host account is its own evidence: Airbnb shows only a first name.
-    SELECT
-        'hosts', h.host_id::VARCHAR, 'host',
-        h.name, NULL, NULL, NULL,
-        'AIRBNB HOST ' || h.host_id::VARCHAR, '',
-        h.is_active AND c.host_id IS NOT NULL, c.community_council, NULL
-    FROM hosts h
-    LEFT JOIN host_councils c USING (host_id)
-    WHERE h.valid_to IS NULL
-)
-SELECT * FROM raw
-WHERE name_key IS NOT NULL
--- A trade name that is the licensee's own name adds nothing.
-QUALIFY NOT (role = 'trade_name' AND bool_or(role = 'licensee') OVER (PARTITION BY source, record_key, name_key));
+/** `votersKeyed` as text, for a query built as a string. */
+export function votersKeyedSql(words: string): string {
+  return sqlText(renderQuery(votersKeyed(sql.raw(words))));
+}
 
--- The decisions that hold: the latest for each (name_key, address_key,
--- entity_id).
-CREATE OR REPLACE VIEW entity_decisions AS
-SELECT *
-FROM curated_entity_decisions
-QUALIFY row_number() OVER (PARTITION BY name_key, address_key, entity_id ORDER BY seq DESC) = 1;
-
--- Every mention with the entities its key is linked to. status: 'linked' to
--- entity_ids, one entity or the several a name lists; 'conflict' when the
--- decisions disagree, with the entities they name in conflict_entity_ids;
--- 'not_an_entity' when linked to ${NOT_AN_ENTITY_ID}; 'unlinked' when no
--- decision covers its key.
---
--- A decision about a name at one address is more specific than one about the
--- name at any address (address_key ''), and the most specific level with a
--- decision for an entity decides for that entity; an 'is_not' there cancels
--- an 'is' or 'includes' at the other. Among the entities linked, only those at
--- the most specific level count. The key is linked when they are one 'is', or
--- any number of 'includes' (a name listing several entities); anything else
--- is a conflict.
-CREATE OR REPLACE VIEW entity_mentions_resolved AS
-WITH m AS (
-    SELECT * FROM entity_mentions
-),
-keys AS (
-    SELECT DISTINCT name_key, address_key FROM m
-),
-candidates AS (
-    SELECT
-        k.name_key, k.address_key, d.entity_id, d.verdict, d.seq,
-        CASE WHEN d.address_key = k.address_key THEN 2 ELSE 1 END AS specificity
-    FROM keys k
-    JOIN entity_decisions d
-        ON d.name_key = k.name_key AND (d.address_key = k.address_key OR d.address_key = '')
-),
-per_entity AS (
-    SELECT * FROM candidates
-    QUALIFY row_number() OVER (
-        PARTITION BY name_key, address_key, entity_id ORDER BY specificity DESC, seq DESC
-    ) = 1
-),
-linked AS (
-    SELECT * FROM per_entity WHERE verdict IN ('is', 'includes')
-    QUALIFY specificity = max(specificity) OVER (PARTITION BY name_key, address_key)
-),
-links AS (
-    SELECT
-        name_key,
-        address_key,
-        list(entity_id ORDER BY entity_id) AS entity_ids,
-        CASE
-            WHEN count(*) FILTER (verdict = 'is') = 1 AND count(*) = 1 THEN
-                CASE WHEN min(entity_id) = '${NOT_AN_ENTITY_ID}' THEN 'not_an_entity' ELSE 'linked' END
-            WHEN count(*) FILTER (verdict = 'is') = 0 THEN 'linked'
-            ELSE 'conflict'
-        END AS status,
-        CASE max(specificity) WHEN 2 THEN 'name_and_address' ELSE 'name' END AS linked_by
-    FROM linked
-    GROUP BY name_key, address_key
-)
-SELECT
-    m.*,
-    CASE WHEN l.status = 'linked' THEN l.entity_ids END AS entity_ids,
-    CASE WHEN l.status = 'conflict' THEN l.entity_ids END AS conflict_entity_ids,
-    l.linked_by,
-    coalesce(l.status, 'unlinked') AS status
-FROM m
-LEFT JOIN links l USING (name_key, address_key);
-
--- One row per linked mention and entity: a mention of 'SMITH JOHN & JANE'
--- linked to both is two rows. entities_named is how many entities the
--- mention names.
-CREATE OR REPLACE VIEW entity_mention_links AS
-SELECT
-    m.* EXCLUDE (entity_ids, conflict_entity_ids, status),
-    unnest(m.entity_ids) AS entity_id,
-    len(m.entity_ids)::INTEGER AS entities_named
-FROM entity_mentions_resolved m
-WHERE m.status = 'linked';
-
--- Decisions that match no mention and no voter: a typo, a key from before a
--- change to the normalization, or a record that left its source.
-CREATE OR REPLACE VIEW entity_decisions_unmatched AS
-WITH unmatched AS (
-    SELECT d.*
-    FROM entity_decisions d
-    WHERE NOT EXISTS (
-        SELECT 1 FROM entity_mentions m
-        WHERE m.name_key = d.name_key AND (d.address_key = '' OR m.address_key = d.address_key)
-    )
-),
-voters AS (
-    ${votersKeyedSql("SELECT DISTINCT unnest(string_split(name_key, ' ')) FROM unmatched")}
-)
-SELECT u.*
-FROM unmatched u
-WHERE NOT EXISTS (
-    SELECT 1 FROM voters v WHERE v.name_key = u.name_key AND v.address_key = u.address_key
-);
-
--- The relations that hold: the latest for each (entity, relation, other entity), if 'is'.
-CREATE OR REPLACE VIEW entity_relations AS
-SELECT entity_id, relation, other_entity_id, decided_on, decided_by, note
-FROM curated_entity_relations
-QUALIFY row_number() OVER (PARTITION BY entity_id, relation, other_entity_id ORDER BY seq DESC) = 1
-    AND verdict = 'is';
-
--- Entities joined by member_of or trustee_of, transitively: a person, their
--- LLC and their trust form one group. group_id is the smallest entity_id in
--- it. An entity with no such relation is a group of one. manages_for and
--- agent_for do not join groups: a manager's clients are not one owner.
-CREATE OR REPLACE VIEW entity_groups AS
-WITH RECURSIVE edges AS (
-    SELECT entity_id AS a, other_entity_id AS b FROM entity_relations WHERE relation IN ('member_of', 'trustee_of')
-    UNION
-    SELECT other_entity_id, entity_id FROM entity_relations WHERE relation IN ('member_of', 'trustee_of')
-),
-reach(entity_id, reached) AS (
-    SELECT entity_id, entity_id FROM curated_entities
-    UNION
-    SELECT r.entity_id, e.b FROM reach r JOIN edges e ON e.a = r.reached
-)
-SELECT entity_id, min(reached) AS group_id
-FROM reach
-GROUP BY entity_id;
-`;
+/** The distinct words of `keys`' name keys. */
+function wordsOf(keys: With<'nameKey'>): SQL {
+  return sql`SELECT DISTINCT unnest(string_split(${keys.nameKey}, ' ')) FROM ${keys}`;
+}
 
 /**
- * CTEs `listing_links`: one row per active listing, role ('host' or 'owner')
- * and linked entity, from the CTE named `links` of entity_mention_links rows.
- * Built from that CTE, not from listings_active_with_entities, so a view reads
- * entity_mention_links once: each read of a view binds all the views under it.
+ * Decisions that match no mention and no voter: a typo, a key from before a
+ * change to the normalization, or a record that left its source.
  */
-function listingLinksCtes(links: string): string {
-  return `active_listings AS (
-    SELECT listing_id, host_id, registration_parcel_id FROM listings_active_with_registration
-),
-listing_links AS (
-    SELECT l.listing_id, 'host' AS role, h.entity_id
-    FROM active_listings l JOIN ${links} h ON h.source = 'hosts' AND h.record_key = l.host_id::VARCHAR
-    UNION ALL
-    SELECT l.listing_id, 'owner', o.entity_id
-    FROM active_listings l JOIN ${links} o ON o.source = 'property_parcels' AND o.record_key = l.registration_parcel_id
-)`;
-}
+export const entityDecisionsUnmatched = defineView('entity_decisions_unmatched', decisionColumns, () => {
+  const d = aliased(entityDecisions, 'd');
+  const m = aliased(entityMentions, 'm');
+  const u = cte(
+    'unmatched',
+    select(
+      columnsOf(d),
+      sql`FROM ${d} WHERE NOT EXISTS (
+        SELECT 1 FROM ${m}
+        WHERE ${m.nameKey} = ${d.nameKey} AND (${d.addressKey} = '' OR ${m.addressKey} = ${d.addressKey})
+      )`,
+    ),
+  );
+  const voters = cte('voters', votersKeyed(wordsOf(u)));
+  return withCtes(
+    [u, voters],
+    select(
+      columnsOf(u),
+      sql`FROM ${u} WHERE NOT EXISTS (
+        SELECT 1 FROM ${voters} WHERE ${voters.nameKey} = ${u.nameKey} AND ${voters.addressKey} = ${u.addressKey}
+      )`,
+    ),
+  );
+});
 
-const ENTITY_SUMMARY_SQL = `
--- Each active listing with the entities behind it: its host's, and through
--- the registration it shows, its registrant's and its parcel's owners'. Each
--- is a list, empty where the mention is not linked: a parcel owned by a
--- couple has two owner entities.
-CREATE OR REPLACE VIEW listings_active_with_entities AS
-WITH ids AS (
-    SELECT source, record_key, entity_ids FROM entity_mentions_resolved
-    WHERE source IN ('hosts', 'registrations', 'property_parcels') AND status = 'linked'
-)
-SELECT
-    l.listing_id,
-    l.name,
-    l.listing_type,
-    l.host_id,
-    l.registration_id,
-    l.registration_parcel_id AS parcel_id,
-    l.registration_community_council AS community_council,
-    coalesce(h.entity_ids, []) AS host_entity_ids,
-    coalesce(r.entity_ids, []) AS registrant_entity_ids,
-    coalesce(o.entity_ids, []) AS owner_entity_ids
-FROM listings_active_with_registration l
-LEFT JOIN ids h ON h.source = 'hosts' AND h.record_key = l.host_id::VARCHAR
-LEFT JOIN ids r ON r.source = 'registrations' AND r.record_key = l.registration_id
-LEFT JOIN ids o ON o.source = 'property_parcels' AND o.record_key = l.registration_parcel_id;
+// --------------------------------------------------------------------------
+// Relations and groups
 
--- One row per entity, with what the sources say it holds, and its group
--- (entity_groups). Counts, not labels:
--- owner_entities_hosted_for is how many other owner entities' listings the
--- entity hosts, and where a host becomes a manager is drawn downstream.
-CREATE OR REPLACE VIEW entities AS
-WITH m AS (
-    SELECT * FROM entity_mention_links
-),
-mentions AS (
-    SELECT
-        entity_id,
-        count(*)::INTEGER AS mentions,
-        list(DISTINCT role ORDER BY role) AS roles,
-        count(DISTINCT name_key)::INTEGER AS name_keys,
-        count(DISTINCT address_key) FILTER (WHERE address_key <> '')::INTEGER AS address_keys,
-        list(DISTINCT name ORDER BY name)[1:5] AS example_names,
-        list(DISTINCT coalesce(city || ', ', '') || state ORDER BY coalesce(city || ', ', '') || state)
-            FILTER (WHERE state IS NOT NULL) AS mailing_places,
-        bool_or(state IS NOT NULL AND upper(state) <> 'AK') AS mail_outside_alaska,
-        count(*) FILTER (WHERE source = 'state_business_licenses' AND role = 'licensee')::INTEGER AS state_business_licenses
-    FROM m GROUP BY entity_id
-),
-owned AS (
-    SELECT
-        m.entity_id,
-        count(*)::INTEGER AS parcels,
-        sum(coalesce(p.total_living_units, 0))::INTEGER AS living_units,
-        count(*) FILTER (WHERE m.str_active)::INTEGER AS str_parcels,
-        list(p.parcel_address ORDER BY p.parcel_address)
-            FILTER (WHERE p.exemption_types_all ILIKE '%PRIMARY RES%') AS homeowner_exemption_addresses
-    FROM m JOIN property_parcels p ON p.parcel_id = m.record_key
-    WHERE m.source = 'property_parcels'
-    GROUP BY m.entity_id
-),
-${listingLinksCtes('m')},
-hosted AS (
-    SELECT
-        h.entity_id,
-        count(DISTINCT h.listing_id)::INTEGER AS listings_hosted,
-        count(DISTINCT o.entity_id) FILTER (WHERE o.entity_id <> h.entity_id)::INTEGER
-            AS owner_entities_hosted_for
-    FROM listing_links h
-    LEFT JOIN listing_links o ON o.listing_id = h.listing_id AND o.role = 'owner'
-    WHERE h.role = 'host'
-    GROUP BY h.entity_id
-),
-listed AS (
-    SELECT entity_id, count(DISTINCT listing_id)::INTEGER AS listings_of_owned_parcels
-    FROM listing_links WHERE role = 'owner'
-    GROUP BY entity_id
-),
-registered AS (
-    SELECT entity_id, count(*)::INTEGER AS registrations_active
-    FROM m WHERE source = 'registrations' AND str_active GROUP BY entity_id
-)
-SELECT
-    c.entity_id,
-    g.group_id,
-    c.kind,
-    c.name,
-    c.note,
-    coalesce(mentions.mentions, 0) AS mentions,
-    mentions.roles,
-    coalesce(mentions.name_keys, 0) AS name_keys,
-    coalesce(mentions.address_keys, 0) AS address_keys,
-    mentions.example_names,
-    mentions.mailing_places,
-    coalesce(mentions.mail_outside_alaska, false) AS mail_outside_alaska,
-    coalesce(owned.parcels, 0) AS parcels,
-    coalesce(owned.living_units, 0) AS living_units,
-    coalesce(owned.str_parcels, 0) AS str_parcels,
-    owned.homeowner_exemption_addresses,
-    coalesce(listed.listings_of_owned_parcels, 0) AS listings_of_owned_parcels,
-    coalesce(hosted.listings_hosted, 0) AS listings_hosted,
-    coalesce(hosted.owner_entities_hosted_for, 0) AS owner_entities_hosted_for,
-    coalesce(registered.registrations_active, 0) AS registrations_active,
-    coalesce(mentions.state_business_licenses, 0) AS state_business_licenses
-FROM curated_entities c
-LEFT JOIN entity_groups g USING (entity_id)
-LEFT JOIN mentions USING (entity_id)
-LEFT JOIN owned USING (entity_id)
-LEFT JOIN hosted USING (entity_id)
-LEFT JOIN listed USING (entity_id)
-LEFT JOIN registered USING (entity_id)
-WHERE c.entity_id <> '${NOT_AN_ENTITY_ID}';
-
--- One row per entity group (entity_groups): what its entities hold together,
--- each parcel and listing counted once however many of them it names. The
--- answer to "how much does this owner hold" when the owner holds through
--- companies and trusts.
-CREATE OR REPLACE VIEW entity_group_holdings AS
-WITH m AS (
-    SELECT * FROM entity_mention_links
-),
-groups AS (
-    SELECT * FROM entity_groups
-),
-members AS (
-    SELECT g.group_id, c.entity_id, c.name, c.kind
-    FROM curated_entities c JOIN groups g USING (entity_id)
-    WHERE c.entity_id <> '${NOT_AN_ENTITY_ID}'
-),
-mail AS (
-    SELECT
-        g.group_id,
-        list(DISTINCT coalesce(m.city || ', ', '') || m.state ORDER BY coalesce(m.city || ', ', '') || m.state)
-            FILTER (WHERE m.state IS NOT NULL) AS mailing_places,
-        bool_or(m.state IS NOT NULL AND upper(m.state) <> 'AK') AS mail_outside_alaska
-    FROM m JOIN groups g USING (entity_id)
-    GROUP BY g.group_id
-),
-owned AS (
-    SELECT g.group_id, m.record_key AS parcel_id, m.str_active
-    FROM m JOIN groups g USING (entity_id)
-    WHERE m.source = 'property_parcels'
-    GROUP BY ALL
-),
-parcels AS (
-    SELECT
-        o.group_id,
-        count(*)::INTEGER AS parcels,
-        sum(coalesce(p.total_living_units, 0))::INTEGER AS living_units,
-        count(*) FILTER (WHERE o.str_active)::INTEGER AS str_parcels,
-        list(p.parcel_address ORDER BY p.parcel_address)
-            FILTER (WHERE p.exemption_types_all ILIKE '%PRIMARY RES%') AS homeowner_exemption_addresses
-    FROM owned o JOIN property_parcels p USING (parcel_id)
-    GROUP BY o.group_id
-),
-${listingLinksCtes('m')},
-listings AS (
-    SELECT
-        g.group_id,
-        count(DISTINCT x.listing_id) FILTER (WHERE x.role = 'owner')::INTEGER AS listings_of_owned_parcels,
-        count(DISTINCT x.listing_id) FILTER (WHERE x.role = 'host')::INTEGER AS listings_hosted
-    FROM listing_links x JOIN groups g USING (entity_id)
-    GROUP BY g.group_id
-),
-member_lists AS (
-    SELECT
-        group_id,
-        count(*)::INTEGER AS entities,
-        list(name ORDER BY entity_id) AS entity_names,
-        list(DISTINCT kind ORDER BY kind) AS kinds
-    FROM members
-    GROUP BY group_id
-)
-SELECT
-    e.group_id,
-    e.entities,
-    e.entity_names,
-    e.kinds,
-    coalesce(p.parcels, 0) AS parcels,
-    coalesce(p.living_units, 0) AS living_units,
-    coalesce(p.str_parcels, 0) AS str_parcels,
-    coalesce(x.listings_of_owned_parcels, 0) AS listings_of_owned_parcels,
-    coalesce(x.listings_hosted, 0) AS listings_hosted,
-    p.homeowner_exemption_addresses,
-    a.mailing_places,
-    coalesce(a.mail_outside_alaska, false) AS mail_outside_alaska
-FROM member_lists e
-LEFT JOIN parcels p USING (group_id)
-LEFT JOIN listings x USING (group_id)
-LEFT JOIN mail a USING (group_id);
-`;
-
-/** The query of entity_unlinked_keys, over `resolved`: entity_mentions_resolved or a CTE of it. */
-function unlinkedKeysSql(resolved: string): string {
-  return `SELECT
-    name_key,
-    address_key,
-    min(name) AS example_name,
-    min(address) AS example_address,
-    list(DISTINCT source ORDER BY source) AS sources,
-    list(DISTINCT role ORDER BY role) AS roles,
-    count(*)::INTEGER AS mentions,
-    count(*) FILTER (WHERE str_active)::INTEGER AS str_mentions,
-    list(DISTINCT community_council ORDER BY community_council)
-        FILTER (WHERE community_council IS NOT NULL AND str_active) AS str_community_councils,
-    ${significantWordsSql('name_key')} AS significant_words,
-    count(*) FILTER (WHERE str_active) * 1000 + count(*) AS priority
-FROM ${resolved}
-WHERE status = 'unlinked'
-GROUP BY name_key, address_key`;
-}
-
-const PROPOSAL_VIEWS_SQL = `
--- Address keys that look shared by unrelated entities, not yet decided: at
--- least ${MAIL_DROP_MIN_SURNAMES} distinct first words among the owner names
--- there that name no company, trust or government. A proposal: a mailbox
--- store, an apartment building's office or a property manager.
-CREATE OR REPLACE VIEW entity_mail_drop_proposals AS
-SELECT
-    address_key,
-    count(DISTINCT split_part(name_key, ' ', 1))::INTEGER AS surnames,
-    count(*)::INTEGER AS mentions,
-    list(DISTINCT name ORDER BY name)[1:8] AS example_names
-FROM entity_mentions
-WHERE role = 'owner' AND address_key <> ''
-    AND NOT regexp_matches(name_key, '\\b(LLC|INC|CORP|CO|LP|LTD|TRUST|ASSOCIATION|ASSN|MUNICIPALITY|STATE|UNITED STATES)\\b')
-    AND address_key NOT IN (SELECT address_key FROM curated_mail_drops)
-GROUP BY address_key
-HAVING count(DISTINCT split_part(name_key, ' ', 1)) >= ${MAIL_DROP_MIN_SURNAMES};
-
--- Unlinked evidence keys, one row each, with what they are tied to. priority
--- orders the review: keys behind active short-term rentals first.
-CREATE OR REPLACE VIEW entity_unlinked_keys AS
-${unlinkedKeysSql('entity_mentions_resolved')};
-
--- For each unlinked evidence key, the entities it might belong to, and why:
---
--- same_name        a linked key with the same name at another address
--- same_address     a linked key at the same address (not a mail drop) with
---                  another name; shares_word says whether the names share a
---                  distinctive word
--- owner_of_hosted  for a host account: an entity that owns the parcel of one
---                  of the host's active listings; shares_word says whether
---                  the host's name is a word of the owner's
--- new              no linked candidate: make a new entity. related_keys lists
---                  other unlinked keys with the same name or address, which
---                  the new entity may cover too.
---
--- A candidate a decision has rejected ('is_not') for the key is left out.
-CREATE OR REPLACE VIEW entity_link_proposals AS
-WITH r AS (
-    SELECT * FROM entity_mentions_resolved
-),
-u AS (
-    ${unlinkedKeysSql('r')}
-),
-mention_links AS (
-    SELECT source, record_key, name_key, address_key, unnest(entity_ids) AS entity_id
-    FROM r WHERE status = 'linked'
-),
-linked AS (
-    SELECT DISTINCT name_key, address_key, entity_id, ${significantWordsSql('name_key')} AS significant_words
-    FROM mention_links
-),
-drops AS (SELECT address_key FROM curated_mail_drops),
-same_name AS (
-    SELECT u.name_key, u.address_key, l.entity_id, 'same_name' AS rule, true AS shares_word
-    FROM u JOIN linked l ON l.name_key = u.name_key AND l.address_key <> u.address_key
-),
-same_address AS (
-    SELECT u.name_key, u.address_key, l.entity_id, 'same_address' AS rule,
-        ${sharesWordSql('u.significant_words', 'l.significant_words')} AS shares_word
-    FROM u JOIN linked l ON l.address_key = u.address_key AND l.name_key <> u.name_key
-    WHERE u.address_key <> '' AND u.address_key NOT IN (SELECT address_key FROM drops)
-),
-host_listings AS (
-    SELECT DISTINCT ('AIRBNB HOST ' || l.host_id::VARCHAR) AS name_key, o.entity_id
-    FROM listings_active_with_registration l
-    JOIN mention_links o ON o.source = 'property_parcels' AND o.record_key = l.registration_parcel_id
-),
-host_words AS (
-    SELECT DISTINCT name_key, ${significantWordsSql(nameKeySql('name'))} AS host_words
-    FROM r WHERE source = 'hosts'
-),
-owner_words AS (
-    SELECT entity_id, string_agg(DISTINCT significant_words, ' ') AS owner_words
-    FROM linked GROUP BY entity_id
-),
-owner_of_hosted AS (
-    SELECT DISTINCT u.name_key, u.address_key, h.entity_id, 'owner_of_hosted' AS rule,
-        ${sharesWordSql('coalesce(w.host_words, \'\')', 'coalesce(o.owner_words, \'\')')} AS shares_word
-    FROM u
-    JOIN host_listings h ON h.name_key = u.name_key
-    LEFT JOIN host_words w ON w.name_key = u.name_key
-    LEFT JOIN owner_words o ON o.entity_id = h.entity_id
-),
-candidates AS (
-    SELECT * FROM same_name
-    UNION ALL SELECT * FROM same_address
-    UNION ALL SELECT * FROM owner_of_hosted
-),
-rejected AS (
-    SELECT name_key, address_key, entity_id FROM entity_decisions WHERE verdict = 'is_not'
-),
-kept AS (
-    SELECT c.* FROM candidates c
-    WHERE NOT EXISTS (
-        SELECT 1 FROM rejected r
-        WHERE r.name_key = c.name_key AND r.entity_id = c.entity_id
-            AND (r.address_key = c.address_key OR r.address_key = '')
-    )
-    QUALIFY row_number() OVER (
-        PARTITION BY c.name_key, c.address_key, c.entity_id ORDER BY c.shares_word DESC, c.rule
-    ) = 1
-),
-related_pairs AS (
-    SELECT u.name_key, u.address_key, o.example_name, o.example_address
-    FROM u JOIN u o ON o.name_key = u.name_key AND o.address_key <> u.address_key
-    UNION
-    SELECT u.name_key, u.address_key, o.example_name, o.example_address
-    FROM u JOIN u o ON o.address_key = u.address_key AND o.name_key <> u.name_key
-    WHERE u.address_key <> '' AND u.address_key NOT IN (SELECT address_key FROM drops)
-),
-related AS (
-    SELECT name_key, address_key,
-        list(example_name || ' | ' || coalesce(example_address, '')
-             ORDER BY example_name || ' | ' || coalesce(example_address, ''))[1:10] AS related_keys
-    FROM related_pairs
-    GROUP BY name_key, address_key
-)
-SELECT
-    u.name_key, u.address_key, u.example_name, u.example_address, u.sources, u.roles,
-    u.mentions, u.str_mentions, u.str_community_councils, u.priority,
-    coalesce(k.rule, 'new') AS rule,
-    k.entity_id,
-    c.name AS entity_name,
-    c.kind AS entity_kind,
-    k.shares_word,
-    r.related_keys
-FROM u
-LEFT JOIN kept k USING (name_key, address_key)
-LEFT JOIN curated_entities c ON c.entity_id = k.entity_id
-LEFT JOIN related r USING (name_key, address_key);
-
--- Mentions by source and role: how many are linked, in conflict, not an
--- entity, or unlinked; overall and for those behind active short-term rentals.
-CREATE OR REPLACE VIEW entity_linkage_stats AS
-SELECT
-    source,
-    role,
-    count(*)::INTEGER AS mentions,
-    count(*) FILTER (WHERE status = 'linked')::INTEGER AS linked,
-    count(*) FILTER (WHERE status = 'conflict')::INTEGER AS conflict,
-    count(*) FILTER (WHERE status = 'not_an_entity')::INTEGER AS not_an_entity,
-    count(*) FILTER (WHERE status = 'unlinked')::INTEGER AS unlinked,
-    count(*) FILTER (WHERE str_active)::INTEGER AS str_mentions,
-    count(*) FILTER (WHERE str_active AND status = 'linked')::INTEGER AS str_linked,
-    count(*) FILTER (WHERE str_active AND status = 'unlinked')::INTEGER AS str_unlinked
-FROM entity_mentions_resolved
-GROUP BY source, role;
-
-COMMENT ON VIEW entity_mentions IS 'One row per appearance of a person or organization in a source (owner of record, registrant, licensee, Airbnb host, state business licensee or trade name), with its evidence key (name_key, address_key).';
-COMMENT ON VIEW entity_mentions_resolved IS 'entity_mentions with the entities the decisions in entities/decisions.csv link its evidence key to (entity_ids), and status: linked, conflict, not_an_entity or unlinked.';
-COMMENT ON VIEW entity_mention_links IS 'One row per linked mention and entity: a name listing two people, linked to both, is two rows.';
-COMMENT ON VIEW entities IS 'One row per entity in entities/entities.csv, with what its linked mentions hold: parcels, living units, homeowner-exempt addresses, listings hosted, owner entities hosted for, registrations, mailing places.';
-COMMENT ON VIEW entity_link_proposals IS 'For each unlinked evidence key, candidate entities and the rule that proposed each, or rule new. Proposals only: nothing is linked until a decision is appended to entities/decisions.csv.';
-COMMENT ON VIEW listings_active_with_entities IS 'Active listings with the entities of their host, of the registrant of the registration they show, and of the owners of record of that registration''s parcel, as lists, empty where a mention is not linked.';
-`;
-
-const VOTER_VIEWS_SQL = `
--- Each voter in state_voters linked to a person entity: a decision 'is' about
--- the voter's evidence key, their name and their residence (or their mailing
--- address where the residence is 'PRIVATE'), names that entity and no other.
--- Only a decision with that address links a voter: a name alone, across the
--- state's voters, is not evidence of one person. The residence is where the
--- person lives as of the list's list_date.
-CREATE OR REPLACE VIEW entity_voters AS
-WITH decided AS (
-    SELECT name_key, address_key, entity_id FROM entity_decisions WHERE verdict = 'is' AND address_key <> ''
-),
-keyed AS (
-    ${votersKeyedSql('SELECT DISTINCT unnest(string_split(name_key, \' \')) FROM decided')}
-)
-SELECT
-    d.entity_id,
-    k.voter_id,
-    concat_ws(' ', k.first_name, k.middle_name, k.last_name, k.suffix_name) AS voter_name,
-    k.name_key,
-    k.address_key,
-    upper(k.residence_address) = 'PRIVATE' AS residence_private,
-    nullif(k.residence_address, 'PRIVATE') AS residence_address,
-    k.residence_city,
-    k.residence_zip,
-    concat_ws(', ', k.mailing_address1, k.mailing_address2, k.mailing_address3, k.mailing_city,
-        concat_ws(' ', k.mailing_state, k.mailing_zip), k.mailing_country) AS mailing_address,
-    k.registration_date,
-    k.list_date
-FROM keyed k
-JOIN decided d USING (name_key, address_key)
-QUALIFY count(*) OVER (PARTITION BY k.voter_id) = 1;
-
--- For each person entity with no voter in entity_voters, the voters it might
--- be: those whose first name and surname are words of the entity's name,
--- the surname among the words the first name leaves.
--- evidence lists why the voter is more than a name:
---
--- residence_is_mailing  the voter's residence is a mailing address the
---                       entity's linked mentions give
--- mailing_is_mailing    the voter's mailing address is one they give
--- owns_residence        the entity owns a parcel at the voter's residence
---                       street address (a unit after it aside), in a 995 zip
---
--- middle_name_agrees is NULL where the entity's name or the voter has no
--- middle name, true where a middle word of the entity's name is the voter's
--- middle name, or one is the other's initial. name_matches is how many voters the entity's
--- name matches. Mail drops are not evidence. A voter whose key a decision
--- rejected for the entity ('is_not'), or links to another entity, is left out.
--- A decision about (name_key, address_key) is what links the voter.
-CREATE OR REPLACE VIEW entity_voter_proposals AS
-WITH linked_voters AS (
-    SELECT * FROM entity_voters
-),
-persons AS (
-    SELECT entity_id, name, ${nameWordsSql('name')} AS words
-    FROM curated_entities
-    WHERE kind = 'person' AND entity_id NOT IN (SELECT entity_id FROM linked_voters)
-),
-person_words AS (
-    SELECT DISTINCT entity_id, unnest(words) AS word FROM persons
-),
-voters AS (
-    SELECT *, ${nameWordsSql('last_name')} AS last_words, ${nameWordsSql('first_name')} AS first_words,
-        ${nameWordsSql('middle_name')} AS middle_words
-    FROM state_voters
-),
-matched AS (
-    SELECT p.entity_id, p.name AS entity_name, p.words, v.*
-    FROM person_words w
-    JOIN voters v ON v.last_words[1] = w.word
-    JOIN persons p ON p.entity_id = w.entity_id
-    WHERE v.first_words[1] <> '' AND list_has_all(p.words, v.first_words)
-        AND list_has_all(list_filter(p.words, lambda x: NOT list_contains(v.first_words, x)), v.last_words)
-),
-keyed AS (
-    SELECT
-        m.*,
-        ${VOTER_NAME_KEY_SQL} AS name_key,
-        ${VOTER_ADDRESS_KEY_SQL} AS address_key,
-        CASE WHEN upper(residence_address) = 'PRIVATE' THEN NULL ELSE ${addressKeySql(VOTER_RESIDENCE_SQL, 'residence_zip')} END AS residence_key,
-        ${addressKeySql('mailing_address1', 'mailing_zip')} AS mailing_key,
-        CASE WHEN upper(residence_address) = 'PRIVATE' OR NOT starts_with(coalesce(residence_zip, ''), '995') THEN NULL
-            ELSE ${addressKeySql(VOTER_RESIDENCE_SQL, 'NULL')} END AS residence_street_key,
-        list_filter(m.words, lambda x: NOT list_contains(m.first_words, x) AND NOT list_contains(m.last_words, x)
-            AND x NOT IN ('JR', 'SR', 'II', 'III', 'IV')) AS middle_words_of_entity
-    FROM matched m
-),
-links AS (
-    SELECT * FROM entity_mention_links
-),
-mail AS (
-    SELECT DISTINCT entity_id, address_key FROM links
-    WHERE address_key <> '' AND address_key NOT IN (SELECT address_key FROM curated_mail_drops)
-),
-owned AS (
-    SELECT DISTINCT l.entity_id, ${addressKeySql('p.parcel_address', 'NULL')} AS street_key
-    FROM links l JOIN property_parcels p ON p.parcel_id = l.record_key
-    WHERE l.source = 'property_parcels' AND p.parcel_address IS NOT NULL
-),
-with_evidence AS (
-    SELECT
-        k.*,
-        list_filter([
-            CASE WHEN EXISTS (SELECT 1 FROM mail a WHERE a.entity_id = k.entity_id AND a.address_key = k.residence_key) THEN 'residence_is_mailing' END,
-            CASE WHEN EXISTS (SELECT 1 FROM mail a WHERE a.entity_id = k.entity_id AND a.address_key = k.mailing_key) THEN 'mailing_is_mailing' END,
-            CASE WHEN EXISTS (
-                SELECT 1 FROM owned o WHERE o.entity_id = k.entity_id
-                    AND (o.street_key = k.residence_street_key OR starts_with(k.residence_street_key, o.street_key || ' '))
-            ) THEN 'owns_residence' END
-        ], lambda x: x IS NOT NULL) AS evidence
-    FROM keyed k
-),
-other_decisions AS (
-    SELECT name_key, address_key, entity_id, verdict FROM entity_decisions WHERE address_key <> ''
-)
-SELECT
-    e.entity_id,
-    e.entity_name,
-    e.voter_id,
-    concat_ws(' ', e.first_name, e.middle_name, e.last_name, e.suffix_name) AS voter_name,
-    e.name_key,
-    e.address_key,
-    e.evidence,
-    CASE
-        WHEN e.middle_name IS NULL OR len(e.middle_words_of_entity) = 0 THEN NULL
-        ELSE len(list_filter(e.middle_words_of_entity, lambda x: list_contains(e.middle_words, x)
-            OR (len(x) = 1 AND x = left(e.middle_words[1], 1))
-            OR (len(e.middle_words[1]) = 1 AND left(x, 1) = e.middle_words[1]))) > 0
-    END AS middle_name_agrees,
-    count(*) OVER (PARTITION BY e.entity_id)::INTEGER AS name_matches,
-    nullif(e.residence_address, 'PRIVATE') AS residence_address,
-    e.residence_city,
-    e.residence_zip,
-    concat_ws(', ', e.mailing_address1, e.mailing_address2, e.mailing_address3, e.mailing_city,
-        concat_ws(' ', e.mailing_state, e.mailing_zip), e.mailing_country) AS mailing_address,
-    e.registration_date
-FROM with_evidence e
-WHERE NOT EXISTS (
-    SELECT 1 FROM other_decisions d
-    WHERE d.name_key = e.name_key AND d.address_key = e.address_key
-        AND ((d.entity_id = e.entity_id AND d.verdict = 'is_not') OR (d.entity_id <> e.entity_id AND d.verdict = 'is'))
+/** The relations that hold: the latest for each (entity, relation, other entity), if 'is'. */
+export const entityRelations = defineView(
+  'entity_relations',
+  {
+    entityId: varchar('entity_id'),
+    relation: varchar('relation'),
+    otherEntityId: varchar('other_entity_id'),
+    decidedOn: day('decided_on'),
+    decidedBy: varchar('decided_by'),
+    note: varchar('note'),
+  },
+  () => {
+    const r = aliased(curatedEntityRelations, 'r');
+    return select(
+      omit(columnsOf(r), 'seq', 'verdict'),
+      sql`FROM ${r} QUALIFY row_number() OVER (
+        PARTITION BY ${r.entityId}, ${r.relation}, ${r.otherEntityId} ORDER BY ${r.seq} DESC
+      ) = 1 AND ${r.verdict} = 'is'`,
+    );
+  },
 );
 
-COMMENT ON VIEW entity_voters IS 'Voters in state_voters linked to a person entity by a decision about their name and residence (or mailing address where the residence is PRIVATE): where the person lives.';
-COMMENT ON VIEW entity_voter_proposals IS 'For each person entity with no linked voter, voters whose first name and surname are words of its name, with the evidence beyond the name: its mailing addresses, its parcels.';
-`;
+/**
+ * Entities joined by member_of or trustee_of, transitively: a person, their
+ * LLC and their trust form one group. group_id is the smallest entity_id in
+ * it. An entity with no such relation is a group of one. manages_for and
+ * agent_for do not join groups: a manager's clients are not one owner.
+ */
+export const entityGroups = defineView(
+  'entity_groups',
+  {
+    entityId: varchar('entity_id'),
+    groupId: varchar('group_id'),
+  },
+  () => {
+    const r = aliased(entityRelations, 'r');
+    const joining = sql`FROM ${r} WHERE ${r.relation} IN ('member_of', 'trustee_of')`;
+    const edges = cte(
+      'edges',
+      union(
+        select({ a: r.entityId, b: r.otherEntityId }, joining),
+        select({ a: r.otherEntityId, b: r.entityId }, joining),
+      ),
+    );
+    const c = aliased(curatedEntities, 'c');
+    const reach = recursiveCte(
+      'reach',
+      select({ entityId: c.entityId, reached: c.entityId }, sql`FROM ${c}`),
+      union,
+      (self) =>
+        select(
+          { entityId: self.entityId, reached: edges.b },
+          sql`FROM ${self} JOIN ${edges} ON ${edges.a} = ${self.reached}`,
+        ),
+    );
+    return withCtes(
+      [edges, reach],
+      select(
+        { entityId: reach.entityId, groupId: sql`min(${reach.reached})` },
+        sql`FROM ${reach} GROUP BY ${reach.entityId}`,
+      ),
+    );
+  },
+);
 
-/** Every entity view, after the views they read (`registrations`, `listings_active_with_registration`, `hosts`). */
-export function entityViewsSql(): string {
-  return MENTION_VIEWS_SQL + ENTITY_SUMMARY_SQL + PROPOSAL_VIEWS_SQL + VOTER_VIEWS_SQL;
+// --------------------------------------------------------------------------
+// What entities hold
+
+/** A CTE of all of entity_mention_links, so a view reads it once: each read of a view binds all the views under it. */
+const allMentionLinks = (name: string) =>
+  cte(name, select(columnsOf(entityMentionLinks), sql`FROM ${entityMentionLinks}`));
+
+/**
+ * CTEs ending in `listing_links`: one row per active listing, role ('host' or
+ * 'owner') and linked entity, from the CTE `links` of entity_mention_links
+ * rows. Built from that CTE, not from listings_active_with_entities, so a view
+ * reads entity_mention_links once.
+ */
+function listingLinksCtes(links: ReturnType<typeof allMentionLinks>) {
+  const l = aliased(listingsActiveWithRegistration, 'l');
+  const activeListings = cte(
+    'active_listings',
+    select(
+      { listingId: l.listingId, hostId: l.hostId, registrationParcelId: l.registrationParcelId },
+      sql`FROM ${l}`,
+    ),
+  );
+  const listingLinks = cte(
+    'listing_links',
+    unionAll(
+      select(
+        { listingId: activeListings.listingId, role: sql`'host'`, entityId: links.entityId },
+        sql`FROM ${activeListings} JOIN ${links}
+          ON ${links.source} = 'hosts' AND ${links.recordKey} = ${activeListings.hostId}::VARCHAR`,
+      ),
+      select(
+        { listingId: activeListings.listingId, role: sql`'owner'`, entityId: links.entityId },
+        sql`FROM ${activeListings} JOIN ${links}
+          ON ${links.source} = 'property_parcels' AND ${links.recordKey} = ${activeListings.registrationParcelId}`,
+      ),
+    ),
+  );
+  return { activeListings, listingLinks };
 }
+
+/**
+ * Each active listing with the entities behind it: its host's, and through
+ * the registration it shows, its registrant's and its parcel's owners'. Each
+ * is a list, empty where the mention is not linked: a parcel owned by a
+ * couple has two owner entities.
+ */
+export const listingsActiveWithEntities = defineView(
+  'listings_active_with_entities',
+  {
+    listingId: id('listing_id'),
+    name: varchar('name'),
+    listingType: varchar('listing_type'),
+    hostId: id('host_id'),
+    registrationId: varchar('registration_id'),
+    parcelId: varchar('parcel_id'),
+    communityCouncil: varchar('community_council'),
+    hostEntityIds: varcharList('host_entity_ids'),
+    registrantEntityIds: varcharList('registrant_entity_ids'),
+    ownerEntityIds: varcharList('owner_entity_ids'),
+  },
+  () => {
+    const m = aliased(entityMentionsResolved, 'm');
+    const ids = cte(
+      'ids',
+      select(
+        { source: m.source, recordKey: m.recordKey, entityIds: m.entityIds },
+        sql`FROM ${m}
+          WHERE ${m.source} IN ('hosts', 'registrations', 'property_parcels') AND ${m.status} = 'linked'`,
+      ),
+    );
+    const l = aliased(listingsActiveWithRegistration, 'l');
+    const h = aliased(ids, 'h');
+    const r = aliased(ids, 'r');
+    const o = aliased(ids, 'o');
+    return withCtes(
+      [ids],
+      select(
+        {
+          listingId: l.listingId,
+          name: l.name,
+          listingType: l.listingType,
+          hostId: l.hostId,
+          registrationId: l.registrationId,
+          parcelId: l.registrationParcelId,
+          communityCouncil: l.registrationCommunityCouncil,
+          hostEntityIds: sql`coalesce(${h.entityIds}, [])`,
+          registrantEntityIds: sql`coalesce(${r.entityIds}, [])`,
+          ownerEntityIds: sql`coalesce(${o.entityIds}, [])`,
+        },
+        sql`FROM ${l}
+          LEFT JOIN ${h} ON ${h.source} = 'hosts' AND ${h.recordKey} = ${l.hostId}::VARCHAR
+          LEFT JOIN ${r} ON ${r.source} = 'registrations' AND ${r.recordKey} = ${l.registrationId}
+          LEFT JOIN ${o} ON ${o.source} = 'property_parcels' AND ${o.recordKey} = ${l.registrationParcelId}`,
+      ),
+    );
+  },
+  {
+    comment:
+      "Active listings with the entities of their host, of the registrant of the registration they show, and of the owners of record of that registration's parcel, as lists, empty where a mention is not linked.",
+  },
+);
+
+/** The distinct mailing cities and states of a group of mentions. */
+function mailingPlacesSql(m: With<'city' | 'state'>): SQL {
+  const place = sql`coalesce(${m.city} || ', ', '') || ${m.state}`;
+  return sql`list(DISTINCT ${place} ORDER BY ${place}) FILTER (WHERE ${m.state} IS NOT NULL)`;
+}
+
+function mailOutsideAlaskaSql(m: With<'state'>): SQL {
+  return sql`bool_or(${m.state} IS NOT NULL AND upper(${m.state}) <> 'AK')`;
+}
+
+/** What a group of parcels `p` adds up to; `strActive` is whether the parcel has an active registration. */
+function parcelTotals(
+  p: With<'totalLivingUnits' | 'parcelAddress' | 'exemptionTypesAll'>,
+  strActive: SQLWrapper,
+) {
+  return {
+    parcels: sql`count(*)::INTEGER`,
+    livingUnits: sql`sum(coalesce(${p.totalLivingUnits}, 0))::INTEGER`,
+    strParcels: sql`count(*) FILTER (WHERE ${strActive})::INTEGER`,
+    homeownerExemptionAddresses: sql`list(${p.parcelAddress} ORDER BY ${p.parcelAddress})
+      FILTER (WHERE ${p.exemptionTypesAll} ILIKE '%PRIMARY RES%')`,
+  };
+}
+
+/**
+ * One row per entity, with what the sources say it holds, and its group
+ * (entity_groups). Counts, not labels:
+ * owner_entities_hosted_for is how many other owner entities' listings the
+ * entity hosts, and where a host becomes a manager is drawn downstream.
+ */
+export const entities = defineView(
+  'entities',
+  {
+    entityId: varchar('entity_id'),
+    groupId: varchar('group_id'),
+    kind: varchar('kind'),
+    name: varchar('name'),
+    note: varchar('note'),
+    mentions: integer('mentions'),
+    roles: varcharList('roles'),
+    nameKeys: integer('name_keys'),
+    addressKeys: integer('address_keys'),
+    exampleNames: varcharList('example_names'),
+    mailingPlaces: varcharList('mailing_places'),
+    mailOutsideAlaska: boolean('mail_outside_alaska'),
+    parcels: integer('parcels'),
+    livingUnits: integer('living_units'),
+    strParcels: integer('str_parcels'),
+    homeownerExemptionAddresses: varcharList('homeowner_exemption_addresses'),
+    listingsOfOwnedParcels: integer('listings_of_owned_parcels'),
+    listingsHosted: integer('listings_hosted'),
+    ownerEntitiesHostedFor: integer('owner_entities_hosted_for'),
+    registrationsActive: integer('registrations_active'),
+    stateBusinessLicenses: integer('state_business_licenses'),
+  },
+  () => {
+    const m = allMentionLinks('m');
+    const mentions = cte(
+      'mentions',
+      select(
+        {
+          entityId: m.entityId,
+          mentions: sql`count(*)::INTEGER`,
+          roles: sql`list(DISTINCT ${m.role} ORDER BY ${m.role})`,
+          nameKeys: sql`count(DISTINCT ${m.nameKey})::INTEGER`,
+          addressKeys: sql`count(DISTINCT ${m.addressKey}) FILTER (WHERE ${m.addressKey} <> '')::INTEGER`,
+          exampleNames: sql`list(DISTINCT ${m.name} ORDER BY ${m.name})[1:5]`,
+          mailingPlaces: mailingPlacesSql(m),
+          mailOutsideAlaska: mailOutsideAlaskaSql(m),
+          stateBusinessLicenses: sql`count(*) FILTER (
+            WHERE ${m.source} = 'state_business_licenses' AND ${m.role} = 'licensee'
+          )::INTEGER`,
+        },
+        sql`FROM ${m} GROUP BY ${m.entityId}`,
+      ),
+    );
+    const p = aliased(propertyParcels, 'p');
+    const owned = cte(
+      'owned',
+      select(
+        { entityId: m.entityId, ...parcelTotals(p, m.strActive) },
+        sql`FROM ${m} JOIN ${p} ON ${p.parcelId} = ${m.recordKey}
+          WHERE ${m.source} = 'property_parcels' GROUP BY ${m.entityId}`,
+      ),
+    );
+    const { activeListings, listingLinks } = listingLinksCtes(m);
+    const h = aliased(listingLinks, 'h');
+    const o = aliased(listingLinks, 'o');
+    const hosted = cte(
+      'hosted',
+      select(
+        {
+          entityId: h.entityId,
+          listingsHosted: sql`count(DISTINCT ${h.listingId})::INTEGER`,
+          ownerEntitiesHostedFor: sql`count(DISTINCT ${o.entityId})
+            FILTER (WHERE ${o.entityId} <> ${h.entityId})::INTEGER`,
+        },
+        sql`FROM ${h} LEFT JOIN ${o} ON ${o.listingId} = ${h.listingId} AND ${o.role} = 'owner'
+          WHERE ${h.role} = 'host' GROUP BY ${h.entityId}`,
+      ),
+    );
+    const listed = cte(
+      'listed',
+      select(
+        { entityId: o.entityId, listingsOfOwnedParcels: sql`count(DISTINCT ${o.listingId})::INTEGER` },
+        sql`FROM ${o} WHERE ${o.role} = 'owner' GROUP BY ${o.entityId}`,
+      ),
+    );
+    const registered = cte(
+      'registered',
+      select(
+        { entityId: m.entityId, registrationsActive: sql`count(*)::INTEGER` },
+        sql`FROM ${m} WHERE ${m.source} = 'registrations' AND ${m.strActive} GROUP BY ${m.entityId}`,
+      ),
+    );
+    const c = aliased(curatedEntities, 'c');
+    const g = aliased(entityGroups, 'g');
+    const orZero = (count: SQLWrapper) => sql`coalesce(${count}, 0)`;
+    return withCtes(
+      [m, mentions, owned, activeListings, listingLinks, hosted, listed, registered],
+      select(
+        {
+          entityId: c.entityId,
+          groupId: g.groupId,
+          kind: c.kind,
+          name: c.name,
+          note: c.note,
+          mentions: orZero(mentions.mentions),
+          roles: mentions.roles,
+          nameKeys: orZero(mentions.nameKeys),
+          addressKeys: orZero(mentions.addressKeys),
+          exampleNames: mentions.exampleNames,
+          mailingPlaces: mentions.mailingPlaces,
+          mailOutsideAlaska: sql`coalesce(${mentions.mailOutsideAlaska}, false)`,
+          parcels: orZero(owned.parcels),
+          livingUnits: orZero(owned.livingUnits),
+          strParcels: orZero(owned.strParcels),
+          homeownerExemptionAddresses: owned.homeownerExemptionAddresses,
+          listingsOfOwnedParcels: orZero(listed.listingsOfOwnedParcels),
+          listingsHosted: orZero(hosted.listingsHosted),
+          ownerEntitiesHostedFor: orZero(hosted.ownerEntitiesHostedFor),
+          registrationsActive: orZero(registered.registrationsActive),
+          stateBusinessLicenses: orZero(mentions.stateBusinessLicenses),
+        },
+        sql`FROM ${c}
+          LEFT JOIN ${g} ON ${g.entityId} = ${c.entityId}
+          LEFT JOIN ${mentions} ON ${mentions.entityId} = ${c.entityId}
+          LEFT JOIN ${owned} ON ${owned.entityId} = ${c.entityId}
+          LEFT JOIN ${hosted} ON ${hosted.entityId} = ${c.entityId}
+          LEFT JOIN ${listed} ON ${listed.entityId} = ${c.entityId}
+          LEFT JOIN ${registered} ON ${registered.entityId} = ${c.entityId}
+          WHERE ${c.entityId} <> ${NOT_AN_ENTITY_ID}`,
+      ),
+    );
+  },
+  {
+    comment:
+      'One row per entity in entities/entities.csv, with what its linked mentions hold: parcels, living units, homeowner-exempt addresses, listings hosted, owner entities hosted for, registrations, mailing places.',
+  },
+);
+
+/**
+ * One row per entity group (entity_groups): what its entities hold together,
+ * each parcel and listing counted once however many of them it names. The
+ * answer to "how much does this owner hold" when the owner holds through
+ * companies and trusts.
+ */
+export const entityGroupHoldings = defineView(
+  'entity_group_holdings',
+  {
+    groupId: varchar('group_id'),
+    entities: integer('entities'),
+    entityNames: varcharList('entity_names'),
+    kinds: varcharList('kinds'),
+    parcels: integer('parcels'),
+    livingUnits: integer('living_units'),
+    strParcels: integer('str_parcels'),
+    listingsOfOwnedParcels: integer('listings_of_owned_parcels'),
+    listingsHosted: integer('listings_hosted'),
+    homeownerExemptionAddresses: varcharList('homeowner_exemption_addresses'),
+    mailingPlaces: varcharList('mailing_places'),
+    mailOutsideAlaska: boolean('mail_outside_alaska'),
+  },
+  () => {
+    const m = allMentionLinks('m');
+    const g = cte('groups', select(columnsOf(entityGroups), sql`FROM ${entityGroups}`));
+    const mentionsInGroups = sql`FROM ${m} JOIN ${g} ON ${g.entityId} = ${m.entityId}`;
+
+    const c = aliased(curatedEntities, 'c');
+    const members = cte(
+      'members',
+      select(
+        { groupId: g.groupId, entityId: c.entityId, name: c.name, kind: c.kind },
+        sql`FROM ${c} JOIN ${g} ON ${g.entityId} = ${c.entityId} WHERE ${c.entityId} <> ${NOT_AN_ENTITY_ID}`,
+      ),
+    );
+    const memberLists = cte(
+      'member_lists',
+      select(
+        {
+          groupId: members.groupId,
+          entities: sql`count(*)::INTEGER`,
+          entityNames: sql`list(${members.name} ORDER BY ${members.entityId})`,
+          kinds: sql`list(DISTINCT ${members.kind} ORDER BY ${members.kind})`,
+        },
+        sql`FROM ${members} GROUP BY ${members.groupId}`,
+      ),
+    );
+    const mail = cte(
+      'mail',
+      select(
+        { groupId: g.groupId, mailingPlaces: mailingPlacesSql(m), mailOutsideAlaska: mailOutsideAlaskaSql(m) },
+        sql`${mentionsInGroups} GROUP BY ${g.groupId}`,
+      ),
+    );
+    const owned = cte(
+      'owned',
+      selectDistinct(
+        { groupId: g.groupId, parcelId: m.recordKey, strActive: m.strActive },
+        sql`${mentionsInGroups} WHERE ${m.source} = 'property_parcels'`,
+      ),
+    );
+    const p = aliased(propertyParcels, 'p');
+    const parcels = cte(
+      'parcels',
+      select(
+        { groupId: owned.groupId, ...parcelTotals(p, owned.strActive) },
+        sql`FROM ${owned} JOIN ${p} ON ${p.parcelId} = ${owned.parcelId} GROUP BY ${owned.groupId}`,
+      ),
+    );
+    const { activeListings, listingLinks } = listingLinksCtes(m);
+    const listings = cte(
+      'group_listings',
+      select(
+        {
+          groupId: g.groupId,
+          listingsOfOwnedParcels: sql`count(DISTINCT ${listingLinks.listingId})
+            FILTER (WHERE ${listingLinks.role} = 'owner')::INTEGER`,
+          listingsHosted: sql`count(DISTINCT ${listingLinks.listingId})
+            FILTER (WHERE ${listingLinks.role} = 'host')::INTEGER`,
+        },
+        sql`FROM ${listingLinks} JOIN ${g} ON ${g.entityId} = ${listingLinks.entityId} GROUP BY ${g.groupId}`,
+      ),
+    );
+    return withCtes(
+      [m, g, members, memberLists, mail, owned, parcels, activeListings, listingLinks, listings],
+      select(
+        {
+          ...columnsOf(memberLists),
+          parcels: sql`coalesce(${parcels.parcels}, 0)`,
+          livingUnits: sql`coalesce(${parcels.livingUnits}, 0)`,
+          strParcels: sql`coalesce(${parcels.strParcels}, 0)`,
+          listingsOfOwnedParcels: sql`coalesce(${listings.listingsOfOwnedParcels}, 0)`,
+          listingsHosted: sql`coalesce(${listings.listingsHosted}, 0)`,
+          homeownerExemptionAddresses: parcels.homeownerExemptionAddresses,
+          mailingPlaces: mail.mailingPlaces,
+          mailOutsideAlaska: sql`coalesce(${mail.mailOutsideAlaska}, false)`,
+        },
+        sql`FROM ${memberLists}
+          LEFT JOIN ${parcels} ON ${parcels.groupId} = ${memberLists.groupId}
+          LEFT JOIN ${listings} ON ${listings.groupId} = ${memberLists.groupId}
+          LEFT JOIN ${mail} ON ${mail.groupId} = ${memberLists.groupId}`,
+      ),
+    );
+  },
+);
+
+// --------------------------------------------------------------------------
+// Proposals
+
+/**
+ * Address keys that look shared by unrelated entities, not yet decided: at
+ * least MAIL_DROP_MIN_SURNAMES distinct first words among the owner names
+ * there that name no company, trust or government. A proposal: a mailbox
+ * store, an apartment building's office or a property manager.
+ */
+export const entityMailDropProposals = defineView(
+  'entity_mail_drop_proposals',
+  {
+    addressKey: varchar('address_key'),
+    surnames: integer('surnames'),
+    mentions: integer('mentions'),
+    exampleNames: varcharList('example_names'),
+  },
+  () => {
+    const m = aliased(entityMentions, 'm');
+    const surnames = sql`count(DISTINCT split_part(${m.nameKey}, ' ', 1))`;
+    const organization = String.raw`\b(LLC|INC|CORP|CO|LP|LTD|TRUST|ASSOCIATION|ASSN|MUNICIPALITY|STATE|UNITED STATES)\b`;
+    return select(
+      {
+        addressKey: m.addressKey,
+        surnames: sql`${surnames}::INTEGER`,
+        mentions: sql`count(*)::INTEGER`,
+        exampleNames: sql`list(DISTINCT ${m.name} ORDER BY ${m.name})[1:8]`,
+      },
+      sql`FROM ${m}
+        WHERE ${m.role} = 'owner' AND ${m.addressKey} <> ''
+          AND NOT regexp_matches(${m.nameKey}, ${organization})
+          AND ${notAMailDrop(m.addressKey)}
+        GROUP BY ${m.addressKey}
+        HAVING ${surnames} >= ${MAIL_DROP_MIN_SURNAMES}`,
+    );
+  },
+);
+
+function notAMailDrop(addressKey: SQLWrapper): SQL {
+  return sql`${addressKey} NOT IN (SELECT ${curatedMailDrops.addressKey} FROM ${curatedMailDrops})`;
+}
+
+/** The query of entity_unlinked_keys, over entity_mentions_resolved or a CTE of it. */
+function unlinkedKeys(
+  m: With<
+    'nameKey' | 'addressKey' | 'name' | 'address' | 'source' | 'role' | 'strActive' | 'communityCouncil' | 'status'
+  >,
+) {
+  return select(
+    {
+      nameKey: m.nameKey,
+      addressKey: m.addressKey,
+      exampleName: sql`min(${m.name})`,
+      exampleAddress: sql`min(${m.address})`,
+      sources: sql`list(DISTINCT ${m.source} ORDER BY ${m.source})`,
+      roles: sql`list(DISTINCT ${m.role} ORDER BY ${m.role})`,
+      mentions: sql`count(*)::INTEGER`,
+      strMentions: sql`count(*) FILTER (WHERE ${m.strActive})::INTEGER`,
+      strCommunityCouncils: sql`list(DISTINCT ${m.communityCouncil} ORDER BY ${m.communityCouncil})
+        FILTER (WHERE ${m.communityCouncil} IS NOT NULL AND ${m.strActive})`,
+      significantWords: significantWordsSql(m.nameKey),
+      priority: sql`count(*) FILTER (WHERE ${m.strActive}) * 1000 + count(*)`,
+    },
+    sql`FROM ${m} WHERE ${m.status} = 'unlinked' GROUP BY ${m.nameKey}, ${m.addressKey}`,
+  );
+}
+
+/**
+ * Unlinked evidence keys, one row each, with what they are tied to. priority
+ * orders the review: keys behind active short-term rentals first.
+ */
+export const entityUnlinkedKeys = defineView(
+  'entity_unlinked_keys',
+  {
+    nameKey: varchar('name_key'),
+    addressKey: varchar('address_key'),
+    exampleName: varchar('example_name'),
+    exampleAddress: varchar('example_address'),
+    sources: varcharList('sources'),
+    roles: varcharList('roles'),
+    mentions: integer('mentions'),
+    strMentions: integer('str_mentions'),
+    strCommunityCouncils: varcharList('str_community_councils'),
+    significantWords: varchar('significant_words'),
+    priority: id('priority'),
+  },
+  () => unlinkedKeys(aliased(entityMentionsResolved, 'm')),
+);
+
+/**
+ * For each unlinked evidence key, the entities it might belong to, and why:
+ *
+ * same_name        a linked key with the same name at another address
+ * same_address     a linked key at the same address (not a mail drop) with
+ *                  another name; shares_word says whether the names share a
+ *                  distinctive word
+ * owner_of_hosted  for a host account: an entity that owns the parcel of one
+ *                  of the host's active listings; shares_word says whether
+ *                  the host's name is a word of the owner's
+ * new              no linked candidate: make a new entity. related_keys lists
+ *                  other unlinked keys with the same name or address, which
+ *                  the new entity may cover too.
+ *
+ * A candidate a decision has rejected ('is_not') for the key is left out.
+ */
+export const entityLinkProposals = defineView(
+  'entity_link_proposals',
+  {
+    nameKey: varchar('name_key'),
+    addressKey: varchar('address_key'),
+    exampleName: varchar('example_name'),
+    exampleAddress: varchar('example_address'),
+    sources: varcharList('sources'),
+    roles: varcharList('roles'),
+    mentions: integer('mentions'),
+    strMentions: integer('str_mentions'),
+    strCommunityCouncils: varcharList('str_community_councils'),
+    priority: id('priority'),
+    rule: varchar('rule'),
+    entityId: varchar('entity_id'),
+    entityName: varchar('entity_name'),
+    entityKind: varchar('entity_kind'),
+    sharesWord: boolean('shares_word'),
+    relatedKeys: varcharList('related_keys'),
+  },
+  () => {
+    const r = cte('r', select(columnsOf(entityMentionsResolved), sql`FROM ${entityMentionsResolved}`));
+    const u = cte('u', unlinkedKeys(r));
+    const mentionLinks = cte(
+      'mention_links',
+      select(
+        {
+          source: r.source,
+          recordKey: r.recordKey,
+          nameKey: r.nameKey,
+          addressKey: r.addressKey,
+          entityId: unnest(r.entityIds),
+        },
+        sql`FROM ${r} WHERE ${r.status} = 'linked'`,
+      ),
+    );
+    const linked = cte(
+      'linked',
+      selectDistinct(
+        {
+          nameKey: mentionLinks.nameKey,
+          addressKey: mentionLinks.addressKey,
+          entityId: mentionLinks.entityId,
+          significantWords: significantWordsSql(mentionLinks.nameKey),
+        },
+        sql`FROM ${mentionLinks}`,
+      ),
+    );
+
+    const sameName = cte(
+      'same_name',
+      select(
+        {
+          nameKey: u.nameKey,
+          addressKey: u.addressKey,
+          entityId: linked.entityId,
+          rule: sql`'same_name'`,
+          sharesWord: sql`true`,
+        },
+        sql`FROM ${u} JOIN ${linked} ON ${linked.nameKey} = ${u.nameKey} AND ${linked.addressKey} <> ${u.addressKey}`,
+      ),
+    );
+    const sameAddress = cte(
+      'same_address',
+      select(
+        {
+          nameKey: u.nameKey,
+          addressKey: u.addressKey,
+          entityId: linked.entityId,
+          rule: sql`'same_address'`,
+          sharesWord: sharesWordSql(u.significantWords, linked.significantWords),
+        },
+        sql`FROM ${u} JOIN ${linked} ON ${linked.addressKey} = ${u.addressKey} AND ${linked.nameKey} <> ${u.nameKey}
+          WHERE ${u.addressKey} <> '' AND ${notAMailDrop(u.addressKey)}`,
+      ),
+    );
+
+    const l = aliased(listingsActiveWithRegistration, 'l');
+    const hostListings = cte(
+      'host_listings',
+      selectDistinct(
+        { nameKey: hostNameKey(l.hostId), entityId: mentionLinks.entityId },
+        sql`FROM ${l} JOIN ${mentionLinks}
+          ON ${mentionLinks.source} = 'property_parcels' AND ${mentionLinks.recordKey} = ${l.registrationParcelId}`,
+      ),
+    );
+    const hostWords = cte(
+      'host_words',
+      selectDistinct(
+        { nameKey: r.nameKey, words: significantWordsSql(nameKeySql(r.name)) },
+        sql`FROM ${r} WHERE ${r.source} = 'hosts'`,
+      ),
+    );
+    const ownerWords = cte(
+      'owner_words',
+      select(
+        { entityId: linked.entityId, words: sql`string_agg(DISTINCT ${linked.significantWords}, ' ')` },
+        sql`FROM ${linked} GROUP BY ${linked.entityId}`,
+      ),
+    );
+    const ownerOfHosted = cte(
+      'owner_of_hosted',
+      selectDistinct(
+        {
+          nameKey: u.nameKey,
+          addressKey: u.addressKey,
+          entityId: hostListings.entityId,
+          rule: sql`'owner_of_hosted'`,
+          sharesWord: sharesWordSql(sql`coalesce(${hostWords.words}, '')`, sql`coalesce(${ownerWords.words}, '')`),
+        },
+        sql`FROM ${u}
+          JOIN ${hostListings} ON ${hostListings.nameKey} = ${u.nameKey}
+          LEFT JOIN ${hostWords} ON ${hostWords.nameKey} = ${u.nameKey}
+          LEFT JOIN ${ownerWords} ON ${ownerWords.entityId} = ${hostListings.entityId}`,
+      ),
+    );
+
+    const c = cte(
+      'candidates',
+      unionAll(
+        select(columnsOf(sameName), sql`FROM ${sameName}`),
+        select(columnsOf(sameAddress), sql`FROM ${sameAddress}`),
+        select(columnsOf(ownerOfHosted), sql`FROM ${ownerOfHosted}`),
+      ),
+    );
+    const d = aliased(entityDecisions, 'd');
+    const rejected = cte(
+      'rejected',
+      select(
+        { nameKey: d.nameKey, addressKey: d.addressKey, entityId: d.entityId },
+        sql`FROM ${d} WHERE ${d.verdict} = 'is_not'`,
+      ),
+    );
+    const kept = cte(
+      'kept',
+      select(
+        columnsOf(c),
+        sql`FROM ${c} WHERE NOT EXISTS (
+            SELECT 1 FROM ${rejected}
+            WHERE ${rejected.nameKey} = ${c.nameKey} AND ${rejected.entityId} = ${c.entityId}
+              AND (${rejected.addressKey} = ${c.addressKey} OR ${rejected.addressKey} = '')
+          )
+          QUALIFY row_number() OVER (
+            PARTITION BY ${c.nameKey}, ${c.addressKey}, ${c.entityId} ORDER BY ${c.sharesWord} DESC, ${c.rule}
+          ) = 1`,
+      ),
+    );
+
+    const other = aliased(u, 'other');
+    const pair = {
+      nameKey: u.nameKey,
+      addressKey: u.addressKey,
+      exampleName: other.exampleName,
+      exampleAddress: other.exampleAddress,
+    };
+    const relatedPairs = cte(
+      'related_pairs',
+      union(
+        select(
+          pair,
+          sql`FROM ${u} JOIN ${other} ON ${other.nameKey} = ${u.nameKey} AND ${other.addressKey} <> ${u.addressKey}`,
+        ),
+        select(
+          pair,
+          sql`FROM ${u} JOIN ${other} ON ${other.addressKey} = ${u.addressKey} AND ${other.nameKey} <> ${u.nameKey}
+            WHERE ${u.addressKey} <> '' AND ${notAMailDrop(u.addressKey)}`,
+        ),
+      ),
+    );
+    const relatedKey = sql`${relatedPairs.exampleName} || ' | ' || coalesce(${relatedPairs.exampleAddress}, '')`;
+    const related = cte(
+      'related',
+      select(
+        {
+          nameKey: relatedPairs.nameKey,
+          addressKey: relatedPairs.addressKey,
+          relatedKeys: sql`list(${relatedKey} ORDER BY ${relatedKey})[1:10]`,
+        },
+        sql`FROM ${relatedPairs} GROUP BY ${relatedPairs.nameKey}, ${relatedPairs.addressKey}`,
+      ),
+    );
+    const e = aliased(curatedEntities, 'e');
+    return withCtes(
+      [
+        r, u, mentionLinks, linked, sameName, sameAddress, hostListings, hostWords, ownerWords, ownerOfHosted, c,
+        rejected, kept, relatedPairs, related,
+      ],
+      select(
+        {
+          ...omit(columnsOf(u), 'significantWords'),
+          rule: sql`coalesce(${kept.rule}, 'new')`,
+          entityId: kept.entityId,
+          entityName: e.name,
+          entityKind: e.kind,
+          sharesWord: kept.sharesWord,
+          relatedKeys: related.relatedKeys,
+        },
+        sql`FROM ${u}
+          LEFT JOIN ${kept} ON ${kept.nameKey} = ${u.nameKey} AND ${kept.addressKey} = ${u.addressKey}
+          LEFT JOIN ${e} ON ${e.entityId} = ${kept.entityId}
+          LEFT JOIN ${related} ON ${related.nameKey} = ${u.nameKey} AND ${related.addressKey} = ${u.addressKey}`,
+      ),
+    );
+  },
+  {
+    comment:
+      'For each unlinked evidence key, candidate entities and the rule that proposed each, or rule new. Proposals only: nothing is linked until a decision is appended to entities/decisions.csv.',
+  },
+);
+
+/**
+ * Mentions by source and role: how many are linked, in conflict, not an
+ * entity, or unlinked; overall and for those behind active short-term rentals.
+ */
+export const entityLinkageStats = defineView(
+  'entity_linkage_stats',
+  {
+    source: varchar('source'),
+    role: varchar('role'),
+    mentions: integer('mentions'),
+    linked: integer('linked'),
+    conflict: integer('conflict'),
+    notAnEntity: integer('not_an_entity'),
+    unlinked: integer('unlinked'),
+    strMentions: integer('str_mentions'),
+    strLinked: integer('str_linked'),
+    strUnlinked: integer('str_unlinked'),
+  },
+  () => {
+    const m = aliased(entityMentionsResolved, 'm');
+    const countWhere = (condition: SQLWrapper) => sql`count(*) FILTER (WHERE ${condition})::INTEGER`;
+    return select(
+      {
+        source: m.source,
+        role: m.role,
+        mentions: sql`count(*)::INTEGER`,
+        linked: countWhere(sql`${m.status} = 'linked'`),
+        conflict: countWhere(sql`${m.status} = 'conflict'`),
+        notAnEntity: countWhere(sql`${m.status} = 'not_an_entity'`),
+        unlinked: countWhere(sql`${m.status} = 'unlinked'`),
+        strMentions: countWhere(m.strActive),
+        strLinked: countWhere(sql`${m.strActive} AND ${m.status} = 'linked'`),
+        strUnlinked: countWhere(sql`${m.strActive} AND ${m.status} = 'unlinked'`),
+      },
+      sql`FROM ${m} GROUP BY ${m.source}, ${m.role}`,
+    );
+  },
+);
+
+// --------------------------------------------------------------------------
+// Voters
+
+/**
+ * Each voter in state_voters linked to a person entity: a decision 'is' about
+ * the voter's evidence key, their name and their residence (or their mailing
+ * address where the residence is 'PRIVATE'), names that entity and no other.
+ * Only a decision with that address links a voter: a name alone, across the
+ * state's voters, is not evidence of one person. The residence is where the
+ * person lives as of the list's list_date.
+ */
+export const entityVoters = defineView(
+  'entity_voters',
+  {
+    entityId: varchar('entity_id'),
+    voterId: varchar('voter_id'),
+    voterName: varchar('voter_name'),
+    nameKey: varchar('name_key'),
+    addressKey: varchar('address_key'),
+    residencePrivate: boolean('residence_private'),
+    residenceAddress: varchar('residence_address'),
+    residenceCity: varchar('residence_city'),
+    residenceZip: varchar('residence_zip'),
+    mailingAddress: varchar('mailing_address'),
+    registrationDate: day('registration_date'),
+    listDate: day('list_date'),
+  },
+  () => {
+    const e = aliased(entityDecisions, 'e');
+    const d = cte(
+      'decided',
+      select(
+        { nameKey: e.nameKey, addressKey: e.addressKey, entityId: e.entityId },
+        sql`FROM ${e} WHERE ${e.verdict} = 'is' AND ${e.addressKey} <> ''`,
+      ),
+    );
+    const k = cte('keyed', votersKeyed(wordsOf(d)));
+    return withCtes(
+      [d, k],
+      select(
+        {
+          entityId: d.entityId,
+          voterId: k.voterId,
+          voterName: voterNameSql(k),
+          nameKey: k.nameKey,
+          addressKey: k.addressKey,
+          residencePrivate: residenceIsPrivate(k),
+          residenceAddress: sql`nullif(${k.residenceAddress}, 'PRIVATE')`,
+          residenceCity: k.residenceCity,
+          residenceZip: k.residenceZip,
+          mailingAddress: voterMailingAddressSql(k),
+          registrationDate: k.registrationDate,
+          listDate: k.listDate,
+        },
+        sql`FROM ${k} JOIN ${d} ON ${d.nameKey} = ${k.nameKey} AND ${d.addressKey} = ${k.addressKey}
+          QUALIFY count(*) OVER (PARTITION BY ${k.voterId}) = 1`,
+      ),
+    );
+  },
+  {
+    comment:
+      'Voters in state_voters linked to a person entity by a decision about their name and residence (or mailing address where the residence is PRIVATE): where the person lives.',
+  },
+);
+
+/**
+ * For each person entity with no voter in entity_voters, the voters it might
+ * be: those whose first name and surname are words of the entity's name,
+ * the surname among the words the first name leaves.
+ * evidence lists why the voter is more than a name:
+ *
+ * residence_is_mailing  the voter's residence is a mailing address the
+ *                       entity's linked mentions give
+ * mailing_is_mailing    the voter's mailing address is one they give
+ * owns_residence        the entity owns a parcel at the voter's residence
+ *                       street address (a unit after it aside), in a 995 zip
+ *
+ * middle_name_agrees is NULL where the entity's name or the voter has no
+ * middle name, true where a middle word of the entity's name is the voter's
+ * middle name, or one is the other's initial. name_matches is how many voters the entity's
+ * name matches. Mail drops are not evidence. A voter whose key a decision
+ * rejected for the entity ('is_not'), or links to another entity, is left out.
+ * A decision about (name_key, address_key) is what links the voter.
+ */
+export const entityVoterProposals = defineView(
+  'entity_voter_proposals',
+  {
+    entityId: varchar('entity_id'),
+    entityName: varchar('entity_name'),
+    voterId: varchar('voter_id'),
+    voterName: varchar('voter_name'),
+    nameKey: varchar('name_key'),
+    addressKey: varchar('address_key'),
+    evidence: varcharList('evidence'),
+    middleNameAgrees: boolean('middle_name_agrees'),
+    nameMatches: integer('name_matches'),
+    residenceAddress: varchar('residence_address'),
+    residenceCity: varchar('residence_city'),
+    residenceZip: varchar('residence_zip'),
+    mailingAddress: varchar('mailing_address'),
+    registrationDate: day('registration_date'),
+  },
+  () => {
+    const c = aliased(curatedEntities, 'c');
+    const persons = cte(
+      'persons',
+      select(
+        { entityId: c.entityId, name: c.name, words: nameWordsSql(c.name) },
+        sql`FROM ${c} WHERE ${c.kind} = 'person'
+          AND ${c.entityId} NOT IN (SELECT ${entityVoters.entityId} FROM ${entityVoters})`,
+      ),
+    );
+    const personWords = cte(
+      'person_words',
+      selectDistinct({ entityId: persons.entityId, word: unnest(persons.words) }, sql`FROM ${persons}`),
+    );
+    const s = aliased(stateVoters, 's');
+    const voters = cte(
+      'voters',
+      select(
+        {
+          ...columnsOf(s),
+          lastWords: nameWordsSql(s.lastName),
+          firstWords: nameWordsSql(s.firstName),
+          middleWords: nameWordsSql(s.middleName),
+        },
+        sql`FROM ${s}`,
+      ),
+    );
+    const m = cte(
+      'matched',
+      select(
+        { entityId: persons.entityId, entityName: persons.name, words: persons.words, ...columnsOf(voters) },
+        sql`FROM ${personWords}
+          JOIN ${voters} ON ${voters.lastWords}[1] = ${personWords.word}
+          JOIN ${persons} ON ${persons.entityId} = ${personWords.entityId}
+          WHERE ${voters.firstWords}[1] <> '' AND list_has_all(${persons.words}, ${voters.firstWords})
+            AND list_has_all(
+              list_filter(${persons.words}, lambda x: NOT list_contains(${voters.firstWords}, x)), ${voters.lastWords}
+            )`,
+      ),
+    );
+    const k = cte(
+      'keyed',
+      select(
+        {
+          ...columnsOf(m),
+          nameKey: nameKeySql(voterNameSql(m)),
+          addressKey: voterAddressKeySql(m),
+          residenceKey: sql`CASE WHEN ${residenceIsPrivate(m)} THEN NULL
+            ELSE ${addressKeySql(residenceSql(m), m.residenceZip)} END`,
+          mailingKey: addressKeySql(m.mailingAddress1, m.mailingZip),
+          residenceStreetKey: sql`CASE
+            WHEN ${residenceIsPrivate(m)} OR NOT starts_with(coalesce(${m.residenceZip}, ''), '995') THEN NULL
+            ELSE ${addressKeySql(residenceSql(m), NULL)} END`,
+          middleWordsOfEntity: sql`list_filter(${m.words}, lambda x: NOT list_contains(${m.firstWords}, x)
+            AND NOT list_contains(${m.lastWords}, x) AND x NOT IN ('JR', 'SR', 'II', 'III', 'IV'))`,
+        },
+        sql`FROM ${m}`,
+      ),
+    );
+
+    const l = allMentionLinks('links');
+    const mail = cte(
+      'mail',
+      selectDistinct(
+        { entityId: l.entityId, addressKey: l.addressKey },
+        sql`FROM ${l} WHERE ${l.addressKey} <> '' AND ${notAMailDrop(l.addressKey)}`,
+      ),
+    );
+    const p = aliased(propertyParcels, 'p');
+    const owned = cte(
+      'owned',
+      selectDistinct(
+        { entityId: l.entityId, streetKey: addressKeySql(p.parcelAddress, NULL) },
+        sql`FROM ${l} JOIN ${p} ON ${p.parcelId} = ${l.recordKey}
+          WHERE ${l.source} = 'property_parcels' AND ${p.parcelAddress} IS NOT NULL`,
+      ),
+    );
+    const getsMailAt = (addressKey: SQLWrapper) =>
+      sql`EXISTS (SELECT 1 FROM ${mail} WHERE ${mail.entityId} = ${k.entityId} AND ${mail.addressKey} = ${addressKey})`;
+    const e = cte(
+      'with_evidence',
+      select(
+        {
+          ...columnsOf(k),
+          evidence: sql`list_filter([
+            CASE WHEN ${getsMailAt(k.residenceKey)} THEN 'residence_is_mailing' END,
+            CASE WHEN ${getsMailAt(k.mailingKey)} THEN 'mailing_is_mailing' END,
+            CASE WHEN EXISTS (
+              SELECT 1 FROM ${owned} WHERE ${owned.entityId} = ${k.entityId}
+                AND (${owned.streetKey} = ${k.residenceStreetKey}
+                  OR starts_with(${k.residenceStreetKey}, ${owned.streetKey} || ' '))
+            ) THEN 'owns_residence' END
+          ], lambda x: x IS NOT NULL)`,
+        },
+        sql`FROM ${k}`,
+      ),
+    );
+    const decision = aliased(entityDecisions, 'decision');
+    const d = cte(
+      'other_decisions',
+      select(
+        {
+          nameKey: decision.nameKey,
+          addressKey: decision.addressKey,
+          entityId: decision.entityId,
+          verdict: decision.verdict,
+        },
+        sql`FROM ${decision} WHERE ${decision.addressKey} <> ''`,
+      ),
+    );
+    return withCtes(
+      [persons, personWords, voters, m, k, l, mail, owned, e, d],
+      select(
+        {
+          entityId: e.entityId,
+          entityName: e.entityName,
+          voterId: e.voterId,
+          voterName: voterNameSql(e),
+          nameKey: e.nameKey,
+          addressKey: e.addressKey,
+          evidence: e.evidence,
+          middleNameAgrees: sql`CASE
+            WHEN ${e.middleName} IS NULL OR len(${e.middleWordsOfEntity}) = 0 THEN NULL
+            ELSE len(list_filter(${e.middleWordsOfEntity}, lambda x: list_contains(${e.middleWords}, x)
+              OR (len(x) = 1 AND x = left(${e.middleWords}[1], 1))
+              OR (len(${e.middleWords}[1]) = 1 AND left(x, 1) = ${e.middleWords}[1]))) > 0
+          END`,
+          nameMatches: sql`count(*) OVER (PARTITION BY ${e.entityId})::INTEGER`,
+          residenceAddress: sql`nullif(${e.residenceAddress}, 'PRIVATE')`,
+          residenceCity: e.residenceCity,
+          residenceZip: e.residenceZip,
+          mailingAddress: voterMailingAddressSql(e),
+          registrationDate: e.registrationDate,
+        },
+        sql`FROM ${e} WHERE NOT EXISTS (
+          SELECT 1 FROM ${d}
+          WHERE ${d.nameKey} = ${e.nameKey} AND ${d.addressKey} = ${e.addressKey}
+            AND ((${d.entityId} = ${e.entityId} AND ${d.verdict} = 'is_not')
+              OR (${d.entityId} <> ${e.entityId} AND ${d.verdict} = 'is'))
+        )`,
+      ),
+    );
+  },
+  {
+    comment:
+      'For each person entity with no linked voter, voters whose first name and surname are words of its name, with the evidence beyond the name: its mailing addresses, its parcels.',
+  },
+);

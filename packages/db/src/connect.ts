@@ -1,7 +1,7 @@
 /**
  * Opening the database: reject an incompatible file, apply the migrations in
  * `../drizzle`, check the tables against `schema.ts`, and create the views
- * if they differ from `views.ts`.
+ * if they differ from `allViews.ts`.
  */
 
 import { createHash } from 'node:crypto';
@@ -15,7 +15,7 @@ import { PgTable } from 'drizzle-orm/pg-core';
 import { Database } from './database.ts';
 import { refreshEntityKeysSql } from './entityViews.ts';
 import * as schema from './schema.ts';
-import { viewsSql } from './views.ts';
+import { viewsSql } from './allViews.ts';
 
 const MIGRATIONS_FOLDER = fileURLToPath(new URL('../drizzle', import.meta.url));
 

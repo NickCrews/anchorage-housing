@@ -135,7 +135,8 @@ export interface Query<F extends Fields = Fields> {
   render(keys: readonly string[], nameOf: (key: string) => string): SQL;
 }
 
-function renderQuery(query: Query): SQL {
+/** `query` as SQL, each column named by its key in snake_case. */
+export function renderQuery(query: Query): SQL {
   return query.render(Object.keys(query.fields), snakeCase);
 }
 
@@ -144,7 +145,7 @@ function selectQuery<F extends Fields>(keyword: string, fields: F, clauses: SQL)
     fields,
     render: (keys, nameOf) => {
       const list = keys.map((key) => sql`${fields[key]} AS ${sql.identifier(nameOf(key))}`);
-      return sql`${sql.raw(keyword)} ${sql.join(list, sql`, `)} ${clauses}`;
+      return sql`${sql.raw(keyword)}\n  ${sql.join(list, sql`,\n  `)}\n${clauses}`;
     },
   };
 }
@@ -172,7 +173,7 @@ function combined<F extends Fields>(operator: string, first: Query<F>, rest: rea
   return {
     fields: first.fields,
     render: (keys, nameOf) =>
-      sql.join([first, ...rest].map((query) => query.render(keys, nameOf)), sql.raw(` ${operator} `)),
+      sql.join([first, ...rest].map((query) => query.render(keys, nameOf)), sql.raw(`\n${operator}\n`)),
   };
 }
 
@@ -205,17 +206,42 @@ export function recursiveCte<F extends Fields>(
 
 /** `query` with `ctes` defined before it, each after those it reads. */
 export function withCtes<F extends Fields>(ctes: readonly AnyCte[], query: Query<F>): Query<F> {
-  const definitions = ctes.map(({ [CTE]: { name, query } }) => sql`${sql.identifier(name)} AS (${query})`);
+  const definitions = ctes.map(({ [CTE]: { name, query } }) => sql`${sql.identifier(name)} AS (\n${query}\n)`);
   const keyword = sql.raw(ctes.some((c) => c[CTE].recursive) ? 'WITH RECURSIVE' : 'WITH');
   return {
     fields: query.fields,
-    render: (keys, nameOf) => sql`${keyword} ${sql.join(definitions, sql`, `)} ${query.render(keys, nameOf)}`,
+    render: (keys, nameOf) => sql`${keyword} ${sql.join(definitions, sql`,\n`)}\n${query.render(keys, nameOf)}`,
   };
 }
 
 /** `(<query>) "name"`, to select from. */
 export function subquery<F extends Fields>(name: string, query: Query<F>): Relation<References<F>> {
-  return relation(references(name, query.fields), sql`(${renderQuery(query)}) ${sql.identifier(name)}`);
+  return relation(references(name, query.fields), sql`(\n${renderQuery(query)}\n) ${sql.identifier(name)}`);
+}
+
+/** `expr`, which has the type of `like`: `any_value(x)` has the type of `x`. */
+export function withTypeOf<E extends SQLWrapper>(like: E, expr: SQL): SQL<ValueOf<E>> {
+  void like;
+  return expr as SQL<ValueOf<E>>;
+}
+
+/** `unnest(list)`: a row per element. */
+export function unnest<E extends SQLWrapper>(list: E): SQL<ValueOf<E> extends readonly (infer T)[] ? T : unknown> {
+  return sql`unnest(${list})`;
+}
+
+/** Nest `regexp_replace` calls over `expr`, one per [pattern, replacement], each global. */
+export function replaceAll(expr: SQLWrapper, pairs: readonly (readonly [string, string])[]): SQL {
+  return pairs.reduce(
+    (inner, [pattern, replacement]) => sql`regexp_replace(${inner}, ${pattern}, ${replacement}, 'g')`,
+    sql`${expr}`,
+  );
+}
+
+/** `unnest(list)` as a FROM item, for each row of the tables before it: a row per element, in its column `item`. */
+export function unnested<E extends SQLWrapper>(name: string, list: E) {
+  const columns = references(name, { item: unnest(list) });
+  return relation(columns, sql`${unnest(list)} AS ${sql.identifier(name)}(${sql.identifier('item')})`);
 }
 
 /** One field of a struct expression. */
@@ -237,20 +263,25 @@ export interface ViewComments<K extends PropertyKey = string> {
 
 const comments = new WeakMap<object, ViewComments>();
 
+export function commentsOf(view: PgView): ViewComments {
+  return comments.get(view) ?? {};
+}
+
 /**
- * A Drizzle view defined by `query`, which must give exactly the declared
- * columns. A test checks the declared types against DuckDB's.
+ * A Drizzle view defined by the query `makeQuery` returns, a function so a
+ * view's aliases and CTEs are its own. The query must give exactly the
+ * declared columns. A test checks the declared types against DuckDB's.
  */
 export function defineView<N extends string, C extends Record<string, PgColumnBuilderBase>>(
   name: N,
   columns: C,
-  query: SameColumns<{ [K in keyof C]: SQLWrapper }>,
+  makeQuery: () => SameColumns<{ [K in keyof C]: SQLWrapper }>,
   text: ViewComments<keyof C> = {},
 ): PgViewWithSelection<N, false, BuildColumns<N, C, 'pg'>> {
-  const builder = pgView(name, columns);
+  const query = makeQuery();
   const declared: Record<string, Column> = getTableColumns(pgTable(name, columns));
   requireSameKeys(Object.keys(declared), Object.keys(query.fields), `view ${name}`);
-  const view = builder.as(query.render(Object.keys(declared), (key) => declared[key]!.name));
+  const view = pgView(name, columns).as(query.render(Object.keys(declared), (key) => declared[key]!.name));
   comments.set(view, text as ViewComments);
   return view;
 }
