@@ -28,7 +28,6 @@ jobs:
     # for at most a minute and halves the rate; a longer block ends the run.
     timeout-minutes: 150
     permissions:
-      contents: read
       issues: write # to open an issue when a run fails
     env:
       DB_PATH: data/anchorage_housing.duckdb

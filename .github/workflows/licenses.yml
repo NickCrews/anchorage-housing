@@ -28,7 +28,6 @@ jobs:
     # minutes), the writes, the checks and the publish.
     timeout-minutes: 120
     permissions:
-      contents: read
       issues: write # to open an issue when a scrape fails
     env:
       DB_PATH: data/anchorage_housing.duckdb

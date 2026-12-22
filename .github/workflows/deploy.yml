@@ -22,8 +22,6 @@ jobs:
       needs-migration: ${{ steps.check.outputs.needs-migration }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    permissions:
-      contents: read
     env:
       DB_PATH: data/anchorage_housing.duckdb
     steps:
@@ -63,8 +61,6 @@ jobs:
       queue: max
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    permissions:
-      contents: read
     env:
       DB_PATH: data/anchorage_housing.duckdb
     steps:
@@ -104,8 +100,6 @@ jobs:
       (needs.migrate.result == 'success' || needs.migrate.result == 'skipped')
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    permissions:
-      contents: read
     environment:
       name: cloudflare
       url: https://anchoragehousing.info

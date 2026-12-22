@@ -21,8 +21,6 @@ jobs:
     runs-on: ubuntu-latest
     # Reads a ~170 MB CSV and writes ~590,000 rows: under a minute.
     timeout-minutes: 15
-    permissions:
-      contents: read
     env:
       DB_PATH: data/anchorage_housing.duckdb
     steps:
