@@ -56,8 +56,8 @@ def _(mo):
     ## 1. Data
 
     `public/` holds three extracts, written by `extract.sql` from the
-    published database (`gh release download latest-data --repo
-    NickCrews/anchorage-housing`). Run locally, the notebook reads them from
+    published database
+    (<https://anchoragehousing.info/anchorage_housing.duckdb>). Run locally, the notebook reads them from
     `public/` beside it; in the browser, from the repository on GitHub.
 
     | File | Rows | What |
@@ -578,7 +578,7 @@ def _(mo):
     notebook:
 
     ```sh
-    gh release download latest-data --repo NickCrews/anchorage-housing -O anchorage_housing.duckdb
+    curl -fLO https://anchoragehousing.info/anchorage_housing.duckdb
     duckdb anchorage_housing.duckdb -c ".read docs/research/airbnb/jitter/extract.sql"
     uvx marimo edit --sandbox docs/research/airbnb/jitter/notebook.py
     ```

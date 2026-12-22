@@ -144,7 +144,7 @@ What each question can answer today. The story site's chapters are at
 ## Quick start
 
 ```sh
-gh release download latest-data --repo NickCrews/anchorage-housing -O anchorage_housing.duckdb
+curl -fLO https://anchoragehousing.info/anchorage_housing.duckdb
 duckdb anchorage_housing.duckdb
 ```
 

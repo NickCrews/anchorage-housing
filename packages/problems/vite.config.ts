@@ -8,8 +8,8 @@ const DB_PATH = fileURLToPath(new URL(`../../data/${DB_FILE}`, import.meta.url))
 
 /**
  * Serves the repo's `data/anchorage_housing.duckdb` at `/anchorage_housing.duckdb` in
- * dev, read on every request so a reload shows the latest scrape. In
- * production the Worker serves that path from the `latest-data` release.
+ * dev, read on every request so a reload shows the latest scrape. A build
+ * fetches the published database instead (`src/db.ts`).
  */
 function serveDatabase(): Plugin {
   return {
@@ -18,7 +18,7 @@ function serveDatabase(): Plugin {
       server.middlewares.use(`/${DB_FILE}`, (_req, res) => {
         if (!existsSync(DB_PATH)) {
           res.statusCode = 404;
-          res.end(`${DB_PATH} not found: run a scrape or download the latest-data release into data/`);
+          res.end(`${DB_PATH} not found: run a scrape or download the published database into data/`);
           return;
         }
         res.setHeader('Content-Type', 'application/octet-stream');

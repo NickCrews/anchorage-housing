@@ -1,42 +1,49 @@
 name: Restore the database
 description: >-
-  Download the DuckDB file from the latest-data release. A missing file fails
+  Download the production DuckDB file from the R2 bucket. A missing file fails
   the step unless start-fresh is true.
 inputs:
   db-path:
     description: Where to write the database.
     required: true
   start-fresh:
-    description: Start a new, empty archive if latest-data has no database.
+    description: Start a new, empty archive if R2 has no database.
     default: "false"
+  account-id:
+    description: The Cloudflare account that owns the bucket.
+    required: true
+  api-token:
+    description: A Cloudflare API token with edit access to R2.
+    required: true
 runs:
   using: composite
   steps:
     - shell: bash
       env:
-        GH_TOKEN: ${{ github.token }}
+        CLOUDFLARE_ACCOUNT_ID: ${{ inputs.account-id }}
+        CLOUDFLARE_API_TOKEN: ${{ inputs.api-token }}
+        AWS_ENDPOINT_URL: https://${{ inputs.account-id }}.r2.cloudflarestorage.com
+        BUCKET: anchorage-housing
+        KEY: anchorage_housing.duckdb
         DB_PATH: ${{ inputs.db-path }}
         START_FRESH: ${{ inputs.start-fresh }}
       run: |
+        source "$GITHUB_ACTION_PATH/../r2-credentials.sh"
         mkdir -p "$(dirname "$DB_PATH")"
-        asset=$(basename "$DB_PATH")
-        # "release not found" means empty; any other error is an outage.
-        if ! names=$(gh release view latest-data --repo "$GITHUB_REPOSITORY" \
-                       --json assets --jq '.assets[].name' 2>&1); then
-          if [[ "$names" == *"release not found"* ]]; then
-            names=""
-          else
-            echo "::error::could not list the latest-data release: $names"
-            exit 1
-          fi
-        fi
-        if grep -qxF "$asset" <<< "$names"; then
-          gh release download latest-data --repo "$GITHUB_REPOSITORY" \
-            --pattern "$asset" --output "$DB_PATH"
-          echo "restored previous database"
+        # Read through the S3 API, not the public URL: that one may be served
+        # from a cache, and a run that starts from an old copy would publish
+        # over newer data. `get-object` is one request, so it reads one version
+        # of the file even if another is published meanwhile.
+        if error=$(aws s3api get-object --bucket "$BUCKET" --key "$KEY" "$DB_PATH" 2>&1 >/dev/null); then
+          echo "restored $(wc -c < "$DB_PATH") bytes"
+        elif [[ "$error" != *"(NoSuchKey)"* ]]; then
+          # Only a missing key means empty; any other error is an outage.
+          echo "::error::could not download $KEY from R2: $error"
+          exit 1
         elif [ "$START_FRESH" = "true" ]; then
-          echo "no $asset on latest-data; starting a new archive (start_fresh)"
+          rm -f "$DB_PATH"
+          echo "no $KEY in R2; starting a new archive (start_fresh)"
         else
-          echo "::error::latest-data has no $asset. To start a new archive, run with start_fresh=true."
+          echo "::error::R2 has no $KEY. To start a new archive, run with start_fresh=true."
           exit 1
         fi

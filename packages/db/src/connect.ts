@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 
 import { migrate } from '@duckdbfan/drizzle-duckdb';
 import { getTableName, is } from 'drizzle-orm';
+import { readMigrationFiles } from 'drizzle-orm/migrator';
 import { PgTable } from 'drizzle-orm/pg-core';
 
 import { Database } from './database.ts';
@@ -51,24 +52,54 @@ export async function connect(path: string): Promise<Database> {
 }
 
 /**
+ * Whether `connect` would apply a migration to the database at `path` or
+ * recreate its views. Changes nothing. Compares timestamps, as `migrate`
+ * does: it applies every migration newer than the newest one recorded.
+ */
+export async function needsMigration(path: string): Promise<boolean> {
+  const db = await Database.open(path);
+  try {
+    const recorded = await db.count(
+      "SELECT count(*) FROM duckdb_tables() WHERE schema_name = 'drizzle' AND table_name = '__drizzle_migrations'",
+    );
+    if (recorded === 0) return true;
+    const applied = await db.count('SELECT coalesce(max(created_at), 0) FROM drizzle.__drizzle_migrations');
+    const newest = Math.max(
+      ...readMigrationFiles({ migrationsFolder: MIGRATIONS_FOLDER }).map((migration) => migration.folderMillis),
+    );
+    return applied < newest || !(await hasViewsFrom(db, viewsSql()));
+  } finally {
+    db.close();
+  }
+}
+
+/**
  * The view holding the hash of the SQL that created the views. Creating
  * every view binds each one, which takes seconds, so a file whose views
  * came from the same SQL keeps them.
  */
 const VIEWS_HASH_VIEW = 'views_sql_hash';
 
-async function createViews(db: Database): Promise<void> {
-  const sql = viewsSql();
-  const hash = createHash('sha256').update(sql).digest('hex');
-  const current = await db.value(
+function hashOf(sql: string): string {
+  return createHash('sha256').update(sql).digest('hex');
+}
+
+/** Whether the file's views came from exactly `sql`. */
+async function hasViewsFrom(db: Database, sql: string): Promise<boolean> {
+  const current = await db.count(
     'SELECT count(*) FROM duckdb_views() ' +
       "WHERE database_name = current_database() AND schema_name = 'main' AND view_name = ?",
     [VIEWS_HASH_VIEW],
   );
-  if (Number(current) > 0 && (await db.value(`SELECT hash FROM ${VIEWS_HASH_VIEW}`)) === hash) return;
+  return current > 0 && (await db.value(`SELECT hash FROM ${VIEWS_HASH_VIEW}`)) === hashOf(sql);
+}
+
+async function createViews(db: Database): Promise<void> {
+  const sql = viewsSql();
+  if (await hasViewsFrom(db, sql)) return;
   await db.transaction(async () => {
     await db.run(sql);
-    await db.run(`CREATE OR REPLACE VIEW ${VIEWS_HASH_VIEW} AS SELECT '${hash}' AS hash`);
+    await db.run(`CREATE OR REPLACE VIEW ${VIEWS_HASH_VIEW} AS SELECT '${hashOf(sql)}' AS hash`);
   });
 }
 

@@ -9,9 +9,11 @@ on:
   workflow_dispatch:
 
 # Never let two runs write to the database at once.
+# `queue: max` keeps every waiting run; by default a newer one cancels it.
 concurrency:
   group: db-write
   cancel-in-progress: false
+  queue: max
 
 jobs:
   load:
@@ -19,7 +21,6 @@ jobs:
     # Reads a few small CSV files; the time is the database download and upload.
     timeout-minutes: 15
     permissions:
-      contents: write # to upload the updated database as a release asset
       issues: write # to open an issue when the load fails
     env:
       DB_PATH: data/anchorage_housing.duckdb
@@ -42,6 +43,8 @@ jobs:
         with:
           db-path: ${{ env.DB_PATH }}
           start-fresh: false
+          account-id: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          api-token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
 
       # Fails on any problem in the files, before anything is written.
       - name: Check and load the entities files
@@ -51,6 +54,8 @@ jobs:
         uses: ./.github/actions/publish-db
         with:
           db-path: ${{ env.DB_PATH }}
+          account-id: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          api-token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
 
       - name: Close the outage issue
         continue-on-error: true

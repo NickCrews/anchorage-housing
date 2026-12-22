@@ -5,7 +5,7 @@ dist-ssr/
 *.local
 *-debug.log*
 
-# Local database working copy (published as a GitHub release asset, not committed)
+# Local database working copy (published to R2, not committed)
 data/
 *.duckdb
 *.duckdb.wal

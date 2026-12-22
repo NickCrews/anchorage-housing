@@ -2,16 +2,13 @@ name: Weekly database backup
 
 on:
   schedule:
-    # 06:00 UTC, when no source workflow is writing latest-data.
+    # 06:00 UTC, clear of the daily source workflows.
     - cron: "0 6 * * *"
   # Every manual run makes a backup.
   workflow_dispatch:
 
-# Not in the db-write group: it only reads latest-data, and GitHub keeps one
-# pending run per group, so joining would let a backup cancel a queued source
-# run. A download during a source's publish can find no asset (`--clobber`
-# deletes it before uploading); the backup then fails and runs again the next
-# day.
+# Not in the db-write group: it only reads the database, and a download gets
+# one whole version of the file even if a source publishes another meanwhile.
 concurrency:
   group: backup
   cancel-in-progress: false
@@ -27,16 +24,21 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       DB_PATH: data/anchorage_housing.duckdb
     steps:
-      # For the outage-issue action.
+      # For the actions in .github/actions.
       - uses: actions/checkout@v7
 
       # Runs daily but backs up only when the newest backup is 7+ days old,
       # so a failed backup is retried the next day rather than next week.
-      - name: Back up latest-data when the newest backup is 7+ days old
+      - name: Check whether a backup is due
+        id: due
         run: |
           today=$(date -u +%Y-%m-%d)
           newest=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 1000 --json tagName \
                      --jq '[.[].tagName | select(test("^backup-[0-9]{4}-[0-9]{2}-[0-9]{2}$"))] | sort | last // ""')
+          if [ "$newest" = "backup-$today" ]; then
+            echo "$newest already exists"
+            exit 0
+          fi
           if [ -n "$newest" ] && [ "$GITHUB_EVENT_NAME" != workflow_dispatch ]; then
             age=$(( ($(date -u -d "$today" +%s) - $(date -u -d "${newest#backup-}" +%s)) / 86400 ))
             if [ "$age" -lt 7 ]; then
@@ -44,18 +46,25 @@ jobs:
               exit 0
             fi
           fi
-          tag="backup-$today"
-          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
-            echo "$tag already exists"
-            exit 0
-          fi
-          mkdir -p "$(dirname "$DB_PATH")"
-          gh release download latest-data --repo "$GITHUB_REPOSITORY" \
-            --pattern "$(basename "$DB_PATH")" --output "$DB_PATH"
-          gh release create "$tag" "$DB_PATH" --repo "$GITHUB_REPOSITORY" \
-            --latest=false \
-            --title "Backup $today" \
-            --notes "Dated snapshot of latest-data, kept indefinitely (latest-data is overwritten by every source's run)."
+          echo "date=$today" >> "$GITHUB_OUTPUT"
+
+      - name: Download the database
+        if: steps.due.outputs.date
+        uses: ./.github/actions/restore-db
+        with:
+          db-path: ${{ env.DB_PATH }}
+          account-id: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          api-token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+
+      - name: Create the backup release
+        if: steps.due.outputs.date
+        env:
+          TODAY: ${{ steps.due.outputs.date }}
+        run: >-
+          gh release create "backup-$TODAY" "$DB_PATH" --repo "$GITHUB_REPOSITORY"
+          --latest=false
+          --title "Backup $TODAY"
+          --notes "Dated snapshot of the production database, kept indefinitely. The current database is at https://anchoragehousing.info/anchorage_housing.duckdb."
 
       - name: Close the outage issue
         continue-on-error: true

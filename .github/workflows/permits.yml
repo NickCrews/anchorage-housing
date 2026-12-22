@@ -9,14 +9,16 @@ on:
   workflow_dispatch:
     inputs:
       start_fresh:
-        description: Start a new, empty archive if latest-data has no database.
+        description: Start a new, empty archive if R2 has no database.
         type: boolean
         default: false
 
 # Never let two runs write to the database at once.
+# `queue: max` keeps every waiting run; by default a newer one cancels it.
 concurrency:
   group: db-write
   cancel-in-progress: false
+  queue: max
 
 jobs:
   scrape:
@@ -25,7 +27,6 @@ jobs:
     # 17 MB of PDFs, takes about two minutes.
     timeout-minutes: 15
     permissions:
-      contents: write # to upload the updated database as a release asset
       issues: write # to open an issue when a scrape fails
     env:
       DB_PATH: data/anchorage_housing.duckdb
@@ -45,13 +46,15 @@ jobs:
       # them here. `...` includes the workspace packages the CLI imports.
       - run: pnpm --filter "@anchorage-housing/cli..." typecheck
 
-      # The runner starts clean, so restore the database from the release. A
+      # The runner starts clean, so restore the database from R2. A
       # missing database fails the scrape unless `start_fresh` is set.
       - name: Restore previous database
         uses: ./.github/actions/restore-db
         with:
           db-path: ${{ env.DB_PATH }}
           start-fresh: ${{ inputs.start_fresh }}
+          account-id: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          api-token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
 
       - name: Scrape permits + quality gate
         run: node packages/cli/src/cli.ts scrape permits --db "$DB_PATH" --verbose
@@ -61,6 +64,8 @@ jobs:
         uses: ./.github/actions/publish-db
         with:
           db-path: ${{ env.DB_PATH }}
+          account-id: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          api-token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
 
       - name: Close the outage issue
         continue-on-error: true

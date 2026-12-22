@@ -3,6 +3,7 @@
  * `anchorage-housing scrape <airbnb|licenses|parcels|state-business|permits|voters|facebook|hud> [--db PATH] [--date YYYY-MM-DD] [-v] [source options]`
  * `anchorage-housing entities <command> [options]`: see `@anchorage-housing/entities/cli`.
  * `anchorage-housing dwellings <command> [options]`: see `@anchorage-housing/dwellings/cli`.
+ * `anchorage-housing db <command> [options]`: see `@anchorage-housing/db/cli`.
  */
 
 import { mkdir } from 'node:fs/promises';
@@ -11,6 +12,7 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 
 import { scrapeAirbnb } from '@anchorage-housing/airbnb-scraper/scrape';
+import { dbMain } from '@anchorage-housing/db/cli';
 import { DEFAULT_ARCHIVE_DIR, importFacebook } from '@anchorage-housing/facebook-import/import';
 import { DEFAULT_CLEF_URL, makeParser, PARSER_NAMES, type ParserName } from '@anchorage-housing/facebook-import/parsers';
 import { scrapeHud } from '@anchorage-housing/hud-scraper/scrape';
@@ -99,6 +101,7 @@ const SCRAPERS: Scrapers = {
 const USAGE = `usage: anchorage-housing scrape <source> [options]
        anchorage-housing entities <command> [options]   (entities --help)
        anchorage-housing dwellings <command> [options]  (dwellings --help)
+       anchorage-housing db <command> [options]         (db --help)
 
 sources:
   airbnb      search Anchorage, fetch each listing's calendar and page, merge,
@@ -183,6 +186,7 @@ export async function main(argv: string[], scrapers: Scrapers = SCRAPERS): Promi
   if (argv[0] === 'dwellings') {
     return dwellingsMain(argv.slice(1), { dir: DEFAULT_DWELLINGS_DIR, db: DEFAULT_DB_PATH });
   }
+  if (argv[0] === 'db') return dbMain(argv.slice(1), { db: DEFAULT_DB_PATH });
   let parsed;
   try {
     parsed = parseArgs({

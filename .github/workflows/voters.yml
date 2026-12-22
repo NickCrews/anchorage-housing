@@ -10,17 +10,17 @@ on:
   workflow_dispatch:
 
 # Never let two runs write to the database at once.
+# `queue: max` keeps every waiting run; by default a newer one cancels it.
 concurrency:
   group: db-write
   cancel-in-progress: false
+  queue: max
 
 jobs:
   load:
     runs-on: ubuntu-latest
     # Reads a ~170 MB CSV and writes ~590,000 rows: under a minute.
     timeout-minutes: 15
-    permissions:
-      contents: write # to upload the updated database as a release asset
     env:
       DB_PATH: data/anchorage_housing.duckdb
     steps:
@@ -42,6 +42,8 @@ jobs:
         with:
           db-path: ${{ env.DB_PATH }}
           start-fresh: false
+          account-id: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          api-token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
 
       - name: Load the voter list + quality gate
         run: |
@@ -53,3 +55,5 @@ jobs:
         uses: ./.github/actions/publish-db
         with:
           db-path: ${{ env.DB_PATH }}
+          account-id: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          api-token: ${{ secrets.CLOUDFLARE_API_TOKEN }}

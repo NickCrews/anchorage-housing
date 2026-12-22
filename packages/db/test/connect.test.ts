@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { migrate } from '@duckdbfan/drizzle-duckdb';
 
-import { connect, LegacySchemaError } from '../src/connect.ts';
+import { connect, LegacySchemaError, needsMigration } from '../src/connect.ts';
 import { Database } from '../src/database.ts';
 
 /** Migrations in `../drizzle`; every `connect` should end with exactly these applied. */
@@ -298,5 +298,35 @@ describe('connect', () => {
     `);
 
     await expect(connect(path)).rejects.toThrow(/`muni_license_page_reads` column 8 is `locations/);
+  });
+});
+
+describe('needsMigration', () => {
+  it('is false for a database connect has opened', async () => {
+    const path = await tempPath();
+    (await connect(path)).close();
+    expect(await needsMigration(path)).toBe(false);
+  });
+
+  it('is true for a database with no migrations recorded', async () => {
+    expect(await needsMigration(await preexisting('SELECT 1'))).toBe(true);
+  });
+
+  it('is true when the newest migration is not recorded', async () => {
+    const path = await tempPath();
+    const db = await connect(path);
+    await db.run(
+      'DELETE FROM drizzle.__drizzle_migrations WHERE created_at = (SELECT max(created_at) FROM drizzle.__drizzle_migrations)',
+    );
+    db.close();
+    expect(await needsMigration(path)).toBe(true);
+  });
+
+  it('is true when the views came from other SQL', async () => {
+    const path = await tempPath();
+    const db = await connect(path);
+    await db.run("CREATE OR REPLACE VIEW views_sql_hash AS SELECT 'other' AS hash");
+    db.close();
+    expect(await needsMigration(path)).toBe(true);
   });
 });

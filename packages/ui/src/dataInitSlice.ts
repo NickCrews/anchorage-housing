@@ -83,7 +83,7 @@ export function createDataInitSlice(): StateCreator<
             throw new Error(
               `Could not fetch ${DB_FILE_URL} (${response.status}). ` +
               `The viewer serves data/anchorage_housing.duckdb; run a scrape or ` +
-              `download the latest-data release there first.`,
+              `download the published database there first.`,
             );
           }
           const bytes = new Uint8Array(await response.arrayBuffer());
