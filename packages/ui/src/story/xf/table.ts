@@ -1,20 +1,23 @@
 /**
  * The table each chapter cross-filters: one row per listing with calendar
  * data in the chapter's month, its attributes and its month's estimates
- * under the reader's chosen model. Column names are the table headers the
- * reader sees, so they are plain words; columns named in `_snake_case` are
- * for charts and not shown.
+ * under the reader's chosen model. Columns the reader sees are named in
+ * plain words.
  */
+import { RECORDS, type Column } from '../../records/types';
+import { BEDROOMS_SHORT, FREHM } from '../../records/values';
+import { css, valueColor } from '../../workspace/palette';
+import type { Source } from '../../workspace/view';
+import { LIVES_THERE_SQL, REGISTRATION_SQL } from '../../model/listings';
 import type { Model } from '../model';
 
-/** Values are capped for histograms so a long right tail does not flatten them. */
+/** Histograms count larger values in their last bar, so a long right tail does not flatten them. */
 export const REVENUE_CAP = 8000;
 export const RATE_CAP = 1000;
 
 /**
- * One table per chapter, model and month. Mosaic caches results by query
- * text, so a table rebuilt under the same name would keep serving the old
- * rows.
+ * One table per chapter, model and month, so a query's text names the rows
+ * it reads and results can be cached by it.
  */
 export const xfTableName = (chapterId: string, model: Model, month: string) =>
   `xf_${chapterId}_${model}_${month.replaceAll('-', '')}`;
@@ -26,26 +29,13 @@ const MODEL_COLUMNS: Record<Model, { revenue: string; booked: string; occupancy:
   high: { revenue: 'revenue_high', booked: 'nights_booked_high', occupancy: 'occupancy_high' },
 };
 
-/** Registration values, in the order charts list them. */
-export const REGISTRATION_VALUES = ['Registered', 'Lapsed', 'Number not on file', 'Claims exempt', 'None shown'] as const;
-
-/** Whether the owner of record claims the property as their home, as `est_listings l` SQL. */
-export const LIVES_THERE_SQL = `CASE
-  WHEN l.owner_name IS NULL THEN 'Owner not known'
-  WHEN l.owner_occupied_exemption THEN 'Owner lives there'
-  ELSE 'Owner lives elsewhere'
-END`;
-
 /** FREHM values, in the order charts list them. */
 export const FREHM_VALUES = ['Yes', 'No', 'Unknown'] as const;
 
 /** Whether a listing is FREHM, as `est_listing_frehm f` SQL. */
 const FREHM_SQL = `CASE WHEN f.is_frehm THEN 'Yes' WHEN NOT f.is_frehm THEN 'No' ELSE 'Unknown' END`;
 
-/**
- * Airbnb listing and host ids exceed 2^53, which Mosaic's Arrow reader
- * refuses to turn into JS numbers, so the table holds them as text.
- */
+/** Airbnb listing and host ids exceed 2^53, which JS numbers cannot hold, so the table keeps them as text. */
 export const buildXfTableSql = (table: string, month: string, model: Model) => {
   const c = MODEL_COLUMNS[model];
   return `
@@ -70,13 +60,7 @@ export const buildXfTableSql = (table: string, month: string, model: Model) => {
     l.guest_capacity AS "sleeps",
     coalesce(h.host_name, '(unknown)') AS "host",
     count(*) OVER (PARTITION BY l.host_id) AS "host's listings",
-    CASE
-      WHEN l.claims_exempt THEN 'Claims exempt'
-      WHEN l.registration_id IS NULL THEN 'None shown'
-      WHEN l.registration_is_active IS NULL THEN 'Number not on file'
-      WHEN NOT l.registration_is_active THEN 'Lapsed'
-      ELSE 'Registered'
-    END AS "registration",
+    ${REGISTRATION_SQL} AS "registration",
     l.owner_name AS "owner",
     l.owner_kind AS "owner type",
     l.owner_mailing AS "owner's mail goes to",
@@ -89,12 +73,12 @@ export const buildXfTableSql = (table: string, month: string, model: Model) => {
     m.nights - m.nights_available - m.${c.booked} AS "nights closed",
     ${FREHM_SQL} AS "FREHM?",
     f.frehm_reason AS "FREHM reason",
-    least(m.${c.revenue}, ${REVENUE_CAP}) AS _revenue_capped,
-    least(m.nightly_rate, ${RATE_CAP}) AS _price_capped,
-    round(100 * m.${c.occupancy}) AS _occupancy,
     l.host_id::VARCHAR AS host_id,
     l.url,
-    ST_AsWKB(ST_Point(l.lng, l.lat)) AS geom
+    l.registration_id,
+    l.parcel_id,
+    l.lng,
+    l.lat
   FROM est_listing_months m
   JOIN est_listings l USING (listing_id)
   JOIN est_listing_frehm f ON f.listing_id = l.listing_id AND f.model = '${model}'
@@ -103,16 +87,69 @@ export const buildXfTableSql = (table: string, month: string, model: Model) => {
 `;
 };
 
-/** Columns the table shows, per chapter. */
+/** A listing column of the explorer, for the fields both show. */
+const listingColumn = (key: string, over: { key: string; label?: string; width: number }): Column => {
+  const column = RECORDS.listing.columns.find((c) => c.key === key);
+  if (!column) throw new Error(`Listings have no ${key} column.`);
+  return { ...column, ...over };
+};
+
+/** The table's columns, as the grid, filters and map read them. */
+const COLUMNS: Column[] = [
+  listingColumn('label', { key: 'listing', label: 'Listing', width: 220 }),
+  listingColumn('listing_kind', { key: 'type', width: 120 }),
+  { key: 'area', label: 'Area', kind: 'tag', width: 130, help: 'Community councils grouped into larger areas.' },
+  listingColumn('community_council', { key: 'community council', label: 'Community council', width: 180 }),
+  { key: 'bedrooms', label: 'Bedrooms', kind: 'tag', width: 120, ...BEDROOMS_SHORT, help: 'As the host states on Airbnb.' },
+  { key: 'sleeps', label: 'Sleeps', kind: 'int', width: 100, help: 'The most guests the host accepts.' },
+  { ...listingColumn('host_id', { key: 'host_id', width: 180 }), labelKey: 'host' },
+  listingColumn('host_listings', { key: "host's listings", width: 140 }),
+  listingColumn('registration', { key: 'registration', width: 160 }),
+  { key: 'parcel_id', label: 'Owner', kind: 'link', to: 'parcel', labelKey: 'owner', width: 220, help: "Owner of record, linked to the owner's parcel. Known only for listings that show a registration on file." },
+  listingColumn('owner_kind', { key: 'owner type', width: 130 }),
+  listingColumn('owner_mailing', { key: "owner's mail goes to", width: 190 }),
+  listingColumn('owner_lives_there', { key: 'owner lives there?', width: 180 }),
+  { key: 'revenue', label: 'Earnings', kind: 'money', width: 120, help: "Estimated earnings in the month under the estimate you chose, before costs and Airbnb's fees." },
+  { key: 'occupancy %', label: 'Occupancy %', kind: 'int', width: 140, help: 'Estimated share of the nights offered in the month that were booked.' },
+  { key: 'nightly price', label: 'Nightly price', kind: 'money', width: 135, help: 'Average asking price in the month, before cleaning fees and taxes.' },
+  { key: 'nights booked', label: 'Nights booked', kind: 'int', width: 140, help: 'Estimated. Airbnb shows that a night is closed, not whether a guest booked it.' },
+  { key: 'nights open', label: 'Nights open', kind: 'int', width: 130, help: 'Nights a guest could still have booked.' },
+  { key: 'nights closed', label: 'Nights closed', kind: 'int', width: 135, help: 'Nights estimated to have been closed by the host rather than booked.' },
+  { key: 'FREHM?', label: 'FREHM?', kind: 'tag', width: 120, ...FREHM, help: 'Whether an entire home is probably used mainly as a short-term rental, from how many nights it was open and booked. Unknown with under 28 nights on record.' },
+  { key: 'FREHM reason', label: 'FREHM reason', kind: 'text', width: 320, help: 'The counts behind the FREHM answer.' },
+];
+
+/** The color a chart gives a value of one of the columns, the same as its tag in the grid. */
+export function valueFill(key: string, value: string): string {
+  const column = COLUMNS.find((c) => c.key === key);
+  if (!column) throw new Error(`The table has no ${key} column.`);
+  return css(valueColor(column, value));
+}
+
+/** A built table as a workspace source. */
+export const xfSource = (table: string): Source => ({
+  table,
+  needs: 'database',
+  noun: 'listings',
+  type: 'listing',
+  idKey: 'listing_id',
+  labelKey: 'listing',
+  columns: COLUMNS,
+  mapped: true,
+  tooltip: ['type', 'bedrooms', 'host_id', 'revenue', 'nights booked'],
+  defaultSort: { key: 'revenue', desc: true },
+});
+
+/** Columns the grid shows, per chapter. */
 export const TABLE_COLUMNS = {
-  revenue: ['listing', 'type', 'area', 'bedrooms', 'revenue', 'nights booked', 'nightly price', 'host', 'FREHM?'],
-  host: ['listing', 'host', "host's listings", 'type', 'area', 'revenue', 'nights booked', 'FREHM?'],
+  revenue: ['listing', 'type', 'area', 'bedrooms', 'revenue', 'nights booked', 'nightly price', 'host_id', 'FREHM?'],
+  host: ['listing', 'host_id', "host's listings", 'type', 'area', 'revenue', 'nights booked', 'FREHM?'],
   rate: ['listing', 'type', 'area', 'bedrooms', 'nightly price', 'sleeps', 'revenue', 'FREHM?'],
   occupancy: ['listing', 'type', 'area', 'occupancy %', 'nights booked', 'nights closed', 'nights open', 'FREHM?', 'FREHM reason'],
-  supply: ['listing', 'type', 'area', 'registration', 'bedrooms', 'host', 'FREHM?'],
+  supply: ['listing', 'type', 'area', 'registration', 'bedrooms', 'host_id', 'FREHM?'],
   incentive: ['listing', 'type', 'bedrooms', 'owner lives there?', 'revenue', 'area', 'FREHM?'],
   tourism: ['listing', 'type', 'area', 'sleeps', 'nights booked', 'revenue', 'FREHM?'],
   locals: ['listing', 'type', 'community council', 'owner lives there?', 'nights closed', 'nights booked', "owner's mail goes to", 'FREHM?'],
-  tax: ['listing', 'type', 'area', 'revenue', 'nights booked', 'host', 'FREHM?'],
-  owners: ['listing', 'owner', 'owner type', "owner's mail goes to", 'type', 'area', 'revenue', 'FREHM?'],
+  tax: ['listing', 'type', 'area', 'revenue', 'nights booked', 'host_id', 'FREHM?'],
+  owners: ['listing', 'parcel_id', 'owner type', "owner's mail goes to", 'type', 'area', 'revenue', 'FREHM?'],
 } as const;

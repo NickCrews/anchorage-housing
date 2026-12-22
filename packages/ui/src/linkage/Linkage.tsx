@@ -1,6 +1,6 @@
-import { SpinnerPane } from '@sqlrooms/ui';
+import { Link } from '@tanstack/react-router';
 import { useEffect, useState, type FC, type ReactNode } from 'react';
-import { DataStatusGate } from '../components/DataStatusGate';
+import { Loading } from '../components/Loading';
 import { useRoomStore } from '../store';
 import { ensureLinkage } from './prepare';
 import { int, isoDate, pct1 } from '../format';
@@ -8,28 +8,27 @@ import { useRows } from '../lib/query';
 import { Select } from '../story/ui';
 
 /**
- * The admin page for entity linkage, at `#/linkage` and in no menu. It reads
+ * The admin page for entity linkage, at `/linkage` and in no menu. It reads
  * the entity views of the attached database (schema `str`) to show how much
  * of each source is linked to an entity, what the review backlog holds, and
  * the links most likely to be wrong. Decisions are made with
  * `pnpm entities`; the page prints the command for each proposal.
  */
 export const Linkage: FC = () => (
-  <DataStatusGate>
-    <PreparedGate>
-      <Dashboard />
-    </PreparedGate>
-  </DataStatusGate>
+  <PreparedGate>
+    <Dashboard />
+  </PreparedGate>
 );
 
 const PreparedGate: FC<{ children: ReactNode }> = ({ children }) => {
+  const load = useRoomStore((s) => s.dataInit.load);
   const getConnector = useRoomStore((s) => s.db.getConnector);
   const [state, setState] = useState<{ ready: boolean; error: string | null }>({
     ready: false,
     error: null,
   });
   useEffect(() => {
-    getConnector().then(ensureLinkage).then(
+    load().then(getConnector).then(ensureLinkage).then(
       () => setState({ ready: true, error: null }),
       (err: unknown) =>
         setState({
@@ -37,9 +36,9 @@ const PreparedGate: FC<{ children: ReactNode }> = ({ children }) => {
           error: err instanceof Error ? err.message : String(err),
         }),
     );
-  }, [getConnector]);
+  }, [load, getConnector]);
   if (state.error) return <pre className="text-destructive p-6 text-xs whitespace-pre-wrap">{state.error}</pre>;
-  if (!state.ready) return <SpinnerPane className="h-full" />;
+  if (!state.ready) return <Loading message="Linking the entities" />;
   return <>{children}</>;
 };
 
@@ -55,7 +54,7 @@ const Dashboard: FC = () => {
             <p className="text-muted-foreground">
               Mentions of owners, registrants, licensees and hosts, and the entities they are linked to. Decide with{' '}
               <code>pnpm entities</code>; see <code>docs/tables.md</code> for the views. Every entity, dwelling and source
-              record is browsable at <a className="text-primary underline" href="#/records/entities">Records</a>.
+              record is browsable in <Link className="text-primary underline" to="/explore/{-$type}" params={{ type: 'entities' }}>the explorer</Link>.
             </p>
           </div>
           <CouncilSelect value={council} onChange={setCouncil} />
@@ -132,7 +131,7 @@ function Table<Row extends Record<string, unknown>>({
 }) {
   const { rows, isLoading, error } = useRows<Row>(query);
   if (error) return <pre className="text-destructive text-xs whitespace-pre-wrap">{error.message}</pre>;
-  if (isLoading) return <SpinnerPane className="h-24" />;
+  if (isLoading) return <Loading />;
   if (rows.length === 0) return <p className="text-muted-foreground">{empty}</p>;
   return (
     <div className="max-h-[32rem] overflow-auto rounded-md border">

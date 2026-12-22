@@ -166,7 +166,7 @@ const Visual: FC<{ step: number; focusMonth: string; hostId: string | null; onPi
         )
       }
       caption="Hosts grouped by how many Anchorage listings they run, with each group's share of hosts, listings and earnings."
-      side={<XfSide mapColor={{ field: "host's listings", type: 'quantile', scheme: 'Purples', title: "Host's listings" }} columns={TABLE_COLUMNS.host} />}
+      side={<XfSide colorBy="host's listings" columns={TABLE_COLUMNS.host} />}
     />
   </XfProvider>
   );

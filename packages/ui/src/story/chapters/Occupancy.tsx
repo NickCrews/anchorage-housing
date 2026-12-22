@@ -23,10 +23,9 @@ import { useStory } from '../context';
 import { useStartedMonths } from '../hooks';
 import { listingMonthsSql } from '../sql';
 import type { Model } from '../model';
-import { axisProps, CATEGORY, Caveat, ChartBox, COLOR, N, Segmented, Select, Swatch, tooltipProps } from '../ui';
-import { predicateWithout, selectedValue, toggleEqualsClause } from '../xf/clause';
+import { axisProps, Caveat, ChartBox, COLOR, N, Segmented, Select, Swatch, tooltipProps } from '../ui';
 import { selectedListingsSql, useXf } from '../xf/context';
-import { FREHM_VALUES, TABLE_COLUMNS } from '../xf/table';
+import { FREHM_VALUES, TABLE_COLUMNS, valueFill } from '../xf/table';
 import { XfHistogram } from '../xf/XfHistogram';
 import { XfProvider } from '../xf/XfProvider';
 import { XfSide } from '../xf/XfSide';
@@ -121,7 +120,7 @@ export const Occupancy: FC = () => {
           <Caveat>
             Between {int(f?.low)} and {int(f?.high)} depending on how closed nights are counted. These are fall
             nights, and summer is busier, so a full year may look different. And this counts listings, not
-            homes: one home listed twice counts twice.
+            dwellings: one dwelling listed twice counts twice.
           </Caveat>
         </>,
       ]}
@@ -168,7 +167,7 @@ const Visual: FC<{ step: number; focusMonth: string }> = ({ step, focusMonth }) 
         state.top === 'nights' ? (
           <Nights />
         ) : state.top === 'distribution' ? (
-          <XfHistogram column="_occupancy" label="Share of offered nights that were booked (%)" bins={20} />
+          <XfHistogram column="occupancy %" label="Share of offered nights that were booked (%)" bins={20} />
         ) : state.top === 'months' ? (
           <ByMonth />
         ) : (
@@ -194,11 +193,7 @@ const Visual: FC<{ step: number; focusMonth: string }> = ({ step, focusMonth }) 
       }
       side={
         <XfSide
-          mapColor={
-            state.top === 'frehm'
-              ? { field: 'FREHM?', type: 'categorical', scheme: 'Set1', title: 'FREHM?' }
-              : { field: 'occupancy %', type: 'quantile', scheme: 'OrRd', title: 'Booked (%)' }
-          }
+          colorBy={state.top === 'frehm' ? 'FREHM?' : 'occupancy %'}
           columns={TABLE_COLUMNS.occupancy}
         />
       }
@@ -271,18 +266,15 @@ const ByMonth: FC = () => {
   );
 };
 
-/** The FREHM chart's identity as a clause source in the chapter selection. */
-const FREHM_SOURCE = { name: 'frehm-bars' };
-
 /** Listings by FREHM; clicking a bar filters the chapter to it. */
 const Frehm: FC = () => {
   const xf = useXf();
   const { rows, isLoading, error } = useRows<{ value: string; n: number }>(
-    // Its own clause is left out, as Mosaic does for its clients, so every bar stays clickable.
-    `SELECT "FREHM?" AS value, count(*)::INT AS n FROM ${xf.table} WHERE ${predicateWithout(xf, FREHM_SOURCE)} GROUP BY ALL`,
+    // Its own filter is left out, so every bar stays clickable.
+    `SELECT "FREHM?" AS value, count(*)::INT AS n FROM ${xf.table} WHERE ${xf.view.predicateWithout({ column: 'FREHM?' })} GROUP BY ALL`,
   );
   const data = FREHM_VALUES.map((value) => ({ value, n: rows.find((r) => r.value === value)?.n ?? 0 }));
-  const picked = selectedValue(xf.selection, FREHM_SOURCE);
+  const picked = xf.view.picked('FREHM?');
   return (
     <ChartBox isLoading={isLoading} error={error}>
       <ResponsiveContainer width="100%" height="100%">
@@ -294,13 +286,13 @@ const Frehm: FC = () => {
           <Bar
             dataKey="n"
             name="Listings"
-            fill={CATEGORY[0]}
             cursor="pointer"
             isAnimationActive={false}
-            onClick={(d: { value?: string }) => toggleEqualsClause(xf.selection, FREHM_SOURCE, 'FREHM?', d.value ?? null)}
+            // recharts puts the bar's count in `value`, over the row's own.
+            onClick={(d: { payload?: { value: string } }) => d.payload && xf.view.toggle('FREHM?', d.payload.value)}
           >
             {data.map((d) => (
-              <Cell key={d.value} fill={picked && picked !== d.value ? COLOR.muted : CATEGORY[0]} />
+              <Cell key={d.value} fill={picked.length > 0 && !picked.includes(d.value) ? COLOR.muted : valueFill('FREHM?', d.value)} />
             ))}
           </Bar>
         </BarChart>

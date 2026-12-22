@@ -1,22 +1,13 @@
-import type { Selection } from '@sqlrooms/mosaic';
 import { createContext, useContext } from 'react';
+import type { View } from '../../workspace/view';
 
 export interface XfContextValue {
-  /** The chapter's cross-filter table, one row per listing for `month`. */
+  /** The chapter's cross-filter table, one row per listing for the month it shows. */
   table: string;
-  /** `YYYY-MM-DD`, the first of the month the table holds. */
-  month: string;
-  /** Changes whenever the table is rebuilt (a new month or model), for keys of clients that read it. */
-  version: string;
-  selection: Selection;
-  /** SQL for the current selection over `table`, `true` when nothing is selected. */
+  /** The reader's filters and sort over `table`. */
+  view: View;
+  /** SQL for the listings the filters keep, `true` when there are none. */
   predicate: string;
-  /** Number of clauses in the selection. */
-  filters: number;
-  clear: () => void;
-  /** The listing whose details are open, from a map or table click, as text: listing ids exceed 2^53. */
-  picked: string | null;
-  setPicked: (listingId: string | null) => void;
 }
 
 /** Null until the chapter's table is built for its month. */
@@ -33,8 +24,8 @@ export function useXf(): XfContextValue {
 }
 
 /**
- * SQL restricting `alias.listing_id` to the listings the chapter's selection
- * keeps, for charts that query other tables.
+ * SQL restricting `alias.listing_id` to the listings the chapter's filters
+ * keep, for charts that query other tables.
  */
 export const selectedListingsSql = (xf: Pick<XfContextValue, 'table' | 'predicate'>, alias: string) =>
   xf.predicate === 'true'

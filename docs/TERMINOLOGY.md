@@ -655,6 +655,34 @@ figure derived from it.
 _Avoid_: for available — open, free, vacant, unbooked; for booked — reserved,
 occupied, sold
 
+**Report**:
+A page of the site covering one topic, such as short-term
+rentals, as evidence for weighing policy options or as background. Listed in
+`packages/ui/src/reports/reports.ts`.
+_Avoid_: story (for the site or any report but the short-term rentals one),
+dashboard (below); permit report (the Muni's, above)
+
+**Dashboard**:
+A page of the site with a map, charts, tables and statistics
+set up for one topic, and no narrative. Listed in
+`packages/ui/src/dashboards/dashboards.ts`.
+_Avoid_: report (above, which argues in words), view (below)
+
+**Explorer**:
+The page of the site with every record type on one map and in
+one set of tables, for any question.
+_Avoid_: records page, viewer, GIS
+
+**Layer**:
+One record type drawn on a map, as outlines (parcels), points, a heat map or a
+total per community council.
+_Avoid_: overlay; for the Muni's GIS, a feature layer is a different thing
+
+**View** (in the site's code):
+A table with a reader's filters, search and sort, shared by the
+map, charts and grid that show it.
+_Avoid_: selection, cross-filter; a database view is a different thing
+
 **FREH**:
 Frequently rented entire-home: the housing-research test for an entire home
 probably being used mainly as a short-term rental, as opposed to someone's

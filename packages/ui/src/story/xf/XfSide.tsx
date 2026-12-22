@@ -1,28 +1,39 @@
 import type { FC } from 'react';
-import { ListingDetail } from './ListingDetail';
-import { XfMap, type XfMapColor } from './XfMap';
-import { XfFilterChip, XfReady } from './XfProvider';
-import { XfTable } from './XfTable';
+import { Grid } from '../../workspace/Grid';
+import { LayerMap } from '../../workspace/LayerMap';
+import { TYPE_COLOR } from '../../workspace/palette';
+import { useXf } from './context';
+import { XfReady } from './XfProvider';
+
+interface XfSideProps {
+  /** The column that colors the map's dots. */
+  colorBy: string;
+  /** The columns the grid shows, in order. */
+  columns: readonly string[];
+}
 
 /**
- * A chapter's right-hand panel: the selected listings on a map above the
- * table of them. Clicking a dot or a row opens that listing's details over
- * the map.
+ * A chapter's right-hand panel: the listings its filters keep, on a map
+ * above a grid. Clicking a dot or a row opens that listing's record.
  */
-export const XfSide: FC<{ mapColor: XfMapColor; columns: readonly string[] }> = ({ mapColor, columns }) => (
+export const XfSide: FC<XfSideProps> = (props) => (
   <div className="bg-card flex h-full flex-col overflow-hidden rounded-lg border shadow-sm">
-    <div className="flex items-center gap-2 border-b px-3 py-1.5 text-xs">
-      <span className="text-muted-foreground mr-auto">Click a dot or a row for details. Filter in the column headers.</span>
-      <XfFilterChip />
-    </div>
-    <XfReady className="flex-1">
-      <div className="relative min-h-0 flex-[5]">
-        <XfMap color={mapColor} />
-        <ListingDetail />
-      </div>
-      <div className="relative flex min-h-0 flex-[4] flex-col border-t">
-        <XfTable columns={columns} />
-      </div>
+    <XfReady>
+      <Panel {...props} />
     </XfReady>
   </div>
 );
+
+const Panel: FC<XfSideProps> = ({ colorBy, columns }) => {
+  const { view } = useXf();
+  return (
+    <>
+      <div className="relative min-h-0 flex-[5]">
+        <LayerMap layers={[{ view, backdrop: true, style: { shape: 'points', colorBy, color: TYPE_COLOR.listing, size: 4, opacity: 0.85 } }]} />
+      </div>
+      <div className="min-h-0 flex-[4] border-t">
+        <Grid view={view} columns={columns} />
+      </div>
+    </>
+  );
+};

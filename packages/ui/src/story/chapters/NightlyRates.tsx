@@ -7,7 +7,7 @@ import { useStory } from '../context';
 import { useStartedMonths } from '../hooks';
 import { axisProps, Caveat, ChartBox, COLOR, N, Segmented, Select, tooltipProps } from '../ui';
 import { selectedListingsSql, useXf } from '../xf/context';
-import { TABLE_COLUMNS } from '../xf/table';
+import { RATE_CAP, TABLE_COLUMNS } from '../xf/table';
 import { XfHistogram } from '../xf/XfHistogram';
 import { XfProvider } from '../xf/XfProvider';
 import { XfSide } from '../xf/XfSide';
@@ -141,13 +141,13 @@ const Visual: FC<{ step: number; focusMonth: string }> = ({ step, focusMonth }) 
       }
       chart={
         state.top === 'distribution' ? (
-          <XfHistogram column="_price_capped" label="Asking price per night ($; $1,000 or more shown at 1,000)" />
+          <XfHistogram column="nightly price" cap={RATE_CAP} label="Asking price per night ($; $1,000 or more shown at 1,000)" />
         ) : (
           <Percentiles top={state.top} month={state.month} />
         )
       }
       caption={state.top === 'distribution' ? 'Number of listings by asking price. The dashed line is the middle listing.' : 'The shaded band covers the middle 60% of listings, the line is the typical price and the dashes the average.'}
-      side={<XfSide mapColor={{ field: 'nightly price', type: 'quantile', scheme: 'YlGnBu', title: 'Price per night ($)' }} columns={TABLE_COLUMNS.rate} />}
+      side={<XfSide colorBy="nightly price" columns={TABLE_COLUMNS.rate} />}
     />
   </XfProvider>
   );

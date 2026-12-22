@@ -1,6 +1,8 @@
 import { isWasmDuckDbConnector } from '@sqlrooms/duckdb';
 import type { RoomShellSliceState } from '@sqlrooms/room-shell';
 import type { StateCreator } from 'zustand';
+import { forgetDatabaseFile, hasDatabaseFile, openDatabaseFile } from './lib/databaseFile';
+import { createTable, startTables } from './lib/keptTables';
 import { ESTIMATE_STATEMENTS } from './model/estimates';
 
 /**
@@ -46,16 +48,37 @@ const ATTACHED_SCHEMA = 'str';
 export type DataInitSliceState = {
   dataInit: {
     status: 'idle' | 'loading' | 'ready' | 'error';
+    /** What loading is doing now, for the components waiting on it. */
+    message: string;
+    /** Share of the database downloaded, 0 to 1; null outside the download. */
+    progress: number | null;
     error: string | null;
-    /** Awaited by the room store once the DuckDB connector is ready. */
-    initialize: () => Promise<void>;
+    /** Whether a newer database than the open one is kept, ready for a reload. */
+    newer: boolean;
+    /**
+     * Loads the database, once however many callers ask. Named `load`, not
+     * `initialize`, which SQLRooms would call before the first page is drawn.
+     */
+    load: () => Promise<void>;
+    /**
+     * Loads it ahead of need. Does nothing on a cellular or data-saving
+     * connection with no copy kept, where only a page that needs the data
+     * should download it.
+     */
+    preload: () => Promise<void>;
   };
 };
 
+/** Whether the reader's connection makes an unasked download unwelcome. Not every browser says. */
+const metered = () => {
+  const connection = (navigator as Navigator & { connection?: { saveData?: boolean; type?: string } }).connection;
+  return connection?.saveData === true || connection?.type === 'cellular';
+};
+
 /**
- * Fetches `anchorage_housing.duckdb`, which `vite.config.ts` serves from the
- * repo's `data/`, attaches it read-only, creates a main-schema view for
- * each name in `LAKE_TABLES`, then builds the story's `est_*` tables
+ * Opens `anchorage_housing.duckdb` (`lib/databaseFile.ts`), which
+ * `vite.config.ts` serves from the repo's `data/`, attaches it read-only, creates a main-schema view for
+ * each name in `LAKE_TABLES`, then builds the `est_*` tables
  * (`model/estimates.ts`) in memory.
  */
 export function createDataInitSlice(): StateCreator<
@@ -64,86 +87,117 @@ export function createDataInitSlice(): StateCreator<
   [],
   DataInitSliceState
 > {
-  return (set, get) => ({
-    dataInit: {
-      status: 'idle',
-      error: null,
-      async initialize() {
-        set((s) => ({ dataInit: { ...s.dataInit, status: 'loading' } }));
-        try {
-          const connector = await get().db.getConnector();
-          if (!isWasmDuckDbConnector(connector)) {
-            throw new Error(
-              'Expected the default in-browser (WASM) DuckDB connector.',
-            );
-          }
-
-          const response = await fetch(DB_FILE_URL);
-          if (!response.ok) {
-            throw new Error(
-              `Could not fetch ${DB_FILE_URL} (${response.status}). ` +
-              `The viewer serves data/anchorage_housing.duckdb; run a scrape or ` +
-              `download the published database there first.`,
-            );
-          }
-          const bytes = new Uint8Array(await response.arrayBuffer());
-          await connector.getDb().registerFileBuffer(DB_FILE_NAME, bytes);
-          await connector.execute(
-            `ATTACH '${DB_FILE_NAME}' AS ${ATTACHED_SCHEMA} (READ_ONLY)`,
-          ).result;
-
-          for (const table of LAKE_TABLES) {
-            await connector.execute(
-              `CREATE OR REPLACE VIEW ${table} AS SELECT * FROM ${ATTACHED_SCHEMA}.${table}`,
-            ).result;
-          }
-
-          const present = await connector.query(
-            `SELECT table_name FROM duckdb_tables() WHERE database_name = '${ATTACHED_SCHEMA}'
-             UNION SELECT view_name FROM duckdb_views() WHERE database_name = '${ATTACHED_SCHEMA}'`,
+  return (set, get) => {
+    const report = (patch: Partial<DataInitSliceState['dataInit']>) =>
+      set((s) => ({ dataInit: { ...s.dataInit, ...patch } }));
+    let loading: Promise<void> | null = null;
+    const run = async () => {
+      report({ status: 'loading', message: 'Starting the database' });
+      let kept = false;
+      try {
+        const connector = await get().db.getConnector();
+        if (!isWasmDuckDbConnector(connector)) {
+          throw new Error(
+            'Expected the default in-browser (WASM) DuckDB connector.',
           );
-          const names = new Set(present.getChild('table_name')?.toArray() as string[]);
-          for (const table of OPTIONAL_LAKE_TABLES) {
-            if (!names.has(table)) continue;
-            await connector.execute(
-              `CREATE OR REPLACE VIEW ${table} AS SELECT * FROM ${ATTACHED_SCHEMA}.${table}`,
-            ).result;
-          }
-
-          // A database whose last parcel scrape predates the owner columns
-          // gets them as NULLs, so the owner chapters show no matches
-          // instead of the page failing to load.
-          const ownerColumns = await connector.query(
-            `SELECT count(*)::INT AS n FROM duckdb_columns()
-             WHERE database_name = '${ATTACHED_SCHEMA}' AND table_name = 'property_parcels' AND column_name = 'owner_name'`,
-          );
-          if (Number(ownerColumns.getChild('n')?.get(0)) === 0) {
-            await connector.execute(
-              `CREATE OR REPLACE VIEW property_parcels AS SELECT *,
-                 NULL::VARCHAR AS owner_name, NULL::VARCHAR AS owner_address, NULL::VARCHAR AS owner_city,
-                 NULL::VARCHAR AS owner_state, NULL::VARCHAR AS owner_zip,
-                 NULL::VARCHAR AS exemption_types_all, NULL::DOUBLE AS appraised_total_value
-               FROM ${ATTACHED_SCHEMA}.property_parcels`,
-            ).result;
-          }
-
-          for (const [table, sql] of ESTIMATE_STATEMENTS) {
-            try {
-              await connector.execute(sql).result;
-            } catch (err) {
-              const message = err instanceof Error ? err.message : String(err);
-              throw new Error(`Could not build ${table}: ${message}`);
-            }
-          }
-
-          await get().db.refreshTableSchemas();
-          set((s) => ({ dataInit: { ...s.dataInit, status: 'ready' } }));
-        } catch (err) {
-          const message = err instanceof Error ? err.message : String(err);
-          set((s) => ({ dataInit: { ...s.dataInit, status: 'error', error: message } }));
-          throw err;
         }
+
+        let shown = -1;
+        const file = await openDatabaseFile(DB_FILE_URL, (share, mb) => {
+          const percent = Math.floor(share * 100);
+          if (percent === shown) return;
+          shown = percent;
+          report({ message: `Downloading the data (${Math.round(mb)} MB)`, progress: share });
+        });
+        kept = file.kept;
+        startTables(file.etag);
+        void file.newer.then((newer) => newer && report({ newer }));
+        report({ message: 'Opening the database', progress: null });
+        await connector.getDb().registerFileBuffer(DB_FILE_NAME, file.bytes);
+        await connector.execute(
+          `ATTACH '${DB_FILE_NAME}' AS ${ATTACHED_SCHEMA} (READ_ONLY)`,
+        ).result;
+
+        for (const table of LAKE_TABLES) {
+          await connector.execute(
+            `CREATE OR REPLACE VIEW ${table} AS SELECT * FROM ${ATTACHED_SCHEMA}.${table}`,
+          ).result;
+        }
+
+        const present = await connector.query(
+          `SELECT table_name FROM duckdb_tables() WHERE database_name = '${ATTACHED_SCHEMA}'
+           UNION SELECT view_name FROM duckdb_views() WHERE database_name = '${ATTACHED_SCHEMA}'`,
+        );
+        const names = new Set(present.getChild('table_name')?.toArray() as string[]);
+        for (const table of OPTIONAL_LAKE_TABLES) {
+          if (!names.has(table)) continue;
+          await connector.execute(
+            `CREATE OR REPLACE VIEW ${table} AS SELECT * FROM ${ATTACHED_SCHEMA}.${table}`,
+          ).result;
+        }
+
+        // A database whose last parcel scrape predates the owner columns
+        // gets them as NULLs, so the owner chapters show no matches
+        // instead of the page failing to load.
+        const ownerColumns = await connector.query(
+          `SELECT count(*)::INT AS n FROM duckdb_columns()
+           WHERE database_name = '${ATTACHED_SCHEMA}' AND table_name = 'property_parcels' AND column_name = 'owner_name'`,
+        );
+        if (Number(ownerColumns.getChild('n')?.get(0)) === 0) {
+          await connector.execute(
+            `CREATE OR REPLACE VIEW property_parcels AS SELECT *,
+               NULL::VARCHAR AS owner_name, NULL::VARCHAR AS owner_address, NULL::VARCHAR AS owner_city,
+               NULL::VARCHAR AS owner_state, NULL::VARCHAR AS owner_zip,
+               NULL::VARCHAR AS exemption_types_all, NULL::DOUBLE AS appraised_total_value
+             FROM ${ATTACHED_SCHEMA}.property_parcels`,
+          ).result;
+        }
+
+        // A database whose last parcel scrape predates the outlines has none,
+        // and the map draws its parcels as points.
+        const outlines = await connector.query(
+          `SELECT count(*)::INT AS n FROM duckdb_columns()
+           WHERE database_name = '${ATTACHED_SCHEMA}' AND table_name = 'property_parcels' AND column_name = 'geom_wkb'`,
+        );
+        const outline = Number(outlines.getChild('n')?.get(0)) === 0 ? 'NULL::BLOB' : 'geom_wkb';
+        await connector.execute(
+          `CREATE OR REPLACE VIEW parcel_shapes AS
+             SELECT parcel_id, ${outline} AS geom FROM ${ATTACHED_SCHEMA}.property_parcels WHERE ${outline} IS NOT NULL`,
+        ).result;
+
+        report({ message: 'Estimating bookings and earnings' });
+        for (const [table, sql] of ESTIMATE_STATEMENTS) {
+          try {
+            await createTable(connector, table, sql);
+          } catch (err) {
+            const message = err instanceof Error ? err.message : String(err);
+            throw new Error(`Could not build ${table}: ${message}`);
+          }
+        }
+
+        await get().db.refreshTableSchemas();
+        report({ status: 'ready', message: '' });
+      } catch (err) {
+        const message = err instanceof Error ? err.message : String(err);
+        // The kept copy may predate a table this version of the site reads.
+        if (kept) await forgetDatabaseFile();
+        report({ status: 'error', error: message, progress: null });
+        throw err;
+      }
+    };
+    return {
+      dataInit: {
+        status: 'idle',
+        message: '',
+        progress: null,
+        error: null,
+        newer: false,
+        load: () => (loading ??= run()),
+        preload: async () => {
+          if (metered() && !(await hasDatabaseFile(DB_FILE_URL))) return;
+          await get().dataInit.load();
+        },
       },
-    },
-  });
+    };
+  };
 }

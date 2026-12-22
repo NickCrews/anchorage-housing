@@ -1,6 +1,9 @@
-import { useRef, type FC } from 'react';
-import { DataStatusGate } from '../components/DataStatusGate';
+import { useEffect, useRef, type FC, type ReactNode } from 'react';
+import { STR_REPORT_PAGE } from '../reports/paths';
 import { longDate } from '../format';
+import { Link, useLocation } from '@tanstack/react-router';
+import { CONTACT_EMAIL, REPO_URL } from '../site/links';
+import { SiteHeader } from '../site/SiteHeader';
 import { ScrollRootContext } from './Chapter';
 import { HostRevenue } from './chapters/HostRevenue';
 import { Incentives } from './chapters/Incentives';
@@ -13,9 +16,7 @@ import { Supply } from './chapters/Supply';
 import { Tourism } from './chapters/Tourism';
 import { WhoEarns } from './chapters/WhoEarns';
 import { StoryProvider, useStory } from './context';
-import { Methodology, REPO_URL } from './Methodology';
-
-const CONTACT_EMAIL = 'nicholas.b.crews@gmail.com';
+import { Methodology } from './Methodology';
 
 const CHAPTERS = [
   ['q1', 'Earnings'],
@@ -30,18 +31,30 @@ const CHAPTERS = [
   ['q10', 'Who earns'],
 ] as const;
 
+const scrollToSection = (id: string) => document.getElementById(id)?.scrollIntoView();
+
+/** Scrolls to the section the URL's hash names, such as `#q3`, when the report opens and when the hash changes. */
+const ScrollToRoute: FC = () => {
+  const { hash: section } = useLocation();
+  useEffect(() => {
+    if (section) scrollToSection(section);
+  }, [section]);
+  return null;
+};
+
 /**
- * The page: a work-in-progress banner, a header with the Methodology menu
- * and section links, then one section per question. The page scrolls
- * inside `main`, which the sections' step observers watch.
+ * The short-term rentals report: the site header, a work-in-progress banner,
+ * a header with the Methodology menu and section links, then one section per
+ * question. The page scrolls inside `main`, which the sections' step
+ * observers watch.
  */
 export const Story: FC = () => {
   const scrollRef = useRef<HTMLElement | null>(null);
   return (
-    <DataStatusGate>
       <StoryProvider>
         <ScrollRootContext.Provider value={scrollRef}>
-          <main ref={scrollRef} className="bg-background h-full overflow-y-auto scroll-smooth">
+          <main ref={scrollRef} className="bg-background h-full w-full overflow-y-auto scroll-smooth">
+            <SiteHeader />
             <Banner />
             <Header />
             <Intro />
@@ -56,10 +69,10 @@ export const Story: FC = () => {
             <MuniIncome />
             <WhoEarns />
             <Footer />
+            <ScrollToRoute />
           </main>
         </ScrollRootContext.Provider>
       </StoryProvider>
-    </DataStatusGate>
   );
 };
 
@@ -74,33 +87,28 @@ const Banner: FC = () => (
   </div>
 );
 
+/** A link to a section. The click scrolls too, since following a link to the URL already open changes nothing. */
+const SectionLink: FC<{ id: string; className: string; children: ReactNode }> = ({ id, className, children }) => (
+  <Link to={STR_REPORT_PAGE} hash={id} onClick={() => scrollToSection(id)} className={className}>
+    {children}
+  </Link>
+);
+
 const Header: FC = () => (
   <header className="bg-background/95 sticky top-0 z-40 flex h-12 items-center gap-3 border-b px-4 backdrop-blur lg:px-8">
     <Methodology />
-    <a href="#top" className="shrink-0 text-sm font-semibold">
-      Anchorage short-term rentals
-    </a>
+    <div className="flex shrink-0 items-center gap-1.5 text-sm">
+      <SectionLink id="top" className="font-semibold">
+        Short-term rentals
+      </SectionLink>
+    </div>
     <nav className="flex min-w-0 flex-1 gap-0.5 overflow-x-auto text-xs">
       {CHAPTERS.map(([id, label]) => (
-        <a key={id} href={`#${id}`} className="text-muted-foreground hover:bg-muted hover:text-foreground shrink-0 rounded px-1.5 py-1">
+        <SectionLink key={id} id={id} className="text-muted-foreground hover:bg-muted hover:text-foreground shrink-0 rounded px-1.5 py-1">
           {label}
-        </a>
+        </SectionLink>
       ))}
     </nav>
-    <a
-      href={REPO_URL}
-      target="_blank"
-      rel="noreferrer"
-      className="text-muted-foreground hover:text-foreground flex shrink-0 items-center gap-1.5 text-xs"
-    >
-      <svg viewBox="0 0 16 16" className="h-4 w-4" aria-hidden>
-        <path
-          fill="currentColor"
-          d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"
-        />
-      </svg>
-      GitHub
-    </a>
   </header>
 );
 
@@ -118,9 +126,9 @@ const Intro: FC = () => {
         the left; the chart, map and table follow along.
       </p>
       <p className="text-muted-foreground mt-4 leading-relaxed">
-        You can explore too. Drag across a chart, or click a value at the top of a table column, to narrow
+        You can explore too. Drag across a chart, click a bar, or open the menu at the top of a table column, to narrow
         everything in that section to those listings. Click a dot on the map or a row in the table to see one
-        listing up close.
+        listing up close, and the badges there to follow it to its host, property and registration.
       </p>
       <p className="text-muted-foreground mt-4 text-sm">
         Recorded daily since <strong className="text-foreground">{meta ? longDate(meta.firstRunDate) : '…'}</strong>,

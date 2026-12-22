@@ -1,4 +1,4 @@
-import { SpinnerPane } from '@sqlrooms/ui';
+import { Loading } from '../components/Loading';
 import type { FC, ReactNode } from 'react';
 
 /** Series colors, shared so a state reads the same in every chart. */
@@ -33,7 +33,7 @@ export const ChartBox: FC<{ isLoading?: boolean; error?: Error | null; children:
     {error ? (
       <pre className="text-destructive h-full overflow-auto text-xs whitespace-pre-wrap">{error.message}</pre>
     ) : isLoading ? (
-      <SpinnerPane className="h-full" />
+      <Loading />
     ) : (
       children
     )}

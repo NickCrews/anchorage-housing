@@ -1,0 +1,74 @@
+import { createRootRoute, createRoute, createRouter, Link, Outlet } from '@tanstack/react-router';
+import type { FC } from 'react';
+import { DASHBOARDS } from './dashboards/dashboards';
+import { DashboardPage } from './dashboards/DashboardPage';
+import { Explorer } from './explorer/Explorer';
+import { Linkage } from './linkage/Linkage';
+import { PricesPage } from './prices/PricesPage';
+import { history, parseSearch, stringifySearch, validateSearch } from './records/route';
+import { PRICES_REPORT_PAGE, STR_REPORT_PAGE } from './reports/paths';
+import { Room } from './room';
+import { About } from './site/About';
+import { Home } from './site/Home';
+import { SiteHeader } from './site/SiteHeader';
+import { Story } from './story/Story';
+
+const NotFound: FC = () => (
+  <main className="bg-background h-full w-full overflow-y-auto">
+    <SiteHeader />
+    <div className="mx-auto max-w-6xl px-4 py-14 lg:px-8">
+      <h1 className="text-3xl font-semibold tracking-tight">There is no page here</h1>
+      <p className="text-muted-foreground mt-3">
+        The link may be mistyped. Start from the{' '}
+        <Link to="/" className="text-foreground underline">
+          homepage
+        </Link>{' '}
+        or{' '}
+        <Link to="/explore/{-$type}" className="text-foreground underline">
+          explore the data
+        </Link>
+        .
+      </p>
+    </div>
+  </main>
+);
+
+/** Every page sits in `Room`, which holds the database and the record dialogs, so both outlive a change of page. */
+const root = createRootRoute({
+  validateSearch,
+  notFoundComponent: NotFound,
+  component: () => (
+    <Room>
+      <Outlet />
+    </Room>
+  ),
+});
+
+const dashboard = createRoute({
+  getParentRoute: () => root,
+  path: '/dashboards/$slug',
+  component: function Dashboard() {
+    const { slug } = dashboard.useParams();
+    const found = DASHBOARDS.find((d) => d.slug === slug);
+    return found ? <DashboardPage dashboard={found} /> : <NotFound />;
+  },
+});
+
+const routeTree = root.addChildren([
+  createRoute({ getParentRoute: () => root, path: '/', component: Home }),
+  // One route with or without a type, so changing tables keeps the explorer's filters and map.
+  createRoute({ getParentRoute: () => root, path: '/explore/{-$type}', component: Explorer }),
+  createRoute({ getParentRoute: () => root, path: '/about', component: About }),
+  createRoute({ getParentRoute: () => root, path: '/linkage', component: Linkage }),
+  createRoute({ getParentRoute: () => root, path: STR_REPORT_PAGE, component: Story }),
+  createRoute({ getParentRoute: () => root, path: PRICES_REPORT_PAGE, component: PricesPage }),
+  dashboard,
+]);
+
+export const router = createRouter({ routeTree, history, parseSearch, stringifySearch });
+
+declare module '@tanstack/react-router' {
+  interface Register {
+    router: typeof router;
+  }
+}

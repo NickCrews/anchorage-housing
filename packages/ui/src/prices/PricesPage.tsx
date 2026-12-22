@@ -9,6 +9,9 @@ import { fitSale } from '@anchorage-housing/price-model/sale';
 import { DEFAULT_SETTINGS, type ModelSettings } from '@anchorage-housing/price-model/settings';
 
 import { useRow, useRows } from '../lib/query';
+import { Loading } from '../components/Loading';
+import { SiteHeader } from '../site/SiteHeader';
+import { Offers } from './Offers';
 
 /**
  * The price model, run in the browser on the published Facebook offers.
@@ -93,12 +96,10 @@ export function PricesPage() {
   }, [offers, fmr, settings]);
 
   return (
-    <div className="h-full overflow-auto bg-white text-gray-900">
+    <main className="h-full w-full overflow-auto bg-white text-gray-900">
+      <SiteHeader />
       <header className="border-b px-6 py-4">
-        <a href="#" className="text-sm text-blue-700 underline">
-          ← Back to the story
-        </a>
-        <h1 className="mt-2 text-2xl font-semibold">What does a place rent or sell for?</h1>
+        <h1 className="text-2xl font-semibold">What does a place rent or sell for?</h1>
         <p className="mt-1 max-w-3xl text-sm text-gray-600">
           Estimates from asking prices in public Facebook housing posts, the Muni's parcel appraisals and HUD's Fair Market
           Rents. Every choice the model makes is a setting on the left; changing one refits the model and measures it again
@@ -106,14 +107,16 @@ export function PricesPage() {
         </p>
       </header>
 
-      {!haveOffers ? (
-        <p className="p-6 text-sm">
-          This database has no Facebook offers. Run <code>pnpm scrape facebook</code> to build them.
-        </p>
-      ) : isLoading ? (
-        <p className="p-6 text-sm">Loading offers…</p>
+      {!offersPresent || (haveOffers && isLoading) ? (
+        <div className="h-64">
+          <Loading message="Reading the offers" />
+        </div>
       ) : error ? (
         <p className="p-6 text-sm text-red-700">{error.message}</p>
+      ) : !offers.length ? (
+        <p className="p-6 text-sm">
+          The database holds no Facebook housing posts yet, so there is nothing to estimate from.
+        </p>
       ) : (
         <div className="grid grid-cols-1 gap-6 p-6 lg:grid-cols-[22rem_1fr]">
           <aside className="space-y-4">
@@ -318,6 +321,7 @@ export function PricesPage() {
           </main>
         </div>
       )}
-    </div>
+      {offers.length > 0 && <Offers />}
+    </main>
   );
 }

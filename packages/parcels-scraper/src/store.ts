@@ -38,6 +38,7 @@ const SOURCE_COLUMNS: readonly (readonly [source: string, type: string, column?:
   ['owner_zip', 'VARCHAR'],
   ['exemption_types_all', 'VARCHAR'],
   ['appraised_total_value', 'DOUBLE'],
+  ['geom_wkb', 'BLOB'],
 ];
 
 /** The temporary table a read stages the source's parcels in. */
