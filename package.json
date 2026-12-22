@@ -10,6 +10,7 @@
     "build": "pnpm -r build",
     "dev": "pnpm -r dev",
     "test": "pnpm -r --workspace-concurrency=1 test",
+    "test:datacenter": "pnpm -r --workspace-concurrency=1 test --tags-filter='!blocks-datacenter-ips'",
     "typecheck": "pnpm -r typecheck",
     "lint": "pnpm -r lint",
     "scrape": "node --env-file-if-exists=.env packages/cli/src/cli.ts scrape",

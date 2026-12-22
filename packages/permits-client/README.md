@@ -116,4 +116,6 @@ the parsed permits against.
 
 ## Tests
 
-`pnpm test` downloads real reports from muni.org: the tests need the network.
+`pnpm test` downloads real reports from muni.org. Those tests are tagged
+`blocks-datacenter-ips`, because muni.org refuses many datacenter networks;
+`--tags-filter='!blocks-datacenter-ips'` skips them.

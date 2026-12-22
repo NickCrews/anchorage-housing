@@ -339,6 +339,13 @@ or run queries from [`docs/policy_questions.sql`](docs/policy_questions.sql).
 
 ## CI
 
+[`check.yml`](.github/workflows/check.yml) runs `pnpm typecheck`, `pnpm lint` and
+`pnpm test:datacenter` on every pull request and every push to `main`. That
+includes tests against live services, so an outage at one can fail it. The HUD
+tests need the `HUD_API_TOKEN` secret, which GitHub withholds from pull requests
+by forks and Dependabot; the check skips them there. A failure does not stop a
+deploy.
+
 Each upstream source has its own workflow, schedule and outage issue, so a
 broken source stops only its own updates:
 
@@ -437,8 +444,10 @@ Every run fails with `LegacySchemaError` until someone:
 ## Tests
 
 ```sh
-pnpm test        # vitest, every package, one package at a time
+pnpm test             # vitest, every package, one package at a time
+pnpm test:datacenter  # the same, for CI and cloud sessions (see below)
 pnpm typecheck
+pnpm lint
 ```
 
 `pnpm test` runs one package at a time: each package's vitest already runs
@@ -448,3 +457,16 @@ packages side by side only makes each test slower, past vitest's 5 s limit.
 Fetching is injected, so most tests run offline. Each package's README
 says what its tests cover, which of them need the network, and what to
 inject to test without it.
+
+Tests carry tags, defined in `vitest.tags.ts`, which every package's vitest
+config uses:
+
+| tag | meaning |
+| --- | --- |
+| `network` | makes requests to a live service |
+| `blocks-datacenter-ips` | that service refuses datacenter IPs, e.g. with a Cloudflare 403 |
+| `hud-api-key` | needs `HUD_API_TOKEN` |
+
+Run everything on your own computer. In CI and in cloud Claude Code sessions,
+run `pnpm test:datacenter`, which skips `blocks-datacenter-ips`. To work
+offline, pass a filter: `pnpm test --tags-filter='!network'`.

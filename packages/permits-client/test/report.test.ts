@@ -9,20 +9,21 @@
  * does not break the test unless its contents changed.
  */
 
-import { beforeAll, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 import type { PermitReport } from '../src/report.ts';
 import { detailedReportUrls, liveReportFetcher, liveReportList } from '../src/reports.ts';
 
 const fetchReport = liveReportFetcher();
-let urls: string[] = [];
+let list: Promise<string[]> | undefined;
 
-beforeAll(async () => {
-  urls = await liveReportList()();
-});
+/** The live page's report URLs, read once, when a test first needs them. */
+function reportUrls(): Promise<string[]> {
+  return (list ??= liveReportList()());
+}
 
 async function report(fileName: string): Promise<PermitReport> {
-  const url = urls.find((u) => new URL(u).pathname.endsWith(`/${encodeURIComponent(fileName)}`));
+  const url = (await reportUrls()).find((u) => new URL(u).pathname.endsWith(`/${encodeURIComponent(fileName)}`));
   if (!url) throw new Error(`the reports page links no ${fileName}`);
   return fetchReport(url);
 }
@@ -34,8 +35,9 @@ function expectComplete(parsed: PermitReport): void {
   expect(Math.abs(sum - parsed.totalValuation)).toBeLessThan(1);
 }
 
-describe('the reports page', () => {
-  it('links every detailed report since January 2019, and no summary', () => {
+describe('the reports page', { tags: ['network', 'blocks-datacenter-ips'] }, () => {
+  it('links every detailed report since January 2019, and no summary', async () => {
+    const urls = await reportUrls();
     expect(urls.length).toBeGreaterThanOrEqual(93);
     expect(urls.some((u) => u.includes('/2019/2019JANUARYDETAILED.pdf?t='))).toBe(true);
     expect(urls.filter((u) => /summary/i.test(u))).toEqual([]);
@@ -55,7 +57,7 @@ describe('detailedReportUrls', () => {
   });
 });
 
-describe('detailed reports on muni.org', () => {
+describe('detailed reports on muni.org', { tags: ['network', 'blocks-datacenter-ips'] }, () => {
   it('reads both sections, wrapped names and right-aligned amounts', async () => {
     const parsed = await report('26NovDetailRpt.pdf');
 
