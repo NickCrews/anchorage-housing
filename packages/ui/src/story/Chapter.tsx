@@ -72,7 +72,7 @@ export const Chapter: FC<ChapterProps> = ({ id, title, lede, steps, visual }) =>
   }, [root, steps.length]);
 
   return (
-    <section ref={sectionRef} id={id} className="border-t px-4 py-10 lg:px-8">
+    <section ref={sectionRef} id={id} className="scroll-mt-12 border-t px-4 py-10 lg:px-8">
       <ChapterNearContext.Provider value={near}>
         <ChapterContext.Provider value={{ title, lede, steps, active, stepRefs }}>
           {visual(active)}

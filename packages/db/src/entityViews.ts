@@ -42,6 +42,21 @@ function replaceAll(expr: string, pairs: readonly (readonly [string, string])[])
 }
 
 /**
+ * A mailing city and state as one place: 'Eagle River, AK' for 'EAGLE RIVER'
+ * and ' eagle  river ' alike. Sources differ in capitals and spaces. Military
+ * post offices and bases keep their capitals: 'APO, AP'.
+ */
+export function placeSql(city: string, state: string): string {
+  const words = `list_filter(string_split_regex(lower(${city}), '\\s+'), lambda w: w <> '')`;
+  const word = `CASE
+        WHEN w IN ('apo', 'fpo', 'dpo', 'jber') THEN upper(w)
+        WHEN regexp_matches(w, '^mc[a-z]{3}') THEN 'Mc' || upper(w[3]) || w[4:]
+        ELSE upper(w[1]) || w[2:]
+    END`;
+  return `concat_ws(', ', nullif(array_to_string(list_transform(${words}, lambda w: ${word}), ' '), ''), upper(trim(${state})))`;
+}
+
+/**
  * A name's key: upper case, without apostrophes ('LET'S' is 'LETS'), shares ('50%'), care-of agents (after
  * '%'), private mailbox numbers, '(TOD)', punctuation, 'THE', 'AND' and '&',
  * with company suffixes spelled one way, and its words sorted and
@@ -555,7 +570,7 @@ mentions AS (
         count(DISTINCT name_key)::INTEGER AS name_keys,
         count(DISTINCT address_key) FILTER (WHERE address_key <> '')::INTEGER AS address_keys,
         list(DISTINCT name ORDER BY name)[1:5] AS example_names,
-        list(DISTINCT coalesce(city || ', ', '') || state ORDER BY coalesce(city || ', ', '') || state)
+        list(DISTINCT ${placeSql('city', 'state')} ORDER BY ${placeSql('city', 'state')})
             FILTER (WHERE state IS NOT NULL) AS mailing_places,
         bool_or(state IS NOT NULL AND upper(state) <> 'AK') AS mail_outside_alaska,
         count(*) FILTER (WHERE source = 'state_business_licenses' AND role = 'licensee')::INTEGER AS state_business_licenses
@@ -644,7 +659,7 @@ members AS (
 mail AS (
     SELECT
         g.group_id,
-        list(DISTINCT coalesce(m.city || ', ', '') || m.state ORDER BY coalesce(m.city || ', ', '') || m.state)
+        list(DISTINCT ${placeSql('m.city', 'm.state')} ORDER BY ${placeSql('m.city', 'm.state')})
             FILTER (WHERE m.state IS NOT NULL) AS mailing_places,
         bool_or(m.state IS NOT NULL AND upper(m.state) <> 'AK') AS mail_outside_alaska
     FROM m JOIN groups g USING (entity_id)

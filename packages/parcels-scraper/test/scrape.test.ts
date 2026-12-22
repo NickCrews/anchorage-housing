@@ -73,6 +73,7 @@ const SOURCE_COLUMNS: [string, string][] = [
   ['valid_from', "TIMESTAMP '2026-10-07 19:37:33.788'"],
   ['centroid_lon', '-149.9'],
   ['centroid_lat', '61.2'],
+  ['geom_wkb', "'shape'::BLOB"],
 ];
 
 /** Write a source database and return its path. */
@@ -123,7 +124,7 @@ describe('scrapeParcels', () => {
 
     const db = await opened(path);
     expect(await db.count('SELECT count(*) FROM property_parcels')).toBe(MIN_PARCELS);
-    expect(await db.rows("SELECT * FROM property_parcels WHERE parcel_id = '00000000005'")).toEqual([
+    expect(await db.rows("SELECT * REPLACE (decode(geom_wkb) AS geom_wkb) FROM property_parcels WHERE parcel_id = '00000000005'")).toEqual([
       {
         parcel_id: '00000000005',
         parcel_address: '5 ECHO RIDGE DR',
@@ -143,6 +144,7 @@ describe('scrapeParcels', () => {
         exemption_types_all: null,
         appraised_total_value: 5000,
         community_council: 'Downtown',
+        geom_wkb: 'shape',
       },
     ]);
     expect(

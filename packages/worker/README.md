@@ -7,7 +7,7 @@ configured in [`wrangler.jsonc`](wrangler.jsonc):
 | --- | --- |
 | `www.anchoragehousing.info/*` | a 301 to `anchoragehousing.info` |
 | `anchoragehousing.info/anchorage_housing.duckdb` | the `anchorage-housing` R2 bucket, readable from any origin (CORS) |
-| `anchoragehousing.info/*` | the story site's static assets, `packages/ui/dist` |
+| `anchoragehousing.info/*` | the story site's static assets, `packages/ui/dist`; its `index.html` for a path that is no file, since the site routes in the browser |
 | `mcp.anchoragehousing.info` | the SQL MCP server, [`src/mcp.ts`](src/mcp.ts) |
 
 The R2 object is the production database: the source workflows read it, add

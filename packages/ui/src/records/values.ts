@@ -1,0 +1,55 @@
+/** The values of category columns, in the order they take colors (`workspace/palette.ts`), and what readers see for them. */
+import { REGISTRATION_VALUES } from '../model/listings';
+
+/** How a category column's values are colored: spread into a `Column`. */
+interface Values {
+  values: readonly string[];
+  /** The values run from less to more, so they shade one hue. */
+  ordered?: boolean;
+  /** Values shown grey: unknown, or everything else. */
+  neutral?: readonly string[];
+  names?: Record<string, string>;
+}
+
+export const STR_STATUS: Values = {
+  values: ['listed_whole', 'listed_rooms', 'registered'],
+  neutral: ['none'],
+  names: { listed_whole: 'Listed whole', listed_rooms: 'Listed by the room', registered: 'Registered only', none: 'Not an STR' },
+};
+export const LISTING_KIND: Values = { values: ['Entire home', 'Room', 'Hotel room'], neutral: ['Unknown'] };
+export const REGISTRATION: Values = { values: REGISTRATION_VALUES };
+export const REGISTRATION_STATUS: Values = { values: ['Active', 'Issued', 'Expired'] };
+export const OWNER_KIND: Values = { values: ['Individual', 'Company', 'Trust'], neutral: ['Unknown'] };
+export const OWNER_MAILING: Values = { values: ['In the Muni', 'Outside Alaska', 'Elsewhere in Alaska'], neutral: ['Unknown'] };
+export const LIVES_THERE: Values = { values: ['Owner lives there', 'Owner lives elsewhere'], neutral: ['Owner not known'] };
+export const ENTITY_KIND: Values = { values: ['person', 'company', 'trust'], names: { person: 'Person', company: 'Company', trust: 'Trust' } };
+export const FREHM: Values = { values: ['No', 'Yes'], neutral: ['Unknown'] };
+export const BEDROOMS: Values = {
+  values: ['Studio', '1 bedroom', '2 bedrooms', '3 bedrooms', '4 bedrooms', '5 bedrooms', '6 bedrooms', '7 bedrooms', '8 bedrooms', '9 bedrooms', '10 bedrooms'],
+  ordered: true,
+};
+export const BEDROOMS_SHORT: Values = { values: ['Studio', '1', '2', '3', '4', '5+'], ordered: true, neutral: ['Not listed'] };
+export const PARCEL_TYPE: Values = {
+  values: ['RESIDENTIAL', 'CONDO', 'VACANT LAND', 'COMMERCIAL', 'INDUSTRIAL', 'APARTMENT', 'MOBILE HOME', 'MH PARK'],
+  neutral: ['OTHER'],
+  names: {
+    RESIDENTIAL: 'Residential',
+    CONDO: 'Condo',
+    'VACANT LAND': 'Vacant land',
+    COMMERCIAL: 'Commercial',
+    INDUSTRIAL: 'Industrial',
+    APARTMENT: 'Apartment',
+    'MOBILE HOME': 'Mobile home',
+    'MH PARK': 'Mobile home park',
+    OTHER: 'Other',
+  },
+};
+/** Community councils, alphabetical. There are more than there are hues, so the hues repeat; a council's name is always beside its color. */
+export const COUNCIL: Values = {
+  values: [
+    'Abbott Loop', 'Airport Heights', 'Basher', 'Bayshore/Klatt', 'Bear Valley', 'Birchwood', 'Campbell Park', 'Chugiak', 'Downtown', 'Eagle River',
+    'Eagle River Valley', 'Eklutna Valley', 'Fairview', 'Girdwood', 'Glen Alps', 'Government Hill', 'Hillside', "Huffman/O'Malley", 'Midtown',
+    'Mountain View', 'North Star', 'Northeast', 'Old Seward/Oceanview', 'Portage Valley', 'Rabbit Creek', 'Rogers Park', 'Russian Jack Park', 'Sand Lake',
+    'Scenic Foothills', 'South Addition', 'South Fork', 'Spenard', 'Taku Campbell', 'Turnagain', 'Turnagain Arm', 'Umed-Tudor Area',
+  ],
+};

@@ -181,6 +181,9 @@ function structList<T>(name: string, sqlType: string) {
   return customType<{ data: T[] }>({ dataType: () => sqlType })(name);
 }
 
+/** Bytes, such as a WKB geometry. */
+const blob = customType<{ data: Uint8Array }>({ dataType: () => 'blob' });
+
 // --------------------------------------------------------------------------
 // Airbnb
 
@@ -584,6 +587,9 @@ export const propertyParcels = pgTable('property_parcels', {
   // The community council whose polygon holds the centroid, set by the
   // parcel scrape; NULL where no council's polygon does.
   communityCouncil: varchar('community_council'),
+  // The parcel's outline as WKB, a POLYGON or MULTIPOLYGON in EPSG:4326.
+  // Every condo unit in a building has the building lot's outline.
+  geomWkb: blob('geom_wkb'),
 });
 
 /** Counts are NULL on a failed scrape, which left property_parcels as it was. */

@@ -6,7 +6,7 @@ import { useStory } from '../context';
 import { useStartedMonths } from '../hooks';
 import { listingMonthsSql } from '../sql';
 import { Caveat, N, Select } from '../ui';
-import { TABLE_COLUMNS } from '../xf/table';
+import { REVENUE_CAP, TABLE_COLUMNS } from '../xf/table';
 import { XfHistogram } from '../xf/XfHistogram';
 import { XfProvider } from '../xf/XfProvider';
 import { XfSide } from '../xf/XfSide';
@@ -93,9 +93,9 @@ const Visual: FC<{ step: number; focusMonth: string }> = ({ step, focusMonth }) 
             onChange={(month) => update({ month })}
           />
         }
-        chart={<XfHistogram column="_revenue_capped" label="Earnings for the month ($; $8,000 or more shown at 8,000)" />}
+        chart={<XfHistogram column="revenue" cap={REVENUE_CAP} label="Earnings for the month ($; $8,000 or more shown at 8,000)" />}
         caption="Number of listings by what they earned. The dashed line is the middle listing. Earnings are what guests paid, before Airbnb's fees, room tax and cleaning fees."
-        side={<XfSide mapColor={{ field: 'revenue', type: 'quantile', scheme: 'YlOrRd', title: 'Earnings ($)' }} columns={TABLE_COLUMNS.revenue} />}
+        side={<XfSide colorBy="revenue" columns={TABLE_COLUMNS.revenue} />}
       />
     </XfProvider>
   );

@@ -93,7 +93,7 @@ const Visual: FC<{ step: number; focusMonth: string }> = ({ step, focusMonth }) 
             ? 'Listings booked each night, and how many guests those listings sleep. Real groups are usually smaller.'
             : undefined
         }
-        side={<XfSide mapColor={{ field: 'nights booked', type: 'quantile', scheme: 'Blues', title: 'Nights booked' }} columns={TABLE_COLUMNS.tourism} />}
+        side={<XfSide colorBy="nights booked" columns={TABLE_COLUMNS.tourism} />}
       />
     </XfProvider>
   );

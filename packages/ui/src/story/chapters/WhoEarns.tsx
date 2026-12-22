@@ -7,10 +7,9 @@ import { useStory } from '../context';
 import { useStartedMonths } from '../hooks';
 import { listingMonthsSql } from '../sql';
 import { revenueCol } from '../model';
-import { axisProps, Caveat, CATEGORY, ChartBox, N, Segmented, Select, tooltipProps } from '../ui';
-import { predicateWithout, selectedValue, toggleEqualsClause } from '../xf/clause';
+import { axisProps, Caveat, ChartBox, N, Segmented, Select, tooltipProps } from '../ui';
 import { selectedListingsSql, useXf } from '../xf/context';
-import { TABLE_COLUMNS } from '../xf/table';
+import { TABLE_COLUMNS, valueFill } from '../xf/table';
 import { XfProvider } from '../xf/XfProvider';
 import { XfSide } from '../xf/XfSide';
 
@@ -80,7 +79,7 @@ export const WhoEarns: FC = () => {
           The owners with the most listings. Names are as the Muni records them, so one owner may appear under
           several spellings.
           <Caveat>
-            The owner isn't always who runs the listing: a management company can run many owners' homes under
+            The owner isn't always who runs the listing: a management company can run many owners' dwellings under
             one Airbnb account.
           </Caveat>
         </>,
@@ -138,7 +137,7 @@ const Visual: FC<{ step: number; focusMonth: string }> = ({ step, focusMonth }) 
             ? 'Click a bar to filter. A company is an owner named as an LLC, corporation, partnership or similar; a trust is named as a trust.'
             : "Owner names as the Muni's assessor records them; one owner may be spelled several ways."
         }
-        side={<XfSide mapColor={{ field: "owner's mail goes to", type: 'categorical', scheme: 'Set1', title: "Owner's tax bill goes to" }} columns={TABLE_COLUMNS.owners} />}
+        side={<XfSide colorBy="owner's mail goes to" columns={TABLE_COLUMNS.owners} />}
       />
     </XfProvider>
   );
@@ -148,9 +147,6 @@ interface PanelProps {
   state: VisualState;
 }
 
-/** The owner-group chart's identity as a clause source in the chapter selection. */
-const KIND_SOURCE = { name: 'owner-kind-bars' };
-
 const Groups: FC<PanelProps> = ({ state }) => {
   const xf = useXf();
   const { model } = useStory();
@@ -158,7 +154,7 @@ const Groups: FC<PanelProps> = ({ state }) => {
   const value = state.metric === 'listings' ? 'count(*)' : `coalesce(sum(${col}), 0)`;
   const { rows, isLoading, error } = useRows<{ kind: string; mailing: string; v: number }>(
     `SELECT owner_kind AS kind, owner_mailing AS mailing, ${value} AS v
-     FROM (${listingMonthsSql(state.month, `l.listing_id IN (SELECT listing_id::BIGINT FROM ${xf.table} WHERE ${predicateWithout(xf, KIND_SOURCE)})`)})
+     FROM (${listingMonthsSql(state.month, `l.listing_id IN (SELECT listing_id::BIGINT FROM ${xf.table} WHERE ${xf.view.predicateWithout({ column: 'owner type' })})`)})
      WHERE owner_kind <> 'Unknown' GROUP BY ALL`,
   );
   const data = useMemo(
@@ -170,7 +166,7 @@ const Groups: FC<PanelProps> = ({ state }) => {
       }),
     [rows],
   );
-  const picked = selectedValue(xf.selection, KIND_SOURCE);
+  const picked = xf.view.picked('owner type');
   const fmt = (v: number) => (state.metric === 'listings' ? int(v) : money(v, true));
   return (
     <ChartBox isLoading={isLoading} error={error}>
@@ -181,19 +177,19 @@ const Groups: FC<PanelProps> = ({ state }) => {
           <YAxis {...axisProps} width={52} tickFormatter={(n: number) => fmt(n)} />
           <Tooltip {...tooltipProps} formatter={(v) => fmt(v as number)} />
           <Legend iconSize={10} wrapperStyle={{ fontSize: 12 }} />
-          {MAILING.map((m, i) => (
+          {MAILING.map((m) => (
             <Bar
               key={m}
               dataKey={m}
               name={`Tax bill goes ${m.toLowerCase().replace('in the muni', 'to the Muni').replace('elsewhere in alaska', 'elsewhere in Alaska').replace('outside alaska', 'outside Alaska')}`}
               stackId="a"
-              fill={CATEGORY[[0, 3, 1][i] ?? 0]}
+              fill={valueFill("owner's mail goes to", m)}
               cursor="pointer"
-              onClick={(d: { kind?: string }) => toggleEqualsClause(xf.selection, KIND_SOURCE, 'owner type', d.kind ?? null)}
+              onClick={(d: { kind?: string }) => d.kind && xf.view.toggle('owner type', d.kind)}
               isAnimationActive={false}
             >
               {data.map((d) => (
-                <Cell key={String(d.kind)} fillOpacity={picked && picked !== d.kind ? 0.3 : 1} />
+                <Cell key={String(d.kind)} fillOpacity={picked.length > 0 && !picked.includes(String(d.kind)) ? 0.3 : 1} />
               ))}
             </Bar>
           ))}

@@ -6,8 +6,8 @@ The published tables record what posts say. Every judgement about which
 posts to believe and how to combine them is made here, as a field of
 `ModelSettings`, so it can be seen, changed and measured.
 
-`pnpm model` runs this code in Node. The viewer's Prices page
-(`packages/ui`, `#prices`) runs the same code in the browser, with a
+`pnpm model` runs this code in Node. The site's prices report
+(`packages/ui`, `/reports/prices`) runs the same code in the browser, with a
 control for every setting.
 
 The words used here are defined in the Facebook terms
@@ -128,7 +128,7 @@ pnpm model sale --parcel 00103211000
 no coefficient for, such as an area with too few offers, adds nothing.
 `pnpm model sale` passes no area, so its multiple always comes from the
 parcel type's cell: here `RESIDENTIAL|`, the median over all residential
-offers. The Prices page has the same limit.
+offers. The prices report has the same limit.
 
 `pnpm model evaluate` prints the evaluation:
 

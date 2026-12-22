@@ -55,7 +55,7 @@ export const MuniIncome: FC = () => {
         <>
           Guests pay the Muni a {pct1(ROOM_TAX_RATE)} room tax on stays under 30 days, and Airbnb collects it for
           the Muni. Since the tax follows earnings, a few busy listings may pay most of it while many others
-          occupy homes and pay little.
+          occupy dwellings and pay little.
         </>
       }
       steps={[
@@ -122,7 +122,7 @@ const Visual: FC<{ step: number; focusMonth: string }> = ({ step, focusMonth }) 
               ? 'Lines show the range from the low to the high estimate. * Bookings so far. The first month is only partly recorded.'
               : `Room tax is ${pct1(ROOM_TAX_RATE)} of estimated revenue.`
         }
-        side={<XfSide mapColor={{ field: 'revenue', type: 'quantile', scheme: 'YlOrRd', title: 'Est. revenue ($)' }} columns={TABLE_COLUMNS.tax} />}
+        side={<XfSide colorBy="revenue" columns={TABLE_COLUMNS.tax} />}
       />
     </XfProvider>
   );
@@ -240,7 +240,7 @@ const TaxByMonth: FC = () => {
      WHERE ${selectedListingsSql(xf, 'm')} AND m.month < (SELECT latest_run_date + INTERVAL 180 DAY FROM est_run_dates)
      GROUP BY m.month ORDER BY m.month`,
   );
-  const data = rows.map((r) => ({ ...r, label: monthLabel(r.month) + (r.isPast ? '' : '*'), err: [r.tax - r.low, r.high - r.tax] }));
+  const data = rows.map((r) => ({ ...r, label: monthLabel(r.month) + (r.isPast ? '' : '*'), err: r.high > r.low ? [r.tax - r.low, r.high - r.tax] : null }));
   return (
     <ChartBox isLoading={isLoading} error={error}>
       <ResponsiveContainer width="100%" height="100%">

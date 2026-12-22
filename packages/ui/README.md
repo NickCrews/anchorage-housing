@@ -1,31 +1,121 @@
 # Anchorage Housing viewer
 
-A scrolling story about short-term rentals in the Muni, built on
-`anchorage_housing.duckdb`. Queries run in the browser with
+The site at <https://anchoragehousing.info>: a map explorer, dashboards and
+reports on `anchorage_housing.duckdb`, one database of housing in the Muni
+combined from many sources and updated daily. Queries
+run in the browser with
 [DuckDB-WASM](https://duckdb.org/docs/api/wasm/overview), through
-[SQLRooms](https://sqlrooms.org)' DuckDB connector, and cross-filter with
-[Mosaic](https://idl.uw.edu/mosaic/); there is no server.
+[SQLRooms](https://sqlrooms.org)' DuckDB connector; there is no server.
 
-The page is written for the general public. A banner says it is a work in
-progress, not to be quoted, with a contact address. The header holds the
-Methodology menu, links to each section and a link to this repository.
+## Pages
 
-The page asks one question per section. The left column holds the
+| Path | Page |
+| --- | --- |
+| the site's root | the homepage: what the project is, and a card for the explorer and each dashboard and report |
+| `/explore/<type>` | the explorer, with that record type's table open: `listings`, `dwellings`, `registrations`, `parcels`, `hosts` or `entities` |
+| `/dashboards/<slug>` | a dashboard |
+| `/reports/short-term-rentals` | the short-term rentals report, below. `#q3` after it opens the third section |
+| `/reports/prices` | the prices report: rent and sale estimates from [`packages/price-model`](../price-model/README.md), then the offers behind them |
+| `/about` | the sources, how to use the database with an AI agent (`/about#ai`), what is estimated, privacy and contact |
+| `/linkage` | the admin linkage page; nothing on the site links to it |
+
+`src/router.tsx` maps these paths to pages with TanStack Router. The site is
+static files, so whatever serves it must return `index.html` for any path that
+is not a file, as the Worker, `pnpm dev` and `pnpm preview` do. A link with its
+page after a `#`, such as `/#/explore/hosts`, `/#q3`, `/#prices` or
+`/#/records/<type>`, is sent to the matching path (`src/reports/paths.ts`).
+
+`?open=listing:53815925~host:21511476` after any page's path opens those
+records' dialogs over it, the last on top, so every dialog has a permalink.
+Following a linked record adds a dialog; Esc, or the back button, returns to
+the one under it, and the page beneath keeps its filters.
+
+`?from=host:21511476&via=listing_ids` on an explorer table shows only the
+records that field of that record links to. A dialog's "Open all" buttons go
+there.
+
+## The workspace
+
+The explorer, the dashboards and the reports show data with the same parts,
+in `src/workspace/`:
+
+- A **view** (`view.ts`) is a table with the reader's filters, search and
+  sort. The map, grid and charts of a table share its view, so a filter set in
+  any of them applies to all. A column has one filter (`filters.ts`), which its
+  header menu, its chart and the map legend all set. A chart counts rows under
+  every filter but its own column's, so its other bars stay clickable.
+- `LayerMap` draws views as layers: outlines (parcels only) or points colored
+  by a column, a heat map, or a total per community council. Clicking a mark
+  opens its record. A parcel without a shape in the database is a point.
+- `Grid` shows categories as filled tags and linked records as bordered badges
+  with their type's icon. Each column's header sorts and filters, explains the
+  field, and holds a small chart of the column that filters too. Dragging a
+  header moves the column and dragging its right edge resizes it; the browser
+  remembers both for each table (`columnLayout.ts`), and a header's menu resets them.
+  Right-clicking a cell filters the table to its value (`CellMenu.tsx`). A value
+  that is missing or zero says why, from `empty` and `zero` in `records/types.ts`.
+- `charts.tsx` charts a column as bars or a histogram, in the headers and in
+  the charts panel; clicking a bar or dragging across the histogram filters.
+- `palette.ts` gives each category value one color, used by its tag, its bars
+  and its marks on the map. Filtering never recolors anything.
+- `hover.ts` holds the record under the pointer. The map rings it, and the grid
+  highlights its row, or pins it to the top when it is out of sight.
+- `Workspace` lays them out: the map above one row of tabs, a table per record
+  type. The map's legend (`Legend.tsx`) is also its controls: it lists every
+  type, and shows, hides and styles each one's layer. The explorer is a
+  `Workspace` with every record type, and each dashboard is one started from
+  its own `Preset`.
+
+A profile nests what a record is linked to by place (`records/Places.tsx`): a
+parcel holds dwellings, and a dwelling holds listings and registrations. A
+listing that rents several dwellings together sits beside them on their parcel.
+`records_places` holds each record's dwelling and parcel.
+
+The record types, their columns and the `records_*` tables behind them are in
+`src/records/`. A new column there appears in the grid, the filters, the
+"color by" list and the chart menu. Its `help` is the text of its info
+tooltip: how to read the field, and what is wrong with it. Categories list
+their values in `values.ts`, in the order they take colors. `definitions.ts`
+defines each record type for readers, with examples, counterexamples and how it
+connects to the others; an info tooltip shows it on the type's tab and in its
+records' dialogs. A category column's tooltip lists its values as tags, with how
+many records have each.
+
+**To add a dashboard**, add it to `DASHBOARDS` in
+[`src/dashboards/dashboards.ts`](src/dashboards/dashboards.ts): its tables,
+layers, filters, charts and statistics, and a 2:1 picture in
+`public/previews/`. The homepage and the header's menu read that list.
+
+**To add a report**, write its component, starting it with `SiteHeader`; add
+its path to [`src/reports/paths.ts`](src/reports/paths.ts); describe it in
+`REPORTS` in [`src/reports/reports.ts`](src/reports/reports.ts), which the
+homepage and the header's menu read; and name its component in
+`REPORT_COMPONENTS` in [`src/room.tsx`](src/room.tsx).
+
+The previews are screenshots of the map, cropped to leave out the tables,
+which name people.
+
+## The short-term rentals report
+
+The report is a scrolling story written for the general public. A banner says
+it is a work in progress, not to be quoted, with a contact address. Its header
+holds the Methodology menu and links to each section.
+
+The report asks one question per section. The left column holds the
 question, a sticky chart with its controls, and the narrative steps
-scrolling beneath it. The right column holds a sticky map above a table of
+scrolling beneath it. The right column holds a sticky map above a grid of
 the section's listings. The step in the reading band below the chart sets
 the chart's view; a control the reader changes overrides it until the next
 step, and "back to the story" restores it.
 
-The chart, map and table cross-filter through one Mosaic selection per
-section. Dragging across a histogram, clicking a bar in a click-to-filter
-chart, or clicking a category or brushing a range in a table column's
-header narrows all three; "N filters · clear" resets them. Clicking a dot
-on the map or a row in the table opens that listing's details over the map.
+The chart, map and grid of a section share one workspace view, so dragging
+across a histogram, clicking a bar in a click-to-filter chart, or filtering in a
+column's header narrows all three; "N filters · clear" resets them. The
+filters stay when the month or model changes.
 
 The Methodology menu, top left, explains in plain language where the
 numbers come from, what they assume and what they can't tell, and holds
-the page-wide choice of model: low, middle or high estimate, which decides
+the report-wide choice of model: low, middle or high estimate, which decides
 how closed nights are counted (`src/story/model.ts`). Every chart, map and
 table follows it; the narrative quotes the middle estimate and gives the
 low-to-high range where it matters. Closed, the menu shows the current
@@ -66,27 +156,32 @@ tables after the database loads:
 - `est_listing_frehm`, in [`src/model/freh.ts`](src/model/freh.ts): per listing per model, whether it is FREHM (the
   FREH test over the past nights on record, thresholds scaled to them), the
   nights it was open, booked and needed, and the reason in words. Every
-  chapter's table has a `FREHM?` column and the map tooltip and listing
-  details give the reason. It counts listings, not dwellings
+  chapter's table has a `FREHM?` column, and a `FREHM reason` column that
+  the "Occupancy" section shows. It counts listings, not dwellings
 
 The Methodology menu explains them to readers.
 
 ## Layout
 
-- `src/story/Story.tsx`: the page: banner, header, introduction and section order
+- `src/site/`: the homepage, the About page, the header and shared links
+- `src/workspace/`: the shared map, grid, charts and filters, above
+- `src/explorer/`, `src/dashboards/`: the explorer page and the dashboards
+- `src/records/`: record types, their tables, badges and dialogs, and the
+  URL's page and dialog stack (`route.ts`)
+- `src/reports/`: the reports' descriptions and paths
+- `src/prices/`: the prices report
+- `src/story/Story.tsx`: the short-term rentals report: banner, header,
+  introduction and section order
 - `src/story/Chapter.tsx`: `Chapter`, which tracks the active step,
   `ChapterGrid`, the two-column layout, and `useStepState`, the per-step
   view presets
 - `src/story/chapters/`: one file per chapter
 - `src/story/Methodology.tsx`: the Methodology menu
-- `src/story/xf/`: the cross-filtering. `XfProvider` builds a section's
-  table (`table.ts`: one row per listing for the chosen month and model,
-  with plain-word column names that become the table headers; named per
-  section, model and month because Mosaic caches results by query text)
-  and owns its selection; `XfHistogram` is a brushable vgplot
-  histogram; `XfSide` stacks `XfMap` over `XfTable` with `ListingDetail`;
-  `clause.ts` lets a plain chart filter on click. Charts that query other
-  tables restrict them with `selectedListingsSql`.
+- `src/story/xf/`: what a section's chart, map and grid read. `XfProvider`
+  builds the section's table (`table.ts`: one row per listing for the chosen
+  month and model) and provides a view of it; `XfSide` stacks the map over the
+  grid. Charts that query other tables restrict them with
+  `selectedListingsSql`.
 - `src/story/near.ts`: a chapter mounts its chart, map and table only near
   the viewport, since each map holds two WebGL contexts and browsers cap a
   page at about sixteen
@@ -121,7 +216,30 @@ database whose last parcel scrape predates them needs `pnpm scrape parcels` firs
 
 The `serveDatabase` plugin in [`vite.config.ts`](vite.config.ts) serves
 `data/anchorage_housing.duckdb` at `/anchorage_housing.duckdb` in dev and preview;
-in production the Worker serves that path. On startup,
-[`src/dataInitSlice.ts`](src/dataInitSlice.ts) fetches that file, attaches it
+in production the Worker serves that path from R2.
+
+[`src/dataInitSlice.ts`](src/dataInitSlice.ts) opens the file, attaches it
 read-only, creates a view in the main schema for each name in `LAKE_TABLES`,
-and builds the estimate tables.
+and builds the estimate tables. The entity views and `records_*` tables
+([`src/linkage/prepare.ts`](src/linkage/prepare.ts),
+[`src/records/prepare.ts`](src/records/prepare.ts)) follow. A component that
+needs data starts the load by calling `useDatabase` or running a query, and
+shows the progress in its own space with
+[`Loading`](src/components/Loading.tsx).
+
+[`usePreload`](src/components/usePreload.ts) starts the same load once any page
+is idle, so the explorer is ready when the reader gets there. The file is about
+200 MB, so a browser set to save data, or on a cellular connection, waits until
+a page needs it.
+
+Two things are kept in the browser's Cache Storage, so a repeat visit opens in
+seconds:
+
+- **The database file** ([`src/lib/databaseFile.ts`](src/lib/databaseFile.ts)).
+  A kept copy opens at once. If the server's ETag differs, the new file
+  downloads in the background and the header offers a reload; a copy over three
+  days old is replaced before opening.
+- **The computed tables** ([`src/lib/keptTables.ts`](src/lib/keptTables.ts)):
+  the estimates, entities and `records_*`, as Arrow files. Each is keyed by the
+  file's ETag and the SQL that made it and every table before it, so new data
+  or changed SQL computes it again. Create such tables with `createTable`.
