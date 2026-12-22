@@ -18,7 +18,6 @@
 import { createBrowserHistory, useLocation } from '@tanstack/react-router';
 import { useMemo } from 'react';
 
-import { currentPath } from '../reports/paths';
 import { RECORD_TYPES, type RecordType } from './types';
 
 export interface OpenRecord {
@@ -61,34 +60,7 @@ export function stringifySearch(search: object): string {
   return params.length ? `?${params.join('&')}` : '';
 }
 
-/**
- * Links published while the site kept its pages after a `#`, such as
- * `/#/explore/hosts?open=host:123` and `/#q3`, open the page they name.
- */
-function followHashLink(): void {
-  const { pathname, hash } = window.location;
-  if (pathname !== '/' || hash.length < 2) return;
-  let old = hash.slice(1);
-  try {
-    old = decodeURIComponent(old);
-  } catch {
-    // A stray `%`: read it as it is.
-  }
-  const [page = '', query = ''] = old.split('?', 2);
-  const path = currentPath(page);
-  if (path === null) return;
-  const [to, section] = path.split('#');
-  window.history.replaceState(null, '', `${to}${stringifySearch(validateSearch(parseSearch(query)))}${section ? `#${section}` : ''}`);
-}
-
-followHashLink();
 export const history = createBrowserHistory();
-// Pasting such a link into an open tab changes only the hash.
-window.addEventListener('hashchange', () => {
-  const before = window.location.href;
-  followHashLink();
-  if (window.location.href !== before) history.replace(window.location.pathname + window.location.search + window.location.hash);
-});
 
 function parseRecord(item: string): OpenRecord | null {
   const at = item.indexOf(':');

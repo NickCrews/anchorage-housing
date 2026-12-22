@@ -21,9 +21,7 @@ run in the browser with
 
 `src/router.tsx` maps these paths to pages with TanStack Router. The site is
 static files, so whatever serves it must return `index.html` for any path that
-is not a file, as the Worker, `pnpm dev` and `pnpm preview` do. A link with its
-page after a `#`, such as `/#/explore/hosts`, `/#q3`, `/#prices` or
-`/#/records/<type>`, is sent to the matching path (`src/reports/paths.ts`).
+is not a file, as the Worker, `pnpm dev` and `pnpm preview` do.
 
 `?open=listing:53815925~host:21511476` after any page's path opens those
 records' dialogs over it, the last on top, so every dialog has a permalink.
