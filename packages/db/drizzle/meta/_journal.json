@@ -155,13 +155,6 @@
       "when": 1798057254772,
       "tag": "0021_facebook_no_author_key",
       "breakpoints": true
-    },
-    {
-      "idx": 22,
-      "version": "7",
-      "when": 1798057257344,
-      "tag": "0022_facebook_no_author_key_views",
-      "breakpoints": true
     }
   ]
 }
