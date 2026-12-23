@@ -24,7 +24,7 @@ export const REGISTRATION: Values = {
 export const REGISTRATION_STATUS: Values = { values: ['Active', 'Issued', 'Expired'] };
 export const OWNER_KIND: Values = { values: ['Individual', 'Company', 'Trust'], neutral: ['Unknown'] };
 export const OWNER_MAILING: Values = { values: ['In the Muni', 'Outside Alaska', 'Elsewhere in Alaska'], neutral: ['Unknown'] };
-export const LIVES_THERE: Values = { values: ['Owner lives there', 'Owner lives elsewhere'], neutral: ['Owner not known'] };
+export const LIVES_THERE: Values = { values: ['Owner lives there', 'Owner may live elsewhere'], neutral: ['Owner not known'] };
 /** The same on the property's own record. */
 export const LIVES_HERE: Values = { ...LIVES_THERE, names: { 'Owner lives there': 'Owner lives here' } };
 export const ENTITY_KIND: Values = { values: ['person', 'company', 'trust'], names: { person: 'Person', company: 'Company', trust: 'Trust' } };

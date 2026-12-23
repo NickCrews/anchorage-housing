@@ -339,7 +339,7 @@ const ResidentOwners: FC<PanelProps> = ({ state, rent, costShare }) => {
   const xf = useXf();
   const { model } = useStory();
   const { rows, isLoading, error } = useRows<{ group: string; homes: number; p50: number; beats: number }>(
-    `SELECT CASE WHEN NOT has_parcel THEN 'Owner not known' WHEN owner_occupied_exemption THEN 'Owner lives there' ELSE 'Owner lives elsewhere' END AS "group",
+    `SELECT CASE WHEN NOT has_parcel THEN 'Owner not known' WHEN owner_occupied_exemption THEN 'Owner lives there' ELSE 'Owner may live elsewhere' END AS "group",
        count(*)::INT AS homes, median(str_net) AS p50, count(*) FILTER (WHERE str_net > rent) / count(*) AS beats
      FROM (${entireHomesSql(selectedListingsSql(xf, 'l'), state.month, revenueCol(model), rent, costShare)})
      GROUP BY ALL ORDER BY homes DESC`,

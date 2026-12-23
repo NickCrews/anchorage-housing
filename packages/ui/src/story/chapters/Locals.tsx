@@ -88,7 +88,7 @@ export const Locals: FC = () => {
           were open to guests or booked for at least half the month. These are the dwellings most likely lost to
           people who would live in them year-round.
           <Caveat>
-            A long-term tenant could live in a property whose owner lives elsewhere, so this doesn't prove a dwelling
+            A long-term tenant could live in a property its owner does not live in, so this doesn't prove a dwelling
             sits empty. It shows where to look.
           </Caveat>
         </>,
@@ -132,7 +132,7 @@ const Visual: FC<{ step: number; focusMonth: string }> = ({ step, focusMonth }) 
         caption={
           state.view === 'councils'
             ? 'Entire homes on Airbnb by community council, split by whether the owner lives there. Click a bar to filter.'
-            : 'Entire homes whose owner lives elsewhere and that were open to guests or booked at least half the month.'
+            : 'Entire homes whose owner may live elsewhere and that were open to guests or booked at least half the month.'
         }
         side={<XfSide colorBy="owner lives there?" columns={TABLE_COLUMNS.locals} />}
       />
@@ -146,7 +146,7 @@ const Councils: FC = () => {
   const { rows, isLoading, error } = useRows<{ council: string; exempt: number; notExempt: number; noParcel: number }>(
     `SELECT l.community_council AS council,
        count(*) FILTER (WHERE ${RESIDENCE} = 'Owner lives there')::INT AS exempt,
-       count(*) FILTER (WHERE ${RESIDENCE} = 'Owner lives elsewhere')::INT AS "notExempt",
+       count(*) FILTER (WHERE ${RESIDENCE} = 'Owner may live elsewhere')::INT AS "notExempt",
        count(*) FILTER (WHERE ${RESIDENCE} = 'Owner not known')::INT AS "noParcel"
      FROM est_listings l
      WHERE l.listing_kind = 'Entire home' AND l.community_council IS NOT NULL
@@ -164,9 +164,9 @@ const Councils: FC = () => {
           <Legend iconSize={10} wrapperStyle={{ fontSize: 12 }} />
           <Bar
             dataKey="notExempt"
-            name="Owner lives elsewhere"
+            name="Owner may live elsewhere"
             stackId="a"
-            fill={valueFill('owner lives there?', 'Owner lives elsewhere')}
+            fill={valueFill('owner lives there?', 'Owner may live elsewhere')}
             cursor="pointer"
             onClick={(d: { council?: string }) => d.council && xf.view.toggle('community council', d.council)}
             isAnimationActive={false}

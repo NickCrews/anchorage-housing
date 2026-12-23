@@ -179,7 +179,7 @@ export const RECORD_TABLES: [name: string, sql: string][] = [
         CASE WHEN e.confidential THEN NULL
              WHEN p.owner_name IS NULL THEN 'Owner not known'
              WHEN ${CLAIMED_AS_HOME} THEN 'Owner lives there'
-             WHEN ${LIVING_UNITS} > 0 AND NOT regexp_matches(p.owner_name, '${COMPANY_WORDS}') THEN 'Owner lives elsewhere' END AS owner_lives_there,
+             WHEN ${LIVING_UNITS} > 0 AND NOT regexp_matches(p.owner_name, '${COMPANY_WORDS}') THEN 'Owner may live elsewhere' END AS owner_lives_there,
         coalesce(r.registration_ids, []) AS registration_ids,
         p.owner_name, upper(trim(p.owner_state)) AS owner_state,
         coalesce(e.entity_ids, []) AS owner_entity_ids,
@@ -320,6 +320,9 @@ export const RECORD_TABLES: [name: string, sql: string][] = [
      LEFT JOIN parcels o USING (entity_id)
      LEFT JOIN filings f USING (entity_id)
      LEFT JOIN voters v USING (entity_id)
+     -- An entity merged into another keeps its row in the record, with nothing linked to it.
+     WHERE m.entity_id IS NOT NULL OR v.entity_id IS NOT NULL
+        OR e.entity_id IN (SELECT entity_id FROM entity_relations UNION ALL SELECT other_entity_id FROM entity_relations)
      GROUP BY ALL`,
   ],
   ['records_people', `SELECT * FROM records_entities WHERE kind = 'person'`],

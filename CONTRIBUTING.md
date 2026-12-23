@@ -235,10 +235,13 @@ in [tables.md](docs/tables.md#entities).
 
 ### The files
 
-`entities/` holds the record, edited only by appending:
+`entities/` holds the record, edited only by appending, except that an entity's
+wrong `name` or `kind` is corrected in its row:
 
 - `entities.csv`: `entity_id,kind,name,note`. `E000000` is "not an entity".
-  A couple is two `person` entities.
+  A couple is two `person` entities. A trust is named as people write it,
+  `Nathan & Wendy Tueller Revocable Trust`, without the trustees the Muni's
+  owner name adds: they are entities of their own, with `trustee_of`.
 - `decisions.csv`: `decided_on,decided_by,name_key,address_key,verdict,entity_id,example_name,example_address,note`.
   A decision is about an evidence key, not a record, so it covers every
   mention with that key, including those later scrapes add. An empty

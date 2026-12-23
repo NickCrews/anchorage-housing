@@ -1009,3 +1009,55 @@ decided_on,decided_by,entity_id,relation,other_entity_id,verdict,note
 2026-12-23,claude,E002114,member_of,E002124,is,Member in state entity 10091304
 2026-12-23,claude,E001914,member_of,E002146,is,Member in state entity 10280934
 2026-12-23,claude,E002119,member_of,E002146,is,Member in state entity 10280934
+2026-12-23,claude,E000503,associated_with,E000500,is_not,"the same person, spelled differently: E000501"
+2026-12-23,claude,E001798,member_of,E000331,is_not,"the same person, spelled differently: E000333"
+2026-12-23,claude,E000333,member_of,E000331,is,Member in state entity 10039659
+2026-12-23,claude,E002101,trustee_of,E000026,is_not,"the same trust, spelled differently: E000025"
+2026-12-23,claude,E002102,trustee_of,E000026,is_not,"the same trust, spelled differently: E000025"
+2026-12-23,claude,E000172,associated_with,E000169,is_not,"the same trust, spelled differently: E000171"
+2026-12-23,claude,E000172,associated_with,E000170,is_not,"the same trust, spelled differently: E000171"
+2026-12-23,claude,E001907,member_of,E000554,is_not,the same trust: E000555
+2026-12-23,claude,E000555,member_of,E000554,is,Member in state entity 10221997
+2026-12-23,claude,E000164,associated_with,E000161,is_not,"the same company, spelled differently: E000161"
+2026-12-23,claude,E000164,associated_with,E000162,is_not,"the same company, spelled differently: E000161"
+2026-12-23,claude,E000161,associated_with,E000162,is,shares its mailing address
+2026-12-23,claude,E000164,associated_with,E000163,is_not,"the same company, spelled differently: E000161"
+2026-12-23,claude,E000161,associated_with,E000163,is,shares its mailing address
+2026-12-23,claude,E000372,manages_for,E000370,is_not,"the same company, spelled differently: E000369"
+2026-12-23,claude,E000372,manages_for,E000369,is,Manager in state entity 96447
+2026-12-23,claude,E000373,associated_with,E000370,is_not,"the same company, spelled differently: E000369"
+2026-12-23,claude,E000424,associated_with,E000421,is_not,"the same company, spelled differently: E000422"
+2026-12-23,claude,E002147,trustee_of,E000011,is,named by the trust
+2026-12-23,claude,E002148,trustee_of,E000021,is,named by the trust
+2026-12-23,claude,E002149,trustee_of,E000021,is,named by the trust
+2026-12-23,claude,E002150,trustee_of,E000032,is,named by the trust
+2026-12-23,claude,E002151,trustee_of,E000032,is,named by the trust
+2026-12-23,claude,E002152,trustee_of,E000069,is,named by the trust
+2026-12-23,claude,E002153,trustee_of,E000069,is,named by the trust
+2026-12-23,claude,E002154,trustee_of,E000070,is,named by the trust
+2026-12-23,claude,E002155,trustee_of,E000079,is,trustee in the owner name
+2026-12-23,claude,E002156,trustee_of,E000079,is,trustee in the owner name
+2026-12-23,claude,E002157,trustee_of,E000084,is,named by the trust
+2026-12-23,claude,E002158,trustee_of,E000163,is,trustee in the owner name
+2026-12-23,claude,E001624,trustee_of,E000163,is,trustee in the owner name
+2026-12-23,claude,E002159,trustee_of,E000171,is,co-trustee in the owner name
+2026-12-23,claude,E002160,trustee_of,E000215,is,trustee in the owner name
+2026-12-23,claude,E002161,trustee_of,E000215,is,trustee in the owner name
+2026-12-23,claude,E002162,trustee_of,E000255,is,named by the trust
+2026-12-23,claude,E002163,trustee_of,E000255,is,named by the trust
+2026-12-23,claude,E002164,trustee_of,E000258,is,trustee in the owner name
+2026-12-23,claude,E002165,trustee_of,E000344,is,named by the trust
+2026-12-23,claude,E002166,trustee_of,E000344,is,named by the trust
+2026-12-23,claude,E002167,trustee_of,E000352,is,named by the trust
+2026-12-23,claude,E002168,trustee_of,E000352,is,named by the trust
+2026-12-23,claude,E002169,trustee_of,E000376,is,named by the trust
+2026-12-23,claude,E002170,trustee_of,E000379,is,named by the trust
+2026-12-23,claude,E000424,associated_with,E000420,is_not,a trustee
+2026-12-23,claude,E000424,trustee_of,E000420,is,co-trustee in the owner name
+2026-12-23,claude,E002111,trustee_of,E000478,is,co-trustee in the owner name
+2026-12-23,claude,E002171,trustee_of,E000478,is,co-trustee in the owner name
+2026-12-23,claude,E002172,trustee_of,E000516,is,named by the trust
+2026-12-23,claude,E002173,trustee_of,E000524,is,named by the trust
+2026-12-23,claude,E002174,trustee_of,E000555,is,trustee in the owner name
+2026-12-23,claude,E002175,trustee_of,E000555,is,trustee in the owner name
+2026-12-23,claude,E000216,trustee_of,E000215,is_not,owns the other half in their own name

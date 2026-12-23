@@ -12,7 +12,6 @@ import { Proof } from './Proof';
 import { openRecord, searchOf, type OpenRecord } from './route';
 import { sqlString, useQuery, type Row } from './sql';
 import { isEntity, RECORDS, typesOf, type Column, type RecordType } from './types';
-import { ENTITY_KIND } from './values';
 
 /** How many cards a section shows at first, and how many more each time the reader asks. */
 const SHOWN = 6;
@@ -102,7 +101,7 @@ const CARDS: Record<RecordType, Card> = {
     stats: ['dwellings', 'homes_owned'],
   },
   company: {
-    subtitle: (row) => ENTITY_KIND.names![String(row.kind)]!,
+    subtitle: () => null,
     tags: [],
     about: ['owner_ids', 'trustee_ids', 'manager_ids', 'owner_of_ids', 'manager_of_ids', 'primary_residence_in', 'owner_mail_in', 'office_in', 'license_mail_in'],
     stats: ['dwellings', 'homes_owned'],
@@ -137,7 +136,7 @@ const NOTABLE: Record<string, readonly string[]> = {
 const PLAIN = new Set(['listing_kind', 'bedrooms']);
 
 const CardTag: FC<{ column: Column; value: string }> = ({ column, value }) => {
-  const tone = PLAIN.has(column.key) || value === 'Owner lives elsewhere' ? 'bg-muted' : NOTABLE[column.key]?.includes(value) ? 'bg-amber-100 text-amber-950' : null;
+  const tone = PLAIN.has(column.key) || value === 'Owner may live elsewhere' ? 'bg-muted' : NOTABLE[column.key]?.includes(value) ? 'bg-amber-100 text-amber-950' : null;
   if (!tone) return <Tag column={column} value={value} />;
   return <span className={`truncate rounded-full px-2 py-px text-xs leading-5 ${tone}`}>{column.names?.[value] ?? value}</span>;
 };
@@ -154,10 +153,10 @@ function cardValue(column: Column, row: Row): ReactNode {
 /** Whether an owner lives on a parcel, for that owner's card or name; nothing where the parcel's record does not say. */
 const LivesHere: FC<{ parcel: Row }> = ({ parcel }) => {
   const [column, value] = [columnOf('parcel', 'owner_lives_there')!, String(parcel.owner_lives_there)];
-  if (value !== 'Owner lives there' && value !== 'Owner lives elsewhere') return null;
+  if (value !== 'Owner lives there' && value !== 'Owner may live elsewhere') return null;
   return (
     <span className="flex items-center gap-1">
-      <CardTag column={{ ...column, names: { 'Owner lives there': 'Lives here', 'Owner lives elsewhere': 'Lives elsewhere' } }} value={value} />
+      <CardTag column={{ ...column, names: { 'Owner lives there': 'Lives here', 'Owner may live elsewhere': 'May live elsewhere' } }} value={value} />
       <InfoTip
         label="How we know"
         text={

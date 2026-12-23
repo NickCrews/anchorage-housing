@@ -16,5 +16,5 @@ END`;
 export const LIVES_THERE_SQL = `CASE
   WHEN l.owner_name IS NULL THEN 'Owner not known'
   WHEN l.owner_occupied_exemption THEN 'Owner lives there'
-  ELSE 'Owner lives elsewhere'
+  ELSE 'Owner may live elsewhere'
 END`;
