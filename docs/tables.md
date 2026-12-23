@@ -475,7 +475,7 @@ Views:
 - `dwelling_members` *(view)*: one row per placement in force: open rule
   rows, with decisions applied (a decision outranks every rule; an `is`
   decision replaces every rule's `is` placement of that record) and merges
-  followed. A listing that covers dwellings is not also one of them. `rule`
+  followed. A listing that covers dwellings (two or more) is not also one of them. `rule`
   is the rule, or `decision`.
 - `dwellings` *(view)*: one row per dwelling not merged away and with
   members (or created by hand): `address`, `street`, `unit`, `parcel_id`
