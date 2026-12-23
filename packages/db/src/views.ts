@@ -72,6 +72,17 @@ import {
 } from './schema.ts';
 
 /**
+ * A parcel's living units. The Muni's records of some condos and single-family
+ * houses carry the count of their whole development (80 on each of 70 houses),
+ * so 3 or more on one of those is read as 1. A house with 2 can have an
+ * apartment.
+ */
+export function livingUnits(p: { totalLivingUnits: SQLWrapper; landUse: SQLWrapper }): SQL {
+  return sql`CASE WHEN ${p.totalLivingUnits} > 2 AND ${p.landUse} IN ('Condo (Fee simple)', 'Residential 1 Family')
+    THEN 1 ELSE ${p.totalLivingUnits} END`;
+}
+
+/**
  * Days a listing may be absent from search before `listings.is_active` goes
  * false. Search occasionally omits a listing for a day.
  */
@@ -1001,7 +1012,7 @@ export const licenses = defineView(
           address: places.address,
           parcelId: places.parcelId,
           parcelType: pp.parcelType,
-          parcelLivingUnits: pp.totalLivingUnits,
+          parcelLivingUnits: livingUnits(pp),
           geocodedAddress: g.matchedAddress,
           geocodedLat: g.lat,
           geocodedLng: g.lng,

@@ -485,11 +485,15 @@ Views:
   entire-home listings, or a correction), its registrations, listings,
   covering combo listings and hosts, its parcel's facts and owner of record,
   `owner_mail_outside_alaska`, `has_homeowner_exemption`, and the entities
-  linked to its owner, registrants and hosts. Owners belong to the parcel,
+  linked to its owner, registrants and hosts. `counted_only`: nothing but the
+  Muni's count of living units says it exists; on a parcel with several, its
+  address is the parcel's and which unit it is is not known. Owners belong to the parcel,
   which may hold other dwellings.
 - `dwelling_redirects` *(view)*: each dwelling id `dwellings` does not
-  show, and `redirect_to`: where it was merged, or where most of its last
-  members are now.
+  show, and `redirect_to`: where it was merged (`reason` `merged`), or where
+  most of its last registrations and listings are now (`emptied`). A dwelling
+  only the parcel's count said existed is `retired` when the count goes down;
+  it has the `parcel_id` and no `redirect_to`.
 - `dwelling_conflicts` *(view)*: dwellings to review, by `kind`:
   `parcel_over` (more dwellings on a parcel than living units),
   `several_whole_listings`, `registration_elsewhere` (a member
@@ -497,9 +501,11 @@ Views:
 - `dwelling_history` *(view)*: one row per event: created, joined, left,
   decision, correction, merged, and each address the Muni published for a
   member registration. Includes the events of dwellings merged into it.
-- `parcel_dwellings` *(view)*: every parcel with its living units, the
-  dwellings identified on it by STR status, and `dwellings_unidentified`:
-  living units no dwelling names.
+- `parcel_dwellings` *(view)*: every parcel with its `living_units` (1 for a
+  condo or house where the Muni gives the count of its whole development), the
+  dwellings on it by STR status, `dwellings_counted_only`: how many of them
+  only that count says exist, and `dwellings_unidentified`: living units with
+  no dwelling, on parcels that are not residential.
 - `council_housing` *(view)*: by community council: living units,
   owner-occupied single-unit parcels (homeowner exemption), and dwellings
   listed whole, by the room, or registered only; `share_listed_whole`.

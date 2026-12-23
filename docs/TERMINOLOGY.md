@@ -35,8 +35,8 @@ The cross-source concept: a dwelling may have listings on several platforms,
 a registration, both, or neither. Every dwelling the project knows of has a
 **dwelling id**, `dwl` and 22 characters (`dwlq2Zk7W1nT0yb3Xv8rJp4m9A`),
 minted once and kept when its address is corrected, so it can be linked to.
-Each single-unit parcel is a dwelling; in other parcels only the units a
-registration or listing names are. See [Dwellings](#dwellings).
+Every living unit the Muni counts on a residential parcel is a dwelling; on
+other parcels only the units a registration or listing names are. See [Dwellings](#dwellings).
 _Avoid_: unit, property, rental, home, STR
 
 **Room**:
@@ -145,9 +145,20 @@ _Avoid_: kind of home, building type (Airbnb's, above), parcel type (below)
 
 **Living unit**:
 One of the Muni's count of the dwellings on a parcel, `total_living_units`.
-It is a number, not a record: which dwellings are counted is not known, so a
-parcel can have more living units than dwellings here.
+It is a number, not a record: each on a residential parcel has a dwelling
+here, but on a commercial or other parcel there can be more living units than
+dwellings. Where the Muni gives a condo or house the count of its whole
+development, `living_units` in the views says 1.
 _Avoid_: using it for a dwelling that has a record
+
+**Unnamed dwelling**:
+A dwelling only the Muni's count of living units says exists, among several on
+its parcel (`counted_only`): no registration, listing or decision says which
+unit it is. A registration on the parcel **claims** one, which keeps its id
+and takes the registration's address. When the count goes down, those beyond
+it are **retired**: they leave `dwellings`, and their ids still resolve and say
+why.
+_Avoid_: unidentified, placeholder or missing dwelling
 
 **Placement**:
 A record (a parcel, a registration or a listing) in a dwelling. `is`: the
@@ -156,7 +167,7 @@ listing over the dwelling. A record may have several placements: a combo
 listing covers several dwellings.
 
 **Rule**:
-What placed a record without a person: `parcel@1`, `address@1`,
+What placed a record without a person: `parcel@2`, `address@2`,
 `printed_id@1`, `unlinked@1`, `combo@1`. The suffix is the rule's version; a
 changed rule gets a new name, so placements say which version made them. The
 rules run in the assign step and write `dwelling_assignments`.

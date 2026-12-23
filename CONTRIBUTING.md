@@ -335,7 +335,7 @@ different places:
   the airbnb, licenses and parcels scrapes, and in `dwellings.yml` after a
   push to `dwellings/`. The rules are in `packages/dwellings/src/assign.ts`.
   A changed rule gets a new name (`address@2`), so the placements say which
-  version made them.
+  version made them. Those an earlier version made stay in force.
 - **Decisions** go in `dwellings/`, edited only by appending:
   - `dwellings.csv`: `dwelling_id,created_on,created_by,street,unit,parcel_id,note`,
     a dwelling no rule found.
@@ -350,6 +350,23 @@ A dwelling's id never changes: correct its address rather than making a new
 dwelling, and merge two ids rather than deleting one, so links keep working.
 A registration whose address changes stays in its dwelling, and
 `dwelling_conflicts` shows it (`registration_elsewhere`) for a decision.
+
+Each living unit the Muni counts on a residential parcel is a dwelling. Those
+no other record names are unnamed dwellings
+([TERMINOLOGY.md](docs/TERMINOLOGY.md#dwellings)), and live only in the
+database, not in `dwellings.csv`:
+
+- A registration on the parcel claims one, which keeps its id. A listing with
+  no registration does not: record a decision that it `is` one of them.
+- If the registration was for another dwelling, a decision moves it there and
+  the claimed one is unnamed again.
+- When the Muni's count changes, the next run adds or retires unnamed
+  dwellings. One a registration, listing or decision names is never retired;
+  `dwelling_conflicts` shows its parcel (`parcel_over`).
+- A run that would add or retire more than 300 stops with the parcels that
+  changed most, and nothing is published. If their counts are right, run the
+  "Parcel scrape" workflow with `allow_large_change`, or locally
+  `pnpm dwellings assign --allow-large-change`.
 
 ```sh
 pnpm dwellings stats                                  # dwellings by STR status, placements by rule, conflicts

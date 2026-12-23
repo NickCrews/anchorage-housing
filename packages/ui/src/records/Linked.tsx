@@ -70,7 +70,7 @@ const CARDS: Record<RecordType, Card> = {
     stats: ['appraised_total_value', 'living_units', 'zoning_district'],
   },
   dwelling: {
-    subtitle: (row) => line(row.address == null ? 'Address not known' : null, text(row.dwelling_type), bedrooms(row.bedrooms), text(row.community_council)),
+    subtitle: (row) => line(row.address == null ? 'Address not known' : row.unnamed ? 'Unit not known' : null, text(row.dwelling_type), bedrooms(row.bedrooms), text(row.community_council)),
     tags: ['owner_lives_there', 'str_status'],
     about: ['owner_entity_ids'],
     // What its listings earn is theirs, and is set apart (`FromListings`).
@@ -98,13 +98,13 @@ const CARDS: Record<RecordType, Card> = {
     subtitle: () => null,
     tags: [],
     about: ['owner_of_ids', 'trustee_of_ids', 'manager_of_ids', 'primary_residence_in', 'votes_in', 'voter_mail_in', 'owner_mail_in', 'office_in', 'license_mail_in'],
-    stats: ['dwellings', 'total_dwellings_owned'],
+    stats: ['dwellings'],
   },
   company: {
     subtitle: () => null,
     tags: [],
     about: ['owner_ids', 'trustee_ids', 'manager_ids', 'owner_of_ids', 'manager_of_ids', 'primary_residence_in', 'owner_mail_in', 'office_in', 'license_mail_in'],
-    stats: ['dwellings', 'total_dwellings_owned'],
+    stats: ['dwellings'],
   },
   filing: {
     subtitle: (row) => line(text(row.entity_type), `State filing ${String(row.id)}`, on('Formed', row.formed_date)),
@@ -245,24 +245,14 @@ function sectionsOf(type: RecordType, id: string, row: Row): Section[] {
   };
   /** What one person or company is to others. */
   const role = (key: string): Section => field(key, { optional: true });
-  /** The dwellings the Muni counts on `parcels` that have no record here. */
-  const unidentified = (parcels: string[]): ReactNode => {
+  /** The dwellings the Muni counts on a parcel that have no record here: some of those on a parcel that is not residential. */
+  const unidentified = (): ReactNode => {
     const n = Number(row.dwellings_unidentified);
     if (!n) return undefined;
     return (
-      <>
-        <p>
-          {n === 1 ? '1 more dwelling' : `${int(n)} more dwellings`} {type === 'parcel' ? 'on this parcel' : 'on their parcels'} {n === 1 ? 'has' : 'have'} no record here. The Muni counts {n === 1 ? 'it' : 'them'}, but no short-term rental registration or listing says which {n === 1 ? 'unit it is' : 'units they are'}.
-        </p>
-        {type !== 'parcel' && (
-          <p className="mt-1.5 flex flex-wrap items-center gap-1.5">
-            {parcels.slice(0, SHOWN).map((parcel) => (
-              <RecordBadge key={parcel} type="parcel" id={parcel} />
-            ))}
-            {parcels.length > SHOWN && `and ${int(parcels.length - SHOWN)} more`}
-          </p>
-        )}
-      </>
+      <p>
+        {n === 1 ? '1 more dwelling' : `${int(n)} more dwellings`} on this parcel {n === 1 ? 'has' : 'have'} no record here. The Muni counts {n === 1 ? 'it' : 'them'}, but the parcel is not residential, and no short-term rental registration or listing says which {n === 1 ? 'unit it is' : 'units they are'}.
+      </p>
     );
   };
   /** The records an entity owns, hosts or both, once each. */
@@ -361,7 +351,7 @@ function sectionsOf(type: RecordType, id: string, row: Row): Section[] {
       return [
         matched('owner_entity_ids'),
         field('filing_ids', { optional: true }),
-        { ...field('dwelling_ids'), rest: list(row.dwelling_ids).length ? unidentified([id]) : undefined },
+        { ...field('dwelling_ids'), rest: list(row.dwelling_ids).length ? unidentified() : undefined },
         {
           title: 'Listings',
           help: 'Active Airbnb listings of the dwellings on the parcel.',
@@ -385,7 +375,7 @@ function sectionsOf(type: RecordType, id: string, row: Row): Section[] {
         type === 'person' ? field('voter_ids') : field('filing_ids', { optional: row.kind !== 'company' }),
         field('host_ids'),
         field('parcel_ids'),
-        { ...ownedOrHosted('dwelling', 'Dwellings', 'Dwellings on parcels they own, and dwellings with an active Airbnb listing whose host is matched to them.', 'owned_dwelling_ids', 'hosted_dwelling_ids'), rest: unidentified(list(row.unidentified_parcel_ids)) },
+        ownedOrHosted('dwelling', 'Dwellings', 'Dwellings on parcels they own, and dwellings with an active Airbnb listing whose host is matched to them.', 'owned_dwelling_ids', 'hosted_dwelling_ids'),
         ownedOrHosted('listing', 'Listings', 'Active Airbnb listings of dwellings they own, whoever runs them, and those whose host is matched to them, whoever owns the dwelling.', 'owned_listing_ids', 'hosted_listing_ids'),
         field('registration_ids'),
         role('connected_ids'),

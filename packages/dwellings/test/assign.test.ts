@@ -3,97 +3,13 @@
  * seeded directly.
  */
 
-import { mkdtemp, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
 
-import { afterEach, describe, expect, it } from 'vitest';
-
-import { connect } from '@anchorage-housing/db/connect';
 import type { Database } from '@anchorage-housing/db/database';
-import { airbnbListingObservations, airbnbScrapeRuns, muniLicensePageReads, propertyParcels } from '@anchorage-housing/db/schema';
 
 import { assignDwellings } from '../src/assign.ts';
 import { isDwellingId, newDwellingId } from '../src/ids.ts';
-
-const temporary: string[] = [];
-const open: Database[] = [];
-
-afterEach(async () => {
-  for (const db of open.splice(0)) db.close();
-  for (const dir of temporary.splice(0)) await rm(dir, { recursive: true, force: true });
-});
-
-async function freshDb(): Promise<Database> {
-  const dir = await mkdtemp(join(tmpdir(), 'anchorage-housing-assign-'));
-  temporary.push(dir);
-  const db = await connect(join(dir, 't.duckdb'));
-  open.push(db);
-  return db;
-}
-
-async function parcel(db: Database, parcelId: string, parcelAddress: string, totalLivingUnits: number): Promise<void> {
-  await db.appendRows(propertyParcels, [
-    {
-      parcelId,
-      parcelAddress,
-      parcelType: 'RESIDENTIAL',
-      totalLivingUnits,
-      landUse: null,
-      zoningDistrict: null,
-      centroidLat: 61.2,
-      centroidLon: -149.9,
-      validFrom: '2026-12-01 00:00:00',
-      scrapeDate: '2026-12-01',
-      ownerName: 'SMITH JOHN',
-      ownerAddress: '1 MAIN ST',
-      ownerCity: 'ANCHORAGE',
-      ownerState: 'AK',
-      ownerZip: '99501',
-      exemptionTypesAll: null,
-      appraisedTotalValue: 400000,
-      communityCouncil: 'Downtown',
-    },
-  ]);
-}
-
-async function register(db: Database, cityviewLicenseId: number, number: string, address: string, parcelId: string | null): Promise<void> {
-  await db.appendRows(muniLicensePageReads, [
-    {
-      cityviewLicenseId,
-      scrapeDate: '2026-12-01',
-      licenseId: `LC${cityviewLicenseId}`,
-      businessName: null,
-      licenseType: 'Short-Term Rentals',
-      status: 'Active',
-      description: null,
-      locations: [
-        { label: 'Address', value: address, link: null },
-        ...(parcelId ? [{ label: 'Property', value: parcelId, link: null }] : []),
-      ],
-      issuances: [{ type: 'STR Certificate', issued_date: '2026-05-04', expires_date: '2027-04-30', status: 'Active', number }],
-      submittals: [],
-    },
-  ]);
-}
-
-/** Active listings on `scrapeDate`'s completed run. */
-async function list(db: Database, scrapeDate: string, listings: { listingId: bigint; registrationId: string | null }[]): Promise<void> {
-  await db.appendRows(
-    airbnbListingObservations,
-    listings.map((l) => ({
-      ...l,
-      scrapeDate,
-      listingType: 'entire_home',
-      name: `Listing ${l.listingId}`,
-      locationLat: 61.2,
-      locationLng: -149.9,
-      pageFetchOk: true,
-      locationIsExact: false,
-    })),
-  );
-  await db.appendRows(airbnbScrapeRuns, [{ scrapeDate, runStartedAt: `${scrapeDate} 12:00:00`, listingsSeen: listings.length }]);
-}
+import { freshDb, list, parcel, register } from './seed.ts';
 
 const placements = (db: Database) =>
   db.rows<{ source: string; source_id: string; rule: string; via: string | null; ended_on: string | null }>(
@@ -110,7 +26,7 @@ describe('newDwellingId', () => {
 });
 
 describe('assignDwellings', () => {
-  it('mints a dwelling per single-unit parcel and places registrations and listings', async () => {
+  it('mints a dwelling per living unit and places registrations and listings', async () => {
     const db = await freshDb();
     await parcel(db, '00100100000', '100 A ST', 1);
     await parcel(db, '00200200000', '200 B ST', 4);
@@ -124,7 +40,7 @@ describe('assignDwellings', () => {
       { listingId: 13n, registrationId: null },
     ]);
 
-    expect(await assignDwellings(db, '2026-12-01')).toEqual({ minted: 4, assigned: 8, ended: 0 });
+    expect(await assignDwellings(db, '2026-12-01')).toEqual({ minted: 6, assigned: 12, ended: 0 });
     expect(await assignDwellings(db, '2026-12-02')).toEqual({ minted: 0, assigned: 0, ended: 0 });
 
     expect(
@@ -141,6 +57,14 @@ describe('assignDwellings', () => {
         room_registrations: 0,
         listing_ids: ['11'],
       },
+      ...[1, 2].map(() => ({
+        address: '200 B ST',
+        parcel_id: '00200200000',
+        str_status: 'none',
+        registration_ids: [],
+        room_registrations: 0,
+        listing_ids: [],
+      })),
       {
         address: '200 B ST #1',
         parcel_id: '00200200000',
@@ -152,11 +76,11 @@ describe('assignDwellings', () => {
       { address: '200 B ST #2', parcel_id: '00200200000', str_status: 'registered', registration_ids: ['STR4'], room_registrations: 0, listing_ids: [] },
       { address: null, parcel_id: null, str_status: 'listed_whole', registration_ids: [], room_registrations: 0, listing_ids: ['13'] },
     ]);
-    expect(await db.rows('SELECT parcel_id, living_units, dwellings, dwellings_unidentified FROM parcel_dwellings ORDER BY 1')).toEqual([
-      { parcel_id: '00100100000', living_units: 1, dwellings: 1, dwellings_unidentified: 0 },
-      { parcel_id: '00200200000', living_units: 4, dwellings: 2, dwellings_unidentified: 2 },
+    expect(await db.rows('SELECT parcel_id, living_units, dwellings, dwellings_counted_only, dwellings_unidentified FROM parcel_dwellings ORDER BY 1')).toEqual([
+      { parcel_id: '00100100000', living_units: 1, dwellings: 1, dwellings_counted_only: 0, dwellings_unidentified: 0 },
+      { parcel_id: '00200200000', living_units: 4, dwellings: 4, dwellings_counted_only: 2, dwellings_unidentified: 0 },
     ]);
-    expect((await placements(db)).filter((p) => p.source === 'registration').map((p) => p.via)).toEqual(['parcel', 'new', 'new', 'new']);
+    expect((await placements(db)).filter((p) => p.source === 'registration').map((p) => p.via)).toEqual(['address', 'unnamed', 'unnamed', 'unnamed']);
   });
 
   it('ends the unlinked dwelling when the listing prints a registration, and redirects it', async () => {

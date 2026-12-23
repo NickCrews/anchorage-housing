@@ -38,7 +38,7 @@ export const DEFINITIONS: Record<RecordType, Definition> = {
       { type: 'listing', text: 'advertise dwellings. One dwelling can have several listings, such as one per bedroom, and one listing can cover several dwellings.' },
       { type: 'registration', text: 'allow a dwelling’s short-term rental. One dwelling can have several, or none if it isn’t rented to visitors.' },
     ],
-    caution: 'Not a full count of dwellings. Where a parcel holds several, only the dwellings named by a registration or listing appear, so most apartments are missing.',
+    caution: 'The Muni’s count of living units says how many dwellings a residential parcel has. In a building of several, only those registered or listed can be told apart; the others share the building’s address. On commercial and other parcels, only those registered or listed appear.',
   },
   listing: {
     about: 'One page on Airbnb that a guest can book. It is an advertisement, not a dwelling.',

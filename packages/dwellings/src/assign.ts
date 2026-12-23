@@ -1,19 +1,26 @@
 /**
  * The assign step: run the rules that place parcels, registrations and
- * listings in dwellings, minting an id for each home they find, and record
+ * listings in dwellings, minting an id for each dwelling they find, and record
  * the placements in `dwelling_assignments`. It runs after each source's
  * scrape and after the dwellings files load.
  *
  * The rules, in order:
  *
- * - parcel@1: a parcel with one living unit is one dwelling. Its dwelling is
- *   minted once; the placement ends if the parcel stops having one unit.
- * - address@1: a registration joins the dwelling of its parcel when the
- *   parcel has one living unit, else the one dwelling whose street and unit
- *   are its own and whose parcel is not another, else a new dwelling for its
- *   street and unit. A registration
- *   keeps its placement after its address changes; dwelling_conflicts shows
- *   the change.
+ * - parcel@2: each living unit the Muni counts on a residential parcel is a
+ *   dwelling, as is the one living unit of any other parcel. The dwellings the
+ *   other records name come first; an unnamed dwelling, one only the count says
+ *   exists, stands for each unit left over. When the count goes down, the
+ *   unnamed dwellings beyond it are retired: their placement ends. When it goes
+ *   up again they come back before any is minted. A dwelling another record
+ *   names is never retired, so a parcel can hold more than its count;
+ *   dwelling_conflicts shows it.
+ * - address@2: a registration joins the one dwelling whose street and unit are
+ *   its own and whose parcel is not another; else the dwelling of its parcel
+ *   when the parcel has one living unit; else it claims an unnamed dwelling of
+ *   its parcel, which takes its address; else it is a new dwelling. Which
+ *   unnamed dwelling it claims is arbitrary, since nothing tells them apart.
+ *   A registration keeps its placement after its address changes;
+ *   dwelling_conflicts shows the change.
  * - printed_id@1: an active listing joins the dwelling of the registration
  *   it prints, in the registration's room.
  * - unlinked@1: an active listing that prints no placed registration and
@@ -24,10 +31,15 @@
  * The listing rules are recomputed for active listings on every run: a
  * placement they no longer make is ended. A listing that is no longer
  * active keeps the placements it had.
+ *
+ * A dwelling's id is permanent, so a wrong count must not mint many: a run
+ * where parcel@2 would add or retire more than PARCEL_CHANGE_LIMIT dwellings
+ * stops and changes nothing, until it is run with allowLargeChange. The rule's
+ * first run has no earlier count to differ from.
  */
 
 import type { Database } from '@anchorage-housing/db/database';
-import { NEW_DWELLING_ID_SQL } from '@anchorage-housing/db/dwellingViews';
+import { NEW_DWELLING_ID_SQL, RESIDENTIAL_PARCEL_TYPES } from '@anchorage-housing/db/dwellingViews';
 import { toSqlTimestamp, type IsoDate } from '@anchorage-housing/utils/dates';
 import { describeError } from '@anchorage-housing/utils/log';
 
@@ -37,33 +49,114 @@ export interface AssignResult {
   ended: number;
 }
 
+/** The most dwellings a change in the parcels' counts may add and retire in one run. Anchorage builds a few hundred dwellings a year. */
+export const PARCEL_CHANGE_LIMIT = 300;
+
+export interface AssignOptions {
+  /** Add and retire dwellings even beyond PARCEL_CHANGE_LIMIT. */
+  allowLargeChange?: boolean;
+}
+
 /** The rules recomputed on every run, and the records they are recomputed for. */
 const RECOMPUTED_SCOPE = `(
-    (a.rule = 'parcel@1')
+    (a.source = 'parcel')
     OR (a.rule IN ('printed_id@1', 'unlinked@1', 'combo@1')
         AND a.source_id IN (SELECT listing_id::VARCHAR FROM listings_active))
 )`;
 
-const STEPS = String.raw`
-CREATE OR REPLACE TEMP TABLE assign_minted (dwelling_id VARCHAR);
+const PARCEL_STEPS = String.raw`
+-- Every dwelling before this run, with what its records say of it.
+CREATE OR REPLACE TEMP TABLE assign_before AS
+SELECT dwelling_id, parcel_id, street, unit, counted_only FROM dwellings;
 
--- parcel@1
+-- The unnamed dwellings each parcel should have.
+CREATE OR REPLACE TEMP TABLE assign_expected AS
+SELECT p.parcel_id, p.living_units,
+       greatest((CASE WHEN p.living_units = 1 OR p.parcel_type IN (${RESIDENTIAL_PARCEL_TYPES.map((t) => `'${t}'`).join(', ')})
+                 THEN coalesce(p.living_units, 0) ELSE 0 END)
+                - (p.dwellings - p.dwellings_counted_only), 0) AS unnamed
+FROM parcel_dwellings p;
+
+-- The ones it has, the longest standing first, then those retired from it.
+CREATE OR REPLACE TEMP TABLE assign_unnamed AS
+WITH candidates AS (
+    SELECT dwelling_id, parcel_id, street, unit, true AS in_force FROM assign_before WHERE counted_only
+    UNION ALL
+    SELECT dwelling_id, parcel_id, street, unit, false FROM dwelling_ids
+    WHERE minted_by IN ('parcel@1', 'parcel@2')
+      AND dwelling_id NOT IN (SELECT dwelling_id FROM assign_before)
+      AND dwelling_id NOT IN (SELECT dwelling_id FROM dwelling_merge_targets)
+      AND dwelling_id NOT IN (SELECT dwelling_id FROM dwelling_decisions)
+)
+SELECT c.*, e.living_units,
+       row_number() OVER (PARTITION BY c.parcel_id ORDER BY c.in_force DESC, i.minted_on, c.dwelling_id) <= coalesce(e.unnamed, 0) AS kept
+FROM candidates c
+JOIN dwelling_ids i USING (dwelling_id)
+LEFT JOIN assign_expected e ON e.parcel_id = c.parcel_id;
+
+CREATE OR REPLACE TEMP TABLE assign_new_unnamed AS
+SELECT ${NEW_DWELLING_ID_SQL} AS dwelling_id, e.parcel_id,
+       -- The address of a parcel with several is not any one dwelling's own.
+       CASE WHEN e.living_units = 1 THEN a.street END AS street,
+       CASE WHEN e.living_units = 1 THEN a.unit END AS unit,
+       e.living_units
+FROM (
+    SELECT parcel_id, living_units, unnest(range(unnamed - coalesce(kept, 0))) AS n
+    FROM assign_expected
+    LEFT JOIN (SELECT parcel_id, count(*) FILTER (WHERE kept) AS kept FROM assign_unnamed GROUP BY 1) USING (parcel_id)
+    WHERE unnamed > coalesce(kept, 0)
+) e
+LEFT JOIN parcel_addresses a USING (parcel_id);
+`;
+
+/** How many dwellings the parcels' counts add and retire, and the parcels it changes most. */
+const PARCEL_CHANGE = `
+SELECT parcel_id, living_units, sum(added)::INTEGER AS added, sum(retired)::INTEGER AS retired
+FROM (
+    SELECT parcel_id, living_units, 1 AS added, 0 AS retired FROM assign_new_unnamed
+    UNION ALL
+    SELECT parcel_id, living_units, (kept AND NOT in_force)::INTEGER, (in_force AND NOT kept)::INTEGER FROM assign_unnamed
+)
+GROUP BY ALL
+HAVING sum(added + retired) > 0
+ORDER BY sum(added + retired) DESC, parcel_id`;
+
+const STEPS = String.raw`
+-- parcel@2
 INSERT INTO dwelling_ids
-SELECT ${NEW_DWELLING_ID_SQL}, $on, 'parcel@1', a.street, a.unit, p.parcel_id
-FROM property_parcels p
-JOIN parcel_addresses a USING (parcel_id)
-WHERE p.total_living_units = 1
-  AND p.parcel_id NOT IN (SELECT parcel_id FROM dwelling_ids WHERE minted_by = 'parcel@1')
+SELECT dwelling_id, $on, 'parcel@2', street, unit, parcel_id FROM assign_new_unnamed
 RETURNING dwelling_id;
 
-CREATE OR REPLACE TEMP TABLE assign_desired AS
-SELECT 'parcel' AS source, p.parcel_id AS source_id, d.dwelling_id, 'is' AS relation,
-       NULL::VARCHAR AS room, 'parcel@1' AS rule, NULL::VARCHAR AS evidence
-FROM property_parcels p
-JOIN dwelling_ids d ON d.minted_by = 'parcel@1' AND d.parcel_id = p.parcel_id
-WHERE p.total_living_units = 1;
+-- The unnamed dwellings of this run.
+CREATE OR REPLACE TEMP TABLE assign_kept AS
+SELECT dwelling_id, parcel_id, street, unit, living_units FROM assign_unnamed WHERE kept
+UNION ALL
+SELECT dwelling_id, parcel_id, street, unit, living_units FROM assign_new_unnamed;
 
--- address@1: registrations not yet placed.
+-- A parcel's placement holds while its dwelling, after merges, is unnamed and
+-- kept or is named by another record. It keeps the rule version that made it.
+CREATE OR REPLACE TEMP TABLE assign_desired AS
+WITH placed AS (
+    SELECT a.source_id AS parcel_id, a.dwelling_id, arg_max(a.rule, a.assigned_on) AS rule, bool_or(a.ended_on IS NULL) AS is_open
+    FROM dwelling_assignments a
+    WHERE a.source = 'parcel'
+    GROUP BY ALL
+)
+SELECT 'parcel' AS source, parcel_id AS source_id, dwelling_id, 'is' AS relation,
+       NULL::VARCHAR AS room, rule, NULL::VARCHAR AS evidence
+FROM placed p
+LEFT JOIN dwelling_merge_targets t USING (dwelling_id)
+WHERE is_open AND coalesce(t.merged_into, dwelling_id) IN (
+    SELECT dwelling_id FROM assign_before WHERE NOT counted_only
+    UNION ALL
+    SELECT dwelling_id FROM assign_kept
+)
+UNION
+SELECT 'parcel', k.parcel_id, k.dwelling_id, 'is', NULL, coalesce(p.rule, 'parcel@2'), NULL
+FROM assign_kept k
+LEFT JOIN placed p ON p.dwelling_id = k.dwelling_id AND p.parcel_id = k.parcel_id;
+
+-- address@2: registrations not yet placed.
 CREATE OR REPLACE TEMP TABLE assign_registrations AS
 WITH pending AS (
     SELECT r.registration_id, a.street, a.unit, a.room, r.parcel_id
@@ -71,45 +164,65 @@ WITH pending AS (
     JOIN registration_addresses a USING (registration_id)
     WHERE r.registration_id NOT IN (
         SELECT source_id FROM dwelling_assignments
-        WHERE source = 'registration' AND rule = 'address@1' AND ended_on IS NULL
+        WHERE source = 'registration' AND rule IN ('address@1', 'address@2') AND ended_on IS NULL
     )
+),
+-- An unnamed dwelling among several has no address to match.
+places AS (
+    SELECT dwelling_id, parcel_id, street, unit FROM assign_before WHERE NOT counted_only
+    UNION ALL
+    SELECT dwelling_id, parcel_id, street, unit FROM assign_kept WHERE living_units = 1
 ),
 keys AS (
     SELECT street, unit, min(dwelling_id) AS dwelling_id, min(parcel_id) AS parcel_id
-    FROM dwelling_identities
+    FROM places
     WHERE street IS NOT NULL
     GROUP BY street, unit
     HAVING count(*) = 1
+),
+-- The dwelling of a parcel with one living unit: where a person has recorded
+-- others there, the one the parcel's count placed.
+single AS (
+    SELECT p.parcel_id, coalesce(min(d.dwelling_id), min(p.dwelling_id)) AS dwelling_id
+    FROM places p
+    JOIN parcel_dwellings n ON n.parcel_id = p.parcel_id AND n.living_units = 1
+    LEFT JOIN assign_desired d ON d.source_id = p.parcel_id AND d.dwelling_id = p.dwelling_id
+    GROUP BY p.parcel_id
+    HAVING count(d.dwelling_id) = 1 OR count(*) = 1
 )
 SELECT
     p.*,
-    coalesce(d.dwelling_id, k.dwelling_id) AS dwelling_id,
-    CASE WHEN d.dwelling_id IS NOT NULL THEN 'parcel' WHEN k.dwelling_id IS NOT NULL THEN 'address' ELSE 'new' END AS via,
+    coalesce(k.dwelling_id, s.dwelling_id) AS dwelling_id,
+    CASE WHEN k.dwelling_id IS NOT NULL THEN 'address' WHEN s.dwelling_id IS NOT NULL THEN 'parcel' ELSE 'new' END AS via,
     coalesce(p.street || '|' || coalesce(p.unit, ''), 'registration:' || p.registration_id) AS key
 FROM pending p
-LEFT JOIN assign_desired d ON d.source = 'parcel' AND d.source_id = p.parcel_id
+LEFT JOIN single s ON s.parcel_id = p.parcel_id
 LEFT JOIN keys k ON k.street = p.street AND k.unit IS NOT DISTINCT FROM p.unit
     AND (k.parcel_id IS NULL OR p.parcel_id IS NULL OR k.parcel_id = p.parcel_id);
 
+-- Each address with no dwelling yet, and the unnamed dwelling it claims.
 CREATE OR REPLACE TEMP TABLE assign_new_keys AS
-SELECT ${NEW_DWELLING_ID_SQL} AS dwelling_id, *
-FROM (
+WITH addresses AS (
     SELECT key, any_value(street) AS street, any_value(unit) AS unit, mode(parcel_id) AS parcel_id
     FROM assign_registrations
     WHERE via = 'new'
     GROUP BY key
-);
+)
+SELECT a.*, u.dwelling_id IS NOT NULL AS claimed, coalesce(u.dwelling_id, ${NEW_DWELLING_ID_SQL}) AS dwelling_id
+FROM (SELECT *, row_number() OVER (PARTITION BY parcel_id ORDER BY key) AS n FROM addresses) a
+LEFT JOIN (SELECT *, row_number() OVER (PARTITION BY parcel_id ORDER BY dwelling_id) AS n FROM assign_kept) u
+    ON u.parcel_id = a.parcel_id AND u.n = a.n;
 
 INSERT INTO dwelling_ids
-SELECT dwelling_id, $on, 'address@1', street, unit, parcel_id FROM assign_new_keys
+SELECT dwelling_id, $on, 'address@2', street, unit, parcel_id FROM assign_new_keys WHERE NOT claimed
 RETURNING dwelling_id;
 
-UPDATE assign_registrations r SET dwelling_id = k.dwelling_id
+UPDATE assign_registrations r SET dwelling_id = k.dwelling_id, via = CASE WHEN k.claimed THEN 'unnamed' ELSE 'new' END
 FROM assign_new_keys k
 WHERE r.via = 'new' AND k.key = r.key;
 
 INSERT INTO assign_desired
-SELECT 'registration', registration_id, dwelling_id, 'is', room, 'address@1',
+SELECT 'registration', registration_id, dwelling_id, 'is', room, 'address@2',
        json_object('via', via, 'street', street, 'unit', unit)::VARCHAR
 FROM assign_registrations;
 
@@ -168,9 +281,9 @@ JOIN assign_desired d ON d.source = 'listing' AND d.relation = 'is' AND d.source
 GROUP BY c.combo_listing_id, d.dwelling_id;
 `;
 
-/** Split `STEPS` into statements; `RETURNING` ones are counted as mints. */
-function statements(): { sql: string; mints: boolean }[] {
-  return STEPS.split(/;\s*\n/)
+/** Split `steps` into statements; `RETURNING` ones are counted as mints. */
+function statements(steps: string): { sql: string; mints: boolean }[] {
+  return steps.split(/;\s*\n/)
     .map((s) => s.trim())
     .filter((s) => s.replace(/--.*$/gm, '').trim() !== '')
     .map((s) => ({ sql: s, mints: /RETURNING dwelling_id$/.test(s) }));
@@ -180,16 +293,35 @@ const matches = (a: string, d: string) =>
   `${d}.source = ${a}.source AND ${d}.source_id = ${a}.source_id AND ${d}.dwelling_id = ${a}.dwelling_id
    AND ${d}.relation = ${a}.relation AND ${d}.rule = ${a}.rule`;
 
+/** Throws if the parcels' counts change more dwellings than a run may. */
+async function checkParcelChange(db: Database): Promise<void> {
+  if ((await db.count("SELECT count(*) FROM dwelling_ids WHERE minted_by = 'parcel@2'")) === 0) return;
+  const changes = await db.rows<{ parcel_id: string; living_units: number | null; added: number; retired: number }>(PARCEL_CHANGE);
+  const total = (key: 'added' | 'retired') => changes.reduce((sum, c) => sum + c[key], 0);
+  const [added, retired] = [total('added'), total('retired')];
+  if (added + retired <= PARCEL_CHANGE_LIMIT) return;
+  const examples = changes
+    .slice(0, 5)
+    .map((c) => `${c.parcel_id} (${c.living_units ?? 0} living units: ${c.added} added, ${c.retired} retired)`);
+  throw new Error(
+    `the parcels' living units would add ${added} dwellings and retire ${retired} on ${changes.length} parcels, more than ` +
+      `${PARCEL_CHANGE_LIMIT} in one run. Nothing was changed. If the counts are right, run it with --allow-large-change. ` +
+      `The most changed: ${examples.join('; ')}`,
+  );
+}
+
 /**
  * Run the rules as of `on` and record what changed, with a row in
  * `dwelling_assign_runs`. A failed run changes nothing but its log row.
  */
-export async function assignDwellings(db: Database, on: IsoDate): Promise<AssignResult> {
+export async function assignDwellings(db: Database, on: IsoDate, { allowLargeChange = false }: AssignOptions = {}): Promise<AssignResult> {
   const startedAt = toSqlTimestamp(new Date());
   try {
     const result = await db.transaction(async () => {
       let minted = 0;
-      for (const { sql, mints } of statements()) {
+      for (const { sql } of statements(PARCEL_STEPS)) await db.run(sql);
+      if (!allowLargeChange) await checkParcelChange(db);
+      for (const { sql, mints } of statements(STEPS)) {
         const bound = sql.replaceAll('$on', `DATE '${on}'`);
         if (mints) minted += (await db.rows(bound)).length;
         else await db.run(bound);

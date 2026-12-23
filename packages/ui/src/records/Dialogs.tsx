@@ -8,7 +8,7 @@ import { SOURCES } from '../site/sources';
 import { ListingEarnings } from './ListingEarnings';
 import { titleCaseAddress } from './address';
 import { ColumnTip } from './ColumnTip';
-import { recordName, renderValue, TypeIcon } from './Badge';
+import { RecordBadge, recordName, renderValue, TypeIcon } from './Badge';
 import { KeyFacts, Linked } from './Linked';
 import { RecordMap } from './RecordMap';
 import { closeRecord, hrefOf, replaceTopRecord, useRoute, type OpenRecord } from './route';
@@ -60,7 +60,7 @@ const RecordDetail: FC<{ record: OpenRecord; top: boolean; depth: number }> = ({
   const info = RECORDS[type];
   const { rows, loading, error } = useQuery(`SELECT * FROM ${table(type)} WHERE id = ${sqlString(id)}`);
   const { rows: redirects } = useQuery(
-    type === 'dwelling' && !loading && rows.length === 0 ? `SELECT redirect_to, reason FROM dwelling_redirects WHERE dwelling_id = ${sqlString(id)}` : null,
+    type === 'dwelling' && !loading && rows.length === 0 ? `SELECT redirect_to, reason, parcel_id FROM dwelling_redirects WHERE dwelling_id = ${sqlString(id)}` : null,
   );
   const redirect = redirects[0];
   // A link that calls a person a company, or the reverse, leads to the one it is.
@@ -119,7 +119,9 @@ const RecordDetail: FC<{ record: OpenRecord; top: boolean; depth: number }> = ({
             {redirect
               ? redirect.redirect_to
                 ? 'This dwelling has moved; opening where its records are now.'
-                : 'This dwelling no longer has any records.'
+                : redirect.reason === 'retired'
+                  ? <>This dwelling was retired. It stood for a living unit on <RecordBadge type="parcel" id={String(redirect.parcel_id)} /> that the Muni no longer counts.</>
+                  : 'This dwelling no longer has any records.'
               : `The database has no ${info.singular.toLowerCase()} ${id}.`}
           </p>
         ) : (

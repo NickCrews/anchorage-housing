@@ -3,7 +3,7 @@ import { SearchCheck } from 'lucide-react';
 import { useEffect, useRef, useState, type FC, type PointerEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 
-import { mediumDate } from '../format';
+import { int, mediumDate } from '../format';
 import { RecordBadge } from './Badge';
 import { EvidenceText } from './Evidence';
 import type { OpenRecord } from './route';
@@ -110,11 +110,14 @@ const Because: FC<{ link: Link; brief: boolean }> = ({ link, brief }) => {
           </>
         );
       case 'address@1':
+      case 'address@2':
         if (detail.via === 'parcel') return <>The license of {a} names a parcel with one living unit, which is {b}.</>;
         if (detail.street) return <>{a} is registered at the address of {b}.</>;
         return <>{a} gives no address, so {b} stands for whatever it covers.</>;
       case 'one_unit':
         return <>The Muni records one living unit on the parcel {b}, which is the dwelling {a}.</>;
+      case 'counted_unit':
+        return <>The Muni counts {int(Number(detail.living_units))} living units on the parcel {b}, and {a} is one of them. No registration or listing says which.</>;
       case 'licensed_parcel': {
         const ids = (detail.registration_ids ?? []) as string[];
         if (ids.length === 0) return <>The license of a registration at {a} names {b}.</>;

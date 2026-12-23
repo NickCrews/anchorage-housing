@@ -47,10 +47,14 @@ import {
   muniStrRegistrationObservations,
   propertyParcels,
 } from './schema.ts';
-import { calendarCurrent, latestScrapeDate, listingsActive, registrations, STR_CERTIFICATE } from './views.ts';
+import { calendarCurrent, latestScrapeDate, listingsActive, livingUnits, registrations, STR_CERTIFICATE } from './views.ts';
 
-/** The rules that place records in dwellings, in the order the assign step runs them. */
-export const DWELLING_RULES = ['parcel@1', 'address@1', 'printed_id@1', 'unlinked@1', 'combo@1'] as const;
+/**
+ * The rules that place records in dwellings, in the order the assign step
+ * runs them. It runs the latest version of each; the placements an earlier
+ * version made stay in force.
+ */
+export const DWELLING_RULES = ['parcel@1', 'parcel@2', 'address@1', 'address@2', 'printed_id@1', 'unlinked@1', 'combo@1'] as const;
 export type DwellingRule = (typeof DWELLING_RULES)[number];
 
 /** The kinds of record a dwelling has as members. */
@@ -74,6 +78,9 @@ export const DWELLING_ID_PATTERN = /^dwl[A-Za-z0-9_-]{22}$/;
 
 /** A new dwelling id, as SQL: what `newDwellingId` makes, for minting in bulk. */
 export const NEW_DWELLING_ID_SQL = String.raw`('dwl' || rtrim(replace(replace(to_base64(unhex(replace(gen_random_uuid()::VARCHAR, '-', ''))), '+', '-'), '/', '_'), '='))`;
+
+/** The parcel types where every living unit is a dwelling. The Muni also counts units on vacant, commercial and industrial land. */
+export const RESIDENTIAL_PARCEL_TYPES = ['RESIDENTIAL', 'APARTMENT', 'CONDO', 'MOBILE HOME', 'MH PARK'] as const;
 
 /** The homeowner exemption: the owner says the parcel is their primary residence. */
 export const HOMEOWNER_EXEMPTION = 'OWNERS PRIMARY RESIDENCE';
@@ -664,8 +671,9 @@ export const dwellingDecisions = defineView(
 /**
  * Each record's place in dwellings, after decisions and merges. A decision
  * about a record and a dwelling replaces the rules' placement there; an 'is'
- * decision replaces every 'is' placement a rule made for that record. A
- * record placed by unlinked@1 and by another rule keeps the other. A listing
+ * decision replaces every 'is' placement a rule made for that record, except
+ * a parcel's: a parcel is each of the dwellings on it. A record placed by
+ * unlinked@1 and by another rule keeps the other. A listing
  * that covers dwellings is not itself one of them, unless a decision says so.
  * dwelling_id is after merges; assigned_dwelling_id before.
  */
@@ -703,7 +711,7 @@ export const dwellingMembers = defineView(
         columnsOf(r),
         sql`FROM ${r} WHERE ${r.relation} = 'is' AND NOT EXISTS (
             SELECT 1 FROM ${d}
-            WHERE ${d.source} = ${r.source} AND ${d.sourceId} = ${r.sourceId} AND ${d.verdict} = 'is'
+            WHERE ${d.source} = ${r.source} AND ${d.sourceId} = ${r.sourceId} AND ${d.verdict} = 'is' AND ${r.source} <> 'parcel'
           )
           QUALIFY ${r.rule} <> ${unlinked}
             OR count(*) FILTER (WHERE ${r.rule} <> ${unlinked}) OVER (PARTITION BY ${r.source}, ${r.sourceId}) = 0`,
@@ -782,6 +790,8 @@ export const dwellingMembers = defineView(
  * One row per dwelling that is not merged into another and has members or
  * was created by hand: its identity, with corrections applied, and what its
  * members say. Owners belong to the parcel, which may hold other dwellings.
+ * counted_only: nothing but the Muni's count of living units says it exists,
+ * so on a parcel with several, which of them it is is not known.
  */
 export const dwellings = defineView(
   'dwellings',
@@ -806,6 +816,7 @@ export const dwellings = defineView(
     hostIds: idList('host_ids'),
     parcelType: varchar('parcel_type'),
     parcelLivingUnits: integer('parcel_living_units'),
+    countedOnly: boolean('counted_only'),
     landUse: varchar('land_use'),
     zoningDistrict: varchar('zoning_district'),
     appraisedTotalValue: doublePrecision('appraised_total_value'),
@@ -863,6 +874,7 @@ export const dwellings = defineView(
           activeRegistrationIds: orEmpty(sql`${registrationIds} FILTER (WHERE ${reg.isActive})`),
           roomRegistrations: countWhere(sql`${m.room} IS NOT NULL AND ${reg.isActive}`),
           parcelId: sql`mode(${reg.parcelId})`,
+          streets: sql`list(DISTINCT ${a.street}) FILTER (WHERE ${a.street} IS NOT NULL)`,
           units: sql`list(DISTINCT ${a.unit}) FILTER (WHERE ${a.unit} IS NOT NULL)`,
           communityCouncil: whereGeocoded(reg.communityCouncil),
           lat: whereGeocoded(reg.geocodedLat),
@@ -910,6 +922,14 @@ export const dwellings = defineView(
       ),
     );
 
+    const known = cte(
+      'known',
+      selectDistinct(
+        { dwellingId: m.dwellingId },
+        sql`FROM ${m} WHERE ${m.source} <> 'parcel' OR ${m.rule} = 'decision'`,
+      ),
+    );
+
     const i = aliased(dwellingIdentities, 'i');
     const t = aliased(dwellingMergeTargets, 't');
     const core = cte(
@@ -919,7 +939,7 @@ export const dwellings = defineView(
           dwellingId: i.dwellingId,
           createdOn: i.createdOn,
           createdBy: i.createdBy,
-          street: sql`coalesce(${c.street}, ${i.street})`,
+          street: sql`coalesce(${c.street}, ${i.street}, CASE WHEN len(${r.streets}) = 1 THEN ${r.streets}[1] END)`,
           unit: sql`coalesce(${c.unit}, ${i.unit}, CASE WHEN len(${r.units}) = 1 THEN ${r.units}[1] END)`,
           parcelId: sql`coalesce(${c.parcelId}, ${i.parcelId}, ${pm.parcelId}, ${r.parcelId})`,
           registrationCommunityCouncil: r.communityCouncil,
@@ -936,6 +956,7 @@ export const dwellings = defineView(
           roomListings: orZero(l.roomListings),
           bedrooms: sql`coalesce(try_cast(${c.bedrooms} AS INTEGER), ${l.bedrooms})`,
           hostIds: orEmpty(l.hostIds),
+          countedOnly: sql`NOT ${i.curated} AND ${c.dwellingId} IS NULL AND ${known.dwellingId} IS NULL`,
           correctedFields: orEmpty(c.fields),
           note: i.note,
         },
@@ -944,6 +965,7 @@ export const dwellings = defineView(
           LEFT JOIN ${r} ON ${r.dwellingId} = ${i.dwellingId}
           LEFT JOIN ${l} ON ${l.dwellingId} = ${i.dwellingId}
           LEFT JOIN ${pm} ON ${pm.dwellingId} = ${i.dwellingId}
+          LEFT JOIN ${known} ON ${known.dwellingId} = ${i.dwellingId}
           WHERE ${i.dwellingId} NOT IN (SELECT ${t.dwellingId} FROM ${t})
             AND (${i.curated} OR ${i.dwellingId} IN (SELECT ${m.dwellingId} FROM ${m}))`,
       ),
@@ -995,12 +1017,16 @@ export const dwellings = defineView(
     );
 
     const p = aliased(propertyParcels, 'p');
+    const pa = aliased(parcelAddresses, 'pa');
+    // Where the dwelling's own street is not known, its parcel's.
+    const street = sql`coalesce(${core.street}, ${pa.street})`;
     return withCtes(
-      [m, corrections, c, r, l, pm, core, links, e],
+      [m, corrections, c, r, l, pm, known, core, links, e],
       select(
         {
           ...omit(columnsOf(core), 'registrationCommunityCouncil', 'listingLat', 'listingLng'),
-          address: sql`${core.street} || coalesce(' #' || ${core.unit}, '')`,
+          street,
+          address: sql`${street} || coalesce(' #' || ${core.unit}, '')`,
           communityCouncil: sql`coalesce(${p.communityCouncil}, ${core.registrationCommunityCouncil})`,
           lat: sql`coalesce(${core.lat}, ${p.centroidLat}, ${core.listingLat})`,
           lng: sql`coalesce(${core.lng}, ${p.centroidLon}, ${core.listingLng})`,
@@ -1011,7 +1037,7 @@ export const dwellings = defineView(
             ELSE 'none'
           END`,
           parcelType: p.parcelType,
-          parcelLivingUnits: p.totalLivingUnits,
+          parcelLivingUnits: livingUnits(p),
           landUse: p.landUse,
           zoningDistrict: p.zoningDistrict,
           appraisedTotalValue: p.appraisedTotalValue,
@@ -1027,21 +1053,24 @@ export const dwellings = defineView(
         },
         sql`FROM ${core}
           LEFT JOIN ${p} ON ${p.parcelId} = ${core.parcelId}
+          LEFT JOIN ${pa} ON ${pa.parcelId} = ${core.parcelId}
           LEFT JOIN ${e} ON ${e.dwellingId} = ${core.dwellingId}`,
       ),
     );
   },
   {
     comment:
-      "One row per dwelling not merged into another, with members or created by hand: its address and parcel with corrections applied, its members, its STR status (listed_whole, listed_rooms, registered, none), bedrooms from its own entire-home listings, its parcel's facts and owner of record, and the entities linked to its owner, registrants and hosts.",
+      "One row per dwelling not merged into another, with members or created by hand: its address and parcel with corrections applied, its members, its STR status (listed_whole, listed_rooms, registered, none), bedrooms from its own entire-home listings, its parcel's facts and owner of record, and the entities linked to its owner, registrants and hosts. counted_only: nothing but the Muni's count of living units says it exists, so on a parcel with several, which of them it is is not known.",
   },
 );
 
 /**
  * Each dwelling id that dwellings does not show, and the dwelling to show in
- * its place: the one it was merged into, or, for a dwelling left with no
- * members, the one most of its last members now belong to. redirect_to is
- * NULL when they belong to none.
+ * its place: the one it was merged into (reason merged), or the one most of
+ * its last registrations and listings now belong to (emptied). A dwelling only
+ * its parcel's count said existed is retired when the count goes down: nothing
+ * says which dwelling it was, so redirect_to is NULL and parcel_id has the
+ * parcel.
  */
 export const dwellingRedirects = defineView(
   'dwelling_redirects',
@@ -1049,13 +1078,14 @@ export const dwellingRedirects = defineView(
     dwellingId: varchar('dwelling_id'),
     redirectTo: varchar('redirect_to'),
     reason: varchar('reason'),
+    parcelId: varchar('parcel_id'),
   },
   () => {
     const i = aliased(dwellingIdentities, 'i');
     const g = cte(
       'gone',
       select(
-        { dwellingId: i.dwellingId },
+        { dwellingId: i.dwellingId, parcelId: i.parcelId },
         sql`FROM ${i} WHERE ${i.dwellingId} NOT IN (SELECT ${dwellings.dwellingId} FROM ${dwellings})`,
       ),
     );
@@ -1065,7 +1095,7 @@ export const dwellingRedirects = defineView(
       select(
         { dwellingId: a.dwellingId, source: a.source, sourceId: a.sourceId },
         sql`FROM ${a}
-          WHERE ${a.dwellingId} IN (SELECT ${g.dwellingId} FROM ${g}) AND ${a.relation} = 'is'
+          WHERE ${a.dwellingId} IN (SELECT ${g.dwellingId} FROM ${g}) AND ${a.relation} = 'is' AND ${a.source} <> 'parcel'
           QUALIFY ${a.endedOn} = max(${a.endedOn}) OVER (PARTITION BY ${a.dwellingId})`,
       ),
     );
@@ -1086,7 +1116,10 @@ export const dwellingRedirects = defineView(
         {
           dwellingId: g.dwellingId,
           redirectTo: sql`coalesce(${t.mergedInto}, ${n.redirectTo})`,
-          reason: sql`CASE WHEN ${t.mergedInto} IS NOT NULL THEN 'merged' ELSE 'emptied' END`,
+          reason: sql`CASE WHEN ${t.mergedInto} IS NOT NULL THEN 'merged'
+            WHEN ${n.redirectTo} IS NULL AND ${g.dwellingId} IN (SELECT ${a.dwellingId} FROM ${a} WHERE ${a.source} = 'parcel') THEN 'retired'
+            ELSE 'emptied' END`,
+          parcelId: g.parcelId,
         },
         sql`FROM ${g}
           LEFT JOIN ${t} ON ${t.dwellingId} = ${g.dwellingId}
@@ -1096,7 +1129,7 @@ export const dwellingRedirects = defineView(
   },
   {
     comment:
-      'One row per dwelling id dwellings does not show: redirect_to is the dwelling it was merged into (reason merged) or where most of its last members now are (reason emptied).',
+      'One row per dwelling id dwellings does not show: redirect_to is the dwelling it was merged into (reason merged) or where most of its last registrations and listings now are (emptied). A dwelling is retired when only the parcel said it existed and the Muni counts fewer living units there: no redirect_to, and parcel_id has the parcel.',
   },
 );
 
@@ -1110,10 +1143,11 @@ function strStatusCounts(strStatus: SQLWrapper) {
 }
 
 /**
- * Every parcel with its living units and the dwellings identified on it.
- * dwellings_unidentified is how many of the parcel's living units no
- * dwelling names; dwellings_over is how many more dwellings it holds than
- * living units.
+ * Every parcel with its living units and the dwellings on it.
+ * dwellings_counted_only is how many of them nothing but the count says
+ * exist. dwellings_unidentified is how many living units have no dwelling,
+ * which on a residential parcel is none once the assign step has run;
+ * dwellings_over is how many more dwellings it holds than living units.
  */
 export const parcelDwellings = defineView(
   'parcel_dwellings',
@@ -1125,6 +1159,7 @@ export const parcelDwellings = defineView(
     livingUnits: integer('living_units'),
     hasHomeownerExemption: boolean('has_homeowner_exemption'),
     dwellings: integer('dwellings'),
+    dwellingsCountedOnly: integer('dwellings_counted_only'),
     listedWhole: integer('listed_whole'),
     listedRooms: integer('listed_rooms'),
     registeredOnly: integer('registered_only'),
@@ -1140,6 +1175,7 @@ export const parcelDwellings = defineView(
         {
           parcelId: w.parcelId,
           dwellings: sql`count(*)::INTEGER`,
+          dwellingsCountedOnly: countWhere(w.countedOnly),
           ...strStatusCounts(w.strStatus),
           dwellingIds: sql`list(${w.dwellingId} ORDER BY ${w.dwellingId})`,
         },
@@ -1147,6 +1183,7 @@ export const parcelDwellings = defineView(
       ),
     );
     const p = aliased(propertyParcels, 'p');
+    const units = livingUnits(p);
     return withCtes(
       [d],
       select(
@@ -1155,14 +1192,15 @@ export const parcelDwellings = defineView(
           parcelAddress: p.parcelAddress,
           parcelType: p.parcelType,
           communityCouncil: p.communityCouncil,
-          livingUnits: p.totalLivingUnits,
+          livingUnits: units,
           hasHomeownerExemption: hasHomeownerExemption(p.exemptionTypesAll),
           dwellings: orZero(d.dwellings),
+          dwellingsCountedOnly: orZero(d.dwellingsCountedOnly),
           listedWhole: orZero(d.listedWhole),
           listedRooms: orZero(d.listedRooms),
           registeredOnly: orZero(d.registeredOnly),
-          dwellingsUnidentified: sql`greatest(${orZero(p.totalLivingUnits)} - ${orZero(d.dwellings)}, 0)`,
-          dwellingsOver: sql`greatest(${orZero(d.dwellings)} - ${orZero(p.totalLivingUnits)}, 0)`,
+          dwellingsUnidentified: sql`greatest(${orZero(units)} - ${orZero(d.dwellings)}, 0)`,
+          dwellingsOver: sql`greatest(${orZero(d.dwellings)} - ${orZero(units)}, 0)`,
           dwellingIds: orEmpty(d.dwellingIds),
         },
         sql`FROM ${p} LEFT JOIN ${d} ON ${d.parcelId} = ${p.parcelId}`,
@@ -1171,12 +1209,12 @@ export const parcelDwellings = defineView(
   },
   {
     comment:
-      'One row per parcel: living units, homeowner exemption, the dwellings identified on it by STR status, and how many living units no dwelling names.',
+      "One row per parcel: living units, homeowner exemption, the dwellings on it by STR status, how many of them only the Muni's count says exist (dwellings_counted_only), and how many living units have no dwelling (dwellings_unidentified).",
   },
 );
 
 /**
- * Homes by community council. living_units is the parcels' count. The STR
+ * Dwellings by community council. living_units is the parcels' count. The STR
  * columns count dwellings by their own council, so a dwelling known only
  * from a listing is counted where its coordinate's registration or parcel
  * puts it. owner_occupied counts single-unit parcels with the homeowner
@@ -1232,7 +1270,7 @@ export const councilHousing = defineView(
   },
   {
     comment:
-      'Homes by community council: living units on parcels, owner-occupied single-unit parcels, and STR dwellings listed whole, by room, or registered only.',
+      'Dwellings by community council: living units on parcels, owner-occupied single-unit parcels, and STR dwellings listed whole, by room, or registered only.',
   },
 );
 

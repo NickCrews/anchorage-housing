@@ -57,6 +57,7 @@ import {
   hosts,
   licenses,
   listingsActiveWithRegistration,
+  livingUnits,
   registrations,
   registrationsActive,
   SHORT_TERM_RENTALS,
@@ -1183,12 +1184,12 @@ function mailOutsideAlaskaSql(m: With<'state'>): SQL {
 
 /** What a group of parcels `p` adds up to; `strActive` is whether the parcel has an active registration. */
 function parcelTotals(
-  p: With<'totalLivingUnits' | 'parcelAddress' | 'exemptionTypesAll'>,
+  p: With<'totalLivingUnits' | 'landUse' | 'parcelAddress' | 'exemptionTypesAll'>,
   strActive: SQLWrapper,
 ) {
   return {
     parcels: sql`count(*)::INTEGER`,
-    livingUnits: sql`sum(coalesce(${p.totalLivingUnits}, 0))::INTEGER`,
+    livingUnits: sql`sum(coalesce(${livingUnits(p)}, 0))::INTEGER`,
     strParcels: sql`count(*) FILTER (WHERE ${strActive})::INTEGER`,
     homeownerExemptionAddresses: sql`list(${p.parcelAddress} ORDER BY ${p.parcelAddress})
       FILTER (WHERE ${p.exemptionTypesAll} ILIKE '%PRIMARY RES%')`,
