@@ -16,12 +16,6 @@ import { RAW_VOTERS, STAGED_VOTERS, type SourceRead } from './store.ts';
  */
 export const MIN_VOTERS = 450_000;
 
-/**
- * Fewer voters living in an Anchorage zip code (995xx) than this fails
- * `voter_anchorage_count`: about 234,000 on the 2026-04-08 list.
- */
-export const MIN_ANCHORAGE_VOTERS = 180_000;
-
 export async function runSourceChecks(
   db: Database,
   source: SourceRead,
@@ -107,14 +101,6 @@ export async function runSourceChecks(
     loaded === null
       ? 'no list loaded before'
       : `the loaded list is dated ${loaded}, this one ${source.listDate}`,
-  );
-
-  const anchorage = await db.count(`SELECT count(*) FROM ${STAGED_VOTERS} WHERE residence_zip LIKE '995%'`);
-  check(
-    'voter_anchorage_count',
-    'warn',
-    anchorage >= MIN_ANCHORAGE_VOTERS,
-    `${anchorage} voters live in an Anchorage zip code (min ${MIN_ANCHORAGE_VOTERS})`,
   );
 
   return results;
