@@ -69,7 +69,7 @@ async function register(db: Database, cityviewLicenseId: number, number: string,
 /** Active listings, seen on the latest completed run. */
 async function list(
   db: Database,
-  listings: { listingId: bigint; registrationId: string | null; listingType: 'entire_home' | 'private_room' }[],
+  listings: { listingId: bigint; registrationId: string | null; listingType: 'entire_home' | 'private_room'; bedrooms?: string }[],
 ): Promise<void> {
   await db.appendRows(
     airbnbListingObservations,
@@ -127,7 +127,7 @@ async function mint(db: Database): Promise<void> {
   );
 }
 
-type Row = { source: string; sourceId: string; dwellingId: string; relation?: string; rule: string; room?: string; endedOn?: string };
+type Row = { source: string; sourceId: string; dwellingId: string; rule: string; room?: string; endedOn?: string };
 
 async function assign(db: Database, rows: Row[]): Promise<void> {
   await db.appendRows(
@@ -137,7 +137,6 @@ async function assign(db: Database, rows: Row[]): Promise<void> {
       source: r.source,
       sourceId: r.sourceId,
       dwellingId: r.dwellingId,
-      relation: r.relation ?? 'is',
       room: r.room ?? null,
       rule: r.rule,
       evidence: null,
@@ -147,7 +146,7 @@ async function assign(db: Database, rows: Row[]): Promise<void> {
 }
 
 async function members(db: Database): Promise<unknown[]> {
-  return db.rows('SELECT source, source_id, dwelling_id, relation, rule FROM dwelling_members ORDER BY ALL');
+  return db.rows('SELECT source, source_id, dwelling_id, record_dwellings, rule FROM dwelling_members ORDER BY ALL');
 }
 
 describe('dwelling_members view', () => {
@@ -161,8 +160,8 @@ describe('dwelling_members view', () => {
       { source: 'listing', sourceId: '12', dwellingId: B, rule: 'printed_id@1', endedOn: '2026-12-02' },
     ]);
     expect(await members(db)).toEqual([
-      { source: 'listing', source_id: '11', dwelling_id: A, relation: 'is', rule: 'printed_id@1' },
-      { source: 'registration', source_id: 'STR1', dwelling_id: A, relation: 'is', rule: 'address@1' },
+      { source: 'listing', source_id: '11', dwelling_id: A, record_dwellings: 1, rule: 'printed_id@1' },
+      { source: 'registration', source_id: 'STR1', dwelling_id: A, record_dwellings: 1, rule: 'address@1' },
     ]);
   });
 
@@ -190,30 +189,73 @@ describe('dwelling_members view', () => {
       decide(3, '12', 'is', C),
       decide(4, '12', 'is_not', C),
     ]);
-    expect(await members(db)).toEqual([{ source: 'listing', source_id: '11', dwelling_id: B, relation: 'is', rule: 'decision' }]);
+    expect(await members(db)).toEqual([{ source: 'listing', source_id: '11', dwelling_id: B, record_dwellings: 1, rule: 'decision' }]);
   });
 
-  it('drops the is rows of a listing that covers dwellings, and follows merges', async () => {
+  it('puts a listing where its components are, over a dwelling of its own, and follows merges', async () => {
     const db = await freshDb();
     await mint(db);
     await assign(db, [
       { source: 'listing', sourceId: '11', dwellingId: A, rule: 'printed_id@1' },
       { source: 'listing', sourceId: '12', dwellingId: B, rule: 'unlinked@1' },
       { source: 'listing', sourceId: '20', dwellingId: C, rule: 'unlinked@1' },
-      { source: 'listing', sourceId: '20', dwellingId: A, relation: 'covers', rule: 'combo@1' },
-      { source: 'listing', sourceId: '20', dwellingId: B, relation: 'covers', rule: 'combo@1' },
+      { source: 'listing', sourceId: '20', dwellingId: A, rule: 'combo@1' },
+      { source: 'listing', sourceId: '20', dwellingId: B, rule: 'combo@1' },
     ]);
     await db.appendRows(curatedDwellingMerges, [
       { seq: 1, decidedOn: '2026-12-03', decidedBy: 'nick', dwellingId: B, mergedInto: A, note: null },
     ]);
     expect(await members(db)).toEqual([
-      { source: 'listing', source_id: '11', dwelling_id: A, relation: 'is', rule: 'printed_id@1' },
-      { source: 'listing', source_id: '12', dwelling_id: A, relation: 'is', rule: 'unlinked@1' },
-      { source: 'listing', source_id: '20', dwelling_id: A, relation: 'covers', rule: 'combo@1' },
+      { source: 'listing', source_id: '11', dwelling_id: A, record_dwellings: 1, rule: 'printed_id@1' },
+      { source: 'listing', source_id: '12', dwelling_id: A, record_dwellings: 1, rule: 'unlinked@1' },
+      { source: 'listing', source_id: '20', dwelling_id: A, record_dwellings: 1, rule: 'combo@1' },
     ]);
     expect(await db.rows('SELECT dwelling_id, redirect_to, reason FROM dwelling_redirects ORDER BY 1')).toEqual([
       { dwelling_id: B, redirect_to: A, reason: 'merged' },
       { dwelling_id: C, redirect_to: null, reason: 'emptied' },
+    ]);
+  });
+});
+
+describe('a listing of several dwellings', () => {
+  it('is in each, and only those its decisions say', async () => {
+    const db = await freshDb();
+    await mint(db);
+    await assign(db, [
+      { source: 'listing', sourceId: '20', dwellingId: A, rule: 'printed_id@1' },
+      { source: 'listing', sourceId: '20', dwellingId: B, rule: 'combo@2' },
+      { source: 'listing', sourceId: '20', dwellingId: C, rule: 'combo@2' },
+      { source: 'listing', sourceId: '21', dwellingId: B, rule: 'combo@2' },
+      { source: 'listing', sourceId: '21', dwellingId: C, rule: 'combo@2' },
+    ]);
+    const decision = { decidedOn: '2026-12-03', decidedBy: 'nick', source: 'listing', sourceId: '21', verdict: 'is', room: null, note: null };
+    await db.appendRows(curatedDwellingDecisions, [
+      { ...decision, seq: 1, dwellingId: A },
+      { ...decision, seq: 2, dwellingId: B },
+    ]);
+    expect(await members(db)).toEqual([
+      { source: 'listing', source_id: '20', dwelling_id: B, record_dwellings: 2, rule: 'combo@2' },
+      { source: 'listing', source_id: '20', dwelling_id: C, record_dwellings: 2, rule: 'combo@2' },
+      { source: 'listing', source_id: '21', dwelling_id: A, record_dwellings: 2, rule: 'decision' },
+      { source: 'listing', source_id: '21', dwelling_id: B, record_dwellings: 2, rule: 'decision' },
+    ]);
+  });
+
+  it('is among the listings of each, and leaves their bedrooms and listing counts alone', async () => {
+    const db = await freshDb();
+    await mint(db);
+    await list(db, [
+      { listingId: 11n, registrationId: null, listingType: 'entire_home', bedrooms: '2 bedrooms' },
+      { listingId: 20n, registrationId: null, listingType: 'entire_home', bedrooms: '5 bedrooms' },
+    ]);
+    await assign(db, [
+      { source: 'listing', sourceId: '11', dwellingId: A, rule: 'printed_id@1' },
+      { source: 'listing', sourceId: '20', dwellingId: A, rule: 'combo@2' },
+      { source: 'listing', sourceId: '20', dwellingId: B, rule: 'combo@2' },
+    ]);
+    expect(await db.rows('SELECT dwelling_id, listing_ids, entire_home_listings, bedrooms, str_status FROM dwellings ORDER BY 1')).toEqual([
+      { dwelling_id: A, listing_ids: ['11', '20'], entire_home_listings: 1, bedrooms: 2, str_status: 'listed_whole' },
+      { dwelling_id: B, listing_ids: ['20'], entire_home_listings: 0, bedrooms: null, str_status: 'listed_whole' },
     ]);
   });
 });

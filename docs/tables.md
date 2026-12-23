@@ -436,7 +436,7 @@ Written by the assign step (`pnpm dwellings assign`), never by hand:
   and the `street`, `unit` and `parcel_id` it was minted for.
 - `dwelling_assignments`: one row per placement a rule made: `source`
   (`parcel`, `registration`, `listing`), `source_id`, `dwelling_id`,
-  `relation` (`is` or `covers`), `room`, `rule`, `evidence` (JSON: what it
+  `room`, `rule`, `evidence` (JSON: what it
   matched on), `assigned_on`, and `ended_on` once the rule no longer makes
   it. Rows are never deleted.
 - `dwelling_assign_runs`: one row per assign run: dwellings minted,
@@ -446,7 +446,7 @@ Loaded from `dwellings/` by `pnpm dwellings load`, replaced whole each time:
 
 - `curated_dwellings`: dwellings a person or agent created.
 - `curated_dwelling_decisions`: `seq`, `source`, `source_id`, `verdict`
-  (`is`, `covers`, `is_not`), `dwelling_id`, `room`, `decided_on`,
+  (`is`, `is_not`), `dwelling_id`, `room`, `decided_on`,
   `decided_by`, `note`.
 - `curated_dwelling_corrections`: a `field` (`street`, `unit`, `parcel_id`,
   `bedrooms`) and its `value` for a dwelling; an empty value clears it.
@@ -473,16 +473,19 @@ Views:
 - `dwelling_merge_targets` *(view)*: each merged dwelling and where it
   resolves, through chains of merges.
 - `dwelling_members` *(view)*: one row per placement in force: open rule
-  rows, with decisions applied (a decision outranks every rule; an `is`
-  decision replaces every rule's `is` placement of that record) and merges
-  followed. A listing that covers dwellings (two or more) is not also one of them. `rule`
-  is the rule, or `decision`.
+  rows, with decisions applied (a decision outranks every rule; a record with
+  an `is` decision is only in the dwellings its decisions say, though a parcel
+  keeps its rules' too) and merges followed. `record_dwellings` is how many
+  dwellings the record is in: above 1 for a listing that rents out several
+  together. `rule` is the rule, or `decision`.
 - `dwellings` *(view)*: one row per dwelling not merged away and with
   members (or created by hand): `address`, `street`, `unit`, `parcel_id`
   (corrections applied), `community_council`, `lat`/`lng`, `str_status`
-  (`listed_whole`, `listed_rooms`, `registered`, `none`), `bedrooms` (from its
-  entire-home listings, or a correction), its registrations, listings,
-  covering combo listings and hosts, its parcel's facts and owner of record,
+  (`listed_whole`, `listed_rooms`, `registered`, `none`), `bedrooms` (from the
+  entire-home listings of it alone, or a correction), its registrations and
+  hosts, `listing_ids` (every active listing that rents it out, alone or
+  together with other dwellings), `entire_home_listings` and `room_listings`
+  (of it alone), its parcel's facts and owner of record,
   `owner_mail_outside_alaska`, `has_homeowner_exemption`, and the entities
   linked to its owner, registrants and hosts. `counted_only`: nothing but the
   Muni's count of living units says it exists; on a parcel with several, its
