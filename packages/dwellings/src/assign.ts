@@ -25,8 +25,10 @@
  *   it prints, in the registration's room.
  * - unlinked@1: an active listing that prints no placed registration and
  *   covers no other listing is a dwelling of its own.
- * - combo@1: an active listing that covers others (listing_components)
- *   covers each of their dwellings.
+ * - combo@2: an active listing that covers others (listing_components)
+ *   covers each of their dwellings when they are in two or more. When they are
+ *   all in one, such as the rooms of a house, it is a listing of that dwelling:
+ *   the one its registration gives it, else theirs.
  *
  * The listing rules are recomputed for active listings on every run: a
  * placement they no longer make is ended. A listing that is no longer
@@ -60,7 +62,7 @@ export interface AssignOptions {
 /** The rules recomputed on every run, and the records they are recomputed for. */
 const RECOMPUTED_SCOPE = `(
     (a.source = 'parcel')
-    OR (a.rule IN ('printed_id@1', 'unlinked@1', 'combo@1')
+    OR (a.rule IN ('printed_id@1', 'unlinked@1', 'combo@1', 'combo@2')
         AND a.source_id IN (SELECT listing_id::VARCHAR FROM listings_active))
 )`;
 
@@ -272,13 +274,31 @@ SELECT 'listing', source_id, dwelling_id, 'is', NULL, 'unlinked@1',
        json_object('registration_id', registration_id)::VARCHAR
 FROM assign_unlinked;
 
--- combo@1
+-- combo@2. A decision on where a component is outranks its rule.
+CREATE OR REPLACE TEMP TABLE assign_covered AS
+WITH decided AS (
+    SELECT source_id, dwelling_id FROM dwelling_decisions WHERE source = 'listing' AND verdict = 'is'
+),
+component_dwellings AS (
+    SELECT source_id, dwelling_id FROM decided
+    UNION
+    SELECT source_id, dwelling_id FROM assign_desired
+    WHERE source = 'listing' AND relation = 'is' AND source_id NOT IN (SELECT source_id FROM decided)
+),
+covered AS (
+    SELECT c.combo_listing_id::VARCHAR AS source_id, coalesce(t.merged_into, d.dwelling_id) AS dwelling_id,
+           json_object('component_listing_ids', list(c.component_listing_id::VARCHAR ORDER BY c.component_listing_id))::VARCHAR AS evidence
+    FROM assign_components c
+    JOIN component_dwellings d ON d.source_id = c.component_listing_id::VARCHAR
+    LEFT JOIN dwelling_merge_targets t ON t.dwelling_id = d.dwelling_id
+    GROUP BY ALL
+)
+SELECT *, count(*) OVER (PARTITION BY source_id) AS dwellings FROM covered;
+
 INSERT INTO assign_desired
-SELECT 'listing', c.combo_listing_id::VARCHAR, d.dwelling_id, 'covers', NULL, 'combo@1',
-       json_object('component_listing_ids', list(c.component_listing_id::VARCHAR ORDER BY c.component_listing_id))::VARCHAR
-FROM assign_components c
-JOIN assign_desired d ON d.source = 'listing' AND d.relation = 'is' AND d.source_id = c.component_listing_id::VARCHAR
-GROUP BY c.combo_listing_id, d.dwelling_id;
+SELECT 'listing', source_id, dwelling_id, CASE WHEN dwellings > 1 THEN 'covers' ELSE 'is' END, NULL, 'combo@2', evidence
+FROM assign_covered
+WHERE dwellings > 1 OR source_id NOT IN (SELECT source_id FROM assign_desired WHERE source = 'listing');
 `;
 
 /** Split `steps` into statements; `RETURNING` ones are counted as mints. */

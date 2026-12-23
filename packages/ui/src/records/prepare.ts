@@ -102,13 +102,14 @@ export const RECORD_TABLES: [name: string, sql: string][] = [
     'dwelling_records',
     `SELECT
         d.dwelling_id AS id,
-        coalesce(d.address, l.name, 'Covered by listing ' || d.covering_listing_ids[1]::VARCHAR, 'Dwelling of ' || d.registration_ids[1], 'Dwelling with no known address') AS label,
+        coalesce(d.address, l.name, 'Part of listing ' || d.covering_listing_ids[1]::VARCHAR, 'Dwelling of ' || d.registration_ids[1], 'Dwelling with no known address') AS label,
         d.* EXCLUDE (dwelling_id, listing_ids, covering_listing_ids, host_ids, lng, lat)
             -- The view says false when no owner is known; here that is empty, so shares leave it out.
             REPLACE (CASE WHEN d.owner_name IS NOT NULL THEN d.owner_mail_outside_alaska END AS owner_mail_outside_alaska,
                      CASE WHEN d.owner_name IS NOT NULL THEN d.has_homeowner_exemption END AS has_homeowner_exemption),
-        [x::VARCHAR FOR x IN d.listing_ids] AS listing_ids,
-        [x::VARCHAR FOR x IN d.covering_listing_ids] AS covering_listing_ids,
+        -- Those of this dwelling alone first, then those that rent it with others.
+        [x::VARCHAR FOR x IN d.listing_ids || d.covering_listing_ids] AS listing_ids,
+        len(d.listing_ids) AS listings_of_it_alone,
         [x::VARCHAR FOR x IN d.host_ids] AS host_ids,
         coalesce(o.officials, []) AS owner_officials, coalesce(o.roles, []) AS owner_official_roles, coalesce(o.kinds, []) AS owner_official_kinds,
         coalesce(c.conflicts, []) AS conflicts,
@@ -137,7 +138,6 @@ export const RECORD_TABLES: [name: string, sql: string][] = [
         coalesce(l.name, 'Listing ' || l.listing_id) AS label,
         l.is_active, x.listing_kind, l.bedrooms, x.community_council, x.registration,
         coalesce(m.dwelling_ids, []) AS dwelling_ids,
-        coalesce(m.covers_dwelling_ids, []) AS covers_dwelling_ids,
         coalesce(m.owner_entity_ids, []) AS owner_entity_ids, coalesce(m.owner_name, x.owner_name) AS owner_name,
         coalesce(m.owner_officials, []) AS owner_officials, coalesce(m.owner_official_roles, []) AS owner_official_roles,
         coalesce(m.owner_official_kinds, []) AS owner_official_kinds,
@@ -153,8 +153,7 @@ export const RECORD_TABLES: [name: string, sql: string][] = [
      LEFT JOIN (SELECT l.*, ${REGISTRATION_SQL} AS registration, ${LIVES_THERE_SQL} AS owner_lives_there FROM est_listings l) x USING (listing_id)
      LEFT JOIN (
         SELECT source_id,
-               list(dwelling_id ORDER BY dwelling_id) FILTER (WHERE relation = 'is') AS dwelling_ids,
-               list(dwelling_id ORDER BY dwelling_id) FILTER (WHERE relation = 'covers') AS covers_dwelling_ids,
+               list(DISTINCT dwelling_id ORDER BY dwelling_id) AS dwelling_ids,
                list_sort(list_distinct(flatten(list(d.owner_entity_ids)))) AS owner_entity_ids,
                string_agg(DISTINCT d.owner_name, '; ' ORDER BY d.owner_name) AS owner_name,
                -- A listing of several dwellings can have several owners, and then the officials would be shown as one owner's.
@@ -399,7 +398,7 @@ export const RECORD_TABLES: [name: string, sql: string][] = [
      UNION ALL
      SELECT 'listing', id, 'host', host_id, 'names_host', NULL, NULL, NULL, NULL FROM listing_records WHERE host_id IS NOT NULL
      UNION ALL
-     SELECT source, source_id, 'dwelling', dwelling_id, rule, CASE WHEN rule <> 'decision' THEN evidence END,
+     SELECT source, source_id, 'dwelling', dwelling_id, CASE WHEN rule = 'combo@2' AND relation = 'is' THEN 'same_dwelling' ELSE rule END, CASE WHEN rule <> 'decision' THEN evidence END,
             CASE WHEN rule = 'decision' THEN evidence END, decided_by, CASE WHEN rule = 'decision' THEN since END
      FROM dwelling_members WHERE source <> 'parcel'
      UNION ALL
@@ -470,9 +469,9 @@ export const RECORD_TABLES: [name: string, sql: string][] = [
     'records_places',
     `SELECT 'dwelling' AS type, id, id AS dwelling_id, parcel_id FROM dwelling_records
      UNION ALL
-     SELECT 'listing', l.id, l.dwelling_ids[1], d.parcel_id
+     SELECT 'listing', l.id, CASE WHEN len(l.dwelling_ids) = 1 THEN l.dwelling_ids[1] END, d.parcel_id
      FROM listing_records l
-     LEFT JOIN dwelling_records d ON d.id = coalesce(l.dwelling_ids[1], l.covers_dwelling_ids[1])
+     LEFT JOIN dwelling_records d ON d.id = l.dwelling_ids[1]
      UNION ALL
      SELECT 'registration', r.id, r.dwelling_ids[1], coalesce(d.parcel_id, r.parcel_id)
      FROM registration_records r
@@ -563,7 +562,7 @@ function estimateStatements({ model }: Assumptions): string[] {
     `CREATE OR REPLACE TABLE dwelling_estimates AS
      WITH parts AS (
         SELECT d.id AS dwelling_id, l.listing_kind = 'Room' AS is_room, e.*
-        FROM (SELECT id, unnest(listing_ids) AS listing_id FROM dwelling_records) d
+        FROM (SELECT id, unnest(listing_ids[:listings_of_it_alone]) AS listing_id FROM dwelling_records) d
         JOIN listing_records l ON l.id = d.listing_id
         JOIN listing_estimates e ON e.id = d.listing_id
      ),

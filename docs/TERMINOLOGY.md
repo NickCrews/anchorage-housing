@@ -89,7 +89,9 @@ is both a combo and a component. `listing_components` finds combos from
 their calendars ([research](./research/combo-listings/README.md)), and finds
 both of these. The triplex has one registration with no unit designators,
 so the rules make it one dwelling that both combos cover; telling its three
-dwellings apart is a dwelling decision. The sixth listing at the address,
+dwellings apart is a dwelling decision. A listing whose components are all in
+one dwelling, such as a whole house also let by the room, is a listing of that
+dwelling: only a listing over two or more dwellings covers them. The sixth listing at the address,
 Bootleggers Landing Villa, fits none of these slots and is undecided.
 _Avoid_: parent/child listing, bundle, package, divisible
 
@@ -168,7 +170,7 @@ listing covers several dwellings.
 
 **Rule**:
 What placed a record without a person: `parcel@2`, `address@2`,
-`printed_id@1`, `unlinked@1`, `combo@1`. The suffix is the rule's version; a
+`printed_id@1`, `unlinked@1`, `combo@2`. The suffix is the rule's version; a
 changed rule gets a new name, so placements say which version made them. The
 rules run in the assign step and write `dwelling_assignments`.
 
