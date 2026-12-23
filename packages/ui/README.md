@@ -288,7 +288,8 @@ seconds:
 - **The database file** ([`src/lib/databaseFile.ts`](src/lib/databaseFile.ts)).
   A kept copy opens at once. If the server's ETag differs, the new file
   downloads in the background and the header offers a reload; a copy over three
-  days old is replaced before opening.
+  days old is replaced before opening, as is one kept by a site built for other
+  migrations, which may lack a view this one reads.
 - **The computed tables** ([`src/lib/keptTables.ts`](src/lib/keptTables.ts)):
   the estimates, entities and `records_*`, as Arrow files. Each is keyed by the
   file's ETag and the SQL that made it and every table before it, so new data

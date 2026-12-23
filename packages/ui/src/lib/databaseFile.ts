@@ -4,12 +4,15 @@
  * A visit with a kept copy opens it at once, without waiting for the network,
  * and asks the server whether the file has changed. A changed file is
  * downloaded behind the page and used from the next load. A copy older than
- * `MAX_AGE` is not used, so nobody reads data more than a few days old.
+ * `MAX_AGE` is not used, so nobody reads data more than a few days old. Nor is
+ * one kept by a site built for other migrations, which may lack a table or
+ * view this one reads.
  */
 
 const CACHE = 'anchorage-housing-database';
 const ETAG = 'x-database-etag';
 const SAVED_AT = 'x-database-saved-at';
+const SCHEMA = 'x-database-schema';
 const MAX_AGE = 3 * 86_400_000;
 
 export interface DatabaseFile {
@@ -69,7 +72,7 @@ async function readBytes(response: Response, onProgress?: Progress): Promise<Uin
 async function keep(url: string, bytes: Uint8Array, etag: string | null): Promise<boolean> {
   if (!etag) return false;
   // Made before anything is awaited: it copies the bytes, and DuckDB empties the caller's buffer when it takes it.
-  const copy = new Response(bytes as BodyInit, { headers: { [ETAG]: etag, [SAVED_AT]: String(Date.now()) } });
+  const copy = new Response(bytes as BodyInit, { headers: { [ETAG]: etag, [SAVED_AT]: String(Date.now()), [SCHEMA]: __DATABASE_SCHEMA__ } });
   try {
     await (await caches.open(CACHE)).put(url, copy);
     return true;
@@ -93,7 +96,7 @@ async function refresh(url: string, etag: string | null): Promise<boolean> {
 }
 
 const usable = (response: Response | undefined): response is Response =>
-  response !== undefined && Date.now() - Number(response.headers.get(SAVED_AT)) < MAX_AGE;
+  response !== undefined && response.headers.get(SCHEMA) === __DATABASE_SCHEMA__ && Date.now() - Number(response.headers.get(SAVED_AT)) < MAX_AGE;
 
 export async function openDatabaseFile(url: string, onProgress: Progress): Promise<DatabaseFile> {
   const cache = await openCache();
