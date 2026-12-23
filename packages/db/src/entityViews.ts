@@ -1613,7 +1613,7 @@ export const entityVoters = defineView(
  *                       entity's linked mentions give
  * mailing_is_mailing    the voter's mailing address is one they give
  * owns_residence        the entity owns a parcel at the voter's residence
- *                       street address (a unit after it aside), in a 995 zip
+ *                       street address (a unit after it aside)
  *
  * middle_name_agrees is NULL where the entity's name or the voter has no
  * middle name, true where a middle word of the entity's name is the voter's
@@ -1690,8 +1690,7 @@ export const entityVoterProposals = defineView(
           residenceKey: sql`CASE WHEN ${residenceIsPrivate(m)} THEN NULL
             ELSE ${addressKeySql(residenceSql(m), m.residenceZip)} END`,
           mailingKey: addressKeySql(m.mailingAddress1, m.mailingZip),
-          residenceStreetKey: sql`CASE
-            WHEN ${residenceIsPrivate(m)} OR NOT starts_with(coalesce(${m.residenceZip}, ''), '995') THEN NULL
+          residenceStreetKey: sql`CASE WHEN ${residenceIsPrivate(m)} THEN NULL
             ELSE ${addressKeySql(residenceSql(m), NULL)} END`,
           middleWordsOfEntity: sql`list_filter(${m.words}, lambda x: NOT list_contains(${m.firstWords}, x)
             AND NOT list_contains(${m.lastWords}, x) AND x NOT IN ('JR', 'SR', 'II', 'III', 'IV'))`,
