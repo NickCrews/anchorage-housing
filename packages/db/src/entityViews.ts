@@ -49,6 +49,8 @@ import {
   derivedNameKeys,
   propertyParcels,
   stateBusinessLicenses,
+  stateEntities,
+  stateEntityOfficials,
   stateVoters,
 } from './schema.ts';
 import {
@@ -713,6 +715,16 @@ export function votersKeyedSql(words: string): string {
   return sqlText(renderQuery(votersKeyed(sql.raw(words))));
 }
 
+/** `nameKeySql` of a SQL expression as text, for a query built as a string. */
+export function nameKeyText(name: string): string {
+  return sqlText(nameKeySql(sql.raw(name)));
+}
+
+/** `addressKeySql` of SQL expressions as text, for a query built as a string. */
+export function addressKeyText(line: string, zip: string): string {
+  return sqlText(addressKeySql(sql.raw(line), sql.raw(zip)));
+}
+
 /** The distinct words of `keys`' name keys. */
 function wordsOf(keys: With<'nameKey'>): SQL {
   return sql`SELECT DISTINCT unnest(string_split(${keys.nameKey}, ' ')) FROM ${keys}`;
@@ -812,6 +824,187 @@ export const entityGroups = defineView(
         sql`FROM ${reach} GROUP BY ${reach.entityId}`,
       ),
     );
+  },
+);
+
+// --------------------------------------------------------------------------
+// The people behind the companies that own parcels
+
+/** Registrations of a name alone. They have no members or officers, and can repeat a company's name. */
+const NAME_REGISTRATIONS = [
+  'Business Name Registration',
+  'Name Reservation',
+  'Foreign Corporate Name Registration',
+] as const;
+
+/** Titles of people hired to file for or represent a company, not to own or run it, and of its foreign affiliates. */
+const FILING_TITLES = ['Registered Agent', 'Organizer', 'Incorporator', 'Alien Affiliate'] as const;
+
+/** How many parent companies deep to look for people. */
+const MAX_PARENTS = 6;
+
+const literals = (values: readonly string[]): SQL =>
+  sql.join(
+    values.map((value) => sql`${value}`),
+    sql`, `,
+  );
+
+/**
+ * One row per parcel owned by a company and official of that company in the
+ * State's filings, following officials that are themselves companies up to
+ * their own officials. A company or trust at the end of a chain, whose
+ * officials the filings do not give, is a row with filed_as_person false.
+ *
+ * It needs no decision: a parcel's owner is a filed company when exactly one
+ * has its name, since Alaska requires distinguishable names. The officials are
+ * names in a filing, not entities: one person can be spelled two ways.
+ */
+export const parcelOwnerOfficials = defineView(
+  'parcel_owner_officials',
+  {
+    parcelId: varchar('parcel_id'),
+    ownerName: varchar('owner_name'),
+    entityNumber: varchar('entity_number'),
+    companyName: varchar('company_name'),
+    officialName: varchar('official_name'),
+    filedAsPerson: boolean('filed_as_person'),
+    titles: varcharList('titles'),
+    through: varcharList('through'),
+  },
+  () => {
+    const se = aliased(stateEntities, 'se');
+    const filed = cte(
+      'filed',
+      select(
+        { entityNumber: se.entityNumber, legalName: se.legalName, nameKey: nameKeySql(se.legalName) },
+        sql`FROM ${se} WHERE ${se.entityType} NOT IN (${literals(NAME_REGISTRATIONS)})`,
+      ),
+    );
+    const named = cte(
+      'named',
+      select(
+        { nameKey: filed.nameKey, entityNumber: sql`any_value(${filed.entityNumber})` },
+        sql`FROM ${filed} WHERE ${filed.nameKey} IS NOT NULL GROUP BY ${filed.nameKey} HAVING count(*) = 1`,
+      ),
+    );
+    const o = aliased(stateEntityOfficials, 'o');
+    const officials = cte(
+      'officials',
+      select(
+        {
+          companyNumber: o.parentEntityNumber,
+          name: sql`trim(concat_ws(' ', ${o.officialFirstName}, ${o.officialLastOrEntityName}))`,
+          filedAsPerson: sql`${o.officialFirstName} IS NOT NULL`,
+          ownNumber: sql`max(${o.officialEntityNumber})`,
+          titles: sql`list(DISTINCT ${o.officialTitle} ORDER BY ${o.officialTitle})`,
+        },
+        sql`FROM ${o}
+          WHERE ${o.officialTitle} NOT IN (${literals(FILING_TITLES)}) AND ${o.officialLastOrEntityName} IS NOT NULL
+          GROUP BY 1, 2, 3`,
+      ),
+    );
+    const companyOfficials = cte(
+      'company_officials',
+      select(
+        { name: officials.name, ownNumber: officials.ownNumber, nameKey: nameKeySql(officials.name) },
+        sql`FROM ${officials} WHERE NOT ${officials.filedAsPerson} GROUP BY ALL`,
+      ),
+    );
+    const parents = cte(
+      'parents',
+      select(
+        {
+          companyNumber: officials.companyNumber,
+          name: officials.name,
+          // Only a company the filings give officials for can be followed.
+          parentNumber: sql`coalesce(${companyOfficials.ownNumber}, ${named.entityNumber})`,
+        },
+        sql`FROM ${officials}
+          JOIN ${companyOfficials} ON ${companyOfficials.name} = ${officials.name}
+            AND ${companyOfficials.ownNumber} IS NOT DISTINCT FROM ${officials.ownNumber}
+          LEFT JOIN ${named} ON ${named.nameKey} = ${companyOfficials.nameKey}
+          WHERE NOT ${officials.filedAsPerson}
+            AND coalesce(${companyOfficials.ownNumber}, ${named.entityNumber}) IN (
+              SELECT ${officials.companyNumber} FROM ${officials})`,
+      ),
+    );
+    const m = aliased(entityMentions, 'm');
+    const owners = cte(
+      'owners',
+      select(
+        { parcelId: m.recordKey, ownerName: m.name, entityNumber: named.entityNumber },
+        sql`FROM ${m} JOIN ${named} ON ${named.nameKey} = ${m.nameKey} WHERE ${m.source} = 'property_parcels'`,
+      ),
+    );
+    const reach = recursiveCte(
+      'reach',
+      selectDistinct(
+        {
+          entityNumber: owners.entityNumber,
+          companyNumber: owners.entityNumber,
+          numbers: sql`[${owners.entityNumber}]`,
+          through: sql`[]::VARCHAR[]`,
+        },
+        sql`FROM ${owners}`,
+      ),
+      unionAll,
+      (self) =>
+        select(
+          {
+            entityNumber: self.entityNumber,
+            companyNumber: parents.parentNumber,
+            numbers: sql`list_append(${self.numbers}, ${parents.parentNumber})`,
+            through: sql`list_append(${self.through}, ${parents.name})`,
+          },
+          sql`FROM ${self} JOIN ${parents} ON ${parents.companyNumber} = ${self.companyNumber}
+            WHERE NOT list_contains(${self.numbers}, ${parents.parentNumber}) AND len(${self.through}) < ${sql.raw(String(MAX_PARENTS))}`,
+        ),
+    );
+    const found = cte(
+      'found',
+      select(
+        {
+          entityNumber: reach.entityNumber,
+          name: officials.name,
+          filedAsPerson: officials.filedAsPerson,
+          titles: officials.titles,
+          through: reach.through,
+        },
+        sql`FROM ${reach} JOIN ${officials} ON ${officials.companyNumber} = ${reach.companyNumber}
+          WHERE ${officials.filedAsPerson} OR NOT EXISTS (
+            SELECT 1 FROM ${parents}
+            WHERE ${parents.companyNumber} = ${officials.companyNumber} AND ${parents.name} = ${officials.name})
+          QUALIFY row_number() OVER (
+            PARTITION BY ${reach.entityNumber}, upper(${officials.name})
+            ORDER BY len(${reach.through}), ${reach.through}, ${officials.name}) = 1`,
+      ),
+    );
+    return withCtes(
+      [filed, named, officials, companyOfficials, parents, owners, reach, found],
+      select(
+        {
+          parcelId: owners.parcelId,
+          ownerName: owners.ownerName,
+          entityNumber: owners.entityNumber,
+          companyName: filed.legalName,
+          officialName: found.name,
+          filedAsPerson: found.filedAsPerson,
+          titles: found.titles,
+          through: found.through,
+        },
+        sql`FROM ${owners} JOIN ${filed} ON ${filed.entityNumber} = ${owners.entityNumber}
+          JOIN ${found} ON ${found.entityNumber} = ${owners.entityNumber}`,
+      ),
+    );
+  },
+  {
+    comment:
+      "One row per parcel owned by a company and member, manager, officer or partner of it in the State's filings, following parent companies to the people behind them.",
+    columnComments: {
+      filedAsPerson: 'Whether the filing gives a first name. Where false, the official is mostly a company or trust whose own officials the filings do not give, but some filers put a person’s whole name in one field.',
+      titles: 'The titles held at the owner, or at the last company in through.',
+      through: 'The parent companies between the owner and the official, nearest the owner first; empty for an official of the owner itself.',
+    },
   },
 );
 

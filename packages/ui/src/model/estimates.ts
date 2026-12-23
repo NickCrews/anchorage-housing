@@ -2,6 +2,7 @@ import type { ListingType } from '@anchorage-housing/utils/airbnbValues';
 import { sqlList, sqlLiteral } from '@anchorage-housing/utils/sql';
 
 import { FREHM_STATEMENT } from './freh';
+import { COMPANY_WORDS, TRUST_WORDS } from './nameKind';
 
 /**
  * The estimates the story is told with, as SQL run in the browser once the
@@ -210,8 +211,8 @@ export const ESTIMATE_STATEMENTS: [table: string, sql: string][] = [
        try_cast(regexp_extract(bedrooms, '^(\\d+)', 1) AS INTEGER) AS bedroom_count,
        CASE
          WHEN owner_name IS NULL THEN 'Unknown'
-         WHEN regexp_matches(owner_name, '\\b(LLC|L L C|INC|CORP|CORPORATION|CO|COMPANY|LP|LLP|LTD|PARTNERS|PARTNERSHIP|HOLDINGS|PROPERTIES|ENTERPRISES|INVESTMENTS|ASSN|ASSOCIATION|GROUP)\\b') THEN 'Company'
-         WHEN regexp_matches(owner_name, '\\b(TRUST|TRST|TR|TRUSTEE|TRUSTEES|REVOCABLE|LIVING TR)\\b') THEN 'Trust'
+         WHEN regexp_matches(owner_name, ${sqlLiteral(COMPANY_WORDS)}) THEN 'Company'
+         WHEN regexp_matches(owner_name, ${sqlLiteral(TRUST_WORDS)}) THEN 'Trust'
          ELSE 'Individual'
        END AS owner_kind,
        CASE

@@ -384,6 +384,13 @@ The files are the record; see [CONTRIBUTING.md](../CONTRIBUTING.md#entities).
   parcel and listing counted once.
 - `listings_active_with_entities` *(view)*: each active listing with its
   host's, registrant's and parcel owners' entities, as lists.
+- `parcel_owner_officials` *(view)*: who the State's filings name behind each
+  company that owns a parcel, one row per parcel and official: `company_name`,
+  `official_name`, `titles`, `filed_as_person` (false for a company or trust
+  whose own officials are not on file) and `through`, the parent companies the
+  official was found under. It covers every owner filed under its exact name
+  and needs no decision; the names are as filed, so one person can be spelled
+  two ways. `entity_relations` has the ones a reviewer recorded.
 - `entity_unlinked_keys` *(view)*: evidence keys no decision covers, with
   `priority` (STR mentions first).
 - `entity_link_proposals` *(view)*: for each unlinked key, the entities it

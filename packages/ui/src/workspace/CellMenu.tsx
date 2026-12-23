@@ -17,6 +17,8 @@ interface Target {
   column: Column;
   /** The cell's values the menu offers, as text; none for an empty cell. */
   values: string[];
+  /** The name an unmatched owner or registrant is shown by. */
+  name?: string;
 }
 
 /** What was right-clicked: the badge or tag under the pointer, or else everything in its cell. */
@@ -29,6 +31,8 @@ function targetOf(element: Element, view: View, rowOf: (index: number) => Row | 
   if (one !== undefined) return { column, values: [one] };
   const value = row[column.key];
   const text = (v: unknown) => (column.kind === 'date' && typeof v === 'number' ? isoDate(v) : String(v));
+  const name = column.unlinked && row[column.unlinked.name];
+  if (name && Array.isArray(value) && value.length === 0) return { column, values: [], name: String(name) };
   return { column, values: (Array.isArray(value) ? value : value == null || value === '' ? [] : [value]).map(text) };
 }
 
@@ -61,7 +65,14 @@ export const CellMenu: FC<{ view: View; rowOf: (index: number) => Row | undefine
           {target.values.slice(0, LISTED).map((value) => (
             <ValueItem key={value} view={view} column={target.column} value={value} />
           ))}
-          {target.values.length === 0 && (
+          {target.name && (
+            <ContextMenuItem className="text-xs" onSelect={() => view.setFilter(target.column.key, { op: 'contains', text: target.name! })}>
+              <span className="truncate">
+                Show only <b className="font-semibold">{target.name}</b>
+              </span>
+            </ContextMenuItem>
+          )}
+          {target.values.length === 0 && !target.name && (
             <ContextMenuItem className="text-xs" onSelect={() => view.setFilter(target.column.key, isCategory(target.column) ? { op: 'in', values: [null] } : { op: 'filled', filled: false })}>
               Show only {view.source.noun} with no value for {target.column.label}
             </ContextMenuItem>

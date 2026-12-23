@@ -51,7 +51,7 @@
  */
 
 import { connect } from '../../../packages/db/src/connect.ts';
-import { addressKeySql, votersKeyedSql } from '../../../packages/db/src/entityViews.ts';
+import { addressKeyText, votersKeyedSql } from '../../../packages/db/src/entityViews.ts';
 import {
   appendDecisions, appendEntities, appendRelations, nextEntityId, readFiles,
   type Decision, type Entity, type Relation,
@@ -222,8 +222,8 @@ const surnames = new Set<string>();
 const ownerAddresses = [...new Set(listings.map((l) => l.owner_address_key).filter((a): a is string => !!a && !drops.has(a)))];
 const residents = new Map<string, Person[]>();
 for (const v of await db.rows<{ first: string; last: string; address_key: string }>(
-  `WITH v AS (SELECT first_name AS first, last_name AS last, ${addressKeySql("replace(replace(upper(residence_address), ' LP', ' LOOP'), ' WY', ' WAY')", 'residence_zip')} AS home,
-      ${addressKeySql('mailing_address1', 'mailing_zip')} AS mail FROM state_voters WHERE first_name IS NOT NULL)
+  `WITH v AS (SELECT first_name AS first, last_name AS last, ${addressKeyText("replace(replace(upper(residence_address), ' LP', ' LOOP'), ' WY', ' WAY')", 'residence_zip')} AS home,
+      ${addressKeyText('mailing_address1', 'mailing_zip')} AS mail FROM state_voters WHERE first_name IS NOT NULL)
    SELECT DISTINCT first, last, address_key FROM (SELECT first, last, home AS address_key FROM v UNION ALL SELECT first, last, mail FROM v) WHERE address_key IN ${sqlList(ownerAddresses)}`,
 )) (residents.get(v.address_key) ?? residents.set(v.address_key, []).get(v.address_key)!).push({ surname: plain(v.last), given: plain(v.first).split(' ') });
 for (const list of residents.values()) if (list.length <= MAX_RESIDENTS) for (const p of list) surnames.add(p.surname);
@@ -239,7 +239,7 @@ for (const l of listings) {
 interface Voter { voter_id: string; first: string; last: string; name_key: string; address_key: string; mailing_key: string; raw: string; address: string }
 const voters = new Map<string, Voter[]>();
 for (const v of await db.rows<Voter>(
-  `SELECT voter_id, first_name AS first, last_name AS last, name_key, address_key, ${addressKeySql('mailing_address1', 'mailing_zip')} AS mailing_key,
+  `SELECT voter_id, first_name AS first, last_name AS last, name_key, address_key, ${addressKeyText('mailing_address1', 'mailing_zip')} AS mailing_key,
      concat_ws(' ', first_name, middle_name, last_name, suffix_name) AS raw,
      CASE WHEN upper(residence_address) = 'PRIVATE' THEN mailing_address1 ELSE residence_address END AS address
    FROM (${votersKeyedSql([...surnames].map((s) => `('${s.split('-')[0]}')`).join(',').replace(/^/, 'SELECT word FROM (VALUES ') + ') t(word)')}) WHERE first_name IS NOT NULL`,

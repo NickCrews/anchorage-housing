@@ -120,6 +120,10 @@ export const Grid: FC<{ view: View; /** The columns to show, by key, in order; e
         key={c.key}
         data-column={c.key}
         data-row={index}
+        // Tabbing to a badge past the cell's edge scrolls the cell.
+        onBlur={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget)) e.currentTarget.scrollLeft = 0;
+        }}
         className={`flex shrink-0 items-center gap-1 overflow-hidden border-r px-2 whitespace-nowrap ${i === 0 ? `sticky z-10 font-medium ${tint}` : ''}`}
         style={{ width: c.width, left: i === 0 ? NUMBER_WIDTH : undefined }}
       >

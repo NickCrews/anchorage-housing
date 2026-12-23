@@ -38,6 +38,19 @@ const MATERIALIZED = new Set(['registration_addresses', 'listing_components', 'd
  * current one has no `valid_to`.
  */
 export const RECORD_TABLES: [name: string, sql: string][] = [
+  // Who the State's filings name behind the company that owns a parcel: nearest to the owner first, then those with a share.
+  [
+    'records_owner_officials',
+    `SELECT parcel_id,
+            list(official_name ORDER BY depth, NOT has_share, official_name) AS officials,
+            list(role ORDER BY depth, NOT has_share, official_name) AS roles,
+            list(CASE WHEN filed_as_person THEN 'person' ELSE '' END ORDER BY depth, NOT has_share, official_name) AS kinds
+     FROM (SELECT *, len(through) AS depth,
+                  list_has_any(titles, ['Member', 'Shareholder', 'General Partner', 'Limited Partner', 'Owner']) AS has_share,
+                  array_to_string(titles, ', ') || CASE WHEN len(through) > 0 THEN ' of ' || through[-1] ELSE '' END AS role
+           FROM parcel_owner_officials)
+     GROUP BY 1`,
+  ],
   [
     'records_dwellings',
     `SELECT
@@ -50,8 +63,10 @@ export const RECORD_TABLES: [name: string, sql: string][] = [
         [x::VARCHAR FOR x IN d.listing_ids] AS listing_ids,
         [x::VARCHAR FOR x IN d.covering_listing_ids] AS covering_listing_ids,
         [x::VARCHAR FOR x IN d.host_ids] AS host_ids,
+        coalesce(o.officials, []) AS owner_officials, coalesce(o.roles, []) AS owner_official_roles, coalesce(o.kinds, []) AS owner_official_kinds,
         coalesce(c.conflicts, []) AS conflicts
      FROM dwellings d
+     LEFT JOIN records_owner_officials o USING (parcel_id)
      LEFT JOIN listings l ON l.listing_id = d.listing_ids[1] AND l.valid_to IS NULL
      LEFT JOIN (SELECT dwelling_id, list(DISTINCT kind ORDER BY kind) AS conflicts FROM dwelling_conflicts GROUP BY 1) c USING (dwelling_id)`,
   ],
@@ -64,7 +79,9 @@ export const RECORD_TABLES: [name: string, sql: string][] = [
         round(mo.revenue) AS revenue, round(100 * mo.occupancy) AS occupancy, round(mo.nightly_rate) AS nightly_price,
         coalesce(m.dwelling_ids, []) AS dwelling_ids,
         coalesce(m.covers_dwelling_ids, []) AS covers_dwelling_ids,
-        coalesce(m.owner_entity_ids, []) AS owner_entity_ids, x.owner_name,
+        coalesce(m.owner_entity_ids, []) AS owner_entity_ids, coalesce(m.owner_name, x.owner_name) AS owner_name,
+        coalesce(m.owner_officials, []) AS owner_officials, coalesce(m.owner_official_roles, []) AS owner_official_roles,
+        coalesce(m.owner_official_kinds, []) AS owner_official_kinds,
         mo.nights::INTEGER AS calendar_nights, (mo.nights_available + mo.nights_booked)::INTEGER AS nights_offered,
         l.registration_id, l.host_id::VARCHAR AS host_id, x.owner_kind, x.owner_mailing, x.owner_lives_there,
         (count(*) FILTER (WHERE l.is_active) OVER (PARTITION BY l.host_id))::INTEGER AS host_listings,
@@ -84,6 +101,11 @@ export const RECORD_TABLES: [name: string, sql: string][] = [
                list(dwelling_id ORDER BY dwelling_id) FILTER (WHERE relation = 'is') AS dwelling_ids,
                list(dwelling_id ORDER BY dwelling_id) FILTER (WHERE relation = 'covers') AS covers_dwelling_ids,
                list_sort(list_distinct(flatten(list(d.owner_entity_ids)))) AS owner_entity_ids,
+               string_agg(DISTINCT d.owner_name, '; ' ORDER BY d.owner_name) AS owner_name,
+               -- A listing of several dwellings can have several owners, and then the officials would be shown as one owner's.
+               CASE WHEN count(DISTINCT d.owner_name) = 1 THEN any_value(d.owner_officials) END AS owner_officials,
+               CASE WHEN count(DISTINCT d.owner_name) = 1 THEN any_value(d.owner_official_roles) END AS owner_official_roles,
+               CASE WHEN count(DISTINCT d.owner_name) = 1 THEN any_value(d.owner_official_kinds) END AS owner_official_kinds,
                any_value(room) FILTER (WHERE relation = 'is') AS room,
                string_agg(DISTINCT d.address, '; ' ORDER BY d.address) AS address
         FROM dwelling_members JOIN records_dwellings d ON d.id = dwelling_id
@@ -121,6 +143,7 @@ export const RECORD_TABLES: [name: string, sql: string][] = [
         coalesce(r.registration_ids, []) AS registration_ids,
         p.owner_name, upper(trim(p.owner_state)) AS owner_state,
         coalesce(e.entity_ids, []) AS owner_entity_ids,
+        coalesce(o.officials, []) AS owner_officials, coalesce(o.roles, []) AS owner_official_roles, coalesce(o.kinds, []) AS owner_official_kinds,
         pd.has_homeowner_exemption, p.land_use, p.zoning_district, p.appraised_total_value,
         p.owner_address, p.owner_city, p.owner_zip, p.exemption_types_all, p.centroid_lon AS lng, p.centroid_lat AS lat
      FROM property_parcels p
@@ -128,7 +151,8 @@ export const RECORD_TABLES: [name: string, sql: string][] = [
      LEFT JOIN (SELECT parcel_id, list(registration_id ORDER BY registration_id) AS registration_ids FROM registrations
                 WHERE parcel_id IS NOT NULL GROUP BY 1) r USING (parcel_id)
      LEFT JOIN (SELECT record_key, list(DISTINCT entity_id ORDER BY entity_id) AS entity_ids FROM entity_mention_links
-                WHERE source = 'property_parcels' AND entity_id IS NOT NULL GROUP BY 1) e ON e.record_key = p.parcel_id`,
+                WHERE source = 'property_parcels' AND entity_id IS NOT NULL GROUP BY 1) e ON e.record_key = p.parcel_id
+     LEFT JOIN records_owner_officials o USING (parcel_id)`,
   ],
   [
     'records_hosts',
@@ -177,11 +201,33 @@ export const RECORD_TABLES: [name: string, sql: string][] = [
                list(DISTINCT id ORDER BY id) FILTER (WHERE type = 'listing' AND role = 'owner') AS owned_listing_ids,
                list(DISTINCT id ORDER BY id) FILTER (WHERE type = 'listing' AND role = 'host') AS hosted_listing_ids
         FROM links GROUP BY 1
-     )
+     ),
+     -- What each person or company is to a company or trust: one role each, the closest to owning it.
+     memberships AS (
+        SELECT r.entity_id AS member_id, r.other_entity_id AS company_id, m.name AS member_name, m.kind = 'person' AS is_person,
+               arg_min(CASE relation WHEN 'member_of' THEN 'member' WHEN 'trustee_of' THEN 'trustee' ELSE 'manager' END,
+                       CASE relation WHEN 'member_of' THEN 1 WHEN 'trustee_of' THEN 2 ELSE 3 END) AS role,
+               arg_min(coalesce(r.note, ''), CASE relation WHEN 'member_of' THEN 1 WHEN 'trustee_of' THEN 2 ELSE 3 END) AS note
+        FROM entity_relations r JOIN entities m ON m.entity_id = r.entity_id
+        WHERE relation <> 'agent_for' GROUP BY ALL
+     ),
+     members AS (
+        SELECT company_id AS entity_id,
+               list(member_id ORDER BY role = 'manager', is_person DESC, member_name, member_id) AS member_ids,
+               list(role ORDER BY role = 'manager', is_person DESC, member_name, member_id) AS member_roles,
+               list(note ORDER BY role = 'manager', is_person DESC, member_name, member_id) AS member_notes
+        FROM memberships GROUP BY 1
+     ),
+     companies AS (SELECT member_id AS entity_id, list(company_id ORDER BY company_id) AS company_ids, list(role ORDER BY company_id) AS company_roles FROM memberships GROUP BY 1)
      SELECT
         e.entity_id AS id,
         e.name AS label,
         e.kind,
+        coalesce(b.member_ids, []) AS member_ids,
+        coalesce(b.member_roles, []) AS member_roles,
+        coalesce(b.member_notes, []) AS member_notes,
+        coalesce(c.company_ids, []) AS company_ids,
+        coalesce(c.company_roles, []) AS company_roles,
         coalesce(k.dwellings, 0) AS dwellings,
         coalesce(k.owned_dwelling_ids, []) AS owned_dwelling_ids,
         coalesce(k.hosted_dwelling_ids, []) AS hosted_dwelling_ids,
@@ -194,6 +240,8 @@ export const RECORD_TABLES: [name: string, sql: string][] = [
      FROM entities e
      LEFT JOIN mentions m USING (entity_id)
      LEFT JOIN linked k USING (entity_id)
+     LEFT JOIN members b USING (entity_id)
+     LEFT JOIN companies c USING (entity_id)
      GROUP BY ALL`,
   ],
   // The dwelling and parcel each dwelling, listing and registration is in, for the profiles' "Also at" sections (`Linked.tsx`).
@@ -214,13 +262,13 @@ export const RECORD_TABLES: [name: string, sql: string][] = [
 
 /** Each type's rows of `records_labels`: what a badge linking to the record says (`labels.ts`). */
 const LABELS: Record<RecordType, string> = {
-  dwelling: `label AS badge, CASE bedrooms WHEN 0 THEN 'studio' ELSE bedrooms || ' bd' END AS detail, true AS active, NULL AS kind FROM records_dwellings`,
+  dwelling: `label AS badge, CASE bedrooms WHEN 0 THEN 'studio' ELSE bedrooms || ' bd' END AS detail, true AS active, NULL AS kind, [] AS members, [] AS member_roles, [] AS member_notes FROM records_dwellings`,
   listing: `label AS badge, CASE WHEN bedrooms = 'Studio' THEN 'studio' ELSE regexp_extract(bedrooms, '^\\d+') || ' bd' END AS detail,
-            is_active AS active, NULL AS kind FROM records_listings`,
-  registration: `id AS badge, NULL AS detail, is_active AS active, NULL AS kind FROM records_registrations`,
-  parcel: `label AS badge, CASE WHEN living_units > 1 THEN living_units || ' units' END AS detail, true AS active, NULL AS kind FROM records_parcels`,
-  host: `label AS badge, active_listings || CASE active_listings WHEN 1 THEN ' listing' ELSE ' listings' END AS detail, is_active AS active, NULL AS kind FROM records_hosts`,
-  entity: `label AS badge, NULL AS detail, true AS active, kind FROM records_entities`,
+            is_active AS active, NULL AS kind, [] AS members, [] AS member_roles, [] AS member_notes FROM records_listings`,
+  registration: `id AS badge, NULL AS detail, is_active AS active, NULL AS kind, [] AS members, [] AS member_roles, [] AS member_notes FROM records_registrations`,
+  parcel: `label AS badge, CASE WHEN living_units > 1 THEN living_units || ' units' END AS detail, true AS active, NULL AS kind, [] AS members, [] AS member_roles, [] AS member_notes FROM records_parcels`,
+  host: `label AS badge, active_listings || CASE active_listings WHEN 1 THEN ' listing' ELSE ' listings' END AS detail, is_active AS active, NULL AS kind, [] AS members, [] AS member_roles, [] AS member_notes FROM records_hosts`,
+  entity: `label AS badge, NULL AS detail, true AS active, kind, member_ids AS members, member_roles, member_notes FROM records_entities`,
 };
 
 async function viewSql(connector: DuckDbConnector, view: string): Promise<string> {

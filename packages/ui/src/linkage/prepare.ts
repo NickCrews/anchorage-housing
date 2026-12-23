@@ -13,7 +13,7 @@ const BASE = 'entity_mentions';
  * schema from its own SQL, so it reads the computed table instead of
  * recomputing every mention.
  */
-const ENTITY_VIEWS = ['entity_mentions_resolved', 'entity_mention_links', 'listings_active_with_entities', 'entities'];
+const ENTITY_VIEWS = ['entity_mentions_resolved', 'entity_mention_links', 'listings_active_with_entities', 'entities', 'parcel_owner_officials'];
 
 /** The same, for what a reviewer has left to link: slow to compute, and read by the linkage page alone. */
 const REVIEW_VIEWS = [

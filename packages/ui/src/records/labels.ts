@@ -19,6 +19,12 @@ export interface Label {
   active: boolean;
   /** An entity's kind, which picks its icon. */
   kind: string | null;
+  /** The ids of the entities behind a company or trust, people first; empty for every other record. */
+  members: string[];
+  /** What each of `members` is to it: 'member', 'trustee' or 'manager'. */
+  member_roles: string[];
+  /** Where each of those roles is from, such as a State filing. */
+  member_notes: string[];
 }
 
 const labels = new Map<string, Label | null>();
@@ -34,7 +40,7 @@ function flush(): void {
   const keys = [...pending];
   pending.clear();
   if (keys.length === 0) return;
-  queryRows(`SELECT type || ':' || id AS key, label, badge, detail, active, kind FROM records_labels WHERE type || ':' || id IN (${keys.map(sqlString).join(', ')})`)
+  queryRows(`SELECT type || ':' || id AS key, label, badge, detail, active, kind, members, member_roles, member_notes FROM records_labels WHERE type || ':' || id IN (${keys.map(sqlString).join(', ')})`)
     .then((rows) => {
       for (const key of keys) labels.set(key, null);
       for (const { key, ...label } of rows) labels.set(key as string, label as unknown as Label);

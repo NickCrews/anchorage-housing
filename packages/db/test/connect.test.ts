@@ -11,7 +11,7 @@ import { connect, LegacySchemaError, needsMigration } from '../src/connect.ts';
 import { Database } from '../src/database.ts';
 
 /** Migrations in `../drizzle`; every `connect` should end with exactly these applied. */
-const MIGRATION_COUNT = 21;
+const MIGRATION_COUNT = 22;
 
 const temporary: string[] = [];
 const open: Database[] = [];

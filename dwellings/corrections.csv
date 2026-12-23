@@ -69,3 +69,22 @@ decided_on,decided_by,dwelling_id,field,value,note
 2026-12-22,claude,dwl6P7r9VEnRkWTgAnlb0ltMQ,street,7211 KISKA CIR,the parcel address; no source gives this home a unit label
 2026-12-22,claude,dwlrF8CBlV_SvGkn2d2PNRsdw,street,810 STOLT LN,the parcel address; no source gives this home a unit label
 2026-12-22,claude,dwl24lr6KWkSauKBKXivBitrg,street,827 W 20TH AVE,the parcel address; no source gives this home a unit label
+2026-12-23,claude,dwlZ_MQ6e2xT8WLbfTr8AE2pA,unit,409,the listing is titled North 409
+2026-12-23,claude,dwl_r__pql-QjecKBVUL0ozxQ,unit,222,the listing is titled East 222
+2026-12-23,claude,dwlJHVfbuDhSbyhScy-PC9HUg,parcel_id,07601512027,"parcel numbers follow unit numbers in this building, and its registered units fix the order"
+2026-12-23,claude,dwlU1GUnHCtTlOAtDC-SYTEhg,parcel_id,07601599027,"the unit owned by LiveAK LLC, which registered it"
+2026-12-23,claude,dwlhyA8YR2US9e_NuHMK8tXhQ,parcel_id,07601599003,"parcel numbers follow unit numbers in this building, and its registered units fix the order"
+2026-12-23,claude,dwlf4iST5-YSNGDPOWwbbSg5Q,parcel_id,07601637028,"parcel numbers follow unit numbers in this building, and its registered units fix the order"
+2026-12-23,claude,dwlD9Cpzcu8TUOr0VROa2cKcQ,parcel_id,07503150003,"parcel numbers follow unit numbers in this building, and its registered units fix the order"
+2026-12-23,claude,dwlrxHR-eAXTfWvXQHwEmfjHQ,parcel_id,07601516007,"parcel numbers follow unit numbers in this building, and its registered units fix the order"
+2026-12-23,claude,dwl0nyZ_Ch8St6a449tcNfW8g,parcel_id,07601637042,"parcel numbers follow unit numbers in this building, and its registered units fix the order"
+2026-12-23,claude,dwliuqMPYUwREGGY2Mo30jD5g,parcel_id,07601599008,"parcel numbers follow unit numbers in this building, and its registered units fix the order"
+2026-12-23,claude,dwl9lmxO0WVT-GsHj7oIhxSOA,parcel_id,07518301000,units A and C of the same address are registered on this parcel
+2026-12-23,claude,dwlOVVgyvNKQXOcuWivxymrJg,parcel_id,07601599005,"parcel numbers follow unit numbers in this building, and its registered units fix the order"
+2026-12-23,claude,dwlBWVwNAmmR6W9Xzk372FM2w,parcel_id,07601599001,the unit owned by Peter Harwood-Stamper; the host is Peter
+2026-12-23,claude,dwlwtXrxJn9SUG6_hd1Yj-hbw,parcel_id,07601599026,the unit owned by the Judith J Bauer trust; the host is Judy
+2026-12-23,claude,dwlSXKfJY65S6a5mUUAl2YtPA,parcel_id,07601349018,the registration spells Garmisch without its c; the Hausers' trust owns the parcel and the host is Scott
+2026-12-23,claude,dwldhx3qdcCQ92YGvgqIjgl9A,parcel_id,07601348001,"the first unit of the building, owned by Jessica Pezak; the host is Jessica"
+2026-12-23,claude,dwllzEUndSpTeKojWGFUrUC7g,parcel_id,07601513019,"parcel numbers follow unit numbers in this building, and its registered units fix the order"
+2026-12-23,claude,dwly7YzS7bOTy-JSrI-42uHIg,parcel_id,07601637033,"parcel numbers follow unit numbers in this building, and its registered units fix the order"
+2026-12-23,claude,dwlnTGC2T2YRyeiPQZiikJNVw,parcel_id,07506138004,the fourth of the numbered units 1550 to 1534 Alyeska Hwy; its owner Tyler Schultz has the host's first name
