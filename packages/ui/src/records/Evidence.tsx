@@ -21,7 +21,7 @@ const SOURCE: Record<string, { name: string; type?: RecordType }> = {
   property_parcels: { name: "The Muni's parcel records", type: 'parcel' },
   registrations: { name: 'Short-term rental registrations', type: 'registration' },
   licenses: { name: "The Muni's business licenses" },
-  hosts: { name: 'Airbnb profiles', type: 'host' },
+  hosts: { name: 'Hosts', type: 'host' },
   state_business_licenses: { name: "The State's business licenses" },
   state_voters: { name: "The State's voter list", type: 'voter' },
 };
@@ -38,7 +38,7 @@ export const NamesMatched: FC<{ id: string }> = ({ id }) => {
     <section className="mt-6">
       <h3 className="mb-2 flex items-center gap-1.5 border-b pb-1 font-semibold">
         How we know
-        <InfoTip label="How we know" text="Every name in the sources that was taken for this person or company, the records it is on, and the reason. Street addresses are left out." />
+        <InfoTip label="How we know" text="Every name in the sources that was taken for this person, company or trust, the records it is on, and the reason. Street addresses are left out." />
       </h3>
       {error && <p className="text-destructive text-xs">{error}</p>}
       <ul className="space-y-3 text-xs">

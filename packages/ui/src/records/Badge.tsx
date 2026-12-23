@@ -191,7 +191,7 @@ const NameIcon: FC<{ kind: string | null }> = ({ kind }) => {
 export const UnlinkedBadge: FC<{ name: string; officials: readonly Official[]; inCell?: boolean }> = ({ name, officials, inCell = false }) => (
   <span className={`${FRAME} ${holder(inCell)} border-dashed border-slate-400`}>
     <NameIcon kind={officials.length > 0 ? 'company' : nameKind(name)} />
-    <span title={`${name}\nNot matched to a person or company yet`} className={officials.length > 0 ? holderName(inCell) : 'max-w-64 truncate'}>
+    <span title={`${name}\nNot matched to a person, company or trust yet`} className={officials.length > 0 ? holderName(inCell) : 'max-w-64 truncate'}>
       {name}
     </span>
     {officials.length > 0 && <Officials of={officials} inCell={inCell} />}

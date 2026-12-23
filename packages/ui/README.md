@@ -88,8 +88,8 @@ since an owner, a registrant or a host can be either; trusts are with the
 companies. A column that links to either has `to: 'entity'`, and its badge opens
 the type its record's kind gives. A URL with `entity:E000123` opens the right one.
 
-"Homes owned" is the dwellings on someone's parcels plus the homes the Muni
-counts there that have no dwelling record. The profile says how many those are,
+"Total dwellings owned" is the dwellings on someone's parcels plus those the Muni
+counts there that have no record. The profile says how many those are,
 and on which parcels, under the dwellings' cards.
 
 The record types, their columns and the `records_*` tables behind them are in

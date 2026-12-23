@@ -14,7 +14,7 @@ For how the sources fit together, see [methodology.md](methodology.md).
 ## Join keys
 
 Other projects can join these tables against their own sources, such as a
-voter file, on these columns:
+voter list, on these columns:
 
 - `listing_id`: the id in the listing's Airbnb URL, stable for the life of
   the listing.

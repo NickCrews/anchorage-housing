@@ -143,7 +143,7 @@ const Because: FC<{ link: Link; brief: boolean }> = ({ link, brief }) => {
       case 'owner_name':
         return <>The owner name on {b} is the name of the company in {a}.</>;
       case 'name':
-        if (brief) return link.b_type === 'host' ? <>{a} runs the Airbnb profile {b}.</> : <>{a} is an owner named on {b}.</>;
+        if (brief) return link.b_type === 'host' ? <>{a} runs the host {b}.</> : <>{a} is an owner named on {b}.</>;
         return (
           <>
             {b} gives the name &ldquo;{String(link.detail)}&rdquo;, taken to be {a}. <EvidenceText note={note || 'The name is the same.'} />

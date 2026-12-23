@@ -5,7 +5,7 @@
 
 /** What ties a person to a listing, in the words of `docs/research/entities/review_hosts.ts`. */
 const TIES: Record<string, string> = {
-  owner: 'own the home',
+  owner: 'own the dwelling',
   registrant: 'registered it',
   official: "are named in the State filing of the company that owns or registered it",
   licensee: 'hold the business license under the name it is registered to',
@@ -32,7 +32,7 @@ const SCRIPTED: [note: RegExp, says: string | ((...found: string[]) => string)][
   [/\bstate entity (?=\d)/g, 'State filing '],
   [/\bresidence_is_mailing\b/, 'they live where this person gets mail'],
   [/\bmailing_is_mailing\b/, 'they get mail at the same address'],
-  [/\bowns_residence\b/, 'they live at a home this person owns'],
+  [/\bowns_residence\b/, 'they live at a dwelling this person owns'],
   [/\btwo or more owner groups\b/, 'two or more owners'],
   [/^registrant trade name on this owner group's parcels only$/, "The name is only on registrations of this owner's parcels."],
 ];

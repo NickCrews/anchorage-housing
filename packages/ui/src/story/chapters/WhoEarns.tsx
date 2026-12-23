@@ -80,7 +80,7 @@ export const WhoEarns: FC = () => {
           several spellings.
           <Caveat>
             The owner isn't always who runs the listing: a management company can run many owners' dwellings under
-            one Airbnb account.
+            one host.
           </Caveat>
         </>,
       ]}
@@ -218,7 +218,7 @@ const Owners: FC<PanelProps> = ({ state }) => {
               <th className="py-1 pr-2 font-normal">Owner of record</th>
               <th className="py-1 pr-2 font-normal">Tax bill goes to</th>
               <th className="py-1 pr-2 text-right font-normal">Listings</th>
-              <th className="py-1 pr-2 text-right font-normal">Properties</th>
+              <th className="py-1 pr-2 text-right font-normal">Parcels</th>
               <th className="py-1 text-right font-normal">Earned</th>
             </tr>
           </thead>

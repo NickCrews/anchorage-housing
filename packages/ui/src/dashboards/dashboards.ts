@@ -72,8 +72,8 @@ export const DASHBOARDS: Dashboard[] = [
       filters: { parcel: { listed_whole: { op: 'range', min: 1, max: null } } },
       charts: {
         dwelling: ['owner_mail_outside_alaska', 'has_homeowner_exemption', 'str_status', 'community_council', 'bedrooms'],
-        person: ['primary_residence_in', 'dwellings', 'mail_outside_alaska', 'homes_owned'],
-        company: ['kind', 'dwellings', 'mail_outside_alaska', 'homes_owned'],
+        person: ['primary_residence_in', 'dwellings', 'mail_outside_alaska', 'total_dwellings_owned'],
+        company: ['kind', 'dwellings', 'mail_outside_alaska', 'total_dwellings_owned'],
       },
       stats: [
         { type: 'dwelling', label: 'Dwellings', sql: 'count(*)', format: int },

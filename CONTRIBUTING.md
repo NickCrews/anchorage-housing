@@ -324,7 +324,7 @@ mention or voter has.
 
 ## Dwellings
 
-A dwelling is one home; terms are in
+Terms are in
 [TERMINOLOGY.md](docs/TERMINOLOGY.md#dwellings), tables and views in
 [tables.md](docs/tables.md#dwellings). Machines and people write to
 different places:
@@ -338,7 +338,7 @@ different places:
   version made them.
 - **Decisions** go in `dwellings/`, edited only by appending:
   - `dwellings.csv`: `dwelling_id,created_on,created_by,street,unit,parcel_id,note`,
-    a home no rule found.
+    a dwelling no rule found.
   - `decisions.csv`: `decided_on,decided_by,source,source_id,verdict,dwelling_id,room,note`.
     `verdict` is `is`, `covers` (a combo listing) or `is_not`. The latest
     decision for a record and dwelling holds, and outranks every rule.

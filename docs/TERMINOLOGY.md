@@ -136,6 +136,19 @@ _Avoid_: FMR (in UI copy), market rent, median rent, average rent
 
 ### Dwellings
 
+**Dwelling type**:
+What kind of building a dwelling is in, on the site: single-family house,
+condo, apartment, duplex, triplex, fourplex, house with ADU or mobile home,
+from its parcel's `land_use`. Empty where the Muni records another use. A
+condo is a way of owning, so it can be a flat or a detached house.
+_Avoid_: kind of home, building type (Airbnb's, above), parcel type (below)
+
+**Living unit**:
+One of the Muni's count of the dwellings on a parcel, `total_living_units`.
+It is a number, not a record: which dwellings are counted is not known, so a
+parcel can have more living units than dwellings here.
+_Avoid_: using it for a dwelling that has a record
+
 **Placement**:
 A record (a parcel, a registration or a listing) in a dwelling. `is`: the
 record is the dwelling, or names one of its rooms (`room`). `covers`: a combo
@@ -153,7 +166,7 @@ A placement, removal (`is_not`), correction or merge a person or an agent
 recorded in `dwellings/`. A decision outranks every rule.
 
 **Merge**:
-Two dwelling ids found to be one home. The merged id keeps resolving to the
+Two dwelling ids found to be one dwelling. The merged id keeps resolving to the
 one it was merged into, so links to it still work.
 
 
@@ -163,7 +176,8 @@ The Airbnb account a listing is run from, identified by `host_id` and stable
 for the life of the account. The operator: often a property manager or rental
 company listing for many owners, so a host is not necessarily an owner,
 though they may be the same person. Co-hosts are not recorded.
-_Avoid_: operator, owner, property manager, landlord, account, user
+The site's Hosts are these, on a person's or company's profile too.
+_Avoid_: operator, owner, property manager, landlord, account, profile, user
 
 **Owner**:
 The legal owner of a dwelling or room. What this database has is the
@@ -216,7 +230,10 @@ a reviewer has recorded in `entities/entities.csv`, with an id such as
 and host are names in a source, and an entity is what a reviewer decided
 those names refer to. A couple is two entities. `E000000` means "not an
 entity" (blank, `Airbnb`, `None`).
-_Avoid_: party, person (for any entity), owner (for an entity that owns nothing)
+The site shows each by its kind, in the tabs **People** and **Companies and
+trusts**, and writes "person, company or trust" where a field can be any.
+_Avoid_: party, person (for any entity), owner (for an entity that owns
+nothing); entity, organization (in UI copy)
 
 **Mention**:
 One appearance of a name in a source, in a role: a parcel's owner of record,
@@ -265,7 +282,16 @@ about the voter's name and residence, never the name alone, and
 `entity_voters` holds those links. The residence is the address a voter
 declares they live at, `PRIVATE` when it is confidential; it is the best
 evidence of where an owner or a host lives.
-_Avoid_: home address (for a mailing address)
+The site calls a voter's row a **voter record**, and the whole file the **voter
+list**.
+_Avoid_: home address (for a mailing address), voter file, voter roll
+
+**State filing**:
+What a company has filed with the State's Division of Corporations: its legal
+name, status, addresses and officials, `state_entities`. The database's word is
+the State's, "entity", which is not an **entity** above: a filing is one source
+about a company, and a trust has none.
+_Avoid_: state entity (in UI copy), corporate record, registration, license
 
 **Relation**, **entity group**:
 A relation records what one entity is to another, and its note says how that
@@ -683,7 +709,9 @@ _Avoid_: report (above, which argues in words), view (below)
 
 **Explorer**:
 The page of the site with every record type on one map and in
-one set of tables, for any question.
+one set of tables, for any question. Its tabs, in order: Parcels, Dwellings,
+People, Companies and trusts, Listings, Registrations, Hosts, State filings,
+Voter records.
 _Avoid_: records page, viewer, GIS
 
 **Layer**:

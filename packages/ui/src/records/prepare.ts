@@ -52,13 +52,13 @@ const CLAIMED_AS_HOME = `coalesce(p.exemption_types_all ILIKE '%PRIMARY RESI%', 
 
 /**
  * The living units on a parcel `p`. In some developments the Muni gives every
- * condo and house the count of the whole development. A condo is one home, and
+ * condo and house the count of the whole development. A condo is one dwelling, and
  * a house can have a second unit, so three or more there is such a count.
  */
 const LIVING_UNITS = `CASE WHEN p.total_living_units > 2 AND p.land_use IN ('Condo (Fee simple)', 'Residential 1 Family') THEN 1 ELSE p.total_living_units END`;
 
-/** The kind of home on a parcel `p`, from what the Muni says the land is used for; nothing where that is not a kind of home. */
-const HOME_TYPE = `CASE p.land_use
+/** The type of the dwellings on a parcel `p`, from what the Muni says the land is used for; nothing where that is not a type of dwelling. */
+const DWELLING_TYPE = `CASE p.land_use
   WHEN 'Residential 1 Family' THEN 'Single-family house'
   WHEN 'Single Family Resid. with ADU' THEN 'House with ADU'
   WHEN 'Residential 2 Family' THEN 'Duplex'
@@ -115,11 +115,11 @@ export const RECORD_TABLES: [name: string, sql: string][] = [
         [x::VARCHAR FOR x IN d.host_ids] AS host_ids,
         coalesce(o.officials, []) AS owner_officials, coalesce(o.roles, []) AS owner_official_roles, coalesce(o.kinds, []) AS owner_official_kinds,
         coalesce(c.conflicts, []) AS conflicts,
-        ${HOME_TYPE} AS home_type,
-        -- As for a parcel. The exemption is the parcel's, so with several homes there it does not say which the owner lives in.
+        ${DWELLING_TYPE} AS dwelling_type,
+        -- As for a parcel. The exemption is the parcel's, so with several dwellings there it does not say which the owner lives in.
         CASE WHEN list_has_any(coalesce(d.owner_entity_ids, []), coalesce((SELECT list(entity_id) FROM entity_places WHERE confidential), [])) THEN NULL
              WHEN d.owner_name IS NULL THEN 'Owner not known'
-             WHEN ${CLAIMED_AS_HOME} THEN CASE WHEN ${LIVING_UNITS} > 1 THEN 'Owner lives on the property' ELSE 'Owner lives here' END
+             WHEN ${CLAIMED_AS_HOME} THEN CASE WHEN ${LIVING_UNITS} > 1 THEN 'Owner lives on the parcel' ELSE 'Owner lives here' END
              WHEN NOT regexp_matches(d.owner_name, '${COMPANY_WORDS}') THEN 'Owner may live elsewhere' END AS owner_lives_there
      FROM dwellings d
      LEFT JOIN property_parcels p USING (parcel_id)
@@ -193,7 +193,7 @@ export const RECORD_TABLES: [name: string, sql: string][] = [
         coalesce(CASE WHEN len(pd.dwelling_ids) = 1 AND ${LIVING_UNITS} = 1 THEN d.address END, p.parcel_address, p.parcel_id) AS label,
         p.community_council, p.parcel_type, ${LIVING_UNITS} AS living_units,
         pd.dwelling_ids, pd.listed_whole, greatest(coalesce(${LIVING_UNITS}, 0) - len(pd.dwelling_ids), 0) AS dwellings_unidentified,
-        -- Nobody lives on land without a home, and a company lives nowhere.
+        -- Nobody lives on land without a dwelling, and a company lives nowhere.
         -- Nor is it said of someone whose address the voter list withholds.
         CASE WHEN e.confidential THEN NULL
              WHEN p.owner_name IS NULL THEN 'Owner not known'
@@ -292,7 +292,7 @@ export const RECORD_TABLES: [name: string, sql: string][] = [
      ),
      parcels AS (
         -- A parcel can hold more dwellings than the Muni counts units, such as a house with an apartment rented out.
-        SELECT entity_id, sum(greatest(coalesce(${LIVING_UNITS}, 0), pd.dwellings))::INTEGER AS homes_owned,
+        SELECT entity_id, sum(greatest(coalesce(${LIVING_UNITS}, 0), pd.dwellings))::INTEGER AS total_dwellings_owned,
                sum(greatest(coalesce(${LIVING_UNITS}, 0) - pd.dwellings, 0))::INTEGER AS dwellings_unidentified,
                list(p.parcel_id ORDER BY p.parcel_id) FILTER (WHERE ${LIVING_UNITS} > pd.dwellings) AS unidentified_parcel_ids,
                list(DISTINCT coalesce(p.community_council, 'Outside every council')) FILTER (WHERE ${CLAIMED_AS_HOME}) AS primary_residence_in
@@ -327,7 +327,7 @@ export const RECORD_TABLES: [name: string, sql: string][] = [
         coalesce(list(DISTINCT m.record_key ORDER BY m.record_key) FILTER (WHERE m.source = 'property_parcels'), []) AS parcel_ids,
         coalesce(list(DISTINCT m.record_key ORDER BY m.record_key) FILTER (WHERE m.source = 'registrations'), []) AS registration_ids,
         coalesce(list(DISTINCT m.record_key ORDER BY m.record_key) FILTER (WHERE m.source = 'hosts'), []) AS host_ids,
-        e.mail_outside_alaska, coalesce(o.homes_owned, 0) AS homes_owned,
+        e.mail_outside_alaska, coalesce(o.total_dwellings_owned, 0) AS total_dwellings_owned,
         coalesce(o.dwellings_unidentified, 0) AS dwellings_unidentified, coalesce(o.unidentified_parcel_ids, []) AS unidentified_parcel_ids, e.note
      FROM entities e
      LEFT JOIN mentions m USING (entity_id)

@@ -70,7 +70,7 @@ export const ListingRevenue: FC = () => {
         </>,
         <>
           Click any dot on the map or row in the table to see one listing month by month: how many nights were
-          booked, what it charged, who runs it and who owns the property.
+          booked, what it charged, who runs it and who owns the dwelling.
         </>,
       ]}
       visual={(step) => <Visual step={step} focusMonth={focus} />}

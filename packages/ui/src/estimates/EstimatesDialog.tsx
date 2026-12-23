@@ -303,8 +303,8 @@ const More: FC = () => {
       <Fold title="Where the numbers come from">
         <p>
           Every day we look up every Airbnb listing in the Municipality of Anchorage and save its calendar and asking price. We
-          match listings to the Muni's short-term rental registrations, and through those to the Muni's property records, which
-          name each property's owner. We started on {date('first')}. The latest look was on {date('latest')}.
+          match listings to the Muni's short-term rental registrations, and through those to the Muni's parcel records, which
+          name each parcel's owner. We started on {date('first')}. The latest look was on {date('latest')}.
         </p>
         <p>
           A night counts by what its calendar showed the day before, because Airbnb closes most nights on their own date whether or
@@ -354,7 +354,7 @@ const More: FC = () => {
             A listing's neighborhood and owner come from the Muni registration it displays. Listings that show no registration,
             including those that say they are exempt, have neither.
           </li>
-          <li>"Owner lives there" means the owner claims the Muni's property-tax exemption for their primary residence on that property.</li>
+          <li>"Owner lives there" means the owner claims the Muni's property-tax exemption for their primary residence on that parcel.</li>
         </ul>
       </Fold>
       <Fold title="What this can't tell you">

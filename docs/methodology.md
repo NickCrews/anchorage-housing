@@ -203,7 +203,7 @@ Three different parties, and none is an identity across sources:
   registrant. 2,794 active registrations carry 1,791 distinct names, 27
   blank (2026-11-25), and one business is spelled several ways.
   `license_id` names the license, not the licensee, so grouping by it counts
-  licenses, not operators.
+  licenses, not licensees.
 - **Owner of record**: `property_parcels.owner_name`, as the Muni's parcel
   records give it. Text, with no owner id: grouping by it approximates an
   owner dwelling portfolio, and only for the registered listings whose
@@ -318,7 +318,7 @@ browser, from the published tables:
 - **Dwellings are found, not counted.** Every single-unit parcel is a
   dwelling. In a parcel with more living units, only the units a
   registration or listing names are, so `parcel_dwellings.dwellings_unidentified`
-  holds the rest, and a share of STRs among homes uses the parcels' living
+  holds the rest, and the share of dwellings that are STRs uses the parcels' living
   units (`council_housing`) as the denominator. On 2026-12-13 the rules found
   75,469 dwellings: 73,972 single-unit parcels and the units registrations
   and listings named. 1,729 are listed whole, from 1,943 active entire-home
@@ -326,7 +326,7 @@ browser, from the published tables:
   rules go wrong, they go wrong in known ways, and `dwelling_conflicts` lists
   each case for a decision:
   - Registrations at one address with no unit designator join one
-    dwelling, even where they are separate homes (152 dwellings have
+    dwelling, even where they are separate dwellings (152 dwellings have
     several active entire-home listings). This undercounts.
   - More dwellings than the parcel's living units (65 dwellings): an
     accessory unit the parcel record does not count, rooms registered as

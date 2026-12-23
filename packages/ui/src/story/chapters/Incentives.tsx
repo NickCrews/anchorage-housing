@@ -147,12 +147,12 @@ export const Incentives: FC = () => {
           other.
         </>,
         <>
-          Some owners live on the property. <N>{int(s?.ownerOcc)}</N> of the {int(s?.withParcel)} entire homes we can
-          match to an owner are on property the owner claims as their home. They are renting part of where they
+          Some owners live on the parcel. <N>{int(s?.ownerOcc)}</N> of the {int(s?.withParcel)} entire homes we can
+          match to an owner are on a parcel the owner claims as their home. They are renting part of where they
           live, which is a different choice from renting out a house nobody lives in.
           <Caveat>
             We can find the owner only for listings that show a Muni registration. The homeowner claim covers the
-            whole property, so in a duplex or condo building the owner may live in one unit and rent another.
+            whole parcel, so in a duplex the owner may live in one dwelling and rent the other.
           </Caveat>
         </>,
       ]}

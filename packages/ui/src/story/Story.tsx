@@ -139,13 +139,13 @@ const Intro: FC = () => {
       </h1>
       <p className="text-muted-foreground mt-5 text-lg leading-relaxed">
         Every day we record every Airbnb listing in the Municipality of Anchorage: which nights are booked, what
-        each one charges, who runs it and who owns the property. Each section below asks one question. Read on
+        each one charges, who runs it and who owns the dwelling. Each section below asks one question. Read on
         the left; the chart, map and table follow along.
       </p>
       <p className="text-muted-foreground mt-4 leading-relaxed">
         You can explore too. Drag across a chart, click a bar, or open the menu at the top of a table column, to narrow
         everything in that section to those listings. Click a dot on the map or a row in the table to see one
-        listing up close, and the badges there to follow it to its host, property and registration.
+        listing up close, and the badges there to follow it to its host, parcel and registration.
       </p>
       <p className="text-muted-foreground mt-4 text-sm">
         Recorded daily since <strong className="text-foreground">{meta ? longDate(meta.firstRunDate) : '…'}</strong>,

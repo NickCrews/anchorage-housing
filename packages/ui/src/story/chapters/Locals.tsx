@@ -81,14 +81,14 @@ export const Locals: FC = () => {
         </>,
         <>
           Of the <N>{int(s?.matched)}</N> entire homes we can match to an owner, <N>{int(s?.exempt)}</N> are on
-          property the owner claims as their own home. The rest have no owner living there on record.
+          a parcel the owner claims as their own home. The rest have no owner living there on record.
         </>,
         <>
           A stricter count: in <N>{month}</N>, <N>{int(s?.noResident)}</N> entire homes had no owner living there and
           were open to guests or booked for at least half the month. These are the dwellings most likely lost to
           people who would live in them year-round.
           <Caveat>
-            A long-term tenant could live in a property its owner does not live in, so this doesn't prove a dwelling
+            A long-term tenant could live in a dwelling its owner does not live in, so this doesn't prove a dwelling
             sits empty. It shows where to look.
           </Caveat>
         </>,
