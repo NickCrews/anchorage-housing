@@ -11,7 +11,7 @@ import { connect, LegacySchemaError, needsMigration } from '../src/connect.ts';
 import { Database } from '../src/database.ts';
 
 /** Migrations in `../drizzle`; every `connect` should end with exactly these applied. */
-const MIGRATION_COUNT = 20;
+const MIGRATION_COUNT = 21;
 
 const temporary: string[] = [];
 const open: Database[] = [];
@@ -51,25 +51,21 @@ describe('connect', () => {
     expect(await db.count('SELECT count(*) FROM drizzle.__drizzle_migrations')).toBe(MIGRATION_COUNT);
   });
 
-  it('drops a view left under a name the views no longer create', async () => {
-    // A published database keeps every view it was ever given: CREATE OR
-    // REPLACE cannot remove one, so a rename leaves the old name answering
-    // queries from a definition nothing maintains.
+  it('drops the views 0020 lists', async () => {
     const db = await connected(
-      await preexisting('CREATE VIEW host_portfolios AS SELECT 1 AS host_id;'),
+      await preexisting(
+        "CREATE VIEW host_portfolios AS SELECT 1 AS host_id; CREATE VIEW views_sql_hash AS SELECT 'x' AS hash;",
+      ),
     );
 
     expect(
-      await db.count("SELECT count(*) FROM duckdb_views() WHERE view_name = 'host_portfolios'"),
-    ).toBe(0);
-    expect(
       await db.count(
-        "SELECT count(*) FROM duckdb_views() WHERE view_name = 'host_listing_portfolios'",
+        "SELECT count(*) FROM duckdb_views() WHERE view_name IN ('host_portfolios', 'views_sql_hash')",
       ),
-    ).toBe(1);
+    ).toBe(0);
   });
 
-  it('keeps the views of a file whose views came from the same SQL', async () => {
+  it('changes views only by applying a migration', async () => {
     const path = await tempPath();
     const first = await connect(path);
     await first.run('CREATE OR REPLACE VIEW hosts AS SELECT 1 AS marker');
@@ -78,18 +74,6 @@ describe('connect', () => {
     const db = await connected(path);
 
     expect(await db.rows('SELECT * FROM hosts')).toEqual([{ marker: 1 }]);
-  });
-
-  it('recreates the views when their SQL changed', async () => {
-    const path = await tempPath();
-    const first = await connect(path);
-    await first.run('CREATE OR REPLACE VIEW hosts AS SELECT 1 AS marker');
-    await first.run("CREATE OR REPLACE VIEW views_sql_hash AS SELECT 'older' AS hash");
-    first.close();
-
-    const db = await connected(path);
-
-    expect(await db.count("SELECT count(*) FROM duckdb_columns() WHERE table_name = 'hosts' AND column_name = 'marker'")).toBe(0);
   });
 
   it('applies each migration once across reopens', async () => {
@@ -267,13 +251,24 @@ describe('connect', () => {
     );
   });
 
-  it('rejects a table missing a column', async () => {
+  it('rejects a table missing a column a view reads', async () => {
     const path = await preexisting(
       'CREATE TABLE airbnb_listing_first_reviews (listing_id BIGINT PRIMARY KEY, resolved_date DATE NOT NULL)',
     );
 
+    await expect(connect(path)).rejects.toThrow(LegacySchemaError);
     await expect(connect(path)).rejects.toThrow(
-      '`airbnb_listing_first_reviews` column 2 is `resolved_date DATE NOT NULL`, not `first_review_date DATE`',
+      /the migrations do not apply to this database: .*"first_review_date"/,
+    );
+  });
+
+  it('rejects a table with a column the schema does not declare', async () => {
+    const path = await preexisting(
+      'CREATE TABLE airbnb_listing_first_reviews (listing_id BIGINT PRIMARY KEY, first_review_date DATE, resolved_date DATE NOT NULL, extra INTEGER)',
+    );
+
+    await expect(connect(path)).rejects.toThrow(
+      '`airbnb_listing_first_reviews` column 4 is `extra INTEGER`, not `nothing`',
     );
   });
 
@@ -318,14 +313,6 @@ describe('needsMigration', () => {
     await db.run(
       'DELETE FROM drizzle.__drizzle_migrations WHERE created_at = (SELECT max(created_at) FROM drizzle.__drizzle_migrations)',
     );
-    db.close();
-    expect(await needsMigration(path)).toBe(true);
-  });
-
-  it('is true when the views came from other SQL', async () => {
-    const path = await tempPath();
-    const db = await connect(path);
-    await db.run("CREATE OR REPLACE VIEW views_sql_hash AS SELECT 'other' AS hash");
     db.close();
     expect(await needsMigration(path)).toBe(true);
   });

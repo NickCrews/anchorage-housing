@@ -150,39 +150,18 @@
  * whose tables differ. Add a column at the end of its table.
  */
 
-import { duckDbList } from '@duckdbfan/drizzle-duckdb';
 import {
-  bigint,
   boolean,
-  customType,
-  date,
   doublePrecision,
   integer,
   pgTable,
   primaryKey,
-  timestamp,
   varchar,
 } from 'drizzle-orm/pg-core';
 
 import { BUILDING_TYPES, LISTING_TYPES } from '@anchorage-housing/utils/airbnbValues';
 
-/** A DuckDB `DATE`, read and written as `YYYY-MM-DD`. */
-const day = (name: string) => date(name, { mode: 'string' });
-
-/** A naive UTC DuckDB `TIMESTAMP`, read and written as `YYYY-MM-DD HH:MM:SS`. */
-const naiveTimestamp = (name: string) => timestamp(name, { mode: 'string' });
-
-const id = (name: string) => bigint(name, { mode: 'bigint' });
-
-const varcharList = (name: string) => duckDbList<string>(name, 'VARCHAR');
-
-/** A list of structs; `sqlType` is the full DuckDB type, e.g. `STRUCT(a VARCHAR)[]`. */
-function structList<T>(name: string, sqlType: string) {
-  return customType<{ data: T[] }>({ dataType: () => sqlType })(name);
-}
-
-/** Bytes, such as a WKB geometry. */
-const blob = customType<{ data: Uint8Array }>({ dataType: () => 'blob' });
+import { blob, day, id, naiveTimestamp, structList, varcharList } from './columnTypes.ts';
 
 // --------------------------------------------------------------------------
 // Airbnb
@@ -417,6 +396,18 @@ export interface LicenseSubmittal {
   status: string | null;
 }
 
+export const licenseLocations = (name: string) =>
+  structList<LicenseLocation>(name, 'STRUCT(label VARCHAR, value VARCHAR, link VARCHAR)[]');
+
+export const licenseIssuances = (name: string) =>
+  structList<LicenseIssuance>(
+    name,
+    'STRUCT(type VARCHAR, issued_date DATE, expires_date DATE, status VARCHAR, number VARCHAR)[]',
+  );
+
+export const licenseSubmittals = (name: string) =>
+  structList<LicenseSubmittal>(name, 'STRUCT(name VARCHAR, type VARCHAR, date DATE, status VARCHAR)[]');
+
 /** A failed read writes no row. Text is as the page shows it. */
 export const muniLicensePageReads = pgTable(
   'muni_license_page_reads',
@@ -436,20 +427,11 @@ export const muniLicensePageReads = pgTable(
     // link is text the registrant typed that matched no record, and usually
     // has no label. The label can be the portal's own lookup error
     // (license 13966).
-    locations: structList<LicenseLocation>(
-      'locations',
-      'STRUCT(label VARCHAR, value VARCHAR, link VARCHAR)[]',
-    ).notNull(),
-    issuances: structList<LicenseIssuance>(
-      'issuances',
-      'STRUCT(type VARCHAR, issued_date DATE, expires_date DATE, status VARCHAR, number VARCHAR)[]',
-    ).notNull(),
+    locations: licenseLocations('locations').notNull(),
+    issuances: licenseIssuances('issuances').notNull(),
     // In page order; an empty list when the page says there are none. NULL on
     // the reads made by the registry run, which did not store them.
-    submittals: structList<LicenseSubmittal>(
-      'submittals',
-      'STRUCT(name VARCHAR, type VARCHAR, date DATE, status VARCHAR)[]',
-    ),
+    submittals: licenseSubmittals('submittals'),
   },
   (t) => [primaryKey({ columns: [t.cityviewLicenseId, t.scrapeDate] })],
 );

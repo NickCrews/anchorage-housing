@@ -14,10 +14,8 @@ import { connect, needsMigration } from './connect.ts';
 export const DB_USAGE = `usage: anchorage-housing db <command> [options]
 
 commands:
-  migrate          apply the migrations the database has not recorded and
-                   recreate the views if they differ
-  needs-migration  print true if migrate would change the schema or the views,
-                   else false
+  migrate          apply the migrations the database has not recorded
+  needs-migration  print true if migrate would apply a migration, else false
   compact          rewrite the file without its unused space, after checking
                    that the copy holds everything the original does
 

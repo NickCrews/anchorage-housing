@@ -1,10 +1,9 @@
 /**
  * Opening the database: reject an incompatible file, apply the migrations in
- * `../drizzle`, check the tables against `schema.ts`, and create the views
- * if they differ from `views.ts`.
+ * `../drizzle`, which create the tables and the views, and check the tables
+ * against `schema.ts`.
  */
 
-import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 
 import { migrate } from '@duckdbfan/drizzle-duckdb';
@@ -15,14 +14,13 @@ import { PgTable } from 'drizzle-orm/pg-core';
 import { Database } from './database.ts';
 import { refreshEntityKeysSql } from './entityViews.ts';
 import * as schema from './schema.ts';
-import { viewsSql } from './views.ts';
 
-const MIGRATIONS_FOLDER = fileURLToPath(new URL('../drizzle', import.meta.url));
+export const MIGRATIONS_FOLDER = fileURLToPath(new URL('../drizzle', import.meta.url));
 
 /** Raised for a database whose schema this code cannot read. */
 export class LegacySchemaError extends Error {
-  constructor(message: string) {
-    super(message);
+  constructor(message: string, options?: ErrorOptions) {
+    super(message, options);
     this.name = 'LegacySchemaError';
   }
 }
@@ -32,17 +30,15 @@ const NO_MIGRATION =
 
 /**
  * Open (or create) the database at `path`: apply the migrations it has not
- * recorded, reject tables that differ from the schema, create the views
- * unless the file already has these ones, and add the entity key caches'
- * missing entries.
+ * recorded, reject tables that differ from the schema, and add the entity key
+ * caches' missing entries.
  */
 export async function connect(path: string): Promise<Database> {
   const db = await Database.open(path);
   try {
     await rejectUnknownTables(db);
-    await migrate(db.orm, { migrationsFolder: MIGRATIONS_FOLDER });
+    await applyMigrations(db);
     await rejectMismatchedTables(db);
-    await createViews(db);
     await db.run(refreshEntityKeysSql());
   } catch (err) {
     db.close();
@@ -52,9 +48,26 @@ export async function connect(path: string): Promise<Database> {
 }
 
 /**
- * Whether `connect` would apply a migration to the database at `path` or
- * recreate its views. Changes nothing. Compares timestamps, as `migrate`
- * does: it applies every migration newer than the newest one recorded.
+ * Apply the migrations `db` has not recorded, all or none. A statement that
+ * names a table or column the file lacks means its tables are not the ones
+ * the migrations create.
+ */
+async function applyMigrations(db: Database): Promise<void> {
+  try {
+    await migrate(db.orm, { migrationsFolder: MIGRATIONS_FOLDER });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    if (!/^(Binder|Catalog) Error/.test(message)) throw err;
+    throw new LegacySchemaError(`the migrations do not apply to this database: ${message}\n${NO_MIGRATION}`, {
+      cause: err,
+    });
+  }
+}
+
+/**
+ * Whether `connect` would apply a migration to the database at `path`.
+ * Changes nothing. Compares timestamps, as `migrate` does: it applies every
+ * migration newer than the newest one recorded.
  */
 export async function needsMigration(path: string): Promise<boolean> {
   const db = await Database.open(path);
@@ -67,40 +80,10 @@ export async function needsMigration(path: string): Promise<boolean> {
     const newest = Math.max(
       ...readMigrationFiles({ migrationsFolder: MIGRATIONS_FOLDER }).map((migration) => migration.folderMillis),
     );
-    return applied < newest || !(await hasViewsFrom(db, viewsSql()));
+    return applied < newest;
   } finally {
     db.close();
   }
-}
-
-/**
- * The view holding the hash of the SQL that created the views. Creating
- * every view binds each one, which takes seconds, so a file whose views
- * came from the same SQL keeps them.
- */
-const VIEWS_HASH_VIEW = 'views_sql_hash';
-
-function hashOf(sql: string): string {
-  return createHash('sha256').update(sql).digest('hex');
-}
-
-/** Whether the file's views came from exactly `sql`. */
-async function hasViewsFrom(db: Database, sql: string): Promise<boolean> {
-  const current = await db.count(
-    'SELECT count(*) FROM duckdb_views() ' +
-      "WHERE database_name = current_database() AND schema_name = 'main' AND view_name = ?",
-    [VIEWS_HASH_VIEW],
-  );
-  return current > 0 && (await db.value(`SELECT hash FROM ${VIEWS_HASH_VIEW}`)) === hashOf(sql);
-}
-
-async function createViews(db: Database): Promise<void> {
-  const sql = viewsSql();
-  if (await hasViewsFrom(db, sql)) return;
-  await db.transaction(async () => {
-    await db.run(sql);
-    await db.run(`CREATE OR REPLACE VIEW ${VIEWS_HASH_VIEW} AS SELECT '${hashOf(sql)}' AS hash`);
-  });
 }
 
 const TABLE_NAMES: ReadonlySet<string> = new Set(
@@ -152,13 +135,28 @@ const COLUMNS_SQL =
   "WHERE database_name = current_database() AND schema_name = 'main' AND table_name = ? " +
   'ORDER BY column_index';
 
+/** A new in-memory database with every migration applied. */
+export async function migrated(): Promise<Database> {
+  const db = await Database.open(':memory:');
+  await migrate(db.orm, { migrationsFolder: MIGRATIONS_FOLDER });
+  return db;
+}
+
 let expectedDatabase: Promise<Database> | undefined;
 
-/** An in-memory database built from the migrations alone: what every table should be. */
+/** A statement that creates, drops or comments on a view, after any `--` comment lines. */
+const VIEW_STATEMENT = /^\s*(--.*\n\s*)*(CREATE OR REPLACE VIEW|DROP VIEW|COMMENT ON (VIEW|COLUMN))\b/;
+
+/**
+ * An in-memory database built from the migrations alone: what every table
+ * should be. It leaves out the views, which take most of the time to create.
+ */
 function expected(): Promise<Database> {
   expectedDatabase ??= (async () => {
     const db = await Database.open(':memory:');
-    await migrate(db.orm, { migrationsFolder: MIGRATIONS_FOLDER });
+    for (const { sql } of readMigrationFiles({ migrationsFolder: MIGRATIONS_FOLDER })) {
+      for (const statement of sql) if (!VIEW_STATEMENT.test(statement)) await db.run(statement);
+    }
     return db;
   })();
   return expectedDatabase;

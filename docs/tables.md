@@ -493,8 +493,6 @@ Views:
   listing shows no id, claims an exemption, or shows an id not in the
   registry, which includes ids issued since the last license scrape. See
   [methodology.md](methodology.md#how-a-listing-gets-an-address-a-parcel-and-an-owner).
-- `views_sql_hash` *(view)*: the hash of the SQL that created the views;
-  `connect` recreates them when it differs.
 - `source_freshness` *(view)*: one row per upstream source (`airbnb`, `facebook`, `hud`,
   `muni_licenses`, `muni_permits`, `property_parcels`, `state_business`, `state_voters`)
   with the date and finish time of its latest successful run. Each source runs on its own schedule, so the dates

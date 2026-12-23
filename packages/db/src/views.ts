@@ -1,6 +1,6 @@
 /**
- * The views, created by `connect` when they change. Everything downstream reads these
- * rather than the tables in `schema.ts`.
+ * The listing, host, registry, freshness and Facebook views. Everything
+ * downstream reads the views rather than the tables in `schema.ts`.
  *
  * `listings` is derived from `airbnb_listing_observations`: `listing_versions`
  * rebuilds `valid_from`/`valid_to` with gaps-and-islands, and
@@ -18,15 +18,58 @@
  * business name, the no-match placeholder coordinate) happens in the views,
  * so the raw tables can always be re-derived.
  *
- * Views are not in the Drizzle schema: they use DuckDB syntax drizzle-kit
- * cannot express, and recreating them on connect applies a change without a
- * migration.
+ * The database has the views its migrations create: see "Changing the
+ * schema" in CONTRIBUTING.md.
  */
 
-import { sqlList } from '@anchorage-housing/utils/sql';
+import { sql, type SQL, type SQLWrapper } from 'drizzle-orm';
+import { boolean, doublePrecision, integer, varchar, type PgColumn, type PgTable } from 'drizzle-orm/pg-core';
 
-import { dwellingViewsSql } from './dwellingViews.ts';
-import { entityViewsSql } from './entityViews.ts';
+import { day, hugeint, id, naiveTimestamp, varcharList } from './columnTypes.ts';
+import {
+  aliased,
+  columnsOf,
+  cte,
+  defineView,
+  omit,
+  select,
+  struct,
+  structField,
+  subquery,
+  union,
+  unionAll,
+  unnest,
+  withCtes,
+  withTypeOf,
+} from './query.ts';
+import {
+  airbnbCalendarStatus,
+  airbnbHostObservations,
+  airbnbListingFirstReviews,
+  airbnbListingObservations,
+  airbnbListingPhotos,
+  airbnbScrapeRuns,
+  facebookGroups,
+  facebookImportRuns,
+  facebookOffers,
+  facebookPostOccurrences,
+  hudScrapeRuns,
+  licenseIssuances,
+  licenseLocations,
+  licenseSubmittals,
+  muniAddressGeocodes,
+  muniLicenseHiddenReads,
+  muniLicensePageReads,
+  muniLicenseScrapeRuns,
+  muniPermitScrapeRuns,
+  muniStrRegistrationObservations,
+  propertyParcels,
+  propertyParcelScrapeRuns,
+  stateScrapeRuns,
+  stateVoterListLoads,
+  type LicenseIssuance,
+  type LicenseLocation,
+} from './schema.ts';
 
 /**
  * Days a listing may be absent from search before `listings.is_active` goes
@@ -34,458 +77,750 @@ import { entityViewsSql } from './entityViews.ts';
  */
 export const RETIREMENT_GRACE_DAYS = 5;
 
-/**
- * The registration layer's `GeocodedAddress` for an address the Muni's
- * geocoder could not match, which comes with a placeholder coordinate
- * (-150.20935, 61.153442).
- */
-export const NO_MATCH_GEOCODED_ADDRESS = 'Incomplete address provided. No Match.';
+// --------------------------------------------------------------------------
+// Listings
+
+/** Scrape dates of the Airbnb runs that completed their writes; the counts of the others are NULL. */
+const completedRuns = sql`FROM ${airbnbScrapeRuns} WHERE ${airbnbScrapeRuns.listingsSeen} IS NOT NULL`;
 
 /**
- * The start date one `timeAsHost` reading implies. Airbnb reports whole
- * months, so this lands up to a month after the true start depending on the
- * day of the month it was read. `host_activity` takes the minimum over all
- * readings, which is why the start date is an aggregate rather than part of
- * the host version key.
+ * The date retirement is measured from: the latest run that completed its
+ * writes. Observations alone would stop advancing on a day with no
+ * listings; `airbnb_scrape_runs` alone would include failed runs, whose
+ * counts are NULL.
  */
-const IMPLIED_HOSTING_START_SQL =
-  '(scrape_date - to_months(12 * time_as_host_years + time_as_host_months))::DATE';
-
-/**
- * Attributes whose change opens a new listing version. Excludes values that
- * change most days (rating, review count, price hint) and `url`, which is
- * derived from `listing_id`. Coordinates are rounded to 6dp so float noise
- * doesn't open a version. `page` holds the listing-page fields, so a listing
- * changing hands, converting from a whole home to a private room, changing
- * its building type, or changing its guest, bed, bedroom or bathroom count
- * opens a version. The price quote
- * changes most days and is not part of it. Photos are stored separately
- * and never open one: hosts reorder and replace photos far more often than
- * the listing itself changes.
- */
-const VERSION_KEY_SQL = `{
-    'name': name,
-    'lat': round(location_lat, 6),
-    'lng': round(location_lng, 6),
-    'badges': list_sort(badges),
-    'page': page_attrs
-}`;
-
-const PAGE_ATTRS_SQL = `{
-    'location_is_exact': location_is_exact,
-    'location_exact_address': location_exact_address,
-    'location_subtitle': location_subtitle,
-    'location_verified': location_verified,
-    'registration_id': registration_id,
-    -- False, not NULL, on rows from before registration_text was stored, so
-    -- they key the same as later rows; listing_versions makes it NULL on
-    -- versions with no such later row.
-    'claims_exempt': coalesce(registration_id IS NULL AND trim(registration_text) ILIKE 'exempt', false),
-    'host_id': host_id,
-    'listing_type': listing_type,
-    'building_type': building_type,
-    'guest_capacity': guest_capacity,
-    'beds': beds,
-    'bedrooms': bedrooms,
-    'bathrooms': bathrooms
-}`;
-
-/** `{grace}` is filled from `RETIREMENT_GRACE_DAYS`. */
-const LISTING_VIEWS_SQL = `
--- The date retirement is measured from: the latest run that completed its
--- writes. Observations alone would stop advancing on a day with no
--- listings; \`airbnb_scrape_runs\` alone would include failed runs, whose
--- counts are NULL.
-CREATE OR REPLACE VIEW latest_scrape_date AS
-SELECT max(scrape_date) AS scrape_date FROM (
-    SELECT max(scrape_date) AS scrape_date FROM airbnb_listing_observations
-    UNION ALL
-    SELECT max(scrape_date) AS scrape_date FROM airbnb_scrape_runs
-    WHERE listings_seen IS NOT NULL
+export const latestScrapeDate = defineView(
+  'latest_scrape_date',
+  {
+    scrapeDate: day('scrape_date'),
+  },
+  () => {
+    const latest = subquery(
+      'latest',
+      unionAll(
+        select(
+          { scrapeDate: sql`max(${airbnbListingObservations.scrapeDate})` },
+          sql`FROM ${airbnbListingObservations}`,
+        ),
+        select({ scrapeDate: sql`max(${airbnbScrapeRuns.scrapeDate})` }, completedRuns),
+      ),
+    );
+    return select({ scrapeDate: sql`max(${latest.scrapeDate})` }, sql`FROM ${latest}`);
+  },
 );
 
--- Per listing: first and last seen, last successful page read, and whether
--- it is active. A listing is active if seen within RETIREMENT_GRACE_DAYS
--- of the latest scrape, because search occasionally omits a listing for a
--- day.
-CREATE OR REPLACE VIEW listing_activity AS
-SELECT
-    listing_id,
-    min(scrape_date) AS first_seen_date,
-    max(scrape_date) AS last_seen_date,
-    max(scrape_date) FILTER (WHERE page_fetch_ok) AS page_seen_date,
-    max(scrape_date) >= (
-        SELECT scrape_date FROM latest_scrape_date
-    ) - INTERVAL {grace} DAY AS is_active
-FROM airbnb_listing_observations
-GROUP BY listing_id;
+const latestScrape = sql`(SELECT ${latestScrapeDate.scrapeDate} FROM ${latestScrapeDate})`;
 
--- SCD2 versions. A version runs from the first day an attribute set was
--- observed until the next distinct set appears.
-CREATE OR REPLACE VIEW listing_versions AS
-WITH observed AS (
-    SELECT
-        * EXCLUDE (
-            location_is_exact, location_exact_address, location_subtitle,
-            location_verified, registration_id, registration_text, host_id,
-            listing_type, building_type, guest_capacity, beds, bedrooms, bathrooms
-        ),
-        -- NULL when the page fetch failed, so the carry-forward skips it.
-        -- Carrying the whole struct keeps "read the page, no registration
-        -- id" (a struct holding a NULL) distinct from "page not read"
-        -- (a NULL struct).
-        CASE WHEN page_fetch_ok THEN {page_attrs} END AS page_attrs,
-        -- Whether claims_exempt was read rather than defaulted; outside the
-        -- version key.
-        CASE WHEN page_fetch_ok THEN registration_text IS NOT NULL END AS registration_text_read
-    FROM airbnb_listing_observations
-),
-carried AS (
-    SELECT * REPLACE (
-        last_value(page_attrs IGNORE NULLS) OVER w AS page_attrs,
-        last_value(registration_text_read IGNORE NULLS) OVER w AS registration_text_read
-    )
-    FROM observed
-    WINDOW w AS (PARTITION BY listing_id ORDER BY scrape_date)
-),
-keyed AS (
-    SELECT *, {version_key} AS version_key FROM carried
-),
-marked AS (
-    SELECT *,
-        CASE WHEN version_key IS DISTINCT FROM lag(version_key) OVER w
-             THEN 1 ELSE 0 END AS opens_version
-    FROM keyed
-    WINDOW w AS (PARTITION BY listing_id ORDER BY scrape_date)
-),
-numbered AS (
-    SELECT *,
-        sum(opens_version) OVER (PARTITION BY listing_id ORDER BY scrape_date)
-            AS version_no
-    FROM marked
-),
--- Every row in a group has the same version_key, so any_value is exact.
-aggregated AS (
-    SELECT
-        listing_id,
-        version_no,
-        min(scrape_date) AS valid_from,
-        max(scrape_date) AS version_last_seen_date,
-        any_value(name) AS name,
-        any_value(location_lat) AS location_lat,
-        any_value(location_lng) AS location_lng,
-        any_value(url) AS url,
-        any_value(badges) AS badges,
-        any_value(page_attrs) AS page_attrs,
-        bool_or(registration_text_read) AS registration_text_read
-    FROM numbered
-    GROUP BY listing_id, version_no
-)
-SELECT
-    * EXCLUDE (page_attrs, registration_text_read),
-    page_attrs.location_is_exact AS location_is_exact,
-    page_attrs.location_exact_address AS location_exact_address,
-    page_attrs.location_subtitle AS location_subtitle,
-    page_attrs.location_verified AS location_verified,
-    page_attrs.registration_id AS registration_id,
-    CASE WHEN registration_text_read THEN page_attrs.claims_exempt END AS claims_exempt,
-    page_attrs.host_id AS host_id,
-    page_attrs.listing_type AS listing_type,
-    page_attrs.building_type AS building_type,
-    page_attrs.guest_capacity AS guest_capacity,
-    page_attrs.beds AS beds,
-    page_attrs.bedrooms AS bedrooms,
-    page_attrs.bathrooms AS bathrooms,
-    lead(valid_from) OVER (PARTITION BY listing_id ORDER BY version_no) AS valid_to
-FROM aggregated;
+/** Whether the latest of a group's `scrapeDate`s is within the grace window of the latest scrape. */
+const seenRecently = (scrapeDate: SQLWrapper): SQL =>
+  sql`max(${scrapeDate}) >= ${latestScrape} - INTERVAL ${RETIREMENT_GRACE_DAYS} DAY`;
 
--- The dimension every downstream query reads.
-CREATE OR REPLACE VIEW listings AS
-SELECT
-    v.listing_id,
-    v.name,
-    v.listing_type,
-    v.building_type,
-    v.guest_capacity,
-    v.beds,
-    v.bedrooms,
-    v.bathrooms,
-    v.location_lat,
-    v.location_lng,
-    v.url,
-    v.badges,
-    v.location_is_exact,
-    v.location_exact_address,
-    v.location_subtitle,
-    v.location_verified,
-    v.registration_id,
-    v.claims_exempt,
-    v.host_id,
-    a.page_seen_date,
-    a.first_seen_date,
-    a.last_seen_date,
-    r.first_review_date,
-    -- The earlier of the first review and first_seen_date: the room was
-    -- listed on or before this date. An estimate, not the true listing
-    -- date: it can only be too late, never too early. A room with no
-    -- reviews from before this project saw it gets first_seen_date and looks
-    -- newer than it may be. \`least\` skips NULLs, so a listing with no
-    -- reviews, or not yet resolved, gets first_seen_date.
-    least(r.first_review_date, a.first_seen_date) AS first_available_date_est,
-    v.version_no,
-    v.version_last_seen_date,
-    v.valid_from,
-    v.valid_to,
-    v.valid_to IS NULL AND a.is_active AS is_active
-FROM listing_versions v
-JOIN listing_activity a USING (listing_id)
-LEFT JOIN airbnb_listing_first_reviews r USING (listing_id);
+/**
+ * Per listing: first and last seen, last successful page read, and whether
+ * it is active. A listing is active if seen within RETIREMENT_GRACE_DAYS
+ * of the latest scrape, because search occasionally omits a listing for a
+ * day.
+ */
+export const listingActivity = defineView(
+  'listing_activity',
+  {
+    listingId: id('listing_id'),
+    firstSeenDate: day('first_seen_date'),
+    lastSeenDate: day('last_seen_date'),
+    pageSeenDate: day('page_seen_date'),
+    isActive: boolean('is_active'),
+  },
+  () => {
+    const o = aliased(airbnbListingObservations, 'o');
+    return select(
+      {
+        listingId: o.listingId,
+        firstSeenDate: sql`min(${o.scrapeDate})`,
+        lastSeenDate: sql`max(${o.scrapeDate})`,
+        pageSeenDate: sql`max(${o.scrapeDate}) FILTER (WHERE ${o.pageFetchOk})`,
+        isActive: seenRecently(o.scrapeDate),
+      },
+      sql`FROM ${o} GROUP BY ${o.listingId}`,
+    );
+  },
+);
 
-CREATE OR REPLACE VIEW listings_active AS
-SELECT * FROM listings WHERE is_active;
+/** SCD2 versions. A version runs from the first day an attribute set was observed until the next distinct set appears. */
+export const listingVersions = defineView(
+  'listing_versions',
+  {
+    listingId: id('listing_id'),
+    versionNo: hugeint('version_no'),
+    validFrom: day('valid_from'),
+    versionLastSeenDate: day('version_last_seen_date'),
+    name: varchar('name'),
+    locationLat: doublePrecision('location_lat'),
+    locationLng: doublePrecision('location_lng'),
+    url: varchar('url'),
+    badges: varcharList('badges'),
+    locationIsExact: boolean('location_is_exact'),
+    locationExactAddress: varchar('location_exact_address'),
+    locationSubtitle: varchar('location_subtitle'),
+    locationVerified: boolean('location_verified'),
+    registrationId: varchar('registration_id'),
+    claimsExempt: boolean('claims_exempt'),
+    hostId: id('host_id'),
+    listingType: varchar('listing_type'),
+    buildingType: varchar('building_type'),
+    guestCapacity: integer('guest_capacity'),
+    beds: integer('beds'),
+    bedrooms: varchar('bedrooms'),
+    bathrooms: varchar('bathrooms'),
+    validTo: day('valid_to'),
+  },
+  () => {
+    const o = aliased(airbnbListingObservations, 'o');
 
--- Each listing's most recent photo set.
-CREATE OR REPLACE VIEW listing_photos_current AS
-SELECT
-    listing_id,
-    photo_urls,
-    len(photo_urls)::INTEGER AS photo_count,
-    valid_from AS photos_valid_from
-FROM airbnb_listing_photos
-QUALIFY row_number() OVER (PARTITION BY listing_id ORDER BY valid_from DESC) = 1;
+    // The listing-page fields, so a listing changing hands, converting from a
+    // whole home to a private room, changing its building type, or changing
+    // its guest, bed, bedroom or bathroom count opens a version.
+    const page = struct({
+      locationIsExact: o.locationIsExact,
+      locationExactAddress: o.locationExactAddress,
+      locationSubtitle: o.locationSubtitle,
+      locationVerified: o.locationVerified,
+      registrationId: o.registrationId,
+      // False, not NULL, on rows from before registration_text was stored, so
+      // they key the same as later rows; claims_exempt below is NULL on
+      // versions with no such later row.
+      claimsExempt: sql`coalesce(${o.registrationId} IS NULL AND trim(${o.registrationText}) ILIKE 'exempt', false)`,
+      hostId: o.hostId,
+      listingType: o.listingType,
+      buildingType: o.buildingType,
+      guestCapacity: o.guestCapacity,
+      beds: o.beds,
+      bedrooms: o.bedrooms,
+      bathrooms: o.bathrooms,
+    });
+    const observed = cte(
+      'observed',
+      select(
+        {
+          listingId: o.listingId,
+          scrapeDate: o.scrapeDate,
+          name: o.name,
+          locationLat: o.locationLat,
+          locationLng: o.locationLng,
+          url: o.url,
+          badges: o.badges,
+          // NULL when the page fetch failed, so the carry-forward skips it.
+          // Carrying the whole struct keeps "read the page, no registration
+          // id" (a struct holding a NULL) distinct from "page not read"
+          // (a NULL struct).
+          page: withTypeOf(page, sql`CASE WHEN ${o.pageFetchOk} THEN ${page} END`),
+          // Whether claims_exempt was read rather than defaulted; outside the
+          // version key.
+          registrationTextRead: sql`CASE WHEN ${o.pageFetchOk} THEN ${o.registrationText} IS NOT NULL END`,
+        },
+        sql`FROM ${o}`,
+      ),
+    );
 
--- The current version of each night, minus the future nights of inactive
--- listings.
---
--- An inactive listing's calendar is no longer fetched, so its future nights
--- stay is_current for up to twelve months. Nights up to its last_seen_date
--- are real observations and are kept.
---
--- A (listing, night) with no row here is not a zero: the listing had not been
--- scraped yet, had retired, the night is past Airbnb's ~12-month window, or
--- its calendar was never read. Only the second is a fact about the rental,
--- and the missing row cannot say which applies.
-CREATE OR REPLACE VIEW calendar_current AS
-SELECT c.*
-FROM airbnb_calendar_status c
-JOIN listing_activity a USING (listing_id)
-WHERE c.is_current
-  AND (a.is_active OR c.night_date <= a.last_seen_date);
+    const lastRead = <E extends SQLWrapper>(value: E) =>
+      withTypeOf(
+        value,
+        sql`last_value(${value} IGNORE NULLS) OVER (PARTITION BY ${observed.listingId} ORDER BY ${observed.scrapeDate})`,
+      );
+    const carried = cte(
+      'carried',
+      select(
+        {
+          ...columnsOf(observed),
+          page: lastRead(observed.page),
+          registrationTextRead: lastRead(observed.registrationTextRead),
+        },
+        sql`FROM ${observed}`,
+      ),
+    );
 
--- Per host: first and last seen, last card read, and whether active, on
--- the same rule as \`listing_activity\`. \`hosting_started_on\` is the earliest
--- start date any reading implies, and \`hosting_start_spread_days\` how far
--- the readings disagree. Month rounding alone keeps the spread under about a
--- month; the \`host_start_date_stable\` check warns beyond that.
-CREATE OR REPLACE VIEW host_activity AS
-SELECT
-    host_id,
-    min(scrape_date) AS first_seen_date,
-    max(scrape_date) AS last_seen_date,
-    max(scrape_date) FILTER (WHERE profile_read_ok) AS profile_seen_date,
-    min({hosting_start}) FILTER (WHERE profile_read_ok) AS hosting_started_on,
-    date_diff(
-        'day',
-        min({hosting_start}) FILTER (WHERE profile_read_ok),
-        max({hosting_start}) FILTER (WHERE profile_read_ok)
-    )::INTEGER AS hosting_start_spread_days,
-    -- Whole years of \`timeAsHost\` at the latest reading.
-    arg_max(time_as_host_years, scrape_date)
-        FILTER (WHERE profile_read_ok AND time_as_host_years IS NOT NULL) AS years_hosting,
-    max(scrape_date) >= (
-        SELECT scrape_date FROM latest_scrape_date
-    ) - INTERVAL {grace} DAY AS is_active
-FROM airbnb_host_observations
-GROUP BY host_id;
+    // Attributes whose change opens a new version. Excludes values that
+    // change most days (rating, review count, price hint and quote) and
+    // `url`, which is derived from `listing_id`. Coordinates are rounded to
+    // 6dp so float noise doesn't open a version. Photos are stored
+    // separately and never open one: hosts reorder and replace photos far
+    // more often than the listing itself changes.
+    const versionKey = struct({
+      name: carried.name,
+      lat: sql`round(${carried.locationLat}, 6)`,
+      lng: sql`round(${carried.locationLng}, 6)`,
+      badges: sql`list_sort(${carried.badges})`,
+      page: carried.page,
+    });
+    const keyed = cte('keyed', select({ ...columnsOf(carried), versionKey }, sql`FROM ${carried}`));
 
--- Gaps-and-islands over (name, about), as in \`listing_versions\`. A day
--- whose card was not read contributes a NULL profile, which the carry-forward
--- skips, so a failed read neither blanks the host nor opens a version.
--- \`timeAsHost\` grows monthly, so it is summarized in \`host_activity\`
--- rather than versioned.
-CREATE OR REPLACE VIEW host_versions AS
-WITH observed AS (
-    SELECT
-        host_id,
-        scrape_date,
-        CASE WHEN profile_read_ok THEN {'name': name, 'about': about} END AS profile
-    FROM airbnb_host_observations
-),
-carried AS (
-    SELECT
-        host_id,
-        scrape_date,
-        last_value(profile IGNORE NULLS) OVER (
-            PARTITION BY host_id ORDER BY scrape_date
-        ) AS profile
-    FROM observed
-),
--- Wrapped so "no card read yet" (a NULL profile) differs from lag()'s NULL
--- on the first row.
-marked AS (
-    SELECT *,
-        CASE WHEN {'p': profile} IS DISTINCT FROM lag({'p': profile}) OVER w
-             THEN 1 ELSE 0 END AS opens_version
-    FROM carried
-    WINDOW w AS (PARTITION BY host_id ORDER BY scrape_date)
-),
-numbered AS (
-    SELECT *,
-        sum(opens_version) OVER (PARTITION BY host_id ORDER BY scrape_date) AS version_no
-    FROM marked
-),
-aggregated AS (
-    SELECT
-        host_id,
-        version_no,
-        min(scrape_date) AS valid_from,
-        max(scrape_date) AS version_last_seen_date,
-        any_value(profile) AS profile
-    FROM numbered
-    GROUP BY host_id, version_no
-)
-SELECT
-    host_id,
-    version_no,
-    valid_from,
-    version_last_seen_date,
-    profile.name AS name,
-    profile.about AS about,
-    lead(valid_from) OVER (PARTITION BY host_id ORDER BY version_no) AS valid_to
-FROM aggregated;
+    const marked = cte(
+      'marked',
+      select(
+        {
+          ...columnsOf(keyed),
+          opensVersion: sql`CASE WHEN ${keyed.versionKey} IS DISTINCT FROM lag(${keyed.versionKey}) OVER (
+            PARTITION BY ${keyed.listingId} ORDER BY ${keyed.scrapeDate}
+          ) THEN 1 ELSE 0 END`,
+        },
+        sql`FROM ${keyed}`,
+      ),
+    );
 
--- The host dimension. Join to \`listings\` on host_id; filter \`is_active\`
--- for one row per host.
-CREATE OR REPLACE VIEW hosts AS
-SELECT
-    v.host_id,
-    v.name,
-    v.about,
-    a.hosting_started_on,
-    year(a.hosting_started_on)::INTEGER AS hosting_started_year,
-    a.years_hosting,
-    a.hosting_start_spread_days,
-    a.profile_seen_date,
-    a.first_seen_date,
-    a.last_seen_date,
-    v.version_no,
-    v.version_last_seen_date,
-    v.valid_from,
-    v.valid_to,
-    v.valid_to IS NULL AND a.is_active AS is_active
-FROM host_versions v
-JOIN host_activity a USING (host_id);
+    const numbered = cte(
+      'numbered',
+      select(
+        {
+          ...columnsOf(marked),
+          versionNo: sql`sum(${marked.opensVersion}) OVER (PARTITION BY ${marked.listingId} ORDER BY ${marked.scrapeDate})`,
+        },
+        sql`FROM ${marked}`,
+      ),
+    );
 
--- Listings per host per completed run date. Counts only: no threshold
--- marking a commercial host is stored; that line is drawn downstream.
---
--- listings_active       listings held by the host that were live on
---                     scrape_date: the \`listing_activity.is_active\` rule
---                     evaluated as of that date.
--- listings_ever_seen  distinct listings observed under the host on or before
---                     scrape_date, live or not.
---
--- A row exists for every run date from the host's first observation on, so
--- a portfolio winding down reads as zeros rather than missing rows. A
--- listing's host is carried forward past failed page fetches as in
--- \`listing_versions\`, so the latest date agrees with
--- \`listings_active.host_id\`. A listing whose page was never read has no
--- known host and is counted under nobody.
---
--- An Anchorage host listing portfolio: only the host's listings inside the
--- Municipality are counted, not the ones they hold elsewhere. That is a
--- limit of the data and not the question anyone is asking — a host running
--- forty dwellings from Palmer is a large operator with two listings here — but
--- nothing Airbnb publishes to us carries a host's total. See issue #34.
-CREATE OR REPLACE VIEW host_listing_portfolios AS
-WITH held AS (
-    SELECT
-        listing_id,
-        scrape_date,
-        -- A struct, so "read the page, no host" is not skipped over the way
-        -- "page not read" is.
-        last_value(
-            CASE WHEN page_fetch_ok THEN {'host_id': host_id} END IGNORE NULLS
-        ) OVER (PARTITION BY listing_id ORDER BY scrape_date).host_id AS host_id
-    FROM airbnb_listing_observations
-),
--- Completed runs, by \`latest_scrape_date\`'s definition.
-run_dates AS (
-    SELECT scrape_date FROM airbnb_listing_observations
-    UNION
-    SELECT scrape_date FROM airbnb_scrape_runs WHERE listings_seen IS NOT NULL
-),
--- Each listing live on each run date, held by whoever its latest observation
--- on or before that date names.
-live AS (
-    SELECT d.scrape_date, h.listing_id, h.host_id
-    FROM run_dates d
-    JOIN held h
-      ON h.scrape_date BETWEEN d.scrape_date - INTERVAL {grace} DAY AND d.scrape_date
-    QUALIFY row_number() OVER (
-        PARTITION BY d.scrape_date, h.listing_id ORDER BY h.scrape_date DESC
-    ) = 1
-),
-live_counts AS (
-    SELECT host_id, scrape_date, count(*) AS listings_active
-    FROM live
-    WHERE host_id IS NOT NULL
-    GROUP BY host_id, scrape_date
-),
-first_held AS (
-    SELECT host_id, listing_id, min(scrape_date) AS scrape_date
-    FROM held
-    WHERE host_id IS NOT NULL
-    GROUP BY host_id, listing_id
-),
-newly_seen AS (
-    SELECT host_id, scrape_date, count(*) AS listings_new
-    FROM first_held
-    GROUP BY host_id, scrape_date
-),
-panel AS (
-    SELECT f.host_id, d.scrape_date
-    FROM (SELECT host_id, min(scrape_date) AS since FROM first_held GROUP BY host_id) f
-    JOIN run_dates d ON d.scrape_date >= f.since
-)
-SELECT
-    p.host_id,
-    p.scrape_date,
-    coalesce(l.listings_active, 0)::INTEGER AS listings_active,
-    sum(coalesce(n.listings_new, 0)) OVER (
-        PARTITION BY p.host_id ORDER BY p.scrape_date
-    )::INTEGER AS listings_ever_seen
-FROM panel p
-LEFT JOIN live_counts l USING (host_id, scrape_date)
-LEFT JOIN newly_seen n USING (host_id, scrape_date);
+    // Every row in a group has the same version_key, so any_value is exact.
+    const anyValue = <E extends SQLWrapper>(value: E) => withTypeOf(value, sql`any_value(${value})`);
+    const v = cte(
+      'aggregated',
+      select(
+        {
+          listingId: numbered.listingId,
+          versionNo: numbered.versionNo,
+          validFrom: sql`min(${numbered.scrapeDate})`,
+          versionLastSeenDate: sql`max(${numbered.scrapeDate})`,
+          name: anyValue(numbered.name),
+          locationLat: anyValue(numbered.locationLat),
+          locationLng: anyValue(numbered.locationLng),
+          url: anyValue(numbered.url),
+          badges: anyValue(numbered.badges),
+          page: anyValue(numbered.page),
+          registrationTextRead: sql`bool_or(${numbered.registrationTextRead})`,
+        },
+        sql`FROM ${numbered} GROUP BY ${numbered.listingId}, ${numbered.versionNo}`,
+      ),
+    );
 
--- \`listings_active\` plus the owning host's profile and listing portfolio as of
--- the latest run, so "is this Girdwood listing part of a large one?" needs no
--- join. The host columns are NULL when the host is unknown.
-CREATE OR REPLACE VIEW listings_active_with_host AS
-SELECT
-    l.*,
-    h.name AS host_name,
-    h.years_hosting AS host_years_hosting,
-    h.hosting_started_on AS host_hosting_started_on,
-    p.listings_active AS host_listings_active,
-    p.listings_ever_seen AS host_listings_ever_seen
-FROM listings_active l
-LEFT JOIN hosts h
-  ON h.host_id = l.host_id AND h.valid_to IS NULL
-LEFT JOIN host_listing_portfolios p
-  ON p.host_id = l.host_id
- AND p.scrape_date = (SELECT scrape_date FROM latest_scrape_date);
+    return withCtes(
+      [observed, carried, keyed, marked, numbered, v],
+      select(
+        {
+          ...omit(columnsOf(v), 'page', 'registrationTextRead'),
+          locationIsExact: structField(v.page, 'locationIsExact'),
+          locationExactAddress: structField(v.page, 'locationExactAddress'),
+          locationSubtitle: structField(v.page, 'locationSubtitle'),
+          locationVerified: structField(v.page, 'locationVerified'),
+          registrationId: structField(v.page, 'registrationId'),
+          claimsExempt: sql`CASE WHEN ${v.registrationTextRead} THEN ${structField(v.page, 'claimsExempt')} END`,
+          hostId: structField(v.page, 'hostId'),
+          listingType: structField(v.page, 'listingType'),
+          buildingType: structField(v.page, 'buildingType'),
+          guestCapacity: structField(v.page, 'guestCapacity'),
+          beds: structField(v.page, 'beds'),
+          bedrooms: structField(v.page, 'bedrooms'),
+          bathrooms: structField(v.page, 'bathrooms'),
+          validTo: sql`lead(${v.validFrom}) OVER (PARTITION BY ${v.listingId} ORDER BY ${v.versionNo})`,
+        },
+        sql`FROM ${v}`,
+      ),
+    );
+  },
+);
 
--- Stored in the file, so readers of the published .duckdb see the scope.
-COMMENT ON VIEW host_listing_portfolios IS 'Listings per Airbnb host account per scrape date: the host''s Anchorage listing portfolio. Counts only listings inside the Municipality, so a host with 2 here and 40 elsewhere reads as 2 — their true portfolio is not recoverable from this database. No threshold marking a commercial host is stored.';
-COMMENT ON COLUMN host_listing_portfolios.listings_active IS 'Listings held by this host that were live on scrape_date (seen within the retirement grace window ending that day).';
-COMMENT ON COLUMN host_listing_portfolios.listings_ever_seen IS 'Distinct listings observed under this host on or before scrape_date, active or inactive.';
-COMMENT ON VIEW listings_active_with_host IS 'listings_active plus the host''s name, tenure, and host_listing_portfolios counts as of the latest run. NULL when the host is unknown. Portfolio counts cover only listings inside the Municipality.';
-`;
+const listingColumns = {
+  listingId: id('listing_id'),
+  name: varchar('name'),
+  listingType: varchar('listing_type'),
+  buildingType: varchar('building_type'),
+  guestCapacity: integer('guest_capacity'),
+  beds: integer('beds'),
+  bedrooms: varchar('bedrooms'),
+  bathrooms: varchar('bathrooms'),
+  locationLat: doublePrecision('location_lat'),
+  locationLng: doublePrecision('location_lng'),
+  url: varchar('url'),
+  badges: varcharList('badges'),
+  locationIsExact: boolean('location_is_exact'),
+  locationExactAddress: varchar('location_exact_address'),
+  locationSubtitle: varchar('location_subtitle'),
+  locationVerified: boolean('location_verified'),
+  registrationId: varchar('registration_id'),
+  claimsExempt: boolean('claims_exempt'),
+  hostId: id('host_id'),
+  pageSeenDate: day('page_seen_date'),
+  firstSeenDate: day('first_seen_date'),
+  lastSeenDate: day('last_seen_date'),
+  firstReviewDate: day('first_review_date'),
+  firstAvailableDateEst: day('first_available_date_est'),
+  versionNo: hugeint('version_no'),
+  versionLastSeenDate: day('version_last_seen_date'),
+  validFrom: day('valid_from'),
+  validTo: day('valid_to'),
+  isActive: boolean('is_active'),
+};
 
-/** CityView's own row id for an archived registration's license, read from its `status_url`. */
-export const CITYVIEW_LICENSE_ID_SQL = "nullif(regexp_extract(status_url, '[?&]licenseId=(\\d+)', 1), '')::INTEGER";
+/** The dimension every downstream query reads. */
+export const listings = defineView('listings', listingColumns, () => {
+  const v = aliased(listingVersions, 'v');
+  const a = aliased(listingActivity, 'a');
+  const r = aliased(airbnbListingFirstReviews, 'r');
+  return select(
+    {
+      ...columnsOf(v),
+      pageSeenDate: a.pageSeenDate,
+      firstSeenDate: a.firstSeenDate,
+      lastSeenDate: a.lastSeenDate,
+      firstReviewDate: r.firstReviewDate,
+      // The earlier of the first review and first_seen_date: the room was
+      // listed on or before this date. An estimate, not the true listing
+      // date: it can only be too late, never too early. A room with no
+      // reviews from before this project saw it gets first_seen_date and looks
+      // newer than it may be. `least` skips NULLs, so a listing with no
+      // reviews, or not yet resolved, gets first_seen_date.
+      firstAvailableDateEst: sql`least(${r.firstReviewDate}, ${a.firstSeenDate})`,
+      isActive: sql`${v.validTo} IS NULL AND ${a.isActive}`,
+    },
+    sql`FROM ${v}
+      JOIN ${a} ON ${a.listingId} = ${v.listingId}
+      LEFT JOIN ${r} ON ${r.listingId} = ${v.listingId}`,
+  );
+});
+
+export const listingsActive = defineView('listings_active', listingColumns, () =>
+  select(columnsOf(listings), sql`FROM ${listings} WHERE ${listings.isActive}`),
+);
+
+/** Each listing's most recent photo set. */
+export const listingPhotosCurrent = defineView(
+  'listing_photos_current',
+  {
+    listingId: id('listing_id'),
+    photoUrls: varcharList('photo_urls'),
+    photoCount: integer('photo_count'),
+    photosValidFrom: day('photos_valid_from'),
+  },
+  () => {
+    const p = aliased(airbnbListingPhotos, 'p');
+    return select(
+      {
+        listingId: p.listingId,
+        photoUrls: p.photoUrls,
+        photoCount: sql`len(${p.photoUrls})::INTEGER`,
+        photosValidFrom: p.validFrom,
+      },
+      sql`FROM ${p} QUALIFY row_number() OVER (PARTITION BY ${p.listingId} ORDER BY ${p.validFrom} DESC) = 1`,
+    );
+  },
+);
+
+/**
+ * The current version of each night, minus the future nights of inactive
+ * listings.
+ *
+ * An inactive listing's calendar is no longer fetched, so its future nights
+ * stay is_current for up to twelve months. Nights up to its last_seen_date
+ * are real observations and are kept.
+ *
+ * A (listing, night) with no row here is not a zero: the listing had not been
+ * scraped yet, had retired, the night is past Airbnb's ~12-month window, or
+ * its calendar was never read. Only the second is a fact about the rental,
+ * and the missing row cannot say which applies.
+ */
+export const calendarCurrent = defineView(
+  'calendar_current',
+  {
+    listingId: id('listing_id'),
+    nightDate: day('night_date'),
+    available: boolean('available'),
+    minNights: integer('min_nights'),
+    statusHash: varchar('status_hash'),
+    validFrom: day('valid_from'),
+    validTo: day('valid_to'),
+    isCurrent: boolean('is_current'),
+  },
+  () => {
+    const c = aliased(airbnbCalendarStatus, 'c');
+    const a = aliased(listingActivity, 'a');
+    return select(
+      columnsOf(c),
+      sql`FROM ${c} JOIN ${a} ON ${a.listingId} = ${c.listingId}
+        WHERE ${c.isCurrent} AND (${a.isActive} OR ${c.nightDate} <= ${a.lastSeenDate})`,
+    );
+  },
+);
+
+// --------------------------------------------------------------------------
+// Hosts
+
+/**
+ * Per host: first and last seen, last card read, and whether active, on
+ * the same rule as `listing_activity`. `hosting_started_on` is the earliest
+ * start date any reading implies, and `hosting_start_spread_days` how far
+ * the readings disagree. Month rounding alone keeps the spread under about a
+ * month; the `host_start_date_stable` check warns beyond that.
+ */
+export const hostActivity = defineView(
+  'host_activity',
+  {
+    hostId: id('host_id'),
+    firstSeenDate: day('first_seen_date'),
+    lastSeenDate: day('last_seen_date'),
+    profileSeenDate: day('profile_seen_date'),
+    hostingStartedOn: day('hosting_started_on'),
+    hostingStartSpreadDays: integer('hosting_start_spread_days'),
+    yearsHosting: integer('years_hosting'),
+    isActive: boolean('is_active'),
+  },
+  () => {
+    const o = aliased(airbnbHostObservations, 'o');
+    // The start date one `timeAsHost` reading implies. Airbnb reports whole
+    // months, so this lands up to a month after the true start depending on
+    // the day of the month it was read. The minimum over all readings is
+    // taken, which is why the start date is an aggregate rather than part of
+    // the host version key.
+    const impliedStart = sql`(${o.scrapeDate} - to_months(12 * ${o.timeAsHostYears} + ${o.timeAsHostMonths}))::DATE`;
+    const earliestStart = sql`min(${impliedStart}) FILTER (WHERE ${o.profileReadOk})`;
+    const latestStart = sql`max(${impliedStart}) FILTER (WHERE ${o.profileReadOk})`;
+    return select(
+      {
+        hostId: o.hostId,
+        firstSeenDate: sql`min(${o.scrapeDate})`,
+        lastSeenDate: sql`max(${o.scrapeDate})`,
+        profileSeenDate: sql`max(${o.scrapeDate}) FILTER (WHERE ${o.profileReadOk})`,
+        hostingStartedOn: earliestStart,
+        hostingStartSpreadDays: sql`date_diff('day', ${earliestStart}, ${latestStart})::INTEGER`,
+        // Whole years of `timeAsHost` at the latest reading.
+        yearsHosting: sql`arg_max(${o.timeAsHostYears}, ${o.scrapeDate})
+          FILTER (WHERE ${o.profileReadOk} AND ${o.timeAsHostYears} IS NOT NULL)`,
+        isActive: seenRecently(o.scrapeDate),
+      },
+      sql`FROM ${o} GROUP BY ${o.hostId}`,
+    );
+  },
+);
+
+/**
+ * Gaps-and-islands over (name, about), as in `listing_versions`. A day
+ * whose card was not read contributes a NULL profile, which the carry-forward
+ * skips, so a failed read neither blanks the host nor opens a version.
+ * `timeAsHost` grows monthly, so it is summarized in `host_activity`
+ * rather than versioned.
+ */
+export const hostVersions = defineView(
+  'host_versions',
+  {
+    hostId: id('host_id'),
+    versionNo: hugeint('version_no'),
+    validFrom: day('valid_from'),
+    versionLastSeenDate: day('version_last_seen_date'),
+    name: varchar('name'),
+    about: varchar('about'),
+    validTo: day('valid_to'),
+  },
+  () => {
+    const o = aliased(airbnbHostObservations, 'o');
+    const profile = struct({ name: o.name, about: o.about });
+    const observed = cte(
+      'observed',
+      select(
+        {
+          hostId: o.hostId,
+          scrapeDate: o.scrapeDate,
+          profile: withTypeOf(profile, sql`CASE WHEN ${o.profileReadOk} THEN ${profile} END`),
+        },
+        sql`FROM ${o}`,
+      ),
+    );
+
+    const carried = cte(
+      'carried',
+      select(
+        {
+          hostId: observed.hostId,
+          scrapeDate: observed.scrapeDate,
+          profile: withTypeOf(
+            observed.profile,
+            sql`last_value(${observed.profile} IGNORE NULLS) OVER (
+              PARTITION BY ${observed.hostId} ORDER BY ${observed.scrapeDate}
+            )`,
+          ),
+        },
+        sql`FROM ${observed}`,
+      ),
+    );
+
+    // Wrapped so "no card read yet" (a NULL profile) differs from lag()'s
+    // NULL on the first row.
+    const wrapped = struct({ profile: carried.profile });
+    const marked = cte(
+      'marked',
+      select(
+        {
+          ...columnsOf(carried),
+          opensVersion: sql`CASE WHEN ${wrapped} IS DISTINCT FROM lag(${wrapped}) OVER (
+            PARTITION BY ${carried.hostId} ORDER BY ${carried.scrapeDate}
+          ) THEN 1 ELSE 0 END`,
+        },
+        sql`FROM ${carried}`,
+      ),
+    );
+
+    const numbered = cte(
+      'numbered',
+      select(
+        {
+          ...columnsOf(marked),
+          versionNo: sql`sum(${marked.opensVersion}) OVER (PARTITION BY ${marked.hostId} ORDER BY ${marked.scrapeDate})`,
+        },
+        sql`FROM ${marked}`,
+      ),
+    );
+
+    const v = cte(
+      'aggregated',
+      select(
+        {
+          hostId: numbered.hostId,
+          versionNo: numbered.versionNo,
+          validFrom: sql`min(${numbered.scrapeDate})`,
+          versionLastSeenDate: sql`max(${numbered.scrapeDate})`,
+          profile: withTypeOf(numbered.profile, sql`any_value(${numbered.profile})`),
+        },
+        sql`FROM ${numbered} GROUP BY ${numbered.hostId}, ${numbered.versionNo}`,
+      ),
+    );
+
+    return withCtes(
+      [observed, carried, marked, numbered, v],
+      select(
+        {
+          ...omit(columnsOf(v), 'profile'),
+          name: structField(v.profile, 'name'),
+          about: structField(v.profile, 'about'),
+          validTo: sql`lead(${v.validFrom}) OVER (PARTITION BY ${v.hostId} ORDER BY ${v.versionNo})`,
+        },
+        sql`FROM ${v}`,
+      ),
+    );
+  },
+);
+
+/** The host dimension. Join to `listings` on host_id; filter `is_active` for one row per host. */
+export const hosts = defineView(
+  'hosts',
+  {
+    hostId: id('host_id'),
+    name: varchar('name'),
+    about: varchar('about'),
+    hostingStartedOn: day('hosting_started_on'),
+    hostingStartedYear: integer('hosting_started_year'),
+    yearsHosting: integer('years_hosting'),
+    hostingStartSpreadDays: integer('hosting_start_spread_days'),
+    profileSeenDate: day('profile_seen_date'),
+    firstSeenDate: day('first_seen_date'),
+    lastSeenDate: day('last_seen_date'),
+    versionNo: hugeint('version_no'),
+    versionLastSeenDate: day('version_last_seen_date'),
+    validFrom: day('valid_from'),
+    validTo: day('valid_to'),
+    isActive: boolean('is_active'),
+  },
+  () => {
+    const v = aliased(hostVersions, 'v');
+    const a = aliased(hostActivity, 'a');
+    return select(
+      {
+        ...columnsOf(v),
+        ...omit(columnsOf(a), 'hostId'),
+        hostingStartedYear: sql`year(${a.hostingStartedOn})::INTEGER`,
+        isActive: sql`${v.validTo} IS NULL AND ${a.isActive}`,
+      },
+      sql`FROM ${v} JOIN ${a} ON ${a.hostId} = ${v.hostId}`,
+    );
+  },
+);
+
+/**
+ * Listings per host per completed run date. Counts only: no threshold
+ * marking a commercial host is stored; that line is drawn downstream.
+ *
+ * listings_active     listings held by the host that were live on
+ *                     scrape_date: the `listing_activity.is_active` rule
+ *                     evaluated as of that date.
+ * listings_ever_seen  distinct listings observed under the host on or before
+ *                     scrape_date, live or not.
+ *
+ * A row exists for every run date from the host's first observation on, so
+ * a portfolio winding down reads as zeros rather than missing rows. A
+ * listing's host is carried forward past failed page fetches as in
+ * `listing_versions`, so the latest date agrees with
+ * `listings_active.host_id`. A listing whose page was never read has no
+ * known host and is counted under nobody.
+ *
+ * An Anchorage host listing portfolio: only the host's listings inside the
+ * Municipality are counted, not the ones they hold elsewhere. That is a
+ * limit of the data and not the question anyone is asking: a host running
+ * forty dwellings from Palmer is a large operator with two listings here, but
+ * nothing Airbnb publishes to us carries a host's total. See issue #34.
+ */
+export const hostListingPortfolios = defineView(
+  'host_listing_portfolios',
+  {
+    hostId: id('host_id'),
+    scrapeDate: day('scrape_date'),
+    listingsActive: integer('listings_active'),
+    listingsEverSeen: integer('listings_ever_seen'),
+  },
+  () => {
+    const o = aliased(airbnbListingObservations, 'o');
+    // A struct, so "read the page, no host" is not skipped over the way
+    // "page not read" is.
+    const host = struct({ hostId: o.hostId });
+    const lastHost = withTypeOf(
+      host,
+      sql`last_value(CASE WHEN ${o.pageFetchOk} THEN ${host} END IGNORE NULLS) OVER (
+        PARTITION BY ${o.listingId} ORDER BY ${o.scrapeDate}
+      )`,
+    );
+    const held = cte(
+      'held',
+      select(
+        { listingId: o.listingId, scrapeDate: o.scrapeDate, hostId: structField(lastHost, 'hostId') },
+        sql`FROM ${o}`,
+      ),
+    );
+
+    // Completed runs, by `latest_scrape_date`'s definition.
+    const runDates = cte(
+      'run_dates',
+      union(
+        select({ scrapeDate: o.scrapeDate }, sql`FROM ${o}`),
+        select({ scrapeDate: airbnbScrapeRuns.scrapeDate }, completedRuns),
+      ),
+    );
+
+    // Each listing live on each run date, held by whoever its latest
+    // observation on or before that date names.
+    const live = cte(
+      'live',
+      select(
+        { scrapeDate: runDates.scrapeDate, listingId: held.listingId, hostId: held.hostId },
+        sql`FROM ${runDates}
+          JOIN ${held}
+            ON ${held.scrapeDate} BETWEEN ${runDates.scrapeDate} - INTERVAL ${RETIREMENT_GRACE_DAYS} DAY
+              AND ${runDates.scrapeDate}
+          QUALIFY row_number() OVER (
+            PARTITION BY ${runDates.scrapeDate}, ${held.listingId} ORDER BY ${held.scrapeDate} DESC
+          ) = 1`,
+      ),
+    );
+    const liveCounts = cte(
+      'live_counts',
+      select(
+        { hostId: live.hostId, scrapeDate: live.scrapeDate, listingsActive: sql`count(*)` },
+        sql`FROM ${live} WHERE ${live.hostId} IS NOT NULL GROUP BY ${live.hostId}, ${live.scrapeDate}`,
+      ),
+    );
+
+    const firstHeld = cte(
+      'first_held',
+      select(
+        { hostId: held.hostId, listingId: held.listingId, scrapeDate: sql`min(${held.scrapeDate})` },
+        sql`FROM ${held} WHERE ${held.hostId} IS NOT NULL GROUP BY ${held.hostId}, ${held.listingId}`,
+      ),
+    );
+    const newlySeen = cte(
+      'newly_seen',
+      select(
+        { hostId: firstHeld.hostId, scrapeDate: firstHeld.scrapeDate, listingsNew: sql`count(*)` },
+        sql`FROM ${firstHeld} GROUP BY ${firstHeld.hostId}, ${firstHeld.scrapeDate}`,
+      ),
+    );
+
+    const f = subquery(
+      'f',
+      select(
+        { hostId: firstHeld.hostId, since: sql`min(${firstHeld.scrapeDate})` },
+        sql`FROM ${firstHeld} GROUP BY ${firstHeld.hostId}`,
+      ),
+    );
+    const panel = cte(
+      'panel',
+      select(
+        { hostId: f.hostId, scrapeDate: runDates.scrapeDate },
+        sql`FROM ${f} JOIN ${runDates} ON ${runDates.scrapeDate} >= ${f.since}`,
+      ),
+    );
+
+    return withCtes(
+      [held, runDates, live, liveCounts, firstHeld, newlySeen, panel],
+      select(
+        {
+          hostId: panel.hostId,
+          scrapeDate: panel.scrapeDate,
+          listingsActive: sql`coalesce(${liveCounts.listingsActive}, 0)::INTEGER`,
+          listingsEverSeen: sql`sum(coalesce(${newlySeen.listingsNew}, 0)) OVER (
+            PARTITION BY ${panel.hostId} ORDER BY ${panel.scrapeDate}
+          )::INTEGER`,
+        },
+        sql`FROM ${panel}
+          LEFT JOIN ${liveCounts}
+            ON ${liveCounts.hostId} = ${panel.hostId} AND ${liveCounts.scrapeDate} = ${panel.scrapeDate}
+          LEFT JOIN ${newlySeen}
+            ON ${newlySeen.hostId} = ${panel.hostId} AND ${newlySeen.scrapeDate} = ${panel.scrapeDate}`,
+      ),
+    );
+  },
+  {
+    comment:
+      "Listings per Airbnb host account per scrape date: the host's Anchorage listing portfolio. Counts only listings inside the Municipality, so a host with 2 here and 40 elsewhere reads as 2 — their true portfolio is not recoverable from this database. No threshold marking a commercial host is stored.",
+    columnComments: {
+      listingsActive:
+        'Listings held by this host that were live on scrape_date (seen within the retirement grace window ending that day).',
+      listingsEverSeen: 'Distinct listings observed under this host on or before scrape_date, active or inactive.',
+    },
+  },
+);
+
+/**
+ * `listings_active` plus the owning host's profile and listing portfolio as of
+ * the latest run, so "is this Girdwood listing part of a large one?" needs no
+ * join. The host columns are NULL when the host is unknown.
+ */
+export const listingsActiveWithHost = defineView(
+  'listings_active_with_host',
+  {
+    ...listingColumns,
+    hostName: varchar('host_name'),
+    hostYearsHosting: integer('host_years_hosting'),
+    hostHostingStartedOn: day('host_hosting_started_on'),
+    hostListingsActive: integer('host_listings_active'),
+    hostListingsEverSeen: integer('host_listings_ever_seen'),
+  },
+  () => {
+    const l = aliased(listingsActive, 'l');
+    const h = aliased(hosts, 'h');
+    const p = aliased(hostListingPortfolios, 'p');
+    return select(
+      {
+        ...columnsOf(l),
+        hostName: h.name,
+        hostYearsHosting: h.yearsHosting,
+        hostHostingStartedOn: h.hostingStartedOn,
+        hostListingsActive: p.listingsActive,
+        hostListingsEverSeen: p.listingsEverSeen,
+      },
+      sql`FROM ${l}
+        LEFT JOIN ${h} ON ${h.hostId} = ${l.hostId} AND ${h.validTo} IS NULL
+        LEFT JOIN ${p} ON ${p.hostId} = ${l.hostId} AND ${p.scrapeDate} = ${latestScrape}`,
+    );
+  },
+  {
+    comment:
+      "listings_active plus the host's name, tenure, and host_listing_portfolios counts as of the latest run. NULL when the host is unknown. Portfolio counts cover only listings inside the Municipality.",
+  },
+);
+
+// --------------------------------------------------------------------------
+// Licenses and registrations
 
 /** The license type whose STR Certificates are registrations. */
 export const SHORT_TERM_RENTALS = 'Short-Term Rentals';
@@ -500,362 +835,560 @@ export const STR_CERTIFICATE = 'STR Certificate';
  */
 export const ACTIVE_ISSUANCE_STATUSES = ['Active', 'Issued'] as const;
 
-const REGISTRY_VIEWS_SQL = `
--- The latest license scrape that completed its writes. The registry is the
--- Short-Term Rentals licenses among the license pages, so this is the date
--- \`registrations\` is current to.
-CREATE OR REPLACE VIEW latest_registry_date AS
-SELECT max(scrape_date) AS scrape_date FROM muni_license_scrape_runs
-WHERE error_summary IS NULL;
+/**
+ * The registration layer's `GeocodedAddress` for an address the Muni's
+ * geocoder could not match, which comes with a placeholder coordinate
+ * (-150.20935, 61.153442).
+ */
+export const NO_MATCH_GEOCODED_ADDRESS = 'Incomplete address provided. No Match.';
 
--- One row per license with a visible page, of any license type: the latest
--- page read of each id, without its scrape_date, plus the first and last
--- dates it was read visible. An id whose latest read found it hidden is left
--- out.
---
--- is_active: the license's most recent issuance (latest issued_date; the
--- page lists newest first, so the first of a tie or of undated ones) has
--- status Active or Issued. The page's own Application Status is Active on
--- licenses whose only issuance expired, so it is not used.
---
--- address: the Address location (a property record's address), else the
--- first location that is not a parcel id, which is usually the text the
--- licensee typed. parcel_id: the parcel id when the page names exactly one.
--- parcel_type ('RESIDENTIAL', 'CONDO', ...) and parcel_living_units are
--- property_parcels' parcel_type and total_living_units for parcel_id, NULL
--- when the license names no single parcel or the parcel scrape has not seen
--- it.
--- geocoded_* and community_council are the Muni geocoder's match for the
--- address (muni_address_geocodes), NULL when it has none or has not been
--- asked yet.
-CREATE OR REPLACE VIEW licenses AS
-WITH read_dates AS (
-    SELECT
-        cityview_license_id,
-        min(scrape_date) AS first_read_date,
-        max(scrape_date) AS last_read_date
-    FROM muni_license_page_reads
-    GROUP BY cityview_license_id
-),
-hidden_dates AS (
-    SELECT cityview_license_id, max(scrape_date) AS last_hidden_date
-    FROM muni_license_hidden_reads
-    GROUP BY cityview_license_id
-),
-latest AS (
-    SELECT p.*
-    FROM muni_license_page_reads p
-    JOIN read_dates d
-      ON d.cityview_license_id = p.cityview_license_id
-     AND d.last_read_date = p.scrape_date
-),
-places AS (
-    SELECT
-        cityview_license_id,
-        coalesce(
-            [l.value FOR l IN locations IF l.label = 'Address'][1],
-            [l.value FOR l IN locations IF l.label IS DISTINCT FROM 'Property'][1]
-        ) AS address,
-        CASE WHEN len([l FOR l IN locations IF l.label = 'Property']) = 1
-             THEN [l.value FOR l IN locations IF l.label = 'Property'][1] END AS parcel_id
-    FROM latest
-),
-latest_issuance AS (
-    SELECT cityview_license_id, issuance.status AS issuance_status
-    FROM (
-        SELECT
-            cityview_license_id,
-            unnest(issuances) AS issuance,
-            generate_subscripts(issuances, 1) AS position
-        FROM latest
-    )
-    QUALIFY row_number() OVER (
-        PARTITION BY cityview_license_id
-        ORDER BY issuance.issued_date DESC NULLS LAST, position
-    ) = 1
-)
-SELECT
-    l.* EXCLUDE (scrape_date),
-    d.first_read_date,
-    d.last_read_date,
-    coalesce(i.issuance_status IN ${sqlList(ACTIVE_ISSUANCE_STATUSES)}, false) AS is_active,
-    p.address,
-    p.parcel_id,
-    pp.parcel_type,
-    pp.total_living_units AS parcel_living_units,
-    g.matched_address AS geocoded_address,
-    g.lat AS geocoded_lat,
-    g.lng AS geocoded_lng,
-    g.community_council
-FROM latest l
-JOIN read_dates d ON d.cityview_license_id = l.cityview_license_id
-JOIN places p ON p.cityview_license_id = l.cityview_license_id
-LEFT JOIN hidden_dates h ON h.cityview_license_id = l.cityview_license_id
-LEFT JOIN latest_issuance i ON i.cityview_license_id = l.cityview_license_id
-LEFT JOIN muni_address_geocodes g ON g.address = p.address
-LEFT JOIN property_parcels pp ON pp.parcel_id = p.parcel_id
-WHERE h.last_hidden_date IS NULL OR h.last_hidden_date < d.last_read_date;
+const hasActiveStatus = (issuanceStatus: SQLWrapper): SQL =>
+  sql`coalesce(${issuanceStatus} IN ${[...ACTIVE_ISSUANCE_STATUSES]}, false)`;
 
--- One row per registration: each STR Certificate number on a Short-Term
--- Rentals license in \`licenses\`, plus each registration only the archived
--- registration layer holds.
---
--- From the license page: the ids, business_name, registered_address (the
--- license's address) and the license_* columns. From the STR Certificate
--- issuance: status, issued_date, expires_date, and is_active (its status is
--- Active or Issued). first_seen_date and last_seen_date are the first and
--- latest page reads that show the number.
---
--- geocoded_* and community_council are the license's own geocode when the
--- geocoder matched its address, else the registration's latest row in the
--- archived layer. parcel_type is the license's parcel's appraisal grouping
--- in property_parcels ('RESIDENTIAL', 'CONDO', 'APARTMENT', 'COMMERCIAL',
--- ...). layer_parcel_type is the archived layer's ParcelType ('Residential',
--- 'Commercial'), a different vocabulary. submitted_date comes from the
--- archived layer alone. Each is NULL when its source has nothing.
---
--- A registration in the archive whose number no license in \`licenses\`
--- shows keeps its layer row: is_active is false, the license_* columns are
--- NULL, and first_seen_date and last_seen_date are its layer dates.
-CREATE OR REPLACE VIEW registrations AS
-WITH certificates AS (
-    SELECT
-        * EXCLUDE (issuance),
-        issuance.number AS registration_id,
-        issuance.status AS issuance_status,
-        issuance.issued_date AS issuance_issued_date,
-        issuance.expires_date AS issuance_expires_date
-    FROM (
-        SELECT
-            *,
-            unnest(issuances) AS issuance,
-            generate_subscripts(issuances, 1) AS position
-        FROM licenses
-        WHERE license_type = '${SHORT_TERM_RENTALS}'
-    )
-    WHERE issuance.type = '${STR_CERTIFICATE}' AND issuance.number IS NOT NULL
-    -- A number on two licenses, or twice on one, takes the latest read and
-    -- then the most recent issuance.
-    QUALIFY row_number() OVER (
-        PARTITION BY issuance.number
-        ORDER BY last_read_date DESC, issuance.issued_date DESC NULLS LAST,
-                 position, cityview_license_id DESC
-    ) = 1
-),
-sightings AS (
-    SELECT
-        issuance.number AS registration_id,
-        min(scrape_date) AS first_seen_date,
-        max(scrape_date) AS last_seen_date
-    FROM (
-        SELECT scrape_date, unnest(issuances) AS issuance
-        FROM muni_license_page_reads
-        WHERE license_type = '${SHORT_TERM_RENTALS}'
-    )
-    WHERE issuance.type = '${STR_CERTIFICATE}' AND issuance.number IS NOT NULL
-    GROUP BY 1
-),
-archived AS (
-    SELECT *, ${CITYVIEW_LICENSE_ID_SQL} AS cityview_license_id
-    FROM muni_str_registration_observations
-    QUALIFY row_number() OVER (PARTITION BY registration_id ORDER BY scrape_date DESC) = 1
-),
-archived_dates AS (
-    SELECT
-        registration_id,
-        min(scrape_date) AS first_seen_date,
-        max(scrape_date) AS last_seen_date
-    FROM muni_str_registration_observations
-    GROUP BY registration_id
-),
-airbnb AS (
-    SELECT registration_id AS registration_id, count(*)::INTEGER AS listings
-    FROM listings_active
-    WHERE registration_id IS NOT NULL
-    GROUP BY registration_id
-),
-combined AS (
-    SELECT
-        c.registration_id,
-        c.license_id,
-        c.cityview_license_id,
-        c.issuance_status AS status,
-        a.submitted_date,
-        c.issuance_issued_date AS issued_date,
-        c.issuance_expires_date AS expires_date,
-        c.business_name,
-        c.address AS registered_address,
-        -- The license's geocode as a whole, or the archive's as a whole, so
-        -- a coordinate and its council always come from one geocoding.
-        CASE WHEN c.geocoded_address IS NOT NULL THEN c.community_council
-             ELSE a.community_council END AS community_council,
-        pp.parcel_type,
-        a.parcel_type AS layer_parcel_type,
-        coalesce(c.geocoded_address, a.geocoded_address) AS geocoded_address,
-        CASE WHEN c.geocoded_address IS NOT NULL THEN c.geocoded_lat
-             ELSE a.geocoded_lat END AS geocoded_lat,
-        CASE WHEN c.geocoded_address IS NOT NULL THEN c.geocoded_lng
-             ELSE a.geocoded_lng END AS geocoded_lng,
-        'https://www.muni.org/CityViewPortal/License/Status?licenseId='
-            || c.cityview_license_id || '&category=B' AS status_url,
-        c.last_read_date AS license_read_date,
-        c.status AS license_status,
-        c.license_type,
-        c.description AS license_description,
-        c.business_name AS license_business_name,
-        c.locations AS license_locations,
-        c.issuances AS license_issuances,
-        s.first_seen_date,
-        s.last_seen_date,
-        coalesce(c.issuance_status IN ${sqlList(ACTIVE_ISSUANCE_STATUSES)}, false) AS is_active
-    FROM certificates c
-    JOIN sightings s USING (registration_id)
-    LEFT JOIN archived a USING (registration_id)
-    LEFT JOIN property_parcels pp ON pp.parcel_id = c.parcel_id
-    UNION ALL
-    SELECT
-        a.registration_id,
-        a.license_id,
-        a.cityview_license_id,
-        a.status,
-        a.submitted_date,
-        a.issued_date,
-        a.expires_date,
-        a.business_name,
-        a.registered_address,
-        a.community_council,
-        NULL AS parcel_type,
-        a.parcel_type AS layer_parcel_type,
-        a.geocoded_address,
-        a.geocoded_lat,
-        a.geocoded_lng,
-        a.status_url,
-        NULL AS license_read_date,
-        NULL AS license_status,
-        NULL AS license_type,
-        NULL AS license_description,
-        NULL AS license_business_name,
-        NULL AS license_locations,
-        NULL AS license_issuances,
-        d.first_seen_date,
-        d.last_seen_date,
-        false AS is_active
-    FROM archived a
-    JOIN archived_dates d USING (registration_id)
-    WHERE a.registration_id NOT IN (SELECT registration_id FROM certificates)
-)
-SELECT
-    r.registration_id,
-    r.license_id,
-    r.cityview_license_id,
-    r.status,
-    r.submitted_date,
-    r.issued_date,
-    r.expires_date,
-    nullif(r.business_name, 'None') AS business_name,
-    r.registered_address,
-    r.community_council,
-    r.parcel_type,
-    r.layer_parcel_type,
-    r.geocoded_address,
-    -- NULL where the archive's geocoding found no match, instead of its
-    -- placeholder coordinate.
-    CASE WHEN r.geocoded_address IS DISTINCT FROM '${NO_MATCH_GEOCODED_ADDRESS}'
-         THEN r.geocoded_lat END AS geocoded_lat,
-    CASE WHEN r.geocoded_address IS DISTINCT FROM '${NO_MATCH_GEOCODED_ADDRESS}'
-         THEN r.geocoded_lng END AS geocoded_lng,
-    r.status_url,
-    r.license_read_date,
-    r.license_status,
-    r.license_type,
-    r.license_description,
-    r.license_business_name,
-    -- Parcel ids linked to property records. A parcel id typed as text has no
-    -- label and is not included (license 13990).
-    [l.value FOR l IN r.license_locations IF l.label = 'Property'] AS license_parcel_ids,
-    [l.value FOR l IN r.license_locations IF l.label = 'Address'] AS license_addresses,
-    -- The parcel id when the license lists exactly one; join to
-    -- anchorage-property's parcels on it.
-    CASE WHEN len([l FOR l IN r.license_locations IF l.label = 'Property']) = 1
-         THEN [l.value FOR l IN r.license_locations IF l.label = 'Property'][1] END AS parcel_id,
-    r.license_issuances,
-    coalesce(b.listings, 0) AS airbnb_listings_active,
-    r.first_seen_date,
-    r.last_seen_date,
-    r.is_active
-FROM combined r
-LEFT JOIN airbnb b USING (registration_id);
+const locationField = (key: keyof LicenseLocation): SQL => sql`loc.${sql.identifier(key)}`;
 
-CREATE OR REPLACE VIEW registrations_active AS
-SELECT * FROM registrations WHERE is_active;
+/** The values of a license's locations whose label is `label`, as a list. */
+const locationValues = (locations: SQLWrapper, label: string): SQL =>
+  sql`[${locationField('value')} FOR loc IN ${locations} IF ${locationField('label')} = ${label}]`;
 
--- \`listings_active\` plus the registration its page cites. The registration
--- columns are NULL when the listing shows no number, \`claims_exempt\` ones
--- included, or no license page read shows it: a typo, a number on a license
--- whose page is hidden, or one issued since the license scrape last read new
--- license ids.
-CREATE OR REPLACE VIEW listings_active_with_registration AS
-SELECT
-    l.*,
-    r.registration_id IS NOT NULL AS registration_found,
-    r.is_active AS registration_is_active,
-    r.business_name AS registration_business_name,
-    r.registered_address AS registration_address,
-    r.parcel_id AS registration_parcel_id,
-    r.parcel_type AS registration_parcel_type,
-    r.community_council AS registration_community_council,
-    r.issued_date AS registration_issued_date,
-    r.expires_date AS registration_expires_date,
-    r.license_description AS registration_license_description,
-    r.airbnb_listings_active AS registration_airbnb_listings_active
-FROM listings_active l
-LEFT JOIN registrations r ON r.registration_id = l.registration_id;
+/** The parcel id when the license names exactly one, else NULL. */
+const onlyParcelId = (locations: SQLWrapper): SQL => {
+  const parcelIds = locationValues(locations, 'Property');
+  return sql`CASE WHEN len(${parcelIds}) = 1 THEN ${parcelIds}[1] END`;
+};
 
-COMMENT ON VIEW latest_registry_date IS 'The latest license scrape that completed its writes (muni_license_scrape_runs with no error_summary).';
-COMMENT ON VIEW licenses IS 'One row per CityView license with a visible page, of any type (Short-Term Rentals, Business, Alcohol): its latest page read, first_read_date and last_read_date. Licenses whose latest read found the id hidden are left out. is_active means the most recent issuance''s status is Active or Issued. parcel_type (RESIDENTIAL, CONDO, ...) and parcel_living_units are property_parcels.parcel_type and total_living_units for parcel_id. geocoded_* and community_council are the Muni geocoder''s match for address.';
-COMMENT ON VIEW registrations IS 'One row per STR registration: each STR Certificate number on a Short-Term Rentals license page, plus registrations only the archived registration layer holds. is_active means the STR Certificate''s status is Active or Issued; archive-only registrations are not active. geocoded_* and community_council are the license''s geocode, else the archived layer''s. parcel_type is property_parcels.parcel_type for the license''s parcel (RESIDENTIAL, CONDO, ...). layer_parcel_type is the archived layer''s ParcelType (Residential, Commercial). submitted_date comes from the archived layer.';
-COMMENT ON VIEW listings_active_with_registration IS 'listings_active plus the Municipal registration matching registration_id. Registration columns are NULL when there is no match.';
-`;
+/**
+ * The latest license scrape that completed its writes. The registry is the
+ * Short-Term Rentals licenses among the license pages, so this is the date
+ * `registrations` is current to.
+ */
+export const latestRegistryDate = defineView(
+  'latest_registry_date',
+  {
+    scrapeDate: day('scrape_date'),
+  },
+  () => {
+    const r = aliased(muniLicenseScrapeRuns, 'r');
+    return select({ scrapeDate: sql`max(${r.scrapeDate})` }, sql`FROM ${r} WHERE ${r.errorSummary} IS NULL`);
+  },
+  {
+    comment:
+      'The latest license scrape that completed its writes (muni_license_scrape_runs with no error_summary).',
+  },
+);
+
+/**
+ * One row per license with a visible page, of any license type: the latest
+ * page read of each id, without its scrape_date, plus the first and last
+ * dates it was read visible. An id whose latest read found it hidden is left
+ * out.
+ *
+ * is_active: the license's most recent issuance (latest issued_date; the
+ * page lists newest first, so the first of a tie or of undated ones) has
+ * status Active or Issued. The page's own Application Status is Active on
+ * licenses whose only issuance expired, so it is not used.
+ *
+ * address: the Address location (a property record's address), else the
+ * first location that is not a parcel id, which is usually the text the
+ * licensee typed. parcel_id: the parcel id when the page names exactly one.
+ * parcel_type ('RESIDENTIAL', 'CONDO', ...) and parcel_living_units are
+ * property_parcels' parcel_type and total_living_units for parcel_id, NULL
+ * when the license names no single parcel or the parcel scrape has not seen
+ * it.
+ * geocoded_* and community_council are the Muni geocoder's match for the
+ * address (muni_address_geocodes), NULL when it has none or has not been
+ * asked yet.
+ */
+export const licenses = defineView(
+  'licenses',
+  {
+    cityviewLicenseId: integer('cityview_license_id'),
+    licenseId: varchar('license_id'),
+    businessName: varchar('business_name'),
+    licenseType: varchar('license_type'),
+    status: varchar('status'),
+    description: varchar('description'),
+    locations: licenseLocations('locations'),
+    issuances: licenseIssuances('issuances'),
+    submittals: licenseSubmittals('submittals'),
+    firstReadDate: day('first_read_date'),
+    lastReadDate: day('last_read_date'),
+    isActive: boolean('is_active'),
+    address: varchar('address'),
+    parcelId: varchar('parcel_id'),
+    parcelType: varchar('parcel_type'),
+    parcelLivingUnits: integer('parcel_living_units'),
+    geocodedAddress: varchar('geocoded_address'),
+    geocodedLat: doublePrecision('geocoded_lat'),
+    geocodedLng: doublePrecision('geocoded_lng'),
+    communityCouncil: varchar('community_council'),
+  },
+  () => {
+    const p = aliased(muniLicensePageReads, 'p');
+    const readDates = cte(
+      'read_dates',
+      select(
+        {
+          cityviewLicenseId: p.cityviewLicenseId,
+          firstReadDate: sql`min(${p.scrapeDate})`,
+          lastReadDate: sql`max(${p.scrapeDate})`,
+        },
+        sql`FROM ${p} GROUP BY ${p.cityviewLicenseId}`,
+      ),
+    );
+    const h = aliased(muniLicenseHiddenReads, 'h');
+    const hiddenDates = cte(
+      'hidden_dates',
+      select(
+        { cityviewLicenseId: h.cityviewLicenseId, lastHiddenDate: sql`max(${h.scrapeDate})` },
+        sql`FROM ${h} GROUP BY ${h.cityviewLicenseId}`,
+      ),
+    );
+    const latest = cte(
+      'latest',
+      select(
+        omit(columnsOf(p), 'scrapeDate'),
+        sql`FROM ${p} JOIN ${readDates}
+          ON ${readDates.cityviewLicenseId} = ${p.cityviewLicenseId} AND ${readDates.lastReadDate} = ${p.scrapeDate}`,
+      ),
+    );
+    const places = cte(
+      'places',
+      select(
+        {
+          cityviewLicenseId: latest.cityviewLicenseId,
+          address: sql`coalesce(
+            ${locationValues(latest.locations, 'Address')}[1],
+            [${locationField('value')} FOR loc IN ${latest.locations}
+              IF ${locationField('label')} IS DISTINCT FROM 'Property'][1]
+          )`,
+          parcelId: onlyParcelId(latest.locations),
+        },
+        sql`FROM ${latest}`,
+      ),
+    );
+    const issued = subquery(
+      'issued',
+      select(
+        {
+          cityviewLicenseId: latest.cityviewLicenseId,
+          issuance: unnest(latest.issuances),
+          position: sql`generate_subscripts(${latest.issuances}, 1)`,
+        },
+        sql`FROM ${latest}`,
+      ),
+    );
+    const latestIssuance = cte(
+      'latest_issuance',
+      select(
+        { cityviewLicenseId: issued.cityviewLicenseId, issuanceStatus: structField(issued.issuance, 'status') },
+        sql`FROM ${issued} QUALIFY row_number() OVER (
+          PARTITION BY ${issued.cityviewLicenseId}
+          ORDER BY ${structField(issued.issuance, 'issued_date')} DESC NULLS LAST, ${issued.position}
+        ) = 1`,
+      ),
+    );
+    const g = aliased(muniAddressGeocodes, 'g');
+    const pp = aliased(propertyParcels, 'pp');
+    return withCtes(
+      [readDates, hiddenDates, latest, places, latestIssuance],
+      select(
+        {
+          ...columnsOf(latest),
+          firstReadDate: readDates.firstReadDate,
+          lastReadDate: readDates.lastReadDate,
+          isActive: hasActiveStatus(latestIssuance.issuanceStatus),
+          address: places.address,
+          parcelId: places.parcelId,
+          parcelType: pp.parcelType,
+          parcelLivingUnits: pp.totalLivingUnits,
+          geocodedAddress: g.matchedAddress,
+          geocodedLat: g.lat,
+          geocodedLng: g.lng,
+          communityCouncil: g.communityCouncil,
+        },
+        sql`FROM ${latest}
+          JOIN ${readDates} ON ${readDates.cityviewLicenseId} = ${latest.cityviewLicenseId}
+          JOIN ${places} ON ${places.cityviewLicenseId} = ${latest.cityviewLicenseId}
+          LEFT JOIN ${hiddenDates} ON ${hiddenDates.cityviewLicenseId} = ${latest.cityviewLicenseId}
+          LEFT JOIN ${latestIssuance} ON ${latestIssuance.cityviewLicenseId} = ${latest.cityviewLicenseId}
+          LEFT JOIN ${g} ON ${g.address} = ${places.address}
+          LEFT JOIN ${pp} ON ${pp.parcelId} = ${places.parcelId}
+          WHERE ${hiddenDates.lastHiddenDate} IS NULL OR ${hiddenDates.lastHiddenDate} < ${readDates.lastReadDate}`,
+      ),
+    );
+  },
+  {
+    comment:
+      "One row per CityView license with a visible page, of any type (Short-Term Rentals, Business, Alcohol): its latest page read, first_read_date and last_read_date. Licenses whose latest read found the id hidden are left out. is_active means the most recent issuance's status is Active or Issued. parcel_type (RESIDENTIAL, CONDO, ...) and parcel_living_units are property_parcels.parcel_type and total_living_units for parcel_id. geocoded_* and community_council are the Muni geocoder's match for address.",
+  },
+);
+
+const registrationColumns = {
+  registrationId: varchar('registration_id'),
+  licenseId: varchar('license_id'),
+  cityviewLicenseId: integer('cityview_license_id'),
+  status: varchar('status'),
+  submittedDate: day('submitted_date'),
+  issuedDate: day('issued_date'),
+  expiresDate: day('expires_date'),
+  businessName: varchar('business_name'),
+  registeredAddress: varchar('registered_address'),
+  communityCouncil: varchar('community_council'),
+  parcelType: varchar('parcel_type'),
+  layerParcelType: varchar('layer_parcel_type'),
+  geocodedAddress: varchar('geocoded_address'),
+  geocodedLat: doublePrecision('geocoded_lat'),
+  geocodedLng: doublePrecision('geocoded_lng'),
+  statusUrl: varchar('status_url'),
+  licenseReadDate: day('license_read_date'),
+  licenseStatus: varchar('license_status'),
+  licenseType: varchar('license_type'),
+  licenseDescription: varchar('license_description'),
+  licenseBusinessName: varchar('license_business_name'),
+  licenseParcelIds: varcharList('license_parcel_ids'),
+  licenseAddresses: varcharList('license_addresses'),
+  parcelId: varchar('parcel_id'),
+  licenseIssuances: licenseIssuances('license_issuances'),
+  airbnbListingsActive: integer('airbnb_listings_active'),
+  firstSeenDate: day('first_seen_date'),
+  lastSeenDate: day('last_seen_date'),
+  isActive: boolean('is_active'),
+};
+
+/**
+ * One row per registration: each STR Certificate number on a Short-Term
+ * Rentals license in `licenses`, plus each registration only the archived
+ * registration layer holds.
+ *
+ * From the license page: the ids, business_name, registered_address (the
+ * license's address) and the license_* columns. From the STR Certificate
+ * issuance: status, issued_date, expires_date, and is_active (its status is
+ * Active or Issued). first_seen_date and last_seen_date are the first and
+ * latest page reads that show the number.
+ *
+ * geocoded_* and community_council are the license's own geocode when the
+ * geocoder matched its address, else the registration's latest row in the
+ * archived layer. parcel_type is the license's parcel's appraisal grouping
+ * in property_parcels ('RESIDENTIAL', 'CONDO', 'APARTMENT', 'COMMERCIAL',
+ * ...). layer_parcel_type is the archived layer's ParcelType ('Residential',
+ * 'Commercial'), a different vocabulary. submitted_date comes from the
+ * archived layer alone. Each is NULL when its source has nothing.
+ *
+ * A registration in the archive whose number no license in `licenses`
+ * shows keeps its layer row: is_active is false, the license_* columns are
+ * NULL, and first_seen_date and last_seen_date are its layer dates.
+ */
+export const registrations = defineView(
+  'registrations',
+  registrationColumns,
+  () => {
+    /** An issuance that is an STR Certificate with a number. */
+    const isCertificate = (issuance: SQL<LicenseIssuance>) =>
+      sql`${structField(issuance, 'type')} = ${STR_CERTIFICATE} AND ${structField(issuance, 'number')} IS NOT NULL`;
+
+    const l = aliased(licenses, 'l');
+    const issued = subquery(
+      'issued',
+      select(
+        {
+          ...columnsOf(l),
+          issuance: unnest(l.issuances),
+          position: sql`generate_subscripts(${l.issuances}, 1)`,
+        },
+        sql`FROM ${l} WHERE ${l.licenseType} = ${SHORT_TERM_RENTALS}`,
+      ),
+    );
+    const c = cte(
+      'certificates',
+      select(
+        {
+          ...omit(columnsOf(issued), 'issuance', 'position'),
+          registrationId: structField(issued.issuance, 'number'),
+          issuanceStatus: structField(issued.issuance, 'status'),
+          issuanceIssuedDate: structField(issued.issuance, 'issued_date'),
+          issuanceExpiresDate: structField(issued.issuance, 'expires_date'),
+        },
+        // A number on two licenses, or twice on one, takes the latest read and
+        // then the most recent issuance.
+        sql`FROM ${issued} WHERE ${isCertificate(issued.issuance)}
+          QUALIFY row_number() OVER (
+            PARTITION BY ${structField(issued.issuance, 'number')}
+            ORDER BY ${issued.lastReadDate} DESC, ${structField(issued.issuance, 'issued_date')} DESC NULLS LAST,
+              ${issued.position}, ${issued.cityviewLicenseId} DESC
+          ) = 1`,
+      ),
+    );
+
+    const p = aliased(muniLicensePageReads, 'p');
+    const read = subquery(
+      'read',
+      select(
+        { scrapeDate: p.scrapeDate, issuance: unnest(p.issuances) },
+        sql`FROM ${p} WHERE ${p.licenseType} = ${SHORT_TERM_RENTALS}`,
+      ),
+    );
+    const sightings = cte(
+      'sightings',
+      select(
+        {
+          registrationId: structField(read.issuance, 'number'),
+          firstSeenDate: sql`min(${read.scrapeDate})`,
+          lastSeenDate: sql`max(${read.scrapeDate})`,
+        },
+        sql`FROM ${read} WHERE ${isCertificate(read.issuance)} GROUP BY ${structField(read.issuance, 'number')}`,
+      ),
+    );
+
+    const o = aliased(muniStrRegistrationObservations, 'o');
+    const a = cte(
+      'archived',
+      select(
+        {
+          ...columnsOf(o),
+          // CityView's own row id for the license, read from its page's URL.
+          cityviewLicenseId: sql`nullif(regexp_extract(${o.statusUrl}, '[?&]licenseId=(\\d+)', 1), '')::INTEGER`,
+        },
+        sql`FROM ${o} QUALIFY row_number() OVER (PARTITION BY ${o.registrationId} ORDER BY ${o.scrapeDate} DESC) = 1`,
+      ),
+    );
+    const archivedDates = cte(
+      'archived_dates',
+      select(
+        {
+          registrationId: o.registrationId,
+          firstSeenDate: sql`min(${o.scrapeDate})`,
+          lastSeenDate: sql`max(${o.scrapeDate})`,
+        },
+        sql`FROM ${o} GROUP BY ${o.registrationId}`,
+      ),
+    );
+
+    const airbnb = cte(
+      'airbnb',
+      select(
+        { registrationId: listingsActive.registrationId, listings: sql`count(*)::INTEGER` },
+        sql`FROM ${listingsActive} WHERE ${listingsActive.registrationId} IS NOT NULL
+          GROUP BY ${listingsActive.registrationId}`,
+      ),
+    );
+
+    // The license's geocode as a whole, or the archive's as a whole, so
+    // a coordinate and its council always come from one geocoding.
+    const fromOneGeocoding = (license: SQLWrapper, archive: SQLWrapper) =>
+      sql`CASE WHEN ${c.geocodedAddress} IS NOT NULL THEN ${license} ELSE ${archive} END`;
+    const none = sql`NULL`;
+    const pp = aliased(propertyParcels, 'pp');
+    const r = cte(
+      'combined',
+      unionAll(
+        select(
+          {
+            registrationId: c.registrationId,
+            licenseId: c.licenseId,
+            cityviewLicenseId: c.cityviewLicenseId,
+            status: c.issuanceStatus,
+            submittedDate: a.submittedDate,
+            issuedDate: c.issuanceIssuedDate,
+            expiresDate: c.issuanceExpiresDate,
+            businessName: c.businessName,
+            registeredAddress: c.address,
+            communityCouncil: fromOneGeocoding(c.communityCouncil, a.communityCouncil),
+            parcelType: pp.parcelType,
+            layerParcelType: a.parcelType,
+            geocodedAddress: sql`coalesce(${c.geocodedAddress}, ${a.geocodedAddress})`,
+            geocodedLat: fromOneGeocoding(c.geocodedLat, a.geocodedLat),
+            geocodedLng: fromOneGeocoding(c.geocodedLng, a.geocodedLng),
+            statusUrl: sql`'https://www.muni.org/CityViewPortal/License/Status?licenseId='
+              || ${c.cityviewLicenseId} || '&category=B'`,
+            licenseReadDate: c.lastReadDate,
+            licenseStatus: c.status,
+            licenseType: c.licenseType,
+            licenseDescription: c.description,
+            licenseBusinessName: c.businessName,
+            licenseLocations: c.locations,
+            licenseIssuances: c.issuances,
+            firstSeenDate: sightings.firstSeenDate,
+            lastSeenDate: sightings.lastSeenDate,
+            isActive: hasActiveStatus(c.issuanceStatus),
+          },
+          sql`FROM ${c}
+            JOIN ${sightings} ON ${sightings.registrationId} = ${c.registrationId}
+            LEFT JOIN ${a} ON ${a.registrationId} = ${c.registrationId}
+            LEFT JOIN ${pp} ON ${pp.parcelId} = ${c.parcelId}`,
+        ),
+        select(
+          {
+            registrationId: a.registrationId,
+            licenseId: a.licenseId,
+            cityviewLicenseId: a.cityviewLicenseId,
+            status: a.status,
+            submittedDate: a.submittedDate,
+            issuedDate: a.issuedDate,
+            expiresDate: a.expiresDate,
+            businessName: a.businessName,
+            registeredAddress: a.registeredAddress,
+            communityCouncil: a.communityCouncil,
+            parcelType: none,
+            layerParcelType: a.parcelType,
+            geocodedAddress: a.geocodedAddress,
+            geocodedLat: a.geocodedLat,
+            geocodedLng: a.geocodedLng,
+            statusUrl: a.statusUrl,
+            licenseReadDate: none,
+            licenseStatus: none,
+            licenseType: none,
+            licenseDescription: none,
+            licenseBusinessName: none,
+            licenseLocations: none,
+            licenseIssuances: none,
+            firstSeenDate: archivedDates.firstSeenDate,
+            lastSeenDate: archivedDates.lastSeenDate,
+            isActive: sql`false`,
+          },
+          sql`FROM ${a} JOIN ${archivedDates} ON ${archivedDates.registrationId} = ${a.registrationId}
+            WHERE ${a.registrationId} NOT IN (SELECT ${c.registrationId} FROM ${c})`,
+        ),
+      ),
+    );
+
+    // NULL where the archive's geocoding found no match, instead of its
+    // placeholder coordinate.
+    const whereMatched = (coordinate: SQLWrapper) =>
+      sql`CASE WHEN ${r.geocodedAddress} IS DISTINCT FROM ${NO_MATCH_GEOCODED_ADDRESS} THEN ${coordinate} END`;
+    return withCtes(
+      [c, sightings, a, archivedDates, airbnb, r],
+      select(
+        {
+          ...omit(columnsOf(r), 'licenseLocations'),
+          businessName: sql`nullif(${r.businessName}, 'None')`,
+          geocodedLat: whereMatched(r.geocodedLat),
+          geocodedLng: whereMatched(r.geocodedLng),
+          // Parcel ids linked to property records. A parcel id typed as text has no
+          // label and is not included (license 13990).
+          licenseParcelIds: locationValues(r.licenseLocations, 'Property'),
+          licenseAddresses: locationValues(r.licenseLocations, 'Address'),
+          // Join to anchorage-property's parcels on it.
+          parcelId: onlyParcelId(r.licenseLocations),
+          airbnbListingsActive: sql`coalesce(${airbnb.listings}, 0)`,
+        },
+        sql`FROM ${r} LEFT JOIN ${airbnb} ON ${airbnb.registrationId} = ${r.registrationId}`,
+      ),
+    );
+  },
+  {
+    comment:
+      "One row per STR registration: each STR Certificate number on a Short-Term Rentals license page, plus registrations only the archived registration layer holds. is_active means the STR Certificate's status is Active or Issued; archive-only registrations are not active. geocoded_* and community_council are the license's geocode, else the archived layer's. parcel_type is property_parcels.parcel_type for the license's parcel (RESIDENTIAL, CONDO, ...). layer_parcel_type is the archived layer's ParcelType (Residential, Commercial). submitted_date comes from the archived layer.",
+  },
+);
+
+export const registrationsActive = defineView('registrations_active', registrationColumns, () =>
+  select(columnsOf(registrations), sql`FROM ${registrations} WHERE ${registrations.isActive}`),
+);
+
+/**
+ * `listings_active` plus the registration its page cites. The registration
+ * columns are NULL when the listing shows no number, `claims_exempt` ones
+ * included, or no license page read shows it: a typo, a number on a license
+ * whose page is hidden, or one issued since the license scrape last read new
+ * license ids.
+ */
+export const listingsActiveWithRegistration = defineView(
+  'listings_active_with_registration',
+  {
+    ...listingColumns,
+    registrationFound: boolean('registration_found'),
+    registrationIsActive: boolean('registration_is_active'),
+    registrationBusinessName: varchar('registration_business_name'),
+    registrationAddress: varchar('registration_address'),
+    registrationParcelId: varchar('registration_parcel_id'),
+    registrationParcelType: varchar('registration_parcel_type'),
+    registrationCommunityCouncil: varchar('registration_community_council'),
+    registrationIssuedDate: day('registration_issued_date'),
+    registrationExpiresDate: day('registration_expires_date'),
+    registrationLicenseDescription: varchar('registration_license_description'),
+    registrationAirbnbListingsActive: integer('registration_airbnb_listings_active'),
+  },
+  () => {
+    const l = aliased(listingsActive, 'l');
+    const r = aliased(registrations, 'r');
+    return select(
+      {
+        ...columnsOf(l),
+        registrationFound: sql`${r.registrationId} IS NOT NULL`,
+        registrationIsActive: r.isActive,
+        registrationBusinessName: r.businessName,
+        registrationAddress: r.registeredAddress,
+        registrationParcelId: r.parcelId,
+        registrationParcelType: r.parcelType,
+        registrationCommunityCouncil: r.communityCouncil,
+        registrationIssuedDate: r.issuedDate,
+        registrationExpiresDate: r.expiresDate,
+        registrationLicenseDescription: r.licenseDescription,
+        registrationAirbnbListingsActive: r.airbnbListingsActive,
+      },
+      sql`FROM ${l} LEFT JOIN ${r} ON ${r.registrationId} = ${l.registrationId}`,
+    );
+  },
+  {
+    comment:
+      'listings_active plus the Municipal registration matching registration_id. Registration columns are NULL when there is no match.',
+  },
+);
+
+// --------------------------------------------------------------------------
+// Freshness
+
+type RunLog = PgTable & { runFinishedAt: PgColumn; errorSummary: PgColumn };
+
+/** One source's row of `source_freshness`, `date` being a column of its run log `runs`. */
+const freshness = (source: string, runs: RunLog, date: PgColumn) =>
+  select(
+    {
+      source: sql`${source}`,
+      lastSuccessDate: sql`max(${date})`,
+      lastSuccessFinishedAt: sql`max(${runs.runFinishedAt})`,
+    },
+    sql`FROM ${runs} WHERE ${runs.errorSummary} IS NULL`,
+  );
 
 /**
  * When each upstream source was last read. One view over every source's run
  * log, so the viewer can show each source's date: a source whose workflow is
  * failing keeps its last good date while the others move on.
+ *
+ * One row per source, always present, over its runs that completed their
+ * writes (no error_summary): last_success_date is the latest scrape_date
+ * and last_success_finished_at the latest run_finished_at, both NULL when
+ * the source has no such run.
  */
-const FRESHNESS_VIEWS_SQL = `
--- One row per upstream source, always present, over its runs that completed
--- their writes (no error_summary): last_success_date is the latest scrape_date
--- (for state_voters, the latest list's date) and last_success_finished_at the latest run_finished_at, both NULL when
--- the source has no such run.
-CREATE OR REPLACE VIEW source_freshness AS
-SELECT 'airbnb' AS source, max(scrape_date) AS last_success_date,
-    max(run_finished_at) AS last_success_finished_at
-FROM airbnb_scrape_runs WHERE error_summary IS NULL
-UNION ALL
-SELECT 'muni_licenses', max(scrape_date), max(run_finished_at)
-FROM muni_license_scrape_runs WHERE error_summary IS NULL
-UNION ALL
-SELECT 'property_parcels', max(scrape_date), max(run_finished_at)
-FROM property_parcel_scrape_runs WHERE error_summary IS NULL
-UNION ALL
-SELECT 'state_business', max(scrape_date), max(run_finished_at)
-FROM state_scrape_runs WHERE error_summary IS NULL
-UNION ALL
-SELECT 'muni_permits', max(scrape_date), max(run_finished_at)
-FROM muni_permit_scrape_runs WHERE error_summary IS NULL
-UNION ALL
--- The voter list is as old as the Division's list, not its load.
-SELECT 'state_voters', max(list_date), max(run_finished_at)
-FROM state_voter_list_loads WHERE error_summary IS NULL
-UNION ALL
-SELECT 'facebook', max(import_date), max(run_finished_at)
-FROM facebook_import_runs WHERE error_summary IS NULL
-UNION ALL
-SELECT 'hud', max(scrape_date), max(run_finished_at)
-FROM hud_scrape_runs WHERE error_summary IS NULL;
+export const sourceFreshness = defineView(
+  'source_freshness',
+  {
+    source: varchar('source'),
+    lastSuccessDate: day('last_success_date'),
+    lastSuccessFinishedAt: naiveTimestamp('last_success_finished_at'),
+  },
+  () =>
+    unionAll(
+      freshness('airbnb', airbnbScrapeRuns, airbnbScrapeRuns.scrapeDate),
+      freshness('muni_licenses', muniLicenseScrapeRuns, muniLicenseScrapeRuns.scrapeDate),
+      freshness('property_parcels', propertyParcelScrapeRuns, propertyParcelScrapeRuns.scrapeDate),
+      freshness('state_business', stateScrapeRuns, stateScrapeRuns.scrapeDate),
+      freshness('muni_permits', muniPermitScrapeRuns, muniPermitScrapeRuns.scrapeDate),
+      // The voter list is as old as the Division's list, not its load.
+      freshness('state_voters', stateVoterListLoads, stateVoterListLoads.listDate),
+      freshness('facebook', facebookImportRuns, facebookImportRuns.importDate),
+      freshness('hud', hudScrapeRuns, hudScrapeRuns.scrapeDate),
+    ),
+  {
+    comment:
+      "One row per upstream source (airbnb, facebook, hud, muni_licenses, muni_permits, property_parcels, state_business, state_voters): the latest date and finish time among its runs with no error_summary, NULL when it has none. For state_voters the date is the latest list's.",
+  },
+);
 
-COMMENT ON VIEW source_freshness IS 'One row per upstream source (airbnb, facebook, hud, muni_licenses, muni_permits, property_parcels, state_business, state_voters): the latest date and finish time among its runs with no error_summary, NULL when it has none. For state_voters the date is the latest list''s.';
-`;
+// --------------------------------------------------------------------------
+// Facebook
 
 /**
  * Facebook offers with what is known about where they are. An offer's
@@ -867,68 +1400,105 @@ COMMENT ON VIEW source_freshness IS 'One row per upstream source (airbnb, facebo
  * many did. A plain join: which offers to trust, and how to combine
  * reposts, is the price model's decision.
  */
-const FACEBOOK_VIEWS_SQL = `
-CREATE OR REPLACE VIEW facebook_offers_located AS
-WITH parcel_addresses AS (
-    SELECT upper(trim(parcel_address)) AS street,
-        count(*) AS parcels_at_address,
-        CASE WHEN count(*) = 1 THEN any_value(parcel_id) END AS parcel_id,
-        CASE WHEN count(DISTINCT parcel_type) = 1 THEN any_value(parcel_type) END AS parcel_type,
-        CASE WHEN count(*) = 1 THEN any_value(appraised_total_value) END AS parcel_appraised_total_value,
-        CASE WHEN count(*) = 1 THEN any_value(total_living_units) END AS parcel_total_living_units
-    FROM property_parcels
-    WHERE parcel_address IS NOT NULL
-    GROUP BY 1
-)
-SELECT
-    o.*,
-    p.surface, p.group_id, g.name AS group_name, g.place_hint AS group_place_hint,
-    p.marketplace_query, p.url, p.posted_at, p.fetched_at,
-    p.author_key, p.text_key, p.normalized_text_key, p.housing_probability, p.photo_count,
-    ge.matched_address AS geocoded_address, ge.lat AS geocoded_lat, ge.lng AS geocoded_lng,
-    ge.community_council,
-    pa.parcels_at_address, pa.parcel_id, pa.parcel_type,
-    pa.parcel_appraised_total_value, pa.parcel_total_living_units
-FROM facebook_offers o
-JOIN facebook_post_occurrences p USING (post_occurrence_id)
-LEFT JOIN facebook_groups g USING (group_id)
-LEFT JOIN muni_address_geocodes ge ON ge.address = o.address AND ge.matched_address IS NOT NULL
-LEFT JOIN parcel_addresses pa ON pa.street = upper(trim(split_part(ge.matched_address, ',', 1)));
-
-COMMENT ON VIEW facebook_offers_located IS 'One row per Facebook offer, with its post, group, geocode, and the parcel at its geocoded address when exactly one parcel has it.';
-`;
-
-/**
- * Views under names this file no longer creates. `CREATE OR REPLACE VIEW`
- * cannot remove one, so a published database would carry a renamed view's old
- * name forever, still answering queries from a definition nothing maintains.
- * Everything below is recreated straight after, so dropping it here is safe.
- */
-const DROPPED_VIEWS_SQL = `
--- Renamed to host_listing_portfolios: a portfolio needs to say whose it is
--- and what it counts.
-DROP VIEW IF EXISTS host_portfolios;
--- Replaced by licenses, which leaves out ids whose latest read is hidden.
-DROP VIEW IF EXISTS license_pages_latest;
-`;
-
-/**
- * Every view, in dependency order: `registrations` reads `licenses` and
- * `listings_active`, the entity views read both, and the
- * dwelling views read the entity views.
- */
-export function viewsSql(): string {
-  const listingViews = LISTING_VIEWS_SQL.replaceAll('{grace}', String(RETIREMENT_GRACE_DAYS))
-    .replaceAll('{hosting_start}', IMPLIED_HOSTING_START_SQL)
-    .replace('{page_attrs}', PAGE_ATTRS_SQL)
-    .replace('{version_key}', VERSION_KEY_SQL);
-  return (
-    DROPPED_VIEWS_SQL +
-    listingViews +
-    REGISTRY_VIEWS_SQL +
-    FRESHNESS_VIEWS_SQL +
-    entityViewsSql() +
-    dwellingViewsSql() +
-    FACEBOOK_VIEWS_SQL
-  );
-}
+export const facebookOffersLocated = defineView(
+  'facebook_offers_located',
+  {
+    postOccurrenceId: varchar('post_occurrence_id'),
+    offerIndex: integer('offer_index'),
+    offerKind: varchar('offer_kind'),
+    offerKindConfidence: doublePrecision('offer_kind_confidence'),
+    buildingKind: varchar('building_kind'),
+    buildingKindConfidence: doublePrecision('building_kind_confidence'),
+    bedrooms: doublePrecision('bedrooms'),
+    bedroomsConfidence: doublePrecision('bedrooms_confidence'),
+    bathrooms: doublePrecision('bathrooms'),
+    bathroomsConfidence: doublePrecision('bathrooms_confidence'),
+    sqft: doublePrecision('sqft'),
+    sqftConfidence: doublePrecision('sqft_confidence'),
+    address: varchar('address'),
+    addressConfidence: doublePrecision('address_confidence'),
+    placeHint: varchar('place_hint'),
+    furnished: boolean('furnished'),
+    utilitiesIncluded: boolean('utilities_included'),
+    surface: varchar('surface'),
+    groupId: varchar('group_id'),
+    groupName: varchar('group_name'),
+    groupPlaceHint: varchar('group_place_hint'),
+    marketplaceQuery: varchar('marketplace_query'),
+    url: varchar('url'),
+    postedAt: naiveTimestamp('posted_at'),
+    fetchedAt: naiveTimestamp('fetched_at'),
+    authorKey: varchar('author_key'),
+    textKey: varchar('text_key'),
+    normalizedTextKey: varchar('normalized_text_key'),
+    housingProbability: doublePrecision('housing_probability'),
+    photoCount: integer('photo_count'),
+    geocodedAddress: varchar('geocoded_address'),
+    geocodedLat: doublePrecision('geocoded_lat'),
+    geocodedLng: doublePrecision('geocoded_lng'),
+    communityCouncil: varchar('community_council'),
+    parcelsAtAddress: id('parcels_at_address'),
+    parcelId: varchar('parcel_id'),
+    parcelType: varchar('parcel_type'),
+    parcelAppraisedTotalValue: doublePrecision('parcel_appraised_total_value'),
+    parcelTotalLivingUnits: integer('parcel_total_living_units'),
+  },
+  () => {
+    const x = aliased(propertyParcels, 'x');
+    const street = sql`upper(trim(${x.parcelAddress}))`;
+    const ifOnlyParcel = (value: SQLWrapper) => sql`CASE WHEN count(*) = 1 THEN any_value(${value}) END`;
+    const pa = cte(
+      'addresses',
+      select(
+        {
+          street,
+          parcelsAtAddress: sql`count(*)`,
+          parcelId: ifOnlyParcel(x.parcelId),
+          parcelType: sql`CASE WHEN count(DISTINCT ${x.parcelType}) = 1 THEN any_value(${x.parcelType}) END`,
+          parcelAppraisedTotalValue: ifOnlyParcel(x.appraisedTotalValue),
+          parcelTotalLivingUnits: ifOnlyParcel(x.totalLivingUnits),
+        },
+        sql`FROM ${x} WHERE ${x.parcelAddress} IS NOT NULL GROUP BY ${street}`,
+      ),
+    );
+    const o = aliased(facebookOffers, 'o');
+    const p = aliased(facebookPostOccurrences, 'p');
+    const g = aliased(facebookGroups, 'g');
+    const ge = aliased(muniAddressGeocodes, 'ge');
+    return withCtes(
+      [pa],
+      select(
+        {
+          ...columnsOf(o),
+          surface: p.surface,
+          groupId: p.groupId,
+          groupName: g.name,
+          groupPlaceHint: g.placeHint,
+          marketplaceQuery: p.marketplaceQuery,
+          url: p.url,
+          postedAt: p.postedAt,
+          fetchedAt: p.fetchedAt,
+          authorKey: p.authorKey,
+          textKey: p.textKey,
+          normalizedTextKey: p.normalizedTextKey,
+          housingProbability: p.housingProbability,
+          photoCount: p.photoCount,
+          geocodedAddress: ge.matchedAddress,
+          geocodedLat: ge.lat,
+          geocodedLng: ge.lng,
+          communityCouncil: ge.communityCouncil,
+          ...omit(columnsOf(pa), 'street'),
+        },
+        sql`FROM ${o}
+          JOIN ${p} ON ${p.postOccurrenceId} = ${o.postOccurrenceId}
+          LEFT JOIN ${g} ON ${g.groupId} = ${p.groupId}
+          LEFT JOIN ${ge} ON ${ge.address} = ${o.address} AND ${ge.matchedAddress} IS NOT NULL
+          LEFT JOIN ${pa} ON ${pa.street} = upper(trim(split_part(${ge.matchedAddress}, ',', 1)))`,
+      ),
+    );
+  },
+  {
+    comment:
+      'One row per Facebook offer, with its post, group, geocode, and the parcel at its geocoded address when exactly one parcel has it.',
+  },
+);

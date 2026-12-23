@@ -13,7 +13,7 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # Compares the production database with this commit's migrations and views,
+  # Compares the production database with this commit's migrations,
   # rather than looking at which files a push changed, so a migration whose own
   # deploy was cancelled or failed is still applied by the next one. It only
   # reads, so it does not wait for a scrape.
@@ -43,7 +43,7 @@ jobs:
           account-id: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           api-token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
 
-      - name: Check for unapplied migrations and views
+      - name: Check for unapplied migrations
         id: check
         run: |
           needed=$(node packages/cli/src/cli.ts db needs-migration --db "$DB_PATH")
