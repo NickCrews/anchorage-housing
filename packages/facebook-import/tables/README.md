@@ -4,13 +4,13 @@ The published `facebook_` tables, one Parquet file each, with the geocodes of
 the offers' addresses (`muni_address_geocodes.parquet`) and the log row of the
 import that made them (`facebook_import_runs.parquet`). They hold no post
 text, authors, photos or contact details:
-[what is published](../packages/facebook-import/README.md#what-is-published).
+[what is published](../README.md#what-is-published).
 
 The files are generated. To update them, put the new export bundle in
 `data/private/facebook/exports/`, run
 
 ```sh
-pnpm scrape facebook --save facebook_tables
+pnpm scrape facebook --save packages/facebook-import/tables
 ```
 
 and commit the result to `main`. The `Facebook load` workflow

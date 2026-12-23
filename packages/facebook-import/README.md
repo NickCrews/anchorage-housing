@@ -17,8 +17,8 @@ pnpm scrape facebook                          # rules parser
 pnpm scrape facebook --parser local           # rules + Clef-Flash at http://127.0.0.1:8931
 pnpm scrape facebook --parser local --clairic --parse-limit 200
 pnpm scrape facebook --no-geocode --db /tmp/scratch.duckdb
-pnpm scrape facebook --save facebook_tables   # also save the published tables, to commit
-pnpm scrape facebook --load facebook_tables   # load saved tables; needs no bundles
+pnpm scrape facebook --save packages/facebook-import/tables   # also save the published tables, to commit
+pnpm scrape facebook --load packages/facebook-import/tables   # load saved tables; needs no bundles
 ```
 
 | Option | Default | Effect |
@@ -63,8 +63,8 @@ in `src/import.ts` resolves to `true` when the tables were replaced.
 
 The bundles are private, so the import runs on a maintainer's machine. Its
 result reaches the published database through
-[`facebook_tables/`](../../facebook_tables/README.md): run the import with
-`--save facebook_tables` and commit the files, and the `Facebook load`
+[`tables/`](tables/README.md): run the import with
+`--save packages/facebook-import/tables` and commit the files, and the `Facebook load`
 workflow runs `--load`. The load replaces the `facebook_` tables, adds the
 geocodes the database lacks, and copies the import's log row, in one
 transaction. It stops, changing nothing, if a file's columns differ from its
