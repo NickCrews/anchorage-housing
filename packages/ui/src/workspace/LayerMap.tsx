@@ -125,8 +125,9 @@ function tipSql(view: View): string {
   return `concat_ws(chr(10), ${[`${ident(view.source.labelKey)}::VARCHAR`, ...lines].join(', ')})`;
 }
 
-const numbers = (table: Table, name: string) => Float64Array.from(table.getChild(name)!.toArray() as ArrayLike<number>);
-const texts = (table: Table, name: string) => [...table.getChild(name)!] as (string | null)[];
+// A result with no rows can come back without its columns.
+const numbers = (table: Table, name: string) => Float64Array.from((table.getChild(name)?.toArray() ?? []) as ArrayLike<number>);
+const texts = (table: Table, name: string) => [...(table.getChild(name) ?? [])] as (string | null)[];
 
 function colorsOf(count: number, colorAt: (i: number) => Rgb, opacity: number | ((i: number) => number)): Uint8Array {
   const out = new Uint8Array(count * 4);
@@ -161,7 +162,7 @@ async function loadOutlines(layer: MapLayer, where: string): Promise<LayerData |
     needs,
   );
   const { colorOf } = scale ?? constantScale(style.color);
-  const values = [...t.getChild('v')!];
+  const values = [...(t.getChild('v') ?? [])];
   const polygons: Polygon[] = [];
   const rows: number[] = [];
   texts(t, 'lot').forEach((lot, row) => {
@@ -217,7 +218,7 @@ async function loadLayer(layer: MapLayer, where: string): Promise<LayerData> {
   const column = scale && style.colorBy ? columnOf(view.source, style.colorBy) : undefined;
   const value = !column ? 'NULL' : isCategory(column) ? valueSql(column) : `${ident(column.key)}::DOUBLE`;
   const t = await queryTable(`SELECT ${ident(idKey)}::VARCHAR AS id, lng, lat, ${value} AS v, ${tipSql(view)} AS tip FROM ${table} WHERE ${located}`, needs);
-  const values = column ? [...t.getChild('v')!] : [];
+  const values = column ? [...(t.getChild('v') ?? [])] : [];
   const { colorOf } = scale ?? constantScale(style.color);
   return {
     count: t.numRows,
@@ -365,7 +366,10 @@ const DrawnMap: FC<LayerMapProps & { start: ViewState }> = ({ layers: all, fit, 
   );
   const heat = JSON.stringify(Object.fromEntries(layers.filter((l) => l.style.shape === 'heat').map((l) => [l.view.source.noun, [l.style.size, l.style.opacity]])));
 
+  const areas = JSON.stringify(layers.filter((l) => l.style.inMeters).map((l) => l.view.source.noun));
+
   const spec = useMemo(() => {
+    const inMeters = new Set(JSON.parse(areas) as string[]);
     const heats = JSON.parse(heat) as Record<string, [number, number]>;
     return {
       initialViewState: start,
@@ -402,15 +406,16 @@ const DrawnMap: FC<LayerMapProps & { start: ViewState }> = ({ layers: all, fit, 
               _sqlroomsBinding: { dataset: k },
               pickable: !k.endsWith(' backdrop'),
               stroked: !k.endsWith(' backdrop'),
-              getLineColor: [255, 255, 255, 160],
-              lineWidthMinPixels: 0.5,
-              radiusUnits: 'pixels',
+              // An area's edge is its own color, darker for lying over the fill.
+              getLineColor: inMeters.has(k) ? '@@=color' : [255, 255, 255, 160],
+              lineWidthMinPixels: inMeters.has(k) ? 2 : 0.5,
+              radiusUnits: inMeters.has(k) ? 'meters' : 'pixels',
               getRadius: '@@=radius',
               getFillColor: '@@=color',
             },
       ),
     };
-  }, [datasets, data, heat, start]);
+  }, [datasets, data, heat, areas, start]);
 
   /** The layer and row a picked point stands for. */
   const lookup = useCallback((object: Record<string, unknown> | null | undefined, layerId: string | undefined) => {
