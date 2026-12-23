@@ -70,8 +70,8 @@ const CARDS: Record<RecordType, Card> = {
     stats: ['appraised_total_value', 'living_units', 'zoning_district'],
   },
   dwelling: {
-    subtitle: (row) => line(row.address == null ? 'Address not known' : null, text(row.community_council), bedrooms(row.bedrooms)),
-    tags: ['str_status'],
+    subtitle: (row) => line(row.address == null ? 'Address not known' : null, text(row.home_type), bedrooms(row.bedrooms), text(row.community_council)),
+    tags: ['owner_lives_there', 'str_status'],
     about: ['owner_entity_ids'],
     // What its listings earn is theirs, and is set apart (`FromListings`).
     stats: [],
@@ -150,17 +150,33 @@ function cardValue(column: Column, row: Row): ReactNode {
   return values.map((v) => column.names?.[v] ?? v).join(' · ');
 }
 
-/** Whether an owner lives on a parcel, for that owner's card or name; nothing where the parcel's record does not say. */
-const LivesHere: FC<{ parcel: Row }> = ({ parcel }) => {
-  const [column, value] = [columnOf('parcel', 'owner_lives_there')!, String(parcel.owner_lives_there)];
-  if (value !== 'Owner lives there' && value !== 'Owner may live elsewhere') return null;
+/** What matters most about a record, as its card gives it: a line of facts, then tags. */
+export const KeyFacts: FC<{ type: RecordType; row: Row }> = ({ type, row }) => (
+  <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+    <span>{CARDS[type].subtitle(row)}</span>
+    {CARDS[type].tags.map((key) => row[key] != null && <CardTag key={key} column={columnOf(type, key)!} value={String(row[key])} />)}
+  </div>
+);
+
+/** What `owner_lives_there` says, for beside the owner's own name. */
+const LIVES: Record<string, string> = {
+  'Owner lives there': 'Lives here',
+  'Owner lives here': 'Lives here',
+  'Owner lives on the property': 'Lives on the property',
+  'Owner may live elsewhere': 'May live elsewhere',
+};
+
+/** Whether an owner lives on a parcel or in a dwelling, for that owner's card or name; nothing where the parcel's record does not say. */
+const LivesHere: FC<{ type: 'parcel' | 'dwelling'; row: Row }> = ({ type, row }) => {
+  const [column, value] = [columnOf(type, 'owner_lives_there')!, String(row.owner_lives_there)];
+  if (!(value in LIVES)) return null;
   return (
     <span className="flex items-center gap-1">
-      <CardTag column={{ ...column, names: { 'Owner lives there': 'Lives here', 'Owner may live elsewhere': 'May live elsewhere' } }} value={value} />
+      <CardTag column={{ ...column, names: LIVES }} value={value} />
       <InfoTip
         label="How we know"
         text={
-          value === 'Owner lives there'
+          value !== 'Owner may live elsewhere'
             ? "The parcel has the Muni's property tax exemption for an owner's primary residence. It is the owner's claim, and with several owners it can be one owner's."
             : "No owner claims the Muni's property tax exemption for a primary residence here. Someone who lives here may never have applied."
         }
@@ -208,7 +224,7 @@ function sectionsOf(type: RecordType, id: string, row: Row): Section[] {
   /** An owner or registrant: the record a reviewer matched, or else the name the source gives. */
   const matched = (key: string): Section => {
     const section = field(key);
-    const says = type === 'parcel' && <LivesHere parcel={row} />;
+    const says = (type === 'parcel' || type === 'dwelling') && <LivesHere type={type} row={row} />;
     const column = columnOf(type, key)!;
     const name = column.unlinked && row[column.unlinked.name];
     return {
@@ -331,6 +347,7 @@ function sectionsOf(type: RecordType, id: string, row: Row): Section[] {
       const linked = { listing: [...list(row.listing_ids), ...list(row.covering_listing_ids)], registration: list(row.registration_ids) };
       const others = neighbors([id], row.parcel_id == null ? 'NULL' : sqlString(String(row.parcel_id)), linked);
       return [
+        matched('owner_entity_ids'),
         field('listing_ids'),
         field('covering_listing_ids', { optional: true }),
         field('registration_ids'),

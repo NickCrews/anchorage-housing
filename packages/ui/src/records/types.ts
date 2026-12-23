@@ -4,7 +4,7 @@
  * `id` and a `label` (what the record is called) and the columns below.
  */
 import { STATE_SEARCH } from './stateSearch';
-import { BEDROOMS, COUNCIL, ENTITY_KIND, FILING_STATUS, LISTING_KIND, LIVES_HERE, LIVES_THERE, OWNER_KIND, OWNER_MAILING, PARCEL_TYPE, REGISTRATION, REGISTRATION_STATUS, STR_STATUS } from './values';
+import { BEDROOMS, COUNCIL, ENTITY_KIND, FILING_STATUS, HOME_TYPE, LISTING_KIND, LIVES_HERE, LIVES_IN, LIVES_THERE, OWNER_KIND, OWNER_MAILING, PARCEL_TYPE, REGISTRATION, REGISTRATION_STATUS, STR_STATUS } from './values';
 
 /** In the order the tables' tabs list them. */
 export const RECORD_TYPES = ['parcel', 'dwelling', 'listing', 'registration', 'host', 'person', 'company', 'filing', 'voter'] as const;
@@ -252,12 +252,14 @@ export const RECORDS: Record<RecordType, RecordTypeInfo> = {
     defaultSort: { key: 'label', desc: false },
     columns: [
       { key: 'label', label: 'Address', kind: 'text', width: 230, address: true, help: "From the parcel, the registration, or a correction. A dwelling known only from an Airbnb listing has no address, and is called by the listing's name." },
+      { key: 'home_type', label: 'Kind of home', kind: 'tag', width: 170, ...HOME_TYPE, help: "What the Muni says the land is used for, for property tax: a single-family house, a condo, or one of the homes in a duplex or apartment building. A condo is a way of owning, so it can be a flat, a townhouse or a detached house.", empty: 'No parcel is linked, or the Muni records its use as something other than a kind of home.' },
+      { key: 'owner_lives_there', label: 'Owner lives here?', kind: 'tag', width: 190, ...LIVES_IN, help: "Whether an owner claims the Muni's property tax exemption for a primary residence here. It is the owner's claim, and some who live there never apply. The exemption is for the whole property, so where it has several homes it does not say which one the owner lives in.", empty: 'A company owns it, or an owner has asked the State to keep their address private.' },
+      { key: 'bedrooms', label: 'Bedrooms', kind: 'int', width: 110, appliesTo: (row) => row.bedrooms != null, help: 'As its Airbnb listing states, or corrected by a reviewer. Known only for dwellings listed whole.', empty: 'Bedrooms come from an Airbnb listing of the whole dwelling, and it has none.', zero: 'A studio.' },
       { key: 'str_status', label: 'STR status', kind: 'tag', width: 150, ...STR_STATUS, help: 'Whether the dwelling is a short-term rental now: listed on Airbnb whole, listed by the room, or registered with no active Airbnb listing. It can still be one that is on another site or that could not be traced.' },
       owner,
       { key: 'listing_ids', label: 'Listings', kind: 'links', to: 'listing', width: 230, help: 'Active Airbnb listings of this dwelling or of rooms in it. One dwelling can have several, for example from two managers.', empty: (row) => (row.str_status === 'registered' ? 'It is registered as a short-term rental, but no active Airbnb listing shows its number. It may be listed on another site, or not rented now.' : 'No active Airbnb listing was traced to it.') },
       { key: 'registration_ids', label: 'Registrations', kind: 'links', to: 'registration', width: 200, help: 'Short-term rental registrations at this dwelling, active or not.', empty: 'No short-term rental registration was found at its address.' },
       { key: 'host_ids', label: 'Hosts', kind: 'links', to: 'host', width: 180, help: 'The Airbnb accounts its listings run from. Often a property manager rather than the owner.', empty: 'It has no active Airbnb listing, so no host.' },
-      { key: 'bedrooms', label: 'Bedrooms', kind: 'int', width: 110, help: 'As its Airbnb listing states, or corrected by a reviewer. Known only for dwellings listed whole.', empty: 'Bedrooms come from an Airbnb listing of the whole dwelling, and it has none.', zero: 'A studio.' },
       ...DWELLING_EARNINGS,
       council,
       { key: 'host_entity_ids', label: 'Hosted by', kind: 'links', to: 'entity', width: 320, help: 'The person or company a reviewer matched the Airbnb host to.', empty: (row) => (Array.isArray(row.host_ids) && row.host_ids.length ? 'No reviewer has matched its Airbnb host to a person or company yet.' : 'It has no active Airbnb listing, so no host.') },

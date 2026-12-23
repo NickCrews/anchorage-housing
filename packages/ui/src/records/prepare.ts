@@ -57,6 +57,18 @@ const CLAIMED_AS_HOME = `coalesce(p.exemption_types_all ILIKE '%PRIMARY RESI%', 
  */
 const LIVING_UNITS = `CASE WHEN p.total_living_units > 2 AND p.land_use IN ('Condo (Fee simple)', 'Residential 1 Family') THEN 1 ELSE p.total_living_units END`;
 
+/** The kind of home on a parcel `p`, from what the Muni says the land is used for; nothing where that is not a kind of home. */
+const HOME_TYPE = `CASE p.land_use
+  WHEN 'Residential 1 Family' THEN 'Single-family house'
+  WHEN 'Single Family Resid. with ADU' THEN 'House with ADU'
+  WHEN 'Residential 2 Family' THEN 'Duplex'
+  WHEN 'Residential 3 Family' THEN 'Triplex'
+  WHEN 'Fourplex' THEN 'Fourplex'
+  WHEN 'Condo (Fee simple)' THEN 'Condo'
+  WHEN 'Mobile Home on Private lot' THEN 'Mobile home'
+  WHEN 'Mobile Home Parks' THEN 'Mobile home'
+  ELSE CASE WHEN p.land_use LIKE 'Apartments%' THEN 'Apartment' END END`;
+
 /** `b.owner_ids` as a column that is never null. */
 const listOrEmpty = (column: string) => `coalesce(${column}, []) AS ${column.split('.')[1]}`;
 
@@ -102,8 +114,15 @@ export const RECORD_TABLES: [name: string, sql: string][] = [
         [x::VARCHAR FOR x IN d.covering_listing_ids] AS covering_listing_ids,
         [x::VARCHAR FOR x IN d.host_ids] AS host_ids,
         coalesce(o.officials, []) AS owner_officials, coalesce(o.roles, []) AS owner_official_roles, coalesce(o.kinds, []) AS owner_official_kinds,
-        coalesce(c.conflicts, []) AS conflicts
+        coalesce(c.conflicts, []) AS conflicts,
+        ${HOME_TYPE} AS home_type,
+        -- As for a parcel. The exemption is the parcel's, so with several homes there it does not say which the owner lives in.
+        CASE WHEN list_has_any(coalesce(d.owner_entity_ids, []), coalesce((SELECT list(entity_id) FROM entity_places WHERE confidential), [])) THEN NULL
+             WHEN d.owner_name IS NULL THEN 'Owner not known'
+             WHEN ${CLAIMED_AS_HOME} THEN CASE WHEN ${LIVING_UNITS} > 1 THEN 'Owner lives on the property' ELSE 'Owner lives here' END
+             WHEN NOT regexp_matches(d.owner_name, '${COMPANY_WORDS}') THEN 'Owner may live elsewhere' END AS owner_lives_there
      FROM dwellings d
+     LEFT JOIN property_parcels p USING (parcel_id)
      LEFT JOIN records_owner_officials o USING (parcel_id)
      LEFT JOIN listings l ON l.listing_id = d.listing_ids[1] AND l.valid_to IS NULL
      LEFT JOIN (SELECT dwelling_id, list(DISTINCT kind ORDER BY kind) AS conflicts FROM dwelling_conflicts GROUP BY 1) c USING (dwelling_id)`,

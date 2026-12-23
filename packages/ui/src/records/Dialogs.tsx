@@ -9,7 +9,7 @@ import { ListingEarnings } from './ListingEarnings';
 import { titleCaseAddress } from './address';
 import { ColumnTip } from './ColumnTip';
 import { recordName, renderValue, TypeIcon } from './Badge';
-import { Linked } from './Linked';
+import { KeyFacts, Linked } from './Linked';
 import { RecordMap } from './RecordMap';
 import { closeRecord, hrefOf, replaceTopRecord, useRoute, type OpenRecord } from './route';
 import { sqlString, useQuery, type Row } from './sql';
@@ -87,6 +87,7 @@ const RecordDetail: FC<{ record: OpenRecord; top: boolean; depth: number }> = ({
             <TypeTip type={type} />
           </p>
           <h2 className="truncate text-lg font-semibold">{row ? recordName(type, String(row.label)) : loading ? '…' : id}</h2>
+          {type === 'dwelling' && row && <KeyFacts type={type} row={row} />}
           {type === 'listing' && row && <p className="text-muted-foreground text-sm">{row.address ? titleCaseAddress(String(row.address)) : 'Address not known'}</p>}
         </div>
         {external && (
