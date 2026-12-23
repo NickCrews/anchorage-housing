@@ -14,14 +14,19 @@ interface Values {
 export const STR_STATUS: Values = {
   values: ['listed_whole', 'listed_rooms', 'registered'],
   neutral: ['none'],
-  names: { listed_whole: 'Listed whole', listed_rooms: 'Listed by the room', registered: 'Registered only', none: 'Not an STR' },
+  names: { listed_whole: 'Listed whole', listed_rooms: 'Listed by the room', registered: 'Registered, not on Airbnb', none: 'No short-term rental found' },
 };
 export const LISTING_KIND: Values = { values: ['Entire home', 'Room', 'Hotel room'], neutral: ['Unknown'] };
-export const REGISTRATION: Values = { values: REGISTRATION_VALUES };
+export const REGISTRATION: Values = {
+  values: REGISTRATION_VALUES,
+  names: { Lapsed: 'Registration lapsed', 'Number not on file': 'Registration not on file', 'Claims exempt': 'Claims to be exempt', 'None shown': 'No registration shown' },
+};
 export const REGISTRATION_STATUS: Values = { values: ['Active', 'Issued', 'Expired'] };
 export const OWNER_KIND: Values = { values: ['Individual', 'Company', 'Trust'], neutral: ['Unknown'] };
 export const OWNER_MAILING: Values = { values: ['In the Muni', 'Outside Alaska', 'Elsewhere in Alaska'], neutral: ['Unknown'] };
 export const LIVES_THERE: Values = { values: ['Owner lives there', 'Owner lives elsewhere'], neutral: ['Owner not known'] };
+/** The same on the property's own record. */
+export const LIVES_HERE: Values = { ...LIVES_THERE, names: { 'Owner lives there': 'Owner lives here' } };
 export const ENTITY_KIND: Values = { values: ['person', 'company', 'trust'], names: { person: 'Person', company: 'Company', trust: 'Trust' } };
 export const FILING_STATUS: Values = { values: ['Good Standing', 'Non-Compliant'] };
 export const FREHM: Values = { values: ['No', 'Yes'], neutral: ['Unknown'] };

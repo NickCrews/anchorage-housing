@@ -1,7 +1,8 @@
+import { Popover, PopoverContent, PopoverTrigger } from '@sqlrooms/ui';
 import { SearchCheck } from 'lucide-react';
-import type { FC, ReactNode } from 'react';
+import { useEffect, useRef, useState, type FC, type PointerEvent, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 
-import { InfoTip } from '../components/InfoTip';
 import { mediumDate } from '../format';
 import { RecordBadge } from './Badge';
 import { EvidenceText } from './Evidence';
@@ -76,12 +77,14 @@ const RELATION: Record<string, string> = {
 
 const sentence = (note: string) => note && `${note[0]!.toUpperCase()}${note.slice(1)}${note.endsWith('.') ? '' : '.'}`;
 
-/** What one link rests on, naming both of its records. */
-const Because: FC<{ link: Link }> = ({ link }) => {
+/** What one link rests on, naming both of its records. `brief` leaves out why a name was taken for someone, which the card of that record says. */
+const Because: FC<{ link: Link; brief: boolean }> = ({ link, brief }) => {
   const badge = (type: unknown, id: unknown) => <RecordBadge type={type as RecordType} id={String(id)} closed />;
   const [a, b] = [badge(link.a_type, link.a_id), badge(link.b_type, link.b_id)];
   const note = link.note == null ? '' : String(link.note);
   const detail = link.basis === 'name' ? {} : (JSON.parse(String(link.detail ?? '{}')) as Record<string, unknown>);
+  /** 'Member' in 'Member in state entity 10035176'. */
+  const title = /^(.*?) in state entity/.exec(note)?.[1];
   const says = (): ReactNode => {
     switch (link.basis) {
       case 'shows_number':
@@ -113,12 +116,14 @@ const Because: FC<{ link: Link }> = ({ link }) => {
       case 'license':
         return <>The Muni&rsquo;s license for {a} names {b}.</>;
       case 'named_on':
+        if (title) return <>{b} names {a} as {title}.</>;
         return <>{a} is a name on {b}. <EvidenceText note={note} /></>;
       case 'filing_name':
         return <>{a} has the same name as the company in {b}. Alaska does not let two companies file under one name.</>;
       case 'owner_name':
         return <>The owner name on {b} is the name of the company in {a}.</>;
       case 'name':
+        if (brief) return link.b_type === 'host' ? <>{a} runs the Airbnb profile {b}.</> : <>{a} is an owner named on {b}.</>;
         return (
           <>
             {b} gives the name &ldquo;{String(link.detail)}&rdquo;, taken to be {a}. <EvidenceText note={note || 'The name is the same.'} />
@@ -137,7 +142,7 @@ const Because: FC<{ link: Link }> = ({ link }) => {
   return (
     <>
       {says()}
-      {link.decided_by != null && (
+      {link.decided_by != null && !(brief && link.basis === 'name') && (
         <span className="text-muted-foreground">
           {' '}
           Matched by {link.decided_by === 'claude' ? 'Claude, an AI' : String(link.decided_by)}
@@ -156,19 +161,74 @@ const Reasons: FC<{ from: OpenRecord; to: OpenRecord }> = ({ from, to }) => {
   const everyRoute = from.type === 'entity' || to.type === 'entity';
   const ways = everyRoute ? rows : rows.filter((row) => row.route === rows[0]!.route);
   return ways.map((row, i) => (
-    <ol key={i} className={`space-y-1.5 leading-6 ${i > 0 ? 'mt-2 border-t pt-2' : 'mt-1'}`}>
+    <ol key={i} className={`space-y-1.5 leading-6 ${i > 0 ? 'mt-2 border-t pt-2' : 'mt-1'} ${Number(row.steps) > 1 ? 'list-decimal pl-5' : ''}`}>
       {linksOf(row).map((link, step) => (
         <li key={step}>
-          <Because link={link} />
+          <Because link={link} brief={Number(row.steps) > 1} />
         </li>
       ))}
     </ol>
   ));
 };
 
-/** A magnifying glass that says how a profile's record is known to be linked to the one on a card, link by link. */
-export const Proof: FC<{ from: OpenRecord; to: OpenRecord }> = ({ from, to }) => (
-  <InfoTip label="How we know" name="How we know this is linked" icon={SearchCheck}>
-    <Reasons from={from} to={to} />
-  </InfoTip>
-);
+/** How long a pointer rests on the icon before it opens, and may be off it before it closes. */
+const HOVER_MS = 150;
+
+/**
+ * A magnifying glass that says how a profile's record is known to be linked
+ * to the one on a card, link by link. It opens under a pointer, and stays
+ * open once pressed, so that a reader can get to the records it names.
+ */
+export const Proof: FC<{ from: OpenRecord; to: OpenRecord; /** What the card calls its record. */ name: string }> = ({ from, to, name }) => {
+  const [open, setOpen] = useState<'no' | 'hovered' | 'pressed'>('no');
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  const hover = (over: boolean) => {
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => setOpen((now) => (now === 'pressed' ? now : over ? 'hovered' : 'no')), HOVER_MS);
+  };
+  const hovering = {
+    onPointerEnter: (e: PointerEvent) => e.pointerType === 'mouse' && hover(true),
+    onPointerLeave: (e: PointerEvent) => e.pointerType === 'mouse' && hover(false),
+  };
+  const close = () => {
+    clearTimeout(timer.current);
+    setOpen('no');
+  };
+  return (
+    // The card opens its record when pressed, and what is in here is on the card.
+    <span onClick={(e) => e.stopPropagation()} className="flex">
+      <Popover open={open !== 'no'} onOpenChange={(next) => !next && close()}>
+        <PopoverTrigger
+          type="button"
+          aria-label={`How we know ${name} is linked`}
+          onClick={(e) => {
+            e.preventDefault();
+            clearTimeout(timer.current);
+            setOpen(open === 'pressed' ? 'no' : 'pressed');
+          }}
+          {...hovering}
+          className="text-muted-foreground/70 hover:bg-muted hover:text-foreground -my-1 -mr-1.5 flex h-7 w-7 items-center justify-center rounded-full"
+        >
+          <SearchCheck className="h-4 w-4" aria-hidden />
+        </PopoverTrigger>
+        {/* The press that closes it opens nothing under it. */}
+        {open === 'pressed' && createPortal(<div className="fixed inset-0 z-[65]" onClick={close} />, document.body)}
+        <PopoverContent
+          align="end"
+          sideOffset={4}
+          collisionPadding={8}
+          aria-label="How we know"
+          onOpenAutoFocus={(e) => open === 'hovered' && e.preventDefault()}
+          onCloseAutoFocus={(e) => open === 'hovered' && e.preventDefault()}
+          onClick={(e) => (e.target as Element).closest('button') && close()}
+          {...hovering}
+          className="z-[70] max-h-[min(24rem,var(--radix-popover-content-available-height))] w-[26rem] max-w-[calc(100vw-1rem)] overflow-y-auto p-3 text-xs"
+        >
+          <b className="block font-semibold">How we know</b>
+          <Reasons from={from} to={to} />
+        </PopoverContent>
+      </Popover>
+    </span>
+  );
+};

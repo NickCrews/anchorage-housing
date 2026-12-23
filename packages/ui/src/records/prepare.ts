@@ -3,6 +3,7 @@ import type { DuckDbConnector } from '@sqlrooms/duckdb';
 import { MODEL_COLUMNS, type Assumptions } from '../model/assumptions';
 import { LAST_MONTH_SQL } from '../model/estimates';
 import { LIVES_THERE_SQL, REGISTRATION_SQL } from '../model/listings';
+import { COMPANY_WORDS } from '../model/nameKind';
 import { createTable, materialize } from '../lib/keptTables';
 import { ensureEntities } from '../linkage/prepare';
 import type { RecordType } from './types';
@@ -46,6 +47,16 @@ const PLACES = {
   license_mail_in: 'license_mail',
 };
 
+/** Whether a parcel `p` has a tax exemption for its owner's primary residence. Seniors have one of their own. */
+const CLAIMED_AS_HOME = `coalesce(p.exemption_types_all ILIKE '%PRIMARY RESI%', false)`;
+
+/**
+ * The living units on a parcel `p`. In some developments the Muni gives every
+ * condo and house the count of the whole development. A condo is one home, and
+ * a house can have a second unit, so three or more there is such a count.
+ */
+const LIVING_UNITS = `CASE WHEN p.total_living_units > 2 AND p.land_use IN ('Condo (Fee simple)', 'Residential 1 Family') THEN 1 ELSE p.total_living_units END`;
+
 /** `b.owner_ids` as a column that is never null. */
 const listOrEmpty = (column: string) => `coalesce(${column}, []) AS ${column.split('.')[1]}`;
 
@@ -82,7 +93,7 @@ export const RECORD_TABLES: [name: string, sql: string][] = [
     'dwelling_records',
     `SELECT
         d.dwelling_id AS id,
-        coalesce(d.address, 'Listing: ' || l.name, 'Covered by listing ' || d.covering_listing_ids[1]::VARCHAR, d.dwelling_id) AS label,
+        coalesce(d.address, l.name, 'Covered by listing ' || d.covering_listing_ids[1]::VARCHAR, 'Dwelling of ' || d.registration_ids[1], 'Dwelling with no known address') AS label,
         d.* EXCLUDE (dwelling_id, listing_ids, covering_listing_ids, host_ids)
             -- The view says false when no owner is known; here that is empty, so shares leave it out.
             REPLACE (CASE WHEN d.owner_name IS NOT NULL THEN d.owner_mail_outside_alaska END AS owner_mail_outside_alaska,
@@ -159,18 +170,24 @@ export const RECORD_TABLES: [name: string, sql: string][] = [
     'records_parcels',
     `SELECT
         p.parcel_id AS id,
-        coalesce(p.parcel_address, p.parcel_id) AS label,
-        p.community_council, p.parcel_type, p.total_living_units AS living_units,
-        pd.dwelling_ids, pd.listed_whole, pd.dwellings_unidentified,
+        -- Condos of one building can share an address, and then only the dwelling's has the unit.
+        coalesce(CASE WHEN len(pd.dwelling_ids) = 1 AND ${LIVING_UNITS} = 1 THEN d.address END, p.parcel_address, p.parcel_id) AS label,
+        p.community_council, p.parcel_type, ${LIVING_UNITS} AS living_units,
+        pd.dwelling_ids, pd.listed_whole, greatest(coalesce(${LIVING_UNITS}, 0) - len(pd.dwelling_ids), 0) AS dwellings_unidentified,
+        -- Nobody lives on land without a home, and a company lives nowhere.
+        CASE WHEN p.owner_name IS NULL THEN 'Owner not known'
+             WHEN ${CLAIMED_AS_HOME} THEN 'Owner lives there'
+             WHEN ${LIVING_UNITS} > 0 AND NOT regexp_matches(p.owner_name, '${COMPANY_WORDS}') THEN 'Owner lives elsewhere' END AS owner_lives_there,
         coalesce(r.registration_ids, []) AS registration_ids,
         p.owner_name, upper(trim(p.owner_state)) AS owner_state,
         coalesce(e.entity_ids, []) AS owner_entity_ids,
         coalesce(o.officials, []) AS owner_officials, coalesce(o.roles, []) AS owner_official_roles, coalesce(o.kinds, []) AS owner_official_kinds,
         coalesce(o.filing_ids, []) AS filing_ids,
-        pd.has_homeowner_exemption, p.land_use, p.zoning_district, p.appraised_total_value,
+        ${CLAIMED_AS_HOME} AS has_homeowner_exemption, p.land_use, p.zoning_district, p.appraised_total_value,
         p.owner_city, p.exemption_types_all, p.centroid_lon AS lng, p.centroid_lat AS lat
      FROM property_parcels p
      JOIN parcel_dwellings pd USING (parcel_id)
+     LEFT JOIN dwelling_records d ON d.id = pd.dwelling_ids[1]
      LEFT JOIN (SELECT parcel_id, list(registration_id ORDER BY registration_id) AS registration_ids FROM registrations
                 WHERE parcel_id IS NOT NULL GROUP BY 1) r USING (parcel_id)
      LEFT JOIN (SELECT record_key, list(DISTINCT entity_id ORDER BY entity_id) AS entity_ids FROM entity_mention_links
@@ -251,6 +268,12 @@ export const RECORD_TABLES: [name: string, sql: string][] = [
               SELECT person_id, company_id, company, note FROM roles WHERE role = 'connected')
         GROUP BY 1
      ),
+     parcels AS (
+        SELECT entity_id, sum(${LIVING_UNITS})::INTEGER AS living_units,
+               list(DISTINCT coalesce(p.community_council, 'Outside every council')) FILTER (WHERE ${CLAIMED_AS_HOME}) AS primary_residence_in
+        FROM (SELECT DISTINCT entity_id, record_key FROM mentions WHERE source = 'property_parcels') m JOIN property_parcels p ON p.parcel_id = m.record_key
+        GROUP BY 1
+     ),
      places AS (
         SELECT entity_id, ${Object.entries(PLACES).map(([key, basis]) => `
                list(DISTINCT coalesce(community_council, place)) FILTER (WHERE basis = '${basis}' AND place IS NOT NULL) AS ${key}`).join(',')},
@@ -266,6 +289,7 @@ export const RECORD_TABLES: [name: string, sql: string][] = [
         ${['c.connected_ids', 'c.connected_notes', 'f.filing_ids'].map(listOrEmpty).join(', ')},
         ${['votes_in', 'voter_mail_in'].map((key) => `p.${key}[1] AS ${key}`).join(', ')},
         ${['p.owner_mail_in', 'p.office_in', 'p.license_mail_in'].map(listOrEmpty).join(', ')},
+        coalesce(o.primary_residence_in, []) AS primary_residence_in,
         coalesce(p.residence_confidential, false) AS residence_confidential,
         coalesce(k.dwellings, 0) AS dwellings,
         coalesce(k.owned_dwelling_ids, []) AS owned_dwelling_ids,
@@ -275,7 +299,7 @@ export const RECORD_TABLES: [name: string, sql: string][] = [
         coalesce(list(DISTINCT m.record_key ORDER BY m.record_key) FILTER (WHERE m.source = 'property_parcels'), []) AS parcel_ids,
         coalesce(list(DISTINCT m.record_key ORDER BY m.record_key) FILTER (WHERE m.source = 'registrations'), []) AS registration_ids,
         coalesce(list(DISTINCT m.record_key ORDER BY m.record_key) FILTER (WHERE m.source = 'hosts'), []) AS host_ids,
-        e.mail_outside_alaska, e.living_units, e.note
+        e.mail_outside_alaska, coalesce(o.living_units, 0) AS living_units, e.note
      FROM entities e
      LEFT JOIN mentions m USING (entity_id)
      LEFT JOIN linked k USING (entity_id)
@@ -283,6 +307,7 @@ export const RECORD_TABLES: [name: string, sql: string][] = [
      LEFT JOIN held h USING (entity_id)
      LEFT JOIN connected c USING (entity_id)
      LEFT JOIN places p USING (entity_id)
+     LEFT JOIN parcels o USING (entity_id)
      LEFT JOIN filings f USING (entity_id)
      GROUP BY ALL`,
   ],
@@ -443,15 +468,17 @@ async function prepareRecords(connector: DuckDbConnector, assumptions: Assumptio
  *
  * Listings of a whole dwelling share its nights, so a dwelling takes the one
  * that earned most. Listings of its rooms add up. A listing that rents it
- * together with other dwellings counts for none of them.
+ * together with other dwellings counts for none of them. A month the host
+ * closed whole has no estimate: earning nothing would say nobody came.
  */
 function estimateStatements({ model }: Assumptions): string[] {
   const { revenue, booked, occupancy } = MODEL_COLUMNS[model];
+  const offered = model === 'high' ? 'nights' : '(nights_available + nights_booked)';
   return [
     `CREATE OR REPLACE TABLE listing_estimates AS
-     SELECT listing_id::VARCHAR AS id, round(${revenue}) AS revenue, round(100 * ${occupancy}) AS occupancy, round(nightly_rate) AS nightly_price,
+     SELECT listing_id::VARCHAR AS id, CASE WHEN ${offered} > 0 THEN round(${revenue}) END AS revenue, round(100 * ${occupancy}) AS occupancy, round(nightly_rate) AS nightly_price,
             nights::INTEGER AS calendar_nights, ${booked}::INTEGER AS nights_booked,
-            ${model === 'high' ? 'nights' : '(nights_available + nights_booked)'}::INTEGER AS nights_offered
+            ${offered}::INTEGER AS nights_offered
      FROM est_listing_months WHERE month = ${LAST_MONTH_SQL}`,
     `CREATE OR REPLACE TABLE dwelling_estimates AS
      WITH parts AS (

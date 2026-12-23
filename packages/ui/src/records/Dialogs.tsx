@@ -120,11 +120,17 @@ const RecordDetail: FC<{ record: OpenRecord; top: boolean; depth: number }> = ({
             {/* One map at a time: a browser allows a page only so many. */}
             {top ? <RecordMap type={type} row={row} /> : <div className="bg-muted mb-5 h-64 rounded-md border" />}
             <Fields type={type} row={row} />
+            {type === 'entity' && (
+              <section className="mt-6">
+                <h3 className="mb-2 border-b pb-1 font-semibold">Locations</h3>
+                <Fields type={type} row={row} group="locations" />
+              </section>
+            )}
             <Linked type={type} id={id} row={row} />
             {estimateOf && (
               <section className="mt-6">
                 <h3 className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 border-b pb-1 font-semibold">
-                  Bookings and earnings
+                  {type === 'dwelling' ? 'From its Airbnb listings: bookings and earnings' : 'Bookings and earnings'}
                   <YourAssumptions />
                   <span className="text-muted-foreground ml-auto text-xs font-normal">
                     <Estimated listing={estimateOf}>How these are estimated</Estimated>

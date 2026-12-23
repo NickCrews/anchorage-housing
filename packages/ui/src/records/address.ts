@@ -11,3 +11,11 @@ export function titleCaseAddress(text: string): string {
     return /^[A-Z']+$/.test(word) ? word[0]! + word.slice(1).toLowerCase() : word;
   });
 }
+
+/** A registered address without its city, state and ZIP, and with its unit as '#B': '1415 P St #B' for '1415 P ST, Unit:APT B, ANCHORAGE, AK 99501'. */
+export const shortAddress = (text: string): string =>
+  titleCaseAddress(
+    text
+      .replace(/,?\s*(Anchorage|Girdwood|Eagle River|Chugiak|Indian|Bird Creek)?,?\s*\b(AK|Alaska)\b,?\s*(\d{5}(-\d{4})?)?\s*$/i, '')
+      .replace(/,?\s*Unit:\s*(?:[A-Z]+\s+)?([A-Z0-9-]+)\s*$/i, ' #$1'),
+  );

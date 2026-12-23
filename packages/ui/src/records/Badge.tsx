@@ -213,7 +213,7 @@ export function renderValue(column: Column, value: unknown, row?: Record<string,
   if (value === null || value === undefined || value === '' || (Array.isArray(value) && value.length === 0)) {
     const name = column.unlinked && row?.[column.unlinked.name];
     if (row && name) return <UnlinkedBadge name={String(name)} officials={column.unlinked?.officials ? officialsOf(row) : []} inCell={!inProfile} />;
-    const dash = <span className="text-muted-foreground/60">—</span>;
+    const dash = <span className={column.none ? undefined : 'text-muted-foreground/60'}>{column.none ?? '—'}</span>;
     return row ? (
       <Why column={column} reason={column.empty ?? 'The source gives no value.'} row={row} focusable={inProfile}>
         {dash}
@@ -225,7 +225,7 @@ export function renderValue(column: Column, value: unknown, row?: Record<string,
   if (column.zero && row && Number(value) === 0) {
     return (
       <Why column={column} reason={column.zero} row={row} focusable={inProfile}>
-        <span className="tabular-nums">{column.kind === 'money' ? money(0) : '0'}</span>
+        <span className="tabular-nums">{column.kind === 'money' ? money(0) : `0${column.suffix ?? ''}`}</span>
       </Why>
     );
   }
@@ -247,7 +247,10 @@ export function renderValue(column: Column, value: unknown, row?: Record<string,
     case 'tags':
       return asList(value).map((v, i) => <Tag key={`${i}:${v}`} column={column} value={v} />);
     case 'int':
-      return <span className="tabular-nums">{int(Number(value))}</span>;
+      return <span className="tabular-nums">
+          {int(Number(value))}
+          {column.suffix}
+        </span>;
     case 'year':
       return <span className="tabular-nums">{String(value)}</span>;
     case 'money':

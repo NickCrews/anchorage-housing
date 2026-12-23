@@ -4,7 +4,7 @@
  * `id` and a `label` (what the record is called) and the columns below.
  */
 import { STATE_SEARCH } from './stateSearch';
-import { BEDROOMS, COUNCIL, ENTITY_KIND, FILING_STATUS, LISTING_KIND, LIVES_THERE, OWNER_KIND, OWNER_MAILING, PARCEL_TYPE, REGISTRATION, REGISTRATION_STATUS, STR_STATUS } from './values';
+import { BEDROOMS, COUNCIL, ENTITY_KIND, FILING_STATUS, LISTING_KIND, LIVES_HERE, LIVES_THERE, OWNER_KIND, OWNER_MAILING, PARCEL_TYPE, REGISTRATION, REGISTRATION_STATUS, STR_STATUS } from './values';
 
 /** In the order the tables' tabs list them. */
 export const RECORD_TYPES = ['parcel', 'dwelling', 'listing', 'registration', 'host', 'entity', 'filing'] as const;
@@ -44,6 +44,8 @@ export type Column = ColumnKind & {
   names?: Record<string, string>;
   /** For a tag: its values in the order they take colors; see `values.ts`. */
   values?: readonly string[];
+  /** For a number: what follows it, such as '%'. */
+  suffix?: string;
   ordered?: boolean;
   neutral?: readonly string[];
   /** For text: a street address, stored in capitals and shown in title case. */
@@ -54,14 +56,16 @@ export type Column = ColumnKind & {
   appliesTo?: (row: Record<string, unknown>) => boolean;
   /** Why a record has no value, for a reader pointing at the dash shown instead. */
   empty?: Reason;
+  /** For a list: the word for an empty one that is an answer, not a gap. */
+  none?: string;
   /** Why a number is zero. */
   zero?: Reason;
   /** Shown in tables, to sort, chart and filter by, but not among a profile's fields: a count or summary of its other fields, or a fact about a linked record, which that record's card gives. Links need no flag: a profile shows them as cards. */
   tableOnly?: boolean;
   /** Rests on assumptions a reader can change; its explanation opens the estimates dialog. */
   estimated?: true;
-  /** A section at the end of a profile that holds the field, apart from the rest: what a listing earns, or when the record was read. */
-  group?: 'earnings' | 'freshness';
+  /** A section at the end of a profile that holds the field, apart from the rest: what a listing earns, where someone is, or when the record was read. */
+  group?: 'earnings' | 'locations' | 'freshness';
 };
 
 /** Words, or how to choose them from the record's row. */
@@ -109,7 +113,7 @@ const mailOutside = (key: string, label: string): Column => ({
   help: 'Whether property tax mail goes to an address outside Alaska. That is where the bill goes, not proof of where the owner lives.',
   empty: "No parcel is linked, so the owner's mailing address isn't known.",
 });
-const parcelUnits = 'Dwellings on the parcel, as the Muni counts them for property tax. A condo unit is its own parcel with one. Recent construction may be missing.';
+const parcelUnits = 'Dwellings on the parcel, as the Muni counts them for property tax. A condo unit is its own parcel with one. So is a house in a development where the Muni gives every house the count of the whole. Recent construction may be missing.';
 const noUnits = "The Muni's records count none here: vacant land, a business, or construction not recorded yet.";
 const noParcel = 'No parcel is linked: the registration names none, or there is no registration on file.';
 
@@ -134,9 +138,9 @@ const noBooking = (row: Record<string, unknown>): string =>
 
 /** What a listing, or a dwelling through its listings, earns. */
 const EARNINGS: Column[] = [
-  { group: 'earnings', estimated: true, key: 'occupancy', label: 'Occupancy %', kind: 'int', width: 130, help: 'Estimated share of the nights offered in the last full month that were booked. Airbnb shows that a night is closed, not whether a guest booked it.', empty: noEstimate, zero: noBooking },
+  { group: 'earnings', estimated: true, key: 'occupancy', label: 'Occupancy', kind: 'int', suffix: '%', width: 130, help: 'Estimated share of the nights offered in the last full month that were booked. Airbnb shows that a night is closed, not whether a guest booked it.', empty: noEstimate, zero: noBooking },
   { group: 'earnings', key: 'nightly_price', label: 'Price per night', kind: 'money', width: 140, help: 'The asking price Airbnb showed for open stays in the last full month, before cleaning fees and taxes: the middle one of those we recorded. It is not estimated, but guests may have paid a different price.', empty: (row) => (row.calendar_nights == null ? noEstimate(row) : 'No asking price was recorded, because no stay could be priced.') },
-  { group: 'earnings', estimated: true, key: 'revenue', label: 'Earnings', kind: 'money', width: 130, help: "Estimated earnings in the last full month: the nights estimated to be booked, times the price per night. Before costs and Airbnb's fees.", empty: noEstimate, zero: noBooking },
+  { group: 'earnings', estimated: true, key: 'revenue', label: 'Earnings last month', kind: 'money', width: 180, help: "Estimated earnings in the last full month: the nights estimated to be booked, times the price per night. Before costs and Airbnb's fees.", empty: noEstimate, zero: noBooking },
 ];
 const hasListing = (row: Record<string, unknown>) => Array.isArray(row.listing_ids) && row.listing_ids.length > 0;
 const OF_DWELLING = ' Of several listings of the whole dwelling, the one that earned most counts; listings of its rooms are added up.';
@@ -177,12 +181,13 @@ export const RECORDS: Record<RecordType, RecordTypeInfo> = {
       owner,
       { key: 'parcel_type', label: 'Type', kind: 'tag', width: 130, ...PARCEL_TYPE, help: "The Muni's appraisal grouping. Each condo unit is a parcel of its own; an apartment building is one parcel. See Land use for finer detail." },
       { key: 'living_units', label: 'Living units', kind: 'int', width: 120, help: parcelUnits, empty: noUnits, zero: noUnits },
-      { key: 'appraised_total_value', label: 'Appraised', kind: 'money', width: 130, help: "The Muni's appraised value of land and buildings together. Made for property tax: it can trail the market, and it is not a sale price.", empty: "The Muni's records give no value.", zero: 'The Muni puts no value on it. This is common for land a government or utility owns, or that several condos share.' },
+      { key: 'appraised_total_value', label: 'Appraised value', kind: 'money', width: 130, help: "The Muni's appraised value of land and buildings together. Made for property tax: it can trail the market, and it is not a sale price.", empty: "The Muni's records give no value.", zero: 'The Muni puts no value on it. This is common for land a government or utility owns, or that several condos share.' },
       { key: 'dwelling_ids', label: 'Dwellings', kind: 'links', to: 'dwelling', width: 230, help: 'Dwellings identified on the parcel. A parcel with one living unit always has one; in larger buildings only those that were registered or listed as short-term rentals can be told apart.', empty: (row) => (Number(row.living_units ?? 0) > 1 ? `The Muni counts ${String(row.living_units)} living units here, but no registration or listing says which is which.` : 'No dwelling is known here.') },
       { key: 'registration_ids', label: 'Registrations', kind: 'links', to: 'registration', width: 200, help: 'Short-term rental registrations, active or not, whose license names this parcel.', empty: 'No short-term rental registration names this parcel.' },
       council,
       { key: 'land_use', label: 'Land use', kind: 'text', width: 190, help: "The Muni's detailed use code, such as Residential 2 Family. It describes the building, not who lives there or how it is rented.", empty: "The Muni's records give no land use." },
-      exemption,
+      { key: 'owner_lives_there', label: 'Owner lives here?', kind: 'tag', width: 170, ...LIVES_HERE, help: "Whether an owner claims the Muni's property tax exemption for a primary residence here. It is the owner's claim. Someone who lives here may never have applied, and with several owners the claim can be one owner's.", empty: 'Left out for a company, and for land with no home on it.' },
+      { ...exemption, tableOnly: true },
       { ...ownerName, tableOnly: true },
       { key: 'owner_officials', label: 'Behind the owner', kind: 'tags', tableOnly: true, width: 230, help: "For a parcel a company owns: the members, managers, officers and partners in the company's filing with the State, and those of its parent companies. A manager or officer runs the company and may own none of it.", empty: noOfficials },
       { key: 'owner_state', label: 'Owner state', kind: 'tag', width: 120, tableOnly: true, help: 'The state on the mailing address for property tax bills, as typed in the records, so it includes some misspellings and foreign codes.', empty: "The Muni's records give no state for the owner's mail, as with some addresses abroad." },
@@ -192,7 +197,7 @@ export const RECORDS: Record<RecordType, RecordTypeInfo> = {
     ],
     details: [
       { key: 'id', label: 'Parcel number', kind: 'text', help: "The Muni's 11-digit parcel id." },
-      { key: 'owner_city', label: 'Owner mailing city', kind: 'text', address: true, help: 'The city the Muni sends the property tax bill to. The street address is left out here.', empty: "The Muni's records give none." },
+      { key: 'owner_city', label: 'Tax bills go to', kind: 'text', address: true, help: 'The city the Muni sends the property tax bill to. The street address is left out here.', empty: "The Muni's records give none." },
       { key: 'exemption_types_all', label: 'Exemptions', kind: 'text', help: 'Every property tax exemption on the parcel, as the Muni names them.', empty: 'The parcel has no property tax exemption.' },
     ],
   },
@@ -203,8 +208,8 @@ export const RECORDS: Record<RecordType, RecordTypeInfo> = {
     singular: 'Dwelling',
     defaultSort: { key: 'label', desc: false },
     columns: [
-      { key: 'label', label: 'Address', kind: 'text', width: 230, address: true, help: "From the parcel, the registration, or a correction. A dwelling known only from an Airbnb listing has no address, and the listing's name is shown." },
-      { key: 'str_status', label: 'STR status', kind: 'tag', width: 150, ...STR_STATUS, help: 'Whether the dwelling is a short-term rental now: listed on Airbnb whole, listed by the room, or registered with no active Airbnb listing. "Not an STR" says only that none was found.' },
+      { key: 'label', label: 'Address', kind: 'text', width: 230, address: true, help: "From the parcel, the registration, or a correction. A dwelling known only from an Airbnb listing has no address, and is called by the listing's name." },
+      { key: 'str_status', label: 'STR status', kind: 'tag', width: 150, ...STR_STATUS, help: 'Whether the dwelling is a short-term rental now: listed on Airbnb whole, listed by the room, or registered with no active Airbnb listing. It can still be one that is on another site or that could not be traced.' },
       owner,
       { key: 'listing_ids', label: 'Listings', kind: 'links', to: 'listing', width: 230, help: 'Active Airbnb listings of this dwelling or of rooms in it. One dwelling can have several, for example from two managers.', empty: (row) => (row.str_status === 'registered' ? 'It is registered as a short-term rental, but no active Airbnb listing shows its number. It may be listed on another site, or not rented now.' : 'No active Airbnb listing was traced to it.') },
       { key: 'registration_ids', label: 'Registrations', kind: 'links', to: 'registration', width: 200, help: 'Short-term rental registrations at this dwelling, active or not.', empty: 'No short-term rental registration was found at its address.' },
@@ -240,7 +245,7 @@ export const RECORDS: Record<RecordType, RecordTypeInfo> = {
       ...EARNINGS,
       { key: 'listing_kind', label: 'Type', kind: 'tag', width: 130, ...LISTING_KIND, help: 'What the guest gets: an entire home, a room in one, or a hotel room. These are Airbnb\'s own categories, as the host chose.' },
       { key: 'bedrooms', label: 'Bedrooms', kind: 'tag', width: 130, ...BEDROOMS, help: 'As the host states on Airbnb.', empty: 'The listing does not say, which is common for a single room.' },
-      { key: 'registration', label: 'Registration', kind: 'tag', width: 160, ...REGISTRATION, help: 'Whether the registration number on the listing is on file with the Muni and active. "Number not on file" may be a typo or a new registration, not proof of an unregistered rental.' },
+      { key: 'registration', label: 'Registration', kind: 'tag', width: 160, ...REGISTRATION, help: 'Whether the registration number on the listing is on file with the Muni and active. "Registration not on file" may be a typo or a new registration, not proof of an unregistered rental.' },
       { key: 'registration_id', label: 'Registration shown', kind: 'link', to: 'registration', width: 170, help: 'The registration number the host typed on the listing. The address and owner come from it, so a wrong number gives a wrong dwelling.', empty: (row) => (row.registration === 'Claims exempt' ? 'The listing says it is exempt from registration, so it shows no number.' : 'The listing shows no registration number.') },
       { ...council, help: 'From the registered address.', empty: 'The council comes from the registered address, and the listing shows no registration on file.' },
       { key: 'is_active', label: 'Active', kind: 'bool', width: 110, help: 'Whether the latest daily search found it. A listing the host has paused or removed becomes inactive.' },
@@ -320,11 +325,12 @@ export const RECORDS: Record<RecordType, RecordTypeInfo> = {
       { key: 'label', label: 'Name', kind: 'text', width: 220, help: 'The name a reviewer gave it. The sources may spell it several ways.' },
       { key: 'kind', label: 'Kind', kind: 'tag', tableOnly: true, width: 120, ...ENTITY_KIND, help: 'A person, a company or a trust. Two people who own a dwelling together are two records.' },
       ...ROLES,
-      { key: 'votes_in', label: 'Registered to vote in', appliesTo: isPerson, kind: 'tag', width: 170, help: `Where the State's voter list says the person lives. A voter declares it as their home. ${COARSE}`, empty: (row) => (!isPerson(row) ? 'Only a person can vote.' : row.residence_confidential ? 'The voter list keeps this address confidential.' : 'Not matched to a voter in Alaska. They may live elsewhere, not be registered, or share a name with others.') },
-      { key: 'voter_mail_in', label: 'Voter mail goes to', appliesTo: isPerson, kind: 'tag', width: 160, help: `The mailing address on the State's voter list. ${COARSE}`, empty: (row) => (!isPerson(row) ? 'Only a person can vote.' : row.residence_confidential ? 'Left out, because the voter list keeps their home address confidential.' : 'Not matched to a voter in Alaska.') },
-      { key: 'owner_mail_in', label: 'Tax bills go to', kind: 'tags', width: 170, help: `Where the Muni sends the property tax bills of its parcels. It can be a home, an office or a manager. ${COARSE}`, empty: 'No parcel is matched to it as owner.' },
-      { key: 'office_in', label: 'Business is at', kind: 'tags', width: 170, help: `The physical address on its State business licenses: an office, a home or the business itself. ${COARSE}`, empty: 'No State business license is matched to it.' },
-      { key: 'license_mail_in', label: 'Business mail goes to', kind: 'tags', width: 170, help: `The mailing address on its State business licenses. ${COARSE}`, empty: 'No State business license is matched to it.' },
+      { group: 'locations', key: 'primary_residence_in', label: 'Primary residence', kind: 'tags', width: 170, none: 'None claimed', appliesTo: (row) => row.kind !== 'company', help: `Where it owns a home and claims the Muni's property tax exemption for a primary residence. Shown as the community council.`, empty: (row) => (Array.isArray(row.parcel_ids) && row.parcel_ids.length ? 'No parcel matched to it has the exemption. An owner who lives in their home may never have applied.' : 'No parcel in the Muni is matched to it as owner, so there is none to claim it on.') },
+      { group: 'locations', key: 'votes_in', label: 'Registered to vote in', appliesTo: isPerson, kind: 'tag', width: 170, help: `Where the State's voter list says the person lives. A voter declares it as their home. ${COARSE}`, empty: (row) => (!isPerson(row) ? 'Only a person can vote.' : row.residence_confidential ? 'The voter list keeps this address confidential.' : 'Not matched to a voter in Alaska. They may live elsewhere, not be registered, or share a name with others.') },
+      { group: 'locations', key: 'voter_mail_in', label: 'Voter mail goes to', appliesTo: isPerson, kind: 'tag', width: 160, help: `The mailing address on the State's voter list. ${COARSE}`, empty: (row) => (!isPerson(row) ? 'Only a person can vote.' : row.residence_confidential ? 'Left out, because the voter list keeps their home address confidential.' : 'Not matched to a voter in Alaska.') },
+      { group: 'locations', key: 'owner_mail_in', label: 'Tax bills go to', kind: 'tags', width: 170, help: `Where the Muni sends the property tax bills of its parcels. It can be a home, an office or a manager. ${COARSE}`, empty: 'No parcel is matched to it as owner.' },
+      { group: 'locations', key: 'office_in', label: 'Business is at', kind: 'tags', width: 170, help: `The physical address on its State business licenses: an office, a home or the business itself. ${COARSE}`, empty: 'No State business license is matched to it.' },
+      { group: 'locations', key: 'license_mail_in', label: 'Business mail goes to', kind: 'tags', width: 170, help: `The mailing address on its State business licenses. ${COARSE}`, empty: 'No State business license is matched to it.' },
       { key: 'dwellings', label: 'STR dwellings', kind: 'int', width: 130, tableOnly: true, help: 'Dwellings that are short-term rentals and that it owns, registered or hosts, each counted once.', zero: 'It is tied to no dwelling that is a short-term rental now.' },
       { key: 'owned_dwelling_ids', label: 'Dwellings owned', kind: 'links', to: 'dwelling', width: 230, help: 'Dwellings on parcels whose owner of record a reviewer matched to it, rented short-term or not.', empty: 'No dwelling is known on a parcel matched to it as owner. It may own others under names not matched yet.' },
       { key: 'hosted_dwelling_ids', label: 'Dwellings hosted', kind: 'links', to: 'dwelling', width: 230, help: 'Dwellings with an active Airbnb listing run from one of its Airbnb profiles, whoever owns them.', empty: (row) => (Array.isArray(row.host_ids) && row.host_ids.length ? 'Its Airbnb profiles have no active listing traced to a dwelling.' : 'No Airbnb profile is matched to it.') },
@@ -333,7 +339,7 @@ export const RECORDS: Record<RecordType, RecordTypeInfo> = {
       { key: 'registration_ids', label: 'Registrations', kind: 'links', to: 'registration', width: 200, help: 'Short-term rental registrations made under its name.', empty: 'No registration was made under a name matched to it.' },
       { key: 'host_ids', label: 'Airbnb profiles', kind: 'links', to: 'host', width: 190, help: 'Airbnb hosts matched to it.', empty: 'No Airbnb profile is matched to it. Many profiles give only a first name, which is too little to match.' },
       { key: 'parcel_ids', label: 'Parcels owned', kind: 'links', to: 'parcel', width: 230, help: 'Parcels whose owner of record a reviewer matched to it.', empty: 'No parcel is matched to it as owner. It may own some under names not matched yet.' },
-      { key: 'living_units', label: 'Living units owned', kind: 'int', width: 150, help: "Living units on its matched parcels, by the Muni's count.", zero: 'It has no matched parcel with a living unit on it.' },
+      { key: 'living_units', label: 'Living units owned', kind: 'int', width: 150, help: "Living units on its matched parcels, as the Muni counts them, with a condo or house counted as one where the Muni gives it the count of its whole development.", zero: 'It has no matched parcel with a living unit on it.' },
       { key: 'filing_ids', label: 'State filing', kind: 'links', to: 'filing', width: 220, help: "The company's filing with the State, which names its members, managers and officers.", empty: (row) => (row.kind === 'company' ? "No company of this name is in the State's download, which leaves out dissolved companies." : 'Only companies file with the State.') },
       mailOutside('mail_outside_alaska', 'Mail outside AK'),
     ],
