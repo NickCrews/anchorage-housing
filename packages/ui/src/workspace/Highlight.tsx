@@ -2,6 +2,7 @@ import { useEffect, useReducer, useState, type FC } from 'react';
 import { queryRows, sqlString } from '../records/sql';
 import type { RecordType } from '../records/types';
 import { linkedIds, useHovered, type Hovered } from './hover';
+import { TYPE_COLOR } from './palette';
 import { decodeWkb, type Polygon } from './parcelShapes';
 
 /** What the workspace uses of the MapLibre map under `DeckJsonMap`. */
@@ -15,12 +16,20 @@ export interface MapInstance {
 }
 
 interface Places {
-  points: [lng: number, lat: number][];
+  points: { type: RecordType; lng: number; lat: number }[];
   outlines: Polygon[];
 }
 
-/** Records with no place of their own are shown by these linked records' places. */
-const SHOWN_BY: Partial<Record<RecordType, RecordType>> = { host: 'listing', person: 'dwelling', company: 'dwelling', filing: 'parcel' };
+/** Records with no place of their own are shown by the places of these records linked to them. */
+const SHOWN_BY: Partial<Record<RecordType, RecordType[]>> = {
+  host: ['dwelling', 'listing'],
+  person: ['parcel', 'dwelling', 'registration', 'listing'],
+  company: ['parcel', 'dwelling', 'registration', 'listing'],
+  filing: ['parcel'],
+};
+/** A size of ring for each type, so those at one spot show inside each other. */
+const RADIUS: Partial<Record<RecordType, number>> = { parcel: 18, dwelling: 14, registration: 10, listing: 6 };
+const colorOf = (type: RecordType) => `rgb(${TYPE_COLOR[type].join(' ')})`;
 const TABLE: Record<RecordType, string> = {
   dwelling: 'records_dwellings',
   listing: 'records_listings',
@@ -39,18 +48,20 @@ async function placesOf({ type, id, row, source }: Hovered): Promise<Places> {
     if (shape?.geom) return { points: [], outlines: decodeWkb(shape.geom as Uint8Array) };
   }
   const by = SHOWN_BY[type];
-  const ids = by ? (row && source ? linkedIds(source, row, by) : []) : [id];
-  if (ids.length === 0) return { points: [], outlines: [] };
-  const located = !by && row?.lng != null && row.lat != null;
-  const rows = located
-    ? [row]
-    : await queryRows(`SELECT DISTINCT lng, lat FROM ${TABLE[by ?? type]} WHERE id IN (${ids.map(sqlString).join(', ')}) AND lng IS NOT NULL AND lat IS NOT NULL`);
-  return { points: rows.map((r) => [Number(r.lng), Number(r.lat)]), outlines: [] };
+  if (!by && row?.lng != null && row.lat != null) return { points: [{ type, lng: Number(row.lng), lat: Number(row.lat) }], outlines: [] };
+  const shown = by ? by.map((t) => ({ type: t, ids: row && source ? linkedIds(source, row, t) : [] })) : [{ type, ids: [id] }];
+  const queries = shown
+    .filter((s) => s.ids.length > 0)
+    .map((s) => `SELECT '${s.type}' AS type, lng, lat FROM ${TABLE[s.type]} WHERE id IN (${s.ids.map(sqlString).join(', ')}) AND lng IS NOT NULL AND lat IS NOT NULL`);
+  if (queries.length === 0) return { points: [], outlines: [] };
+  const rows = await queryRows(queries.join(' UNION '));
+  return { points: rows.map((r) => ({ type: r.type as RecordType, lng: Number(r.lng), lat: Number(r.lat) })), outlines: [] };
 }
 
 /**
  * Marks the record under the reader's pointer over the map: a parcel by its
- * outline, a host, person or company by all of its places, anything else by a ring.
+ * outline, a host, person or company by the places of all its records, anything
+ * else by a ring. Each has the color of its type.
  * It is an SVG over the map because adding a deck layer blinks the others.
  */
 export const Highlight: FC<{ map: MapInstance }> = ({ map }) => {
@@ -97,21 +108,25 @@ export const Highlight: FC<{ map: MapInstance }> = ({ map }) => {
     }
     return Math.max(...xs) - Math.min(...xs) < 12 && Math.max(...ys) - Math.min(...ys) < 12;
   };
-  const rings = [...places.points, ...places.outlines.filter(small).map((p): [number, number] => [p[0]![0]!, p[0]![1]!])];
+  // Records of one type too close to tell apart at this zoom share a ring.
+  const rings = new Map<string, { type: RecordType; x: number; y: number }>();
+  const ring = (type: RecordType, lng: number, lat: number) => {
+    const { x, y } = at(lng, lat);
+    rings.set(`${type} ${Math.round(x / 3)} ${Math.round(y / 3)}`, { type, x, y });
+  };
+  for (const { type, lng, lat } of places.points) ring(type, lng, lat);
+  for (const p of places.outlines.filter(small)) ring('parcel', p[0]![0]!, p[0]![1]!);
   return (
     <svg className="pointer-events-none absolute inset-0 z-[5] h-full w-full" aria-hidden>
       {places.outlines.map((polygon, i) => (
-        <path key={i} d={polygon.map(path).join('')} fillRule="evenodd" fill="rgb(15 23 42 / 0.12)" stroke="#0f172a" strokeWidth={2.5} strokeLinejoin="round" />
+        <path key={i} d={polygon.map(path).join('')} fillRule="evenodd" fill={colorOf('parcel')} fillOpacity={0.15} stroke={colorOf('parcel')} strokeWidth={2.5} strokeLinejoin="round" />
       ))}
-      {rings.map(([lng, lat], i) => {
-        const { x, y } = at(lng, lat);
-        return (
-          <g key={i} fill="none">
-            <circle cx={x} cy={y} r={9} stroke="white" strokeWidth={5} />
-            <circle cx={x} cy={y} r={9} stroke="#0f172a" strokeWidth={2.5} />
-          </g>
-        );
-      })}
+      {[...rings].map(([key, { type, x, y }]) => (
+        <g key={key} fill="none">
+          <circle cx={x} cy={y} r={RADIUS[type]} stroke="white" strokeWidth={4.5} />
+          <circle cx={x} cy={y} r={RADIUS[type]} stroke={colorOf(type)} strokeWidth={2.5} />
+        </g>
+      ))}
     </svg>
   );
 };

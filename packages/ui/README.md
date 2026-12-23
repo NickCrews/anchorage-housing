@@ -45,6 +45,8 @@ in `src/workspace/`:
 - `LayerMap` draws views as layers: outlines (parcels only) or points colored
   by a column, a heat map, or a total per community council. Clicking a mark
   opens its record. A parcel without a shape in the database is a point.
+  Dwellings, registrations and listings at one spot are set out around it in
+  rings, 5 meters apart, so they come apart up close (`records_spots`).
 - `Grid` shows categories as filled tags and linked records as bordered badges
   with their type's icon. Each column's header sorts and filters, explains the
   field, and holds a small chart of the column that filters too. Dragging a
@@ -62,7 +64,9 @@ in `src/workspace/`:
   A link column's header histogram counts rows by how many records each links to.
 - `palette.ts` gives each category value one color, used by its tag, its bars
   and its marks on the map. Filtering never recolors anything.
-- `hover.ts` holds the record under the pointer. The map rings it, and the grid
+- `hover.ts` holds the record under the pointer. The map rings it,
+  or for a host, person or company all of its records, each in the color of its
+  type (`Highlight.tsx`), and the grid
   highlights its row, or pins it to the top when it is out of sight.
 - `Workspace` lays them out: the map above one row of tabs, a table per record
   type. The map's legend (`Legend.tsx`) is also its controls: it lists every
@@ -81,16 +85,14 @@ together is in no single dwelling, so it appears under their parcel.
 A column's `group` moves it out of the profile's main fields: `earnings` to the
 last section of a listing or dwelling, `locations` to a section of a person's or company's profile, `freshness` to a closed "Data freshness" note at the foot.
 A listing with neither a registered address nor an exact pin on Airbnb is a circle
-on its map (`RecordMap.tsx`), not a dot.
+on its map (`RecordMap.tsx`), not a dot. On a person's or company's map, a mark's
+color is its type, and its fill is what they are to it: solid if they own it,
+hollow if they host it, and ringed dark if both. The key below hides each group.
 
 People and companies are two record types over one table, `records_entities`,
 since an owner, a registrant or a host can be either; trusts are with the
 companies. A column that links to either has `to: 'entity'`, and its badge opens
 the type its record's kind gives. A URL with `entity:E000123` opens the right one.
-
-"Total dwellings owned" is the dwellings on someone's parcels plus those the Muni
-counts there that have no record. The profile says how many those are,
-and on which parcels, under the dwellings' cards.
 
 The record types, their columns and the `records_*` tables behind them are in
 `src/records/`. A new column there appears in the grid, the filters, the

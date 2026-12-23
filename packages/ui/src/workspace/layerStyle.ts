@@ -26,6 +26,8 @@ export interface LayerStyle {
   size: number;
   /** Draws points as areas of a fixed size on the ground, for places known only roughly. */
   inMeters?: boolean;
+  /** Sets apart layers of one color: filled as usual, only a ring, or filled with a dark ring. */
+  fill?: 'solid' | 'hollow' | 'ringed';
   /** 0 to 1. */
   opacity: number;
 }
