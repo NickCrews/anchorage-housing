@@ -16,6 +16,7 @@ const SHOWN: Record<RecordType, { type: LayerType; keys: string[] }[]> = {
   listing: [{ type: 'listing', keys: ['id'] }],
   host: [{ type: 'listing', keys: ['listing_ids'] }],
   entity: [{ type: 'parcel', keys: ['parcel_ids'] }, { type: 'dwelling', keys: ['owned_dwelling_ids', 'hosted_dwelling_ids'] }],
+  filing: [{ type: 'parcel', keys: ['parcel_ids'] }],
 };
 
 /** About how far Airbnb moves the pin of a listing whose spot it hides, at most. */

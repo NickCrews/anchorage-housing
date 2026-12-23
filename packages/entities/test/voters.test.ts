@@ -239,3 +239,43 @@ describe('linking a voter', () => {
     expect(await readFile(join(dir, 'decisions.csv'), 'utf8')).toBe(before);
   });
 });
+
+describe('entity_places', () => {
+  const decide = (nameKey: string, addressKey: string, entityId: string) => ({
+    decidedOn: '2026-12-15' as const, decidedBy: 'test', nameKey, addressKey, verdict: 'is' as const, entityId, exampleName: '', exampleAddress: '', note: '',
+  });
+  const places = (entityId: string) =>
+    db.rows(`SELECT basis, place, community_council, confidential FROM entity_places WHERE entity_id = '${entityId}' ORDER BY basis`);
+
+  beforeEach(() => db.run(`UPDATE property_parcels SET community_council = 'Girdwood'`));
+
+  it('gives the council of a street address, with or without a unit, and the city of a post office box', async () => {
+    await appendDecisions(dir, [decide('BOB ROE', '5 TANADA LOOP B 99587', 'E000002')]);
+    await loadEntities(db, dir);
+    expect(await places('E000002')).toEqual([
+      { basis: 'owner_mail', place: 'Girdwood, AK', community_council: null, confidential: false },
+      { basis: 'voter_mail', place: 'Girdwood, AK', community_council: null, confidential: false },
+      { basis: 'voter_residence', place: 'Girdwood, AK', community_council: 'Girdwood', confidential: false },
+    ]);
+  });
+
+  it('gives only the city for a street that is in two councils, or in a place outside the Muni', async () => {
+    await db.appendRows(propertyParcels, [{ ...parcel('3', '5 TANADA LOOP', 'X', 'PO BOX 1'), communityCouncil: 'Hillside' }]);
+    await db.run(`UPDATE state_voters SET residence_city = 'HOMER' WHERE voter_id = '1'`);
+    await appendDecisions(dir, [decide('BOB ROE', '5 TANADA LOOP B 99587', 'E000002'), decide('ANN DOE JANE', '1 ALYESKA HWY 99587', 'E000001')]);
+    await loadEntities(db, dir);
+    const residence = (rows: Record<string, unknown>[]) => rows.find((r) => r.basis === 'voter_residence');
+    expect(residence(await places('E000002'))).toMatchObject({ place: 'Girdwood, AK', community_council: null });
+    expect(residence(await places('E000001'))).toMatchObject({ place: 'Homer, AK', community_council: null });
+  });
+
+  it('gives a confidential voter no residence, no voter mail and no council', async () => {
+    await db.run(`UPDATE property_parcels SET owner_address = '1 ALYESKA HWY' WHERE parcel_id = '1'`);
+    await appendDecisions(dir, [decide('DOE JANE', 'PO BOX 9 99587', 'E000001'), decide('A DOE JANE', '1 ALYESKA HWY 99587', 'E000001')]);
+    await loadEntities(db, dir);
+    expect(await places('E000001')).toEqual([
+      { basis: 'owner_mail', place: 'Girdwood, AK', community_council: null, confidential: false },
+      { basis: 'voter_residence', place: null, community_council: null, confidential: true },
+    ]);
+  });
+});

@@ -19,9 +19,9 @@ export interface Label {
   active: boolean;
   /** An entity's kind, which picks its icon. */
   kind: string | null;
-  /** The ids of the entities behind a company or trust, people first; empty for every other record. */
+  /** The ids of a company or trust's owners, trustees and managers, in that order; empty for every other record. */
   members: string[];
-  /** What each of `members` is to it: 'member', 'trustee' or 'manager'. */
+  /** What each of `members` is to it: 'owner', 'trustee' or 'manager'. */
   member_roles: string[];
   /** Where each of those roles is from, such as a State filing. */
   member_notes: string[];

@@ -23,6 +23,7 @@ export const OWNER_KIND: Values = { values: ['Individual', 'Company', 'Trust'], 
 export const OWNER_MAILING: Values = { values: ['In the Muni', 'Outside Alaska', 'Elsewhere in Alaska'], neutral: ['Unknown'] };
 export const LIVES_THERE: Values = { values: ['Owner lives there', 'Owner lives elsewhere'], neutral: ['Owner not known'] };
 export const ENTITY_KIND: Values = { values: ['person', 'company', 'trust'], names: { person: 'Person', company: 'Company', trust: 'Trust' } };
+export const FILING_STATUS: Values = { values: ['Good Standing', 'Non-Compliant'] };
 export const FREHM: Values = { values: ['No', 'Yes'], neutral: ['Unknown'] };
 export const BEDROOMS: Values = {
   values: ['Studio', '1 bedroom', '2 bedrooms', '3 bedrooms', '4 bedrooms', '5 bedrooms', '6 bedrooms', '7 bedrooms', '8 bedrooms', '9 bedrooms', '10 bedrooms'],

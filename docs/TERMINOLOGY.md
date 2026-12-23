@@ -268,10 +268,23 @@ evidence of where an owner or a host lives.
 _Avoid_: home address (for a mailing address)
 
 **Relation**, **entity group**:
-A relation records that one entity is `member_of`, `trustee_of`,
-`manages_for` or `agent_for` another. An entity group is the entities joined
-through `member_of` and `trustee_of`: a person with their LLCs and trusts.
-Count holdings by group when the question is who controls them.
+A relation records what one entity is to another, and its note says how that
+is known:
+
+- `member_of`: owns a share of it. A company filing names it as a member,
+  shareholder, partner or owner; in an LLC, "member" is the word for an owner.
+- `trustee_of`: a record names it as the trust's trustee, or the trust carries
+  its name.
+- `manages_for`: runs it, as a manager, officer or director, without a known
+  share.
+- `agent_for`: is its registered agent, who receives its legal mail.
+- `associated_with`: shares something with it, mostly a mailing address, and no
+  document says what one is to the other.
+
+An entity group is the entities joined through `member_of` and `trustee_of`: a
+person with their LLCs and trusts. Count holdings by group when the question is
+who controls them.
+_Avoid_: member (for a person who only shares a company's address)
 
 ### The Municipality
 

@@ -667,3 +667,345 @@ decided_on,decided_by,entity_id,relation,other_entity_id,verdict,note
 2026-12-23,claude,E000199,member_of,E000195,is_not,the same person as E000198
 2026-12-23,claude,E000199,member_of,E000196,is_not,the same person as E000198
 2026-12-23,claude,E000106,member_of,E000103,is_not,the same person as E000105
+2026-12-23,claude,E000009,member_of,E000007,is,Member in state entity 10154866
+2026-12-23,claude,E000010,member_of,E000007,is_not,proposed from a shared mailing address: no document says so
+2026-12-23,claude,E000010,associated_with,E000007,is,shares its mailing address
+2026-12-23,claude,E000009,trustee_of,E000008,is,named by the trust
+2026-12-23,claude,E000010,trustee_of,E000008,is,named by the trust
+2026-12-23,claude,E000012,trustee_of,E000011,is,named by the trust
+2026-12-23,claude,E000016,member_of,E000013,is,Member in state entity 10371870
+2026-12-23,claude,E000017,member_of,E000013,is_not,proposed from a shared mailing address: no document says so
+2026-12-23,claude,E000017,associated_with,E000013,is,shares its mailing address
+2026-12-23,claude,E000018,member_of,E000013,is,Member in state entity 10371870
+2026-12-23,claude,E000016,member_of,E000014,is_not,proposed from a shared mailing address: no document says so
+2026-12-23,claude,E000016,associated_with,E000014,is,shares its mailing address
+2026-12-23,claude,E000017,member_of,E000014,is_not,proposed from a shared mailing address: no document says so
+2026-12-23,claude,E000017,associated_with,E000014,is,shares its mailing address
+2026-12-23,claude,E000018,member_of,E000014,is_not,proposed from a shared mailing address: no document says so
+2026-12-23,claude,E000018,associated_with,E000014,is,shares its mailing address
+2026-12-23,claude,E000016,member_of,E000015,is,Member in state entity 10365088
+2026-12-23,claude,E000017,member_of,E000015,is_not,proposed from a shared mailing address: no document says so
+2026-12-23,claude,E000017,associated_with,E000015,is,shares its mailing address
+2026-12-23,claude,E000018,member_of,E000015,is,Member in state entity 10365088
+2026-12-23,claude,E000024,member_of,E000023,is,Shareholder in state entity 37430D
+2026-12-23,claude,E000036,member_of,E000035,is,Shareholder in state entity 10036068
+2026-12-23,claude,E000041,member_of,E000040,is_not,proposed from a shared mailing address: no document says so
+2026-12-23,claude,E000041,associated_with,E000040,is,shares its mailing address
+2026-12-23,claude,E000042,member_of,E000040,is_not,proposed from a shared mailing address: no document says so
+2026-12-23,claude,E000042,associated_with,E000040,is,shares its mailing address
+2026-12-23,claude,E000046,member_of,E000045,is_not,proposed from a shared mailing address: no document says so
+2026-12-23,claude,E000046,associated_with,E000045,is,shares its mailing address
+2026-12-23,claude,E000047,member_of,E000045,is_not,proposed from a shared mailing address: no document says so
+2026-12-23,claude,E000047,associated_with,E000045,is,shares its mailing address
+2026-12-23,claude,E000050,member_of,E000049,is_not,proposed from a shared mailing address: no document says so
+2026-12-23,claude,E000050,associated_with,E000049,is,shares its mailing address
+2026-12-23,claude,E000051,member_of,E000049,is_not,proposed from a shared mailing address: no document says so
+2026-12-23,claude,E000051,associated_with,E000049,is,shares its mailing address
+2026-12-23,claude,E000057,member_of,E000052,is,Member in state entity 10205920
+2026-12-23,claude,E000058,member_of,E000052,is_not,proposed from a shared mailing address: no document says so
+2026-12-23,claude,E000058,associated_with,E000052,is,shares its mailing address
+2026-12-23,claude,E000057,member_of,E000053,is_not,proposed from a shared mailing address: no document says so
+2026-12-23,claude,E000057,manages_for,E000053,is,Manager in state entity 10249302
+2026-12-23,claude,E000058,member_of,E000053,is_not,proposed from a shared mailing address: no document says so
+2026-12-23,claude,E000058,associated_with,E000053,is,shares its mailing address
+2026-12-23,claude,E000057,member_of,E000054,is,Member in state entity 10341389
+2026-12-23,claude,E000058,member_of,E000054,is_not,proposed from a shared mailing address: no document says so
+2026-12-23,claude,E000058,associated_with,E000054,is,shares its mailing address
+2026-12-23,claude,E000057,member_of,E000055,is,Member in state entity 10258610
+2026-12-23,claude,E000058,member_of,E000055,is_not,proposed from a shared mailing address: no document says so
+2026-12-23,claude,E000058,associated_with,E000055,is,shares its mailing address
+2026-12-23,claude,E000057,trustee_of,E000056,is,named by the trust
+2026-12-23,claude,E000058,trustee_of,E000056,is_not,proposed from a shared mailing address: no document says so
+2026-12-23,claude,E000058,associated_with,E000056,is,shares its mailing address
+2026-12-23,claude,E000068,member_of,E000065,is,Member in state entity 128096
+2026-12-23,claude,E000068,member_of,E000066,is,Member in state entity 10008834
+2026-12-23,claude,E000068,member_of,E000067,is_not,proposed from a shared mailing address: no document says so
+2026-12-23,claude,E000068,associated_with,E000067,is,shares its mailing address
+2026-12-23,claude,E000071,trustee_of,E000070,is,named by the trust
+2026-12-23,claude,E000077,member_of,E000076,is,Shareholder in state entity 119450
+2026-12-23,claude,E000082,member_of,E000080,is,Member in state entity 10360456
+2026-12-23,claude,E000082,member_of,E000081,is,Member in state entity 10360452
+2026-12-23,claude,E000085,member_of,E000083,is_not,proposed from a shared mailing address: no document says so
+2026-12-23,claude,E000085,associated_with,E000083,is,shares its mailing address
+2026-12-23,claude,E000085,trustee_of,E000084,is,named by the trust
+2026-12-23,claude,E000087,member_of,E000086,is_not,proposed from a shared mailing address: no document says so
+2026-12-23,claude,E000087,associated_with,E000086,is,shares its mailing address
+2026-12-23,claude,E000088,member_of,E000086,is_not,proposed from a shared mailing address: no document says so
+2026-12-23,claude,E000088,associated_with,E000086,is,shares its mailing address
+2026-12-23,claude,E000090,member_of,E000089,is,Member in state entity 10029050
+2026-12-23,claude,E000091,member_of,E000089,is_not,proposed from a shared mailing address: no document says so
+2026-12-23,claude,E000091,manages_for,E000089,is,Manager in state entity 10029050
+2026-12-23,claude,E000097,member_of,E000095,is,Member in state entity 10009377
+2026-12-23,claude,E000097,member_of,E000096,is,Member in state entity 10147966
+2026-12-23,claude,E000104,member_of,E000103,is_not,proposed from a shared mailing address: no document says so
+2026-12-23,claude,E000104,associated_with,E000103,is,shares its mailing address
+2026-12-23,claude,E000105,member_of,E000103,is,Member in state entity 10294805
+2026-12-23,claude,E000117,member_of,E000115,is,Member in state entity 10109199
+2026-12-23,claude,E000118,member_of,E000115,is_not,proposed from a shared mailing address: no document says so
+2026-12-23,claude,E000118,associated_with,E000115,is,shares its mailing address
+2026-12-23,claude,E000119,member_of,E000115,is_not,proposed from a shared mailing address: no document says so
+2026-12-23,claude,E000119,associated_with,E000115,is,shares its mailing address
+2026-12-23,claude,E000117,member_of,E000116,is_not,proposed from a shared mailing address: no document says so
+2026-12-23,claude,E000117,associated_with,E000116,is,shares its mailing address
+2026-12-23,claude,E000118,member_of,E000116,is_not,proposed from a shared mailing address: no document says so
+2026-12-23,claude,E000118,associated_with,E000116,is,shares its mailing address
+2026-12-23,claude,E000119,member_of,E000116,is,Member in state entity 10055816
+2026-12-23,claude,E000122,member_of,E000121,is,Member in state entity 10226811
+2026-12-23,claude,E000123,member_of,E000121,is,Member in state entity 10226811
+2026-12-23,claude,E000128,member_of,E000127,is_not,proposed from a shared mailing address: no document says so
+2026-12-23,claude,E000128,associated_with,E000127,is,shares its mailing address
+2026-12-23,claude,E000129,member_of,E000127,is_not,proposed from a shared mailing address: no document says so
+2026-12-23,claude,E000129,associated_with,E000127,is,shares its mailing address
+2026-12-23,claude,E000135,member_of,E000132,is,Member in state entity 10385578
+2026-12-23,claude,E000136,member_of,E000132,is,Member in state entity 10385578
+2026-12-23,claude,E000135,member_of,E000133,is,Member in state entity 10070218
+2026-12-23,claude,E000136,member_of,E000133,is,Member in state entity 10070218
+2026-12-23,claude,E000135,member_of,E000134,is,Member in state entity 10212462
+2026-12-23,claude,E000136,member_of,E000134,is,Member in state entity 10212462
+2026-12-23,claude,E000164,member_of,E000161,is_not,proposed from a shared mailing address: no document says so
+2026-12-23,claude,E000164,associated_with,E000161,is,shares its mailing address
+2026-12-23,claude,E000164,member_of,E000162,is_not,proposed from a shared mailing address: no document says so
+2026-12-23,claude,E000164,associated_with,E000162,is,shares its mailing address
+2026-12-23,claude,E000164,trustee_of,E000163,is_not,proposed from a shared mailing address: no document says so
+2026-12-23,claude,E000164,associated_with,E000163,is,shares its mailing address
+2026-12-23,claude,E000172,member_of,E000169,is_not,proposed from a shared mailing address: no document says so
+2026-12-23,claude,E000172,associated_with,E000169,is,shares its mailing address
+2026-12-23,claude,E000172,member_of,E000170,is_not,proposed from a shared mailing address: no document says so
+2026-12-23,claude,E000172,associated_with,E000170,is,shares its mailing address
+2026-12-23,claude,E000172,trustee_of,E000171,is,named by the trust
+2026-12-23,claude,E000179,member_of,E000178,is,Member in state entity 10280197
+2026-12-23,claude,E000180,member_of,E000178,is,Member in state entity 10280197
+2026-12-23,claude,E000187,trustee_of,E000186,is_not,proposed from a shared mailing address: no document says so
+2026-12-23,claude,E000187,associated_with,E000186,is,shares its mailing address
+2026-12-23,claude,E000188,trustee_of,E000186,is_not,proposed from a shared mailing address: no document says so
+2026-12-23,claude,E000188,associated_with,E000186,is,shares its mailing address
+2026-12-23,claude,E000190,member_of,E000189,is_not,proposed from a shared mailing address: no document says so
+2026-12-23,claude,E000190,manages_for,E000189,is,Manager in state entity 10126490
+2026-12-23,claude,E000191,member_of,E000189,is_not,proposed from a shared mailing address: no document says so
+2026-12-23,claude,E000191,manages_for,E000189,is,Manager in state entity 10126490
+2026-12-23,claude,E000197,member_of,E000193,is_not,proposed from a shared mailing address: no document says so
+2026-12-23,claude,E000197,associated_with,E000193,is,shares its mailing address
+2026-12-23,claude,E000198,member_of,E000193,is_not,proposed from a shared mailing address: no document says so
+2026-12-23,claude,E000198,associated_with,E000193,is,shares its mailing address
+2026-12-23,claude,E000197,member_of,E000194,is_not,proposed from a shared mailing address: no document says so
+2026-12-23,claude,E000197,associated_with,E000194,is,shares its mailing address
+2026-12-23,claude,E000198,member_of,E000194,is,Shareholder in state entity 10002872
+2026-12-23,claude,E000197,member_of,E000195,is_not,proposed from a shared mailing address: no document says so
+2026-12-23,claude,E000197,associated_with,E000195,is,shares its mailing address
+2026-12-23,claude,E000198,member_of,E000195,is,Member in state entity 10325300
+2026-12-23,claude,E000197,member_of,E000196,is_not,proposed from a shared mailing address: no document says so
+2026-12-23,claude,E000197,associated_with,E000196,is,shares its mailing address
+2026-12-23,claude,E000198,member_of,E000196,is_not,proposed from a shared mailing address: no document says so
+2026-12-23,claude,E000198,associated_with,E000196,is,shares its mailing address
+2026-12-23,claude,E000202,member_of,E000200,is,Member in state entity 10012556
+2026-12-23,claude,E000203,member_of,E000200,is_not,proposed from a shared mailing address: no document says so
+2026-12-23,claude,E000203,associated_with,E000200,is,shares its mailing address
+2026-12-23,claude,E000202,member_of,E000201,is,Member in state entity 10228067
+2026-12-23,claude,E000203,member_of,E000201,is_not,proposed from a shared mailing address: no document says so
+2026-12-23,claude,E000203,associated_with,E000201,is,shares its mailing address
+2026-12-23,claude,E000210,member_of,E000209,is_not,proposed from a shared mailing address: no document says so
+2026-12-23,claude,E000210,associated_with,E000209,is,shares its mailing address
+2026-12-23,claude,E000216,trustee_of,E000215,is,named by the trust
+2026-12-23,claude,E000217,trustee_of,E000215,is_not,proposed from a shared mailing address: no document says so
+2026-12-23,claude,E000217,associated_with,E000215,is,shares its mailing address
+2026-12-23,claude,E000224,member_of,E000223,is,Member in state entity 10344307
+2026-12-23,claude,E000233,member_of,E000232,is_not,proposed from a shared mailing address: no document says so
+2026-12-23,claude,E000233,associated_with,E000232,is,shares its mailing address
+2026-12-23,claude,E000234,member_of,E000232,is_not,proposed from a shared mailing address: no document says so
+2026-12-23,claude,E000234,associated_with,E000232,is,shares its mailing address
+2026-12-23,claude,E000240,member_of,E000239,is,Member in state entity 10038320
+2026-12-23,claude,E000241,member_of,E000239,is,Member in state entity 10038320
+2026-12-23,claude,E000242,member_of,E000239,is_not,proposed from a shared mailing address: no document says so
+2026-12-23,claude,E000242,associated_with,E000239,is,shares its mailing address
+2026-12-23,claude,E000256,trustee_of,E000255,is_not,proposed from a shared mailing address: no document says so
+2026-12-23,claude,E000256,associated_with,E000255,is,shares its mailing address
+2026-12-23,claude,E000257,trustee_of,E000255,is_not,proposed from a shared mailing address: no document says so
+2026-12-23,claude,E000257,associated_with,E000255,is,shares its mailing address
+2026-12-23,claude,E000264,member_of,E000263,is_not,proposed from a shared mailing address: no document says so
+2026-12-23,claude,E000264,associated_with,E000263,is,shares its mailing address
+2026-12-23,claude,E000265,member_of,E000263,is,Member in state entity 10118539
+2026-12-23,claude,E000274,member_of,E000273,is,Member in state entity 10321322
+2026-12-23,claude,E000275,member_of,E000273,is_not,proposed from a shared mailing address: no document says so
+2026-12-23,claude,E000275,associated_with,E000273,is,shares its mailing address
+2026-12-23,claude,E000277,member_of,E000276,is,Member in state entity 119589
+2026-12-23,claude,E000278,member_of,E000276,is,Member in state entity 119589
+2026-12-23,claude,E000281,member_of,E000279,is,Member in state entity 119472
+2026-12-23,claude,E000282,member_of,E000279,is_not,proposed from a shared mailing address: no document says so
+2026-12-23,claude,E000282,associated_with,E000279,is,shares its mailing address
+2026-12-23,claude,E000281,member_of,E000280,is,Member in state entity 10085723
+2026-12-23,claude,E000282,member_of,E000280,is_not,proposed from a shared mailing address: no document says so
+2026-12-23,claude,E000282,associated_with,E000280,is,shares its mailing address
+2026-12-23,claude,E000310,member_of,E000309,is_not,proposed from a shared mailing address: no document says so
+2026-12-23,claude,E000310,associated_with,E000309,is,shares its mailing address
+2026-12-23,claude,E000311,member_of,E000309,is_not,proposed from a shared mailing address: no document says so
+2026-12-23,claude,E000311,associated_with,E000309,is,shares its mailing address
+2026-12-23,claude,E000326,member_of,E000325,is,Member in state entity 10308484
+2026-12-23,claude,E000327,member_of,E000325,is_not,proposed from a shared mailing address: no document says so
+2026-12-23,claude,E000327,associated_with,E000325,is,shares its mailing address
+2026-12-23,claude,E000333,member_of,E000331,is_not,proposed from a shared mailing address: no document says so
+2026-12-23,claude,E000333,associated_with,E000331,is,shares its mailing address
+2026-12-23,claude,E000334,member_of,E000331,is,Member in state entity 10039659
+2026-12-23,claude,E000333,trustee_of,E000332,is,named by the trust
+2026-12-23,claude,E000334,trustee_of,E000332,is,named by the trust
+2026-12-23,claude,E000356,trustee_of,E000355,is,named by the trust
+2026-12-23,claude,E000357,trustee_of,E000355,is_not,proposed from a shared mailing address: no document says so
+2026-12-23,claude,E000357,associated_with,E000355,is,shares its mailing address
+2026-12-23,claude,E000358,trustee_of,E000355,is_not,proposed from a shared mailing address: no document says so
+2026-12-23,claude,E000358,associated_with,E000355,is,shares its mailing address
+2026-12-23,claude,E000359,trustee_of,E000355,is,named by the trust
+2026-12-23,claude,E000360,trustee_of,E000355,is_not,proposed from a shared mailing address: no document says so
+2026-12-23,claude,E000360,associated_with,E000355,is,shares its mailing address
+2026-12-23,claude,E000372,member_of,E000369,is_not,proposed from a shared mailing address: no document says so
+2026-12-23,claude,E000372,associated_with,E000369,is,shares its mailing address
+2026-12-23,claude,E000373,member_of,E000369,is_not,proposed from a shared mailing address: no document says so
+2026-12-23,claude,E000373,associated_with,E000369,is,shares its mailing address
+2026-12-23,claude,E000372,member_of,E000370,is_not,proposed from a shared mailing address: no document says so
+2026-12-23,claude,E000372,manages_for,E000370,is,Manager in state entity 96447
+2026-12-23,claude,E000373,member_of,E000370,is_not,proposed from a shared mailing address: no document says so
+2026-12-23,claude,E000373,associated_with,E000370,is,shares its mailing address
+2026-12-23,claude,E000372,member_of,E000371,is_not,proposed from a shared mailing address: no document says so
+2026-12-23,claude,E000372,manages_for,E000371,is,Manager in state entity 10245177
+2026-12-23,claude,E000373,member_of,E000371,is_not,proposed from a shared mailing address: no document says so
+2026-12-23,claude,E000373,associated_with,E000371,is,shares its mailing address
+2026-12-23,claude,E000377,trustee_of,E000376,is,named by the trust
+2026-12-23,claude,E000380,member_of,E000378,is_not,proposed from a shared mailing address: no document says so
+2026-12-23,claude,E000380,associated_with,E000378,is,shares its mailing address
+2026-12-23,claude,E000381,member_of,E000378,is,Member in state entity 10372434
+2026-12-23,claude,E000382,member_of,E000378,is_not,proposed from a shared mailing address: no document says so
+2026-12-23,claude,E000382,associated_with,E000378,is,shares its mailing address
+2026-12-23,claude,E000380,trustee_of,E000379,is,named by the trust
+2026-12-23,claude,E000381,trustee_of,E000379,is_not,proposed from a shared mailing address: no document says so
+2026-12-23,claude,E000381,associated_with,E000379,is,shares its mailing address
+2026-12-23,claude,E000382,trustee_of,E000379,is_not,proposed from a shared mailing address: no document says so
+2026-12-23,claude,E000382,associated_with,E000379,is,shares its mailing address
+2026-12-23,claude,E000399,member_of,E000392,is_not,proposed from a shared mailing address: no document says so
+2026-12-23,claude,E000399,associated_with,E000392,is,shares its mailing address
+2026-12-23,claude,E000400,member_of,E000392,is_not,proposed from a shared mailing address: no document says so
+2026-12-23,claude,E000400,associated_with,E000392,is,shares its mailing address
+2026-12-23,claude,E000399,member_of,E000393,is,Member in state entity 100035
+2026-12-23,claude,E000400,member_of,E000393,is_not,proposed from a shared mailing address: no document says so
+2026-12-23,claude,E000400,manages_for,E000393,is,Manager in state entity 100035
+2026-12-23,claude,E000399,member_of,E000394,is,Member in state entity 10220637
+2026-12-23,claude,E000400,member_of,E000394,is_not,proposed from a shared mailing address: no document says so
+2026-12-23,claude,E000400,manages_for,E000394,is,Manager in state entity 10220637
+2026-12-23,claude,E000399,member_of,E000395,is_not,proposed from a shared mailing address: no document says so
+2026-12-23,claude,E000399,associated_with,E000395,is,shares its mailing address
+2026-12-23,claude,E000400,member_of,E000395,is_not,proposed from a shared mailing address: no document says so
+2026-12-23,claude,E000400,associated_with,E000395,is,shares its mailing address
+2026-12-23,claude,E000399,member_of,E000396,is,Member in state entity 10220630
+2026-12-23,claude,E000400,member_of,E000396,is_not,proposed from a shared mailing address: no document says so
+2026-12-23,claude,E000400,manages_for,E000396,is,Manager in state entity 10220630
+2026-12-23,claude,E000399,member_of,E000397,is,Member in state entity 10220619
+2026-12-23,claude,E000400,member_of,E000397,is_not,proposed from a shared mailing address: no document says so
+2026-12-23,claude,E000400,manages_for,E000397,is,Manager in state entity 10220619
+2026-12-23,claude,E000399,member_of,E000398,is,Member in state entity 10220633
+2026-12-23,claude,E000400,member_of,E000398,is_not,proposed from a shared mailing address: no document says so
+2026-12-23,claude,E000400,manages_for,E000398,is,Manager in state entity 10220633
+2026-12-23,claude,E000402,member_of,E000401,is_not,proposed from a shared mailing address: no document says so
+2026-12-23,claude,E000402,associated_with,E000401,is,shares its mailing address
+2026-12-23,claude,E000403,member_of,E000401,is,Member in state entity 10355344
+2026-12-23,claude,E000404,member_of,E000401,is_not,proposed from a shared mailing address: no document says so
+2026-12-23,claude,E000404,associated_with,E000401,is,shares its mailing address
+2026-12-23,claude,E000411,member_of,E000408,is_not,proposed from a shared mailing address: no document says so
+2026-12-23,claude,E000411,associated_with,E000408,is,shares its mailing address
+2026-12-23,claude,E000412,member_of,E000408,is_not,proposed from a shared mailing address: no document says so
+2026-12-23,claude,E000412,associated_with,E000408,is,shares its mailing address
+2026-12-23,claude,E000413,member_of,E000408,is_not,proposed from a shared mailing address: no document says so
+2026-12-23,claude,E000413,associated_with,E000408,is,shares its mailing address
+2026-12-23,claude,E000411,member_of,E000409,is,Member in state entity 10355202
+2026-12-23,claude,E000412,member_of,E000409,is,Member in state entity 10355202
+2026-12-23,claude,E000413,member_of,E000409,is_not,proposed from a shared mailing address: no document says so
+2026-12-23,claude,E000413,associated_with,E000409,is,shares its mailing address
+2026-12-23,claude,E000411,member_of,E000410,is_not,proposed from a shared mailing address: no document says so
+2026-12-23,claude,E000411,associated_with,E000410,is,shares its mailing address
+2026-12-23,claude,E000412,member_of,E000410,is_not,proposed from a shared mailing address: no document says so
+2026-12-23,claude,E000412,associated_with,E000410,is,shares its mailing address
+2026-12-23,claude,E000413,member_of,E000410,is_not,proposed from a shared mailing address: no document says so
+2026-12-23,claude,E000413,associated_with,E000410,is,shares its mailing address
+2026-12-23,claude,E000419,trustee_of,E000418,is,named by the trust
+2026-12-23,claude,E000424,member_of,E000420,is_not,proposed from a shared mailing address: no document says so
+2026-12-23,claude,E000424,associated_with,E000420,is,shares its mailing address
+2026-12-23,claude,E000424,member_of,E000421,is_not,proposed from a shared mailing address: no document says so
+2026-12-23,claude,E000424,associated_with,E000421,is,shares its mailing address
+2026-12-23,claude,E000424,member_of,E000422,is_not,proposed from a shared mailing address: no document says so
+2026-12-23,claude,E000424,associated_with,E000422,is,shares its mailing address
+2026-12-23,claude,E000424,member_of,E000423,is_not,proposed from a shared mailing address: no document says so
+2026-12-23,claude,E000424,associated_with,E000423,is,shares its mailing address
+2026-12-23,claude,E000428,member_of,E000427,is,Member in state entity 10007319
+2026-12-23,claude,E001652,trustee_of,E000437,is,named by the trust
+2026-12-23,claude,E002109,trustee_of,E000437,is,named by the trust
+2026-12-23,claude,E000439,trustee_of,E000438,is,named by the trust
+2026-12-23,claude,E000440,trustee_of,E000438,is_not,proposed from a shared mailing address: no document says so
+2026-12-23,claude,E000440,associated_with,E000438,is,shares its mailing address
+2026-12-23,claude,E000446,member_of,E000445,is,Member in state entity 10047372
+2026-12-23,claude,E000447,member_of,E000445,is,Member in state entity 10047372
+2026-12-23,claude,E001673,member_of,E000455,is_not,organizer in the state filing: no document says so
+2026-12-23,claude,E001673,associated_with,E000455,is,organizer in the state filing
+2026-12-23,claude,E002110,member_of,E000455,is_not,organizer in the state filing: no document says so
+2026-12-23,claude,E002110,associated_with,E000455,is,organizer in the state filing
+2026-12-23,claude,E000461,member_of,E000459,is,Member in state entity 10130147
+2026-12-23,claude,E000462,member_of,E000459,is_not,proposed from a shared mailing address: no document says so
+2026-12-23,claude,E000462,associated_with,E000459,is,shares its mailing address
+2026-12-23,claude,E000461,member_of,E000460,is,Member in state entity 10039378
+2026-12-23,claude,E000462,member_of,E000460,is_not,proposed from a shared mailing address: no document says so
+2026-12-23,claude,E000462,associated_with,E000460,is,shares its mailing address
+2026-12-23,claude,E000470,trustee_of,E000469,is_not,proposed from a shared mailing address: no document says so
+2026-12-23,claude,E000470,associated_with,E000469,is,shares its mailing address
+2026-12-23,claude,E000471,trustee_of,E000469,is_not,proposed from a shared mailing address: no document says so
+2026-12-23,claude,E000471,associated_with,E000469,is,shares its mailing address
+2026-12-23,claude,E000496,member_of,E000495,is,Member in state entity 10255490
+2026-12-23,claude,E000497,member_of,E000495,is,Member in state entity 10255490
+2026-12-23,claude,E000501,member_of,E000500,is,Member in state entity 10362916
+2026-12-23,claude,E000502,member_of,E000500,is_not,proposed from a shared mailing address: no document says so
+2026-12-23,claude,E000502,associated_with,E000500,is,shares its mailing address
+2026-12-23,claude,E000503,member_of,E000500,is_not,proposed from a shared mailing address: no document says so
+2026-12-23,claude,E000503,associated_with,E000500,is,shares its mailing address
+2026-12-23,claude,E000509,member_of,E000508,is_not,proposed from a shared mailing address: no document says so
+2026-12-23,claude,E000509,associated_with,E000508,is,shares its mailing address
+2026-12-23,claude,E000510,member_of,E000508,is,Member in state entity 73527D
+2026-12-23,claude,E000514,member_of,E000511,is_not,proposed from a shared mailing address: no document says so
+2026-12-23,claude,E000514,associated_with,E000511,is,shares its mailing address
+2026-12-23,claude,E000515,member_of,E000511,is_not,proposed from a shared mailing address: no document says so
+2026-12-23,claude,E000515,associated_with,E000511,is,shares its mailing address
+2026-12-23,claude,E000514,member_of,E000512,is_not,proposed from a shared mailing address: no document says so
+2026-12-23,claude,E000514,associated_with,E000512,is,shares its mailing address
+2026-12-23,claude,E000515,member_of,E000512,is,Member in state entity 121154
+2026-12-23,claude,E000514,member_of,E000513,is_not,proposed from a shared mailing address: no document says so
+2026-12-23,claude,E000514,associated_with,E000513,is,shares its mailing address
+2026-12-23,claude,E000515,member_of,E000513,is,Member in state entity 10135320
+2026-12-23,claude,E000518,trustee_of,E000516,is_not,proposed from a shared mailing address: no document says so
+2026-12-23,claude,E000518,associated_with,E000516,is,shares its mailing address
+2026-12-23,claude,E000518,trustee_of,E000517,is,named by the trust
+2026-12-23,claude,E000522,member_of,E000521,is_not,proposed from a shared mailing address: no document says so
+2026-12-23,claude,E000522,associated_with,E000521,is,shares its mailing address
+2026-12-23,claude,E000525,member_of,E000523,is,Member in state entity 10353405
+2026-12-23,claude,E000525,trustee_of,E000524,is_not,proposed from a shared mailing address: no document says so
+2026-12-23,claude,E000525,associated_with,E000524,is,shares its mailing address
+2026-12-23,claude,E000527,trustee_of,E000526,is,named by the trust
+2026-12-23,claude,E000528,trustee_of,E000526,is,named by the trust
+2026-12-23,claude,E000530,member_of,E000529,is_not,proposed from a shared mailing address: no document says so
+2026-12-23,claude,E000530,associated_with,E000529,is,shares its mailing address
+2026-12-23,claude,E000531,member_of,E000529,is,Member in state entity 10216783
+2026-12-23,claude,E000536,member_of,E000534,is,Member in state entity 10191769
+2026-12-23,claude,E000536,member_of,E000535,is_not,proposed from a shared mailing address: no document says so
+2026-12-23,claude,E000536,associated_with,E000535,is,shares its mailing address
+2026-12-23,claude,E000541,member_of,E000540,is,Member in state entity 10257225
+2026-12-23,claude,E000562,member_of,E000561,is_not,proposed from a shared mailing address: no document says so
+2026-12-23,claude,E000562,associated_with,E000561,is,shares its mailing address
+2026-12-23,claude,E000563,member_of,E000561,is,Member in state entity 10322111
+2026-12-23,claude,E002116,member_of,E000569,is,Member in state entity 10168530
+2026-12-23,claude,E002099,member_of,E000594,is,Member in state entity 10314866
+2026-12-23,claude,E002121,member_of,E000608,is,Member in state entity 10106769
+2026-12-23,claude,E002122,member_of,E000608,is,Member in state entity 10106769
+2026-12-23,claude,E001914,member_of,E000615,is,Member in state entity 10166241
+2026-12-23,claude,E002119,member_of,E000615,is,Member in state entity 10166241
+2026-12-23,claude,E001755,member_of,E001759,is,Member in state entity 10173568
+2026-12-23,claude,E002111,trustee_of,E001822,is_not,president of the company the trust is for: no document says so
+2026-12-23,claude,E002111,associated_with,E001822,is,president of the company the trust is for
+2026-12-23,claude,E000349,member_of,E002074,is_not,at its mailing address; the host of its listing: no document says so
+2026-12-23,claude,E000349,associated_with,E002074,is,at its mailing address; the host of its listing
+2026-12-23,claude,E000350,member_of,E002074,is_not,at its mailing address: no document says so
+2026-12-23,claude,E000350,associated_with,E002074,is,at its mailing address
+2026-12-23,claude,E002114,member_of,E002124,is,Member in state entity 10091304
+2026-12-23,claude,E001914,member_of,E002146,is,Member in state entity 10280934
+2026-12-23,claude,E002119,member_of,E002146,is,Member in state entity 10280934

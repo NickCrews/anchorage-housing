@@ -3709,3 +3709,14 @@ decided_on,decided_by,name_key,address_key,verdict,entity_id,example_name,exampl
 2026-12-23,claude,BELL JOSEPH MELISSA,PO BOX 1191 99587,includes,E000198,,,Joe and Joseph Bell co-own with Melissa Bell and use the same PO box
 2026-12-23,claude,MCLANE MIKE,PO BOX 93669 99509,is_not,E000106,,,Mike and Michael Mclane use the same PO box
 2026-12-23,claude,MCLANE MIKE,PO BOX 93669 99509,is,E000105,,,Mike and Michael Mclane use the same PO box
+2026-12-23,claude,AIRBNB HOST 255221063,,is,E000615,Casa Rentals,,Casa Rentals LLC's filing (state entity 10166241) names Justin and Yana Milette as members; two of this host's listings are at a house they own and others are at condos of Justin Milette's 3rd Avenue Investments LLC (state entity 10230382)
+2026-12-23,claude,CASA LLC RENTALS,,is,E000615,Casa Rentals LLC,"1415 P ST, Unit:APT B, ANCHORAGE, AK 99501",company name; state entity 10166241
+2026-12-23,claude,JUSTIN M MILETTE V YANA,,includes,E001914,MILETTE JUSTIN M & YANA V,"3310 OAKWELL CT APT 35412, SAN ANTONIO, TX 78218-5136",the people the owner name lists
+2026-12-23,claude,JUSTIN M MILETTE V YANA,,includes,E002119,MILETTE JUSTIN M & YANA V,"3310 OAKWELL CT APT 35412, SAN ANTONIO, TX 78218-5136",the people the owner name lists
+2026-12-23,claude,BEN JUSTIN M MILETTE PERSINGER,,includes,E001914,MILETTE JUSTIN M 50% & PERSINGER BEN 50%,"1415 P STREET UNIT A, ANCHORAGE, AK 99501",the people the owner name lists
+2026-12-23,claude,BLACK JOSHUA JUSTIN MILETTE R,,includes,E001914,MILETTE JUSTIN 50% & BLACK JOSHUA R 50%,"1415 P STREET, ANCHORAGE, AK 99501-    ",the people the owner name lists
+2026-12-23,claude,JUSTIN M MILETTE,1415 P ST A 99501,is,E001914,JUSTIN M MILETTE,"1415  P ST # A, ANCHORAGE, 99501",the voter of this name at the owner's mailing address
+2026-12-23,claude,MILETTE V YANA,1415 P ST A 99501,is,E002119,YANA V MILETTE,"1415  P ST # A, ANCHORAGE, 99501","the voter of this name at the mailing address of 3rd Avenue Investments LLC, the company of the co-owner of their house"
+2026-12-23,claude,3RD AVENUE INVESTMENTS,,is,E001913,3rd Avenue Investments,"525 W 3RD AVE, Unit:COND 106, ANCHORAGE, AK 99501",company name without 'LLC'; state entity 10230382
+2026-12-23,claude,3RD AVENUE INVESTMENT,,is,E001913,3rd Avenue Investment,"529 W 3rd Ave, Unit 203, Anchorage AK 99501-2209",company name misspelled; state entity 10230382
+2026-12-23,claude,CASA LLC LUX,,is,E002146,Lux Casa LLC,"816 W 16TH AVE, ANCHORAGE, AK 99501",company name; state entity 10280934

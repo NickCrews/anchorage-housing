@@ -24,10 +24,9 @@ such as `VARNELL GRAHAM S & CARRIE 1/3 BLAKE W & YUKI 1/3 & VARNELL T`.
 - A person is one per surname and first given name within an owner group.
   `Nick Therrien` and `Nicholas Noel Therrien` are two entities until a
   reviewer merges them, and `Mike` and `Michael Mclane` likewise.
-- Relations come from a shared mailing address alone. A person at the same
-  address as an LLC is `member_of` it. An association that uses a member's
-  address joins that member's group: `PREMIER HANGARS OWNERS ASSOCIATION` is in
-  the Faulkner group.
+- Relations came from a shared mailing address alone. The
+  [fourth review](#the-fourth-review-what-each-relation-rests-on) looked for a
+  document behind each.
 - A trust co-owning with people, as in `KETCHUM MT FAMILY TRUST 50% & KETCHUM
   JOHN M 50% …`, is decided as the trust alone.
 - A host is matched by first name to a person among the owners and
@@ -100,6 +99,15 @@ every official of every company that owns a parcel.
 
 A relation says what the filing said. A member's share is not recorded, and a
 manager may own nothing.
+
+# The fourth review: what each relation rests on
+
+[`review_relations.ts`](review_relations.ts) looks for a State filing or a
+trust's name behind each relation that cited no more than a shared mailing
+address, or a filing without its number, by an agent (`decided_by` `claude`).
+Its docstring gives the rules. Of 220 relations, 100 are now `member_of` or
+`trustee_of` with a source, 11 are `manages_for`, and 109 are
+`associated_with`: a shared address does not say that one owns the other.
 
 # Girdwood, listing by listing
 

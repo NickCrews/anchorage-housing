@@ -84,6 +84,16 @@ export const DEFINITIONS: Record<RecordType, Definition> = {
       { type: 'host', text: 'are Airbnb accounts they run.' },
       { type: 'dwelling', text: 'are linked through any of those roles.' },
     ],
-    caution: 'Covers mostly those involved in short-term rentals, not every property owner. One person’s several LLCs can be separate records.',
+    caution: 'Covers mostly those involved in short-term rentals, not every property owner. Every match is a judgment: “How we know” on each record gives its reason.',
+  },
+  filing: {
+    about: 'What a company has told the State of Alaska about itself: its legal name, and who its members, managers and officers are.',
+    examples: ['The filing of an LLC that owns a rental, naming its two members', 'The filing of a corporation based in another state that does business here'],
+    counterexamples: ['The company itself. That is a record under people and companies, which can also have parcels, registrations and Airbnb accounts.', 'A business license. The State issues those separately, and they do not say who owns a company.'],
+    related: [
+      { type: 'entity', text: 'are the companies that filed, and the people their filings name.' },
+      { type: 'parcel', text: 'are owned by companies under the names on their filings.' },
+    ],
+    caution: 'Holds only filings of companies that own a parcel or are tied to a short-term rental. The State’s download leaves out dissolved companies, and members can be companies themselves.',
   },
 };

@@ -12,7 +12,7 @@ run in the browser with
 | Path | Page |
 | --- | --- |
 | the site's root | the homepage: what the project is, and a card for the explorer and each dashboard and report |
-| `/explore/<type>` | the explorer, with that record type's table open: `listings`, `dwellings`, `registrations`, `parcels`, `hosts` or `entities` |
+| `/explore/<type>` | the explorer, with that record type's table open: `listings`, `dwellings`, `registrations`, `parcels`, `hosts`, `entities` or `filings` |
 | `/dashboards/<slug>` | a dashboard |
 | `/reports/short-term-rentals` | the short-term rentals report, below. `#q3` after it opens the third section |
 | `/reports/prices` | the prices report: rent and sale estimates from [`packages/price-model`](../price-model/README.md), then the offers behind them |
@@ -52,8 +52,8 @@ in `src/workspace/`:
   remembers both for each table (`columnLayout.ts`), and a header's menu resets them.
   Right-clicking a cell filters the table to its value (`CellMenu.tsx`). A value
   that is missing or zero says why, from `empty` and `zero` in `records/types.ts`.
-- A company's or trust's badge holds the badges of who is behind it
-  (`records/Badge.tsx`), three levels deep in a profile and two in a cell; a
+- A company's or trust's badge holds the badges of its owners, trustees and
+  managers, each under the word for its role (`records/Badge.tsx`), three levels deep in a profile and two in a cell; a
   company left closed says how many are behind it. A solid outline is a record a
   reviewer matched. A dashed one is a name from a source, holding whom the State's
   filing names; it opens nothing, and a column's `unlinked` says where it comes from.
@@ -92,6 +92,15 @@ defines each record type for readers, with examples, counterexamples and how it
 connects to the others; an info tooltip shows it on the type's tab and in its
 records' dialogs. A category column's tooltip lists its values as tags, with how
 many records have each.
+
+Each link between a name in a source and a person or company says how it is
+known: on its card, and for a person or company in a list at the end of the
+profile (`Evidence.tsx`). The words come from the notes in `entities/*.csv`
+through `notes.ts`, which rewrites the review scripts' stock phrases, links the
+State filings they cite and takes out street addresses. The site says where a
+person lives or gets mail only by community council or city, from the view
+`entity_places`. The State's site has no address for one company's page, so a
+filing links to its search.
 
 **To add a dashboard**, add it to `DASHBOARDS` in
 [`src/dashboards/dashboards.ts`](src/dashboards/dashboards.ts): its tables,

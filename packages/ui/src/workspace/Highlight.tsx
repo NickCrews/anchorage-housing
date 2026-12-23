@@ -20,7 +20,7 @@ interface Places {
 }
 
 /** Records with no place of their own are shown by these linked records' places. */
-const SHOWN_BY: Partial<Record<RecordType, RecordType>> = { host: 'listing', entity: 'dwelling' };
+const SHOWN_BY: Partial<Record<RecordType, RecordType>> = { host: 'listing', entity: 'dwelling', filing: 'parcel' };
 const TABLE: Record<RecordType, string> = {
   dwelling: 'records_dwellings',
   listing: 'records_listings',
@@ -28,6 +28,7 @@ const TABLE: Record<RecordType, string> = {
   parcel: 'records_parcels',
   host: 'records_hosts',
   entity: 'records_entities',
+  filing: 'records_filings',
 };
 
 async function placesOf({ type, id, row, source }: Hovered): Promise<Places> {

@@ -3,10 +3,11 @@
  * rows come from a table `prepare.ts` builds, `records_<plural>`, with an
  * `id` and a `label` (what the record is called) and the columns below.
  */
-import { BEDROOMS, COUNCIL, ENTITY_KIND, LISTING_KIND, LIVES_THERE, OWNER_KIND, OWNER_MAILING, PARCEL_TYPE, REGISTRATION, REGISTRATION_STATUS, STR_STATUS } from './values';
+import { STATE_SEARCH } from './stateSearch';
+import { BEDROOMS, COUNCIL, ENTITY_KIND, FILING_STATUS, LISTING_KIND, LIVES_THERE, OWNER_KIND, OWNER_MAILING, PARCEL_TYPE, REGISTRATION, REGISTRATION_STATUS, STR_STATUS } from './values';
 
 /** In the order the tables' tabs list them. */
-export const RECORD_TYPES = ['parcel', 'dwelling', 'listing', 'registration', 'host', 'entity'] as const;
+export const RECORD_TYPES = ['parcel', 'dwelling', 'listing', 'registration', 'host', 'entity', 'filing'] as const;
 export type RecordType = (typeof RECORD_TYPES)[number];
 
 export type ColumnKind =
@@ -33,8 +34,8 @@ export type Column = ColumnKind & {
   labelKey?: string;
   /** For links a reviewer makes: the column with the name the source gives, shown until they do, and whether the row has the officials of that name's company (`owner_officials`). */
   unlinked?: { name: string; officials?: true };
-  /** For links to people and companies: the row's list of what each one is to the record, such as 'manager', and of where that is from. */
-  roles?: { role: string; note?: string };
+  /** For links to people and companies: the row's list of what each link rests on. */
+  notes?: string;
   /** For links to companies: leaves out the people behind them. */
   closed?: boolean;
   /** Width in the grid, px. */
@@ -49,6 +50,8 @@ export type Column = ColumnKind & {
   address?: boolean;
   /** How to read the field: what it means, where it comes from and how far to trust it. Shown wherever the field's name is. */
   help: string;
+  /** Which records can have a value, when others never could; a profile leaves the field out of the rest. */
+  appliesTo?: (row: Record<string, unknown>) => boolean;
   /** Why a record has no value, for a reader pointing at the dash shown instead. */
   empty?: Reason;
   /** Why a number is zero. */
@@ -91,7 +94,7 @@ const ownerName: Column = {
 };
 const owner: Column = {
   key: 'owner_entity_ids', label: 'Owner', kind: 'links', to: 'entity', width: 320, unlinked: { name: 'owner_name', officials: true },
-  help: "Who owns it. A company or trust holds who is behind it: its members, trustees and managers. A manager or officer runs a company and may own none of it. A solid outline is a person or company matched to the owner of record in review, mostly for short-term rentals. A dashed outline is the name as the Muni's or the State's records give it. Some links rest only on a shared mailing address; point at a badge to see what its link rests on.",
+  help: "Who owns it. A company or trust holds who owns it, its trustees and its managers. A manager or officer runs a company and may own none of it. A solid outline is a person or company matched to the owner of record in review, mostly for short-term rentals. A dashed outline is the name as the Muni's or the State's records give it. Point at a badge to see what its link rests on.",
   empty: (row) => (row.owner_name ? `The name is from the Muni's records${Array.isArray(row.owner_officials) && row.owner_officials.length ? ", and who is behind it from the company's filing with the State" : ''}. Nobody has reviewed it yet.` : "No parcel is linked, so the owner isn't known."),
 };
 const exemption: Column = {
@@ -127,6 +130,20 @@ const noEstimate = (row: Record<string, unknown>): string => {
 const noBooking = (row: Record<string, unknown>): string =>
   row.nights_offered === 0 ? noEstimate(row) : `None of the ${String(row.nights_offered)} nights it offered in the last full month looked booked.`;
 
+const isPerson = (row: Record<string, unknown>) => row.kind === 'person';
+const COARSE = 'Shown as the community council in Anchorage and as the city elsewhere or for a post office box, never as an address.';
+
+/** What people and companies are to each other: for a company or trust, who is behind it, then for anyone, what they are behind. */
+const ROLES: Column[] = [
+  { key: 'owner_ids', label: 'Owned by', notes: 'owner_notes', kind: 'links', to: 'entity', width: 260, help: "Who owns a share of the company: the members, shareholders, partners and owners that a company filing names. In an LLC, 'member' means owner.", empty: (row) => (row.kind === 'company' ? 'No filing we found names its owners.' : 'Only a company has owners.') },
+  { key: 'trustee_ids', label: 'Trustee', notes: 'trustee_notes', kind: 'links', to: 'entity', width: 220, help: "Who holds the trust's property for it: the people the Muni's records name as its trustees, or whose name the trust carries.", empty: (row) => (row.kind === 'trust' ? 'No record names its trustees.' : 'Only a trust has trustees.') },
+  { key: 'manager_ids', label: 'Manager', notes: 'manager_notes', kind: 'links', to: 'entity', width: 220, help: 'Who runs it without a known share in it: a manager, officer or director in its filing, or a company that manages for it.', empty: 'No manager who is not also an owner is known.' },
+  { key: 'owner_of_ids', label: 'Owner of', notes: 'owner_of_notes', kind: 'links', to: 'entity', width: 220, closed: true, help: 'Companies whose filing names it as a member, shareholder, partner or owner. What they own is listed under them, not here.', empty: 'No company filing matched to it names it as an owner.' },
+  { key: 'trustee_of_ids', label: 'Trustee of', notes: 'trustee_of_notes', kind: 'links', to: 'entity', width: 220, closed: true, help: 'Trusts it is a trustee of, or that carry its name. What they own is listed under them, not here.', empty: 'It is not known to be a trustee.' },
+  { key: 'manager_of_ids', label: 'Manager of', notes: 'manager_of_notes', kind: 'links', to: 'entity', width: 220, closed: true, help: 'Companies and trusts it runs without a known share in them.', empty: 'It is not known to manage a company it does not own.' },
+  { key: 'connected_ids', label: 'Possibly connected', notes: 'connected_notes', kind: 'links', to: 'entity', width: 220, closed: true, help: 'People, companies and trusts that share something with it, mostly a mailing address, while no document says what one is to the other. It can be a spouse, a tenant, an accountant or nothing.', empty: 'None is known.' },
+];
+
 const noOfficials = (row: Record<string, unknown>): string =>
   row.owner_name ? "The owner of record is not a company in the State's filings under that name, or its filing names nobody. The State's list leaves out dissolved companies." : "The Muni's records name no owner.";
 
@@ -153,12 +170,12 @@ export const RECORDS: Record<RecordType, RecordTypeInfo> = {
       { key: 'owner_officials', label: 'Behind the owner', kind: 'tags', tableOnly: true, width: 230, help: "For a parcel a company owns: the members, managers, officers and partners in the company's filing with the State, and those of its parent companies. A manager or officer runs the company and may own none of it.", empty: noOfficials },
       { key: 'owner_state', label: 'Owner state', kind: 'tag', width: 120, tableOnly: true, help: 'The state on the mailing address for property tax bills, as typed in the records, so it includes some misspellings and foreign codes.', empty: "The Muni's records give no state for the owner's mail, as with some addresses abroad." },
       { key: 'zoning_district', label: 'Zoning', kind: 'tag', width: 110, help: "The zoning district's code, such as R1. Codes starting CE apply in Chugiak and Eagle River; those starting G, in Girdwood.", empty: "The Muni's records give no zoning." },
+      { key: 'filing_ids', label: 'State filing', kind: 'links', to: 'filing', width: 220, help: "The State filing of the company that owns the parcel: the one company whose legal name is the owner's.", empty: "The owner's name is not that of one company in the State's download." },
       { key: 'listed_whole', label: 'Listed whole', kind: 'int', width: 120, tableOnly: true, help: 'How many of its dwellings are on Airbnb whole now, not by the room.', zero: 'No dwelling here is known to be on Airbnb whole now.' },
     ],
     details: [
       { key: 'id', label: 'Parcel number', kind: 'text', help: "The Muni's 11-digit parcel id." },
-      { key: 'owner_address', label: 'Owner mailing address', kind: 'text', address: true, help: 'Where the Muni sends the property tax bill.', empty: "The Muni's records give none." },
-      { key: 'owner_city', label: 'Owner mailing city', kind: 'text', address: true, help: 'The city on the property tax mailing address.', empty: "The Muni's records give none." },
+      { key: 'owner_city', label: 'Owner mailing city', kind: 'text', address: true, help: 'The city the Muni sends the property tax bill to. The street address is left out here.', empty: "The Muni's records give none." },
       { key: 'exemption_types_all', label: 'Exemptions', kind: 'text', help: 'Every property tax exemption on the parcel, as the Muni names them.', empty: 'The parcel has no property tax exemption.' },
     ],
   },
@@ -286,8 +303,12 @@ export const RECORDS: Record<RecordType, RecordTypeInfo> = {
     columns: [
       { key: 'label', label: 'Name', kind: 'text', width: 220, help: 'The name a reviewer gave it. The sources may spell it several ways.' },
       { key: 'kind', label: 'Kind', kind: 'tag', width: 120, ...ENTITY_KIND, help: 'A person, a company or a trust. Two people who own a dwelling together are two records.' },
-      { key: 'member_ids', label: 'Who is behind it', kind: 'links', to: 'entity', width: 320, roles: { role: 'member_roles', note: 'member_notes' }, help: 'For a company or trust: its members, trustees and managers, from its filing with the State or a mailing address they share. A manager may own none of it. Point at a badge to see what its link rests on. Recorded by a reviewer, mostly for short-term rentals.', empty: (row) => (row.kind === 'person' ? 'It is a person.' : 'No reviewer has recorded who is behind it yet.') },
-      { key: 'company_ids', label: 'Companies and trusts', kind: 'links', to: 'entity', width: 210, closed: true, help: 'The companies and trusts it is a member, trustee or manager of. What they own is listed under them, not here.', empty: 'No reviewer has tied it to a company or trust.' },
+      ...ROLES,
+      { key: 'votes_in', label: 'Registered to vote in', appliesTo: isPerson, kind: 'tag', width: 170, help: `Where the State's voter list says the person lives. A voter declares it as their home. ${COARSE}`, empty: (row) => (!isPerson(row) ? 'Only a person can vote.' : row.residence_confidential ? 'The voter list keeps this address confidential.' : 'Not matched to a voter in Alaska. They may live elsewhere, not be registered, or share a name with others.') },
+      { key: 'voter_mail_in', label: 'Voter mail goes to', appliesTo: isPerson, kind: 'tag', width: 160, help: `The mailing address on the State's voter list. ${COARSE}`, empty: (row) => (!isPerson(row) ? 'Only a person can vote.' : row.residence_confidential ? 'Left out, because the voter list keeps their home address confidential.' : 'Not matched to a voter in Alaska.') },
+      { key: 'owner_mail_in', label: 'Tax bills go to', kind: 'tags', width: 170, help: `Where the Muni sends the property tax bills of its parcels. It can be a home, an office or a manager. ${COARSE}`, empty: 'No parcel is matched to it as owner.' },
+      { key: 'office_in', label: 'Business is at', kind: 'tags', width: 170, help: `The physical address on its State business licenses: an office, a home or the business itself. ${COARSE}`, empty: 'No State business license is matched to it.' },
+      { key: 'license_mail_in', label: 'Business mail goes to', kind: 'tags', width: 170, help: `The mailing address on its State business licenses. ${COARSE}`, empty: 'No State business license is matched to it.' },
       { key: 'dwellings', label: 'STR dwellings', kind: 'int', width: 130, tableOnly: true, help: 'Dwellings that are short-term rentals and that it owns, registered or hosts, each counted once.', zero: 'It is tied to no dwelling that is a short-term rental now.' },
       { key: 'owned_dwelling_ids', label: 'Dwellings owned', kind: 'links', to: 'dwelling', width: 230, help: 'Dwellings on parcels whose owner of record a reviewer matched to it, rented short-term or not.', empty: 'No dwelling is known on a parcel matched to it as owner. It may own others under names not matched yet.' },
       { key: 'hosted_dwelling_ids', label: 'Dwellings hosted', kind: 'links', to: 'dwelling', width: 230, help: 'Dwellings with an active Airbnb listing run from one of its Airbnb profiles, whoever owns them.', empty: (row) => (Array.isArray(row.host_ids) && row.host_ids.length ? 'Its Airbnb profiles have no active listing traced to a dwelling.' : 'No Airbnb profile is matched to it.') },
@@ -297,11 +318,37 @@ export const RECORDS: Record<RecordType, RecordTypeInfo> = {
       { key: 'host_ids', label: 'Airbnb profiles', kind: 'links', to: 'host', width: 190, help: 'Airbnb hosts matched to it.', empty: 'No Airbnb profile is matched to it. Many profiles give only a first name, which is too little to match.' },
       { key: 'parcel_ids', label: 'Parcels owned', kind: 'links', to: 'parcel', width: 230, help: 'Parcels whose owner of record a reviewer matched to it.', empty: 'No parcel is matched to it as owner. It may own some under names not matched yet.' },
       { key: 'living_units', label: 'Living units owned', kind: 'int', width: 150, help: "Living units on its matched parcels, by the Muni's count.", zero: 'It has no matched parcel with a living unit on it.' },
-      { key: 'mailing_places', label: 'Mailing places', kind: 'tags', width: 200, help: 'Cities on its mailing addresses.', empty: 'No source gives it a mailing address. Registrations and Airbnb profiles have none.' },
+      { key: 'filing_ids', label: 'State filing', kind: 'links', to: 'filing', width: 220, help: "The company's filing with the State, which names its members, managers and officers.", empty: (row) => (row.kind === 'company' ? "No company of this name is in the State's download, which leaves out dissolved companies." : 'Only companies file with the State.') },
       mailOutside('mail_outside_alaska', 'Mail outside AK'),
     ],
     details: [
       { key: 'note', label: 'Note', kind: 'text', help: 'A note from the reviewer.', empty: 'The reviewer left no note.' },
+    ],
+  },
+  filing: {
+    type: 'filing',
+    plural: 'filings',
+    title: 'State filings',
+    singular: 'State company filing',
+    defaultSort: { key: 'label', desc: false },
+    external: () => ({ label: 'Look it up with the State', href: STATE_SEARCH.entities }),
+    columns: [
+      { key: 'label', label: 'Company', kind: 'text', width: 260, help: 'The legal name on the filing. No two companies in Alaska can have the same one.' },
+      { key: 'id', label: 'Entity number', kind: 'text', width: 130, help: "The State's number for the company. Type it into the State's search to see the original filing and its documents." },
+      { key: 'entity_ids', label: 'Company here', kind: 'links', to: 'entity', width: 260, help: 'The company this filing was matched to by name.', empty: 'No reviewer has made a record of this company yet.' },
+      { key: 'official_ids', label: 'People matched', kind: 'links', to: 'entity', width: 260, help: 'The people and companies a reviewer matched to names on the filing.', empty: 'No name on it is matched to a person or company yet.' },
+      { key: 'officials', label: 'Names on it', kind: 'tags', tableOnly: true, width: 260, help: 'Everyone the filing names, the registered agent last.', empty: 'The filing names nobody.' },
+      { key: 'parcel_ids', label: 'Parcels owned', kind: 'links', to: 'parcel', width: 230, help: 'Parcels whose owner of record has the name on the filing.', empty: 'No parcel has this name as its owner of record.' },
+      { key: 'status', label: 'Status', kind: 'tag', width: 140, ...FILING_STATUS, help: "Whether the company is up to date with its reports to the State. The State's download leaves out dissolved companies." },
+      { key: 'entity_type', label: 'Type', kind: 'tag', width: 190, help: 'The kind of company.' },
+      { key: 'formed_date', label: 'Formed', kind: 'date', width: 120, help: 'When it was formed or registered in Alaska.', empty: 'The filing gives no date.' },
+      { key: 'home_state', label: 'Home state', kind: 'tag', width: 130, help: 'The state whose law it was formed under.', empty: 'The filing gives none.' },
+      { key: 'office_in', label: 'Office in', kind: 'text', width: 150, address: true, help: 'The city of its physical address.', empty: 'The filing gives none.' },
+      { key: 'mail_in', label: 'Mail goes to', kind: 'text', width: 150, address: true, help: 'The city of its mailing address.', empty: 'The filing gives none.' },
+    ],
+    details: [
+      { key: 'report_due_date', label: 'Next report due', kind: 'date', help: 'When its next report to the State, made every two years, is due.', empty: 'The filing gives no date.' },
+      { group: 'freshness', key: 'read_date', label: 'Read from the State', kind: 'date', help: "The date of the State's download the filing is from." },
     ],
   },
 };

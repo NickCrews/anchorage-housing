@@ -164,7 +164,7 @@ const Fields: FC<{ type: RecordType; row: Row; group?: Column['group'] }> = ({ t
   return (
     <dl className="grid gap-x-8 gap-y-1.5 md:grid-cols-2">
       {[...own, ...details]
-        .filter((c) => c.group === group)
+        .filter((c) => c.group === group && (c.appliesTo?.(row) ?? true))
         .map((c) => (
           <Field key={c.key} type={type} column={c}>
             {renderValue(c, row[c.key], row, true)}
@@ -195,7 +195,8 @@ const READ_FROM: Record<RecordType, readonly string[]> = {
   listing: ['airbnb', 'muni_licenses', 'property_parcels'],
   registration: ['muni_licenses'],
   host: ['airbnb'],
-  entity: ['property_parcels', 'muni_licenses', 'airbnb'],
+  entity: ['property_parcels', 'muni_licenses', 'airbnb', 'state_business', 'state_voters'],
+  filing: ['state_business'],
 };
 
 /** How current the record is: when it was seen, and when the sources behind it were last read. Closed until a reader asks. */

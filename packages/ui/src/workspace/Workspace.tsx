@@ -101,6 +101,7 @@ export const Workspace: FC<{
     parcel: useView(RECORD_SOURCES.parcel, start('parcel')),
     host: useView(RECORD_SOURCES.host, start('host')),
     entity: useView(RECORD_SOURCES.entity, start('entity')),
+    filing: useView(RECORD_SOURCES.filing, start('filing')),
   };
   const [layers, setLayers] = useState(
     () =>

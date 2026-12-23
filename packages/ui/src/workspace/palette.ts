@@ -21,6 +21,7 @@ export const TYPE_COLOR: Record<RecordType, Rgb> = {
   parcel: [217, 119, 6],
   host: [2, 132, 199],
   entity: [124, 58, 237],
+  filing: [71, 85, 105],
 };
 
 /** Hues for categories. Neighbors in this order stay distinct to color-blind readers. */

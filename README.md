@@ -278,7 +278,11 @@ mailing address, party and voting history. The list is a public record; the
 Division provides it to anyone who asks, for a $20 fee. It is how an owner of
 record or a host is matched to a person and a primary residence. A voter
 whose residence address is confidential is listed with `PRIVATE` in its
-place, and this repo has no other address for them.
+place, and this repo has no other address for them. The site says where a
+person votes, and where their voter, tax and business mail goes, only as a
+community council in the Muni or a city elsewhere, and for a confidential voter
+not where they vote or get voter mail. The addresses themselves are in the
+downloadable database.
 
 What this repo does not do:
 

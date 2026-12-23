@@ -1,10 +1,11 @@
-import { BadgeCheck, BedDouble, Building2, House, KeyRound, Landmark, LandPlot, UserRound, type LucideIcon } from 'lucide-react';
-import type { FC, ReactNode } from 'react';
+import { BadgeCheck, BedDouble, Building2, FileText, House, KeyRound, Landmark, LandPlot, UserRound, type LucideIcon } from 'lucide-react';
+import { Fragment, type FC, type ReactNode } from 'react';
 
 import { int, mediumDate, money } from '../format';
 import { nameKind } from '../model/nameKind';
 import { css, softColor, TYPE_COLOR, valueColor } from '../workspace/palette';
 import { titleCaseAddress } from './address';
+import { evidenceText } from './notes';
 import { useLabel } from './labels';
 import { openRecord } from './route';
 import { RECORDS, type Column, type RecordType } from './types';
@@ -17,6 +18,7 @@ const TYPE_ICON: Record<RecordType, LucideIcon> = {
   parcel: LandPlot,
   host: KeyRound,
   entity: UserRound,
+  filing: FileText,
 };
 /** An entity's icon says what kind it is. */
 const KIND_ICON: Record<string, LucideIcon> = { company: Building2, trust: Landmark };
@@ -71,9 +73,7 @@ export const RecordBadge: FC<{
   id: string;
   /** Its text, when the row already has it. */
   label?: string;
-  /** What it is to the company it is behind: 'member', 'trustee' or 'manager'. */
-  role?: string;
-  /** Where that role is from. */
+  /** What its link rests on. */
   note?: string;
   /** The records whose badges hold this one, outermost first. */
   within?: readonly string[];
@@ -82,7 +82,7 @@ export const RecordBadge: FC<{
   /** Leaves out who is behind it. */
   closed?: boolean;
   inCell?: boolean;
-}> = ({ type, id, label, role, note, within = [], officials = [], closed = false, inCell = false }) => {
+}> = ({ type, id, label, note, within = [], officials = [], closed = false, inCell = false }) => {
   const found = useLabel(type, id);
   const missing = found === null;
   const text = recordName(type, label ?? found?.badge ?? id);
@@ -90,7 +90,7 @@ export const RecordBadge: FC<{
   const title = [
     capitalized(found?.kind ?? RECORDS[type].singular),
     found && recordName(type, found.label),
-    role && `${capitalized(role)}${note ? `: ${note}` : ''}`,
+    note && `How we know: ${evidenceText(note)}`,
     inactive && 'Not active now',
     missing && 'Not in the database',
   ].filter(Boolean).join('\n');
@@ -115,7 +115,6 @@ export const RecordBadge: FC<{
       <TypeIcon type={type} kind={found?.kind} />
       <span className={holds ? holderName(inCell) : 'max-w-64 truncate'}>{text}</span>
       {found?.detail && <span className={FAINT}>{found.detail}</span>}
-      {role && role !== 'member' && <span className={FAINT}>{role}</span>}
       {!holds && behind.length > 0 && <span className={FAINT}>+{int(behind.length)} behind it</span>}
     </button>
   );
@@ -125,8 +124,11 @@ export const RecordBadge: FC<{
       {button}
       {members.length > 0 ? (
         <Behind count={members.length} inCell={inCell}>
-          {members.slice(0, NAMED).map((m) => (
-            <RecordBadge key={m.id} type="entity" id={m.id} role={m.role} note={m.note} within={[...within, id]} inCell={inCell} />
+          {members.slice(0, NAMED).map((m, i) => (
+            <Fragment key={m.id}>
+              <RoleWord role={m.role} after={members[i - 1]?.role} />
+              <RecordBadge type="entity" id={m.id} note={m.note} within={[...within, id]} inCell={inCell} />
+            </Fragment>
           ))}
         </Behind>
       ) : (
@@ -135,6 +137,12 @@ export const RecordBadge: FC<{
     </span>
   );
 };
+
+const ROLE_WORD: Record<string, string> = { owner: 'owned by', trustee: 'trustee', manager: 'manager', officer: 'officer' };
+
+/** What the badges after it are to the company, said once for a run of the same role. */
+const RoleWord: FC<{ role: string | undefined; after: string | undefined }> = ({ role, after }) =>
+  role && role !== after ? <span className={FAINT}>{ROLE_WORD[role]}</span> : null;
 
 /** The badges of who is behind a company, and how many are left out: said first in a cell, whose end is cut off. */
 const Behind: FC<{ count: number; inCell: boolean; children: ReactNode }> = ({ count, inCell, children }) => {
@@ -151,18 +159,22 @@ const Behind: FC<{ count: number; inCell: boolean; children: ReactNode }> = ({ c
 /** Whom a company's filing names, who are not records to open. */
 const Officials: FC<{ of: readonly Official[]; inCell: boolean }> = ({ of, inCell }) => (
   <Behind count={of.length} inCell={inCell}>
-    {of.slice(0, NAMED).map(({ name, role, kind }) => (
-      <span key={name} title={`${name}\n${role}, in the company's filing with the State`} className="inline-flex min-w-0 shrink-0 items-center gap-1 rounded border border-dashed border-slate-400 bg-white px-1.5 text-slate-600">
+    {of.slice(0, NAMED).map(({ name, role, kind }, i) => (
+      <Fragment key={name}>
+      <RoleWord role={roleOf(role)} after={i > 0 ? roleOf(of[i - 1]!.role) : undefined} />
+      <span title={`${name}\n${role}, in the company's filing with the State`} className="inline-flex min-w-0 shrink-0 items-center gap-1 rounded border border-dashed border-slate-400 bg-white px-1.5 text-slate-600">
         <NameIcon kind={kind} />
         <span className="max-w-64 truncate">{name}</span>
-        {!HAS_SHARE.test(role.split(' of ')[0]!) && <span className="shrink-0 text-slate-500 italic">{role.startsWith('Manager') ? 'manager' : 'officer'}</span>}
       </span>
+      </Fragment>
     ))}
   </Behind>
 );
 
 /** The titles of those who own part of a company. */
 const HAS_SHARE = /\b(Member|Shareholder|Partner|Owner)\b/;
+/** What titles such as 'Manager, Member of Primal Luna, LLC' make someone. */
+const roleOf = (titles: string) => (HAS_SHARE.test(titles.split(' of ')[0]!) ? 'owner' : titles.startsWith('Manager') ? 'manager' : 'officer');
 
 const NAME_ICON: Record<string, LucideIcon> = { ...KIND_ICON, person: UserRound };
 /** The icon of a name no reviewer has matched; none when the name does not say what it is. */
@@ -223,9 +235,9 @@ export function renderValue(column: Column, value: unknown, row?: Record<string,
       const ids = asList(value);
       // With several owners, the filing does not say whose company it is.
       const officials = row && ids.length === 1 && column.unlinked?.officials ? officialsOf(row) : [];
-      const [roles, notes] = [asList(row?.[column.roles?.role ?? '']), asList(row?.[column.roles?.note ?? ''])];
+      const notes = asList(row?.[column.notes ?? '']);
       return ids.map((id, i) => (
-        <RecordBadge key={`${i}:${id}`} type={column.to} id={id} role={roles[i]} note={notes[i]} officials={officials} closed={column.closed} inCell={!inProfile} />
+        <RecordBadge key={`${i}:${id}`} type={column.to} id={id} note={notes[i]} officials={officials} closed={column.closed} inCell={!inProfile} />
       ));
     }
     case 'tag':

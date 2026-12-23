@@ -13,7 +13,7 @@ const BASE = 'entity_mentions';
  * schema from its own SQL, so it reads the computed table instead of
  * recomputing every mention.
  */
-const ENTITY_VIEWS = ['entity_mentions_resolved', 'entity_mention_links', 'listings_active_with_entities', 'entities', 'parcel_owner_officials'];
+const ENTITY_VIEWS = ['entity_mentions_resolved', 'entity_mention_links', 'listings_active_with_entities', 'entities', 'state_entity_names', 'entity_filings', 'parcel_owner_officials', 'entity_voters', 'entity_places'];
 
 /** The same, for what a reviewer has left to link: slow to compute, and read by the linkage page alone. */
 const REVIEW_VIEWS = [
@@ -30,7 +30,7 @@ const REVIEW_VIEWS = [
  * Each is materialized before the views after it in its list are
  * created, so those read the table.
  */
-const MATERIALIZED = new Set(['entity_mentions_resolved', 'entities', 'entity_unlinked_keys', 'entity_link_proposals']);
+const MATERIALIZED = new Set(['entity_mentions_resolved', 'entities', 'state_entity_names', 'entity_filings', 'parcel_owner_officials', 'entity_voters', 'entity_places', 'entity_unlinked_keys', 'entity_link_proposals']);
 
 /** Recreates each of `views` in the main schema from its own SQL in the attached database. */
 async function rebind(connector: DuckDbConnector, views: string[]): Promise<void> {

@@ -371,7 +371,9 @@ The files are the record; see [CONTRIBUTING.md](../CONTRIBUTING.md#entities).
   and entity.
 - `entity_decisions_unmatched` *(view)*: decisions no mention or voter has
   the key of.
-- `entity_relations` *(view)*: the relations in force.
+- `entity_relations` *(view)*: the relations in force: `member_of`,
+  `trustee_of`, `manages_for`, `agent_for` or `associated_with`, defined in
+  [TERMINOLOGY.md](TERMINOLOGY.md#entities), with what each rests on in `note`.
 - `entity_groups` *(view)*: each entity's `group_id`, the lowest entity id it
   reaches through `member_of` and `trustee_of`.
 - `entities` *(view)*: one row per entity: kind, name, group, mention counts,
@@ -384,6 +386,10 @@ The files are the record; see [CONTRIBUTING.md](../CONTRIBUTING.md#entities).
   parcel and listing counted once.
 - `listings_active_with_entities` *(view)*: each active listing with its
   host's, registrant's and parcel owners' entities, as lists.
+- `state_entity_names` *(view)*: the `entity_number` of the one company in
+  `state_entities` with each `name_key`.
+- `entity_filings` *(view)*: each company entity's `entity_number` in the
+  State's filings, matched by name.
 - `parcel_owner_officials` *(view)*: who the State's filings name behind each
   company that owns a parcel, one row per parcel and official: `company_name`,
   `official_name`, `titles`, `filed_as_person` (false for a company or trust
@@ -401,6 +407,14 @@ The files are the record; see [CONTRIBUTING.md](../CONTRIBUTING.md#entities).
   entity by a decision about the voter's name and residence (or mailing
   address where the residence is `PRIVATE`), with the residence and mailing
   address: where the person lives as of `list_date`.
+- `entity_places` *(view)*: where each entity lives, works or gets mail, no
+  finer than a community council or a city, so it can be shown without an
+  address. A row per entity, `basis` (`voter_residence`, `voter_mail`,
+  `owner_mail`, `license_office`, `license_mail`) and place, with the
+  `record_keys` it is from. `community_council` is the council of the parcel
+  at the address, and NULL for a post office box or outside the Muni. A voter
+  whose residence is `PRIVATE` has a `confidential` row with no place, and no
+  council on the others.
 - `entity_voter_proposals` *(view)*: for each person entity with no linked
   voter, the voters whose first name and surname are words of its name, with
   `evidence` (`residence_is_mailing`, `mailing_is_mailing`,
