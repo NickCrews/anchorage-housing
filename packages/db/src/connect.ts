@@ -144,9 +144,21 @@ export async function migrated(): Promise<Database> {
 
 let expectedDatabase: Promise<Database> | undefined;
 
-/** An in-memory database built from the migrations alone: what every table should be. */
+/** A statement that creates, drops or comments on a view, after any `--` comment lines. */
+const VIEW_STATEMENT = /^\s*(--.*\n\s*)*(CREATE OR REPLACE VIEW|DROP VIEW|COMMENT ON (VIEW|COLUMN))\b/;
+
+/**
+ * An in-memory database built from the migrations alone: what every table
+ * should be. It leaves out the views, which take most of the time to create.
+ */
 function expected(): Promise<Database> {
-  expectedDatabase ??= migrated();
+  expectedDatabase ??= (async () => {
+    const db = await Database.open(':memory:');
+    for (const { sql } of readMigrationFiles({ migrationsFolder: MIGRATIONS_FOLDER })) {
+      for (const statement of sql) if (!VIEW_STATEMENT.test(statement)) await db.run(statement);
+    }
+    return db;
+  })();
   return expectedDatabase;
 }
 
