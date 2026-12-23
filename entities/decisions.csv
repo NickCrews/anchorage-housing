@@ -3015,3 +3015,432 @@ decided_on,decided_by,name_key,address_key,verdict,entity_id,example_name,exampl
 2026-12-23,claude,3123 42ND AVENUE E LLC,,is,E001527,3123 E 42nd Avenue LLC,"3123 E 42ND AVE, ANCHORAGE, AK 99508",company name; state entity 10245406
 2026-12-23,claude,AIRBNB HOST 125253180,,is,E001528,Troy,,"only member of Phillips Property Management LLC (state entity 10226353), the registrant of all 4 of its listings that show a registration"
 2026-12-23,claude,LLC MANAGEMENT PHILLIPS PROPERTY,,is,E001529,Phillips Property Management LLC,"400 TURPIN ST, Unit:APT 8, ANCHORAGE, AK 99504",company name; state entity 10226353
+2026-12-23,claude,AIRBNB HOST 159040602,,is,E001530,Nathan,,"the one person the host's first name fits behind its listings. Nathan Wiley: licensee, owner of 13 of 14 listings"
+2026-12-23,claude,ALEXANDRIA BARSEKIAN NATHAN WILEY,520 VISTA GLEN CT 99501,includes,E001530,WILEY NATHAN & BARSEKIAN ALEXANDRIA,"520 VISTA GLEN CT, ANCHORAGE, AK 99501",the people the owner name lists
+2026-12-23,claude,ALEXANDRIA BARSEKIAN NATHAN WILEY,520 VISTA GLEN CT 99501,includes,E001531,WILEY NATHAN & BARSEKIAN ALEXANDRIA,"520 VISTA GLEN CT, ANCHORAGE, AK 99501",the people the owner name lists
+2026-12-23,claude,AIRBNB HOST 229605419,,is,E001532,Min,,"the one person the host's first name fits behind its listings. Min Lin: owner, household, resident of 12 of 12 listings"
+2026-12-23,claude,CAI GUI LIN MIN RUI,7337 KIDRON ST 99502,includes,E001532,LIN MIN & CAI GUI RUI,"7337 KIDRON ST, ANCHORAGE, AK 99502-    ",the people the owner name lists
+2026-12-23,claude,CAI GUI LIN MIN RUI,7337 KIDRON ST 99502,includes,E001533,LIN MIN & CAI GUI RUI,"7337 KIDRON ST, ANCHORAGE, AK 99502-    ",the people the owner name lists
+2026-12-23,claude,LIN MIN,7337 KIDRON ST 99502,is,E001532,MIN LIN,7337  KIDRON ST,the voter of this name at the owner's mailing address
+2026-12-23,claude,AIRBNB HOST 125036485,,is,E001534,Bob,,"the one person the host's first name fits behind its listings. Robert Peterson: owner, household of 11 of 11 listings"
+2026-12-23,claude,N PETERSON ROBERT,4243 CHESS DR 99508,is,E001534,PETERSON ROBERT N,"4243 CHESS DR, ANCHORAGE, AK 99508-    ",the people the owner name lists
+2026-12-23,claude,N PETERSON ROBERT,PO BOX 202973 99520,is,E001534,PETERSON ROBERT N,"PO BOX 202973, ANCHORAGE, AK 99520-2973",the people the owner name lists
+2026-12-23,claude,AIRBNB HOST 279004407,,is,E001535,Kelly Ann,,the one person the host's first name fits behind its listings. Kelly Cavaretta: licensee of 10 of 11 listings
+2026-12-23,claude,AIRBNB HOST 450844916,,is,E001536,Shanali,,"the one person the host's first name fits behind its listings. Shanali Joseph: resident, household of 9 of 9 listings"
+2026-12-23,claude,EVA JOSEPH NAJSHLA SHANALI,218 HOYT ST 99508,is,E001536,SHANALI NAJSHLA EVA JOSEPH,218  HOYT ST,the voter of this name at the owner's mailing address
+2026-12-23,claude,AIRBNB HOST 186994057,,is,E001537,Shanna,,"the one person the host's first name fits behind its listings. Shanna Switzer: licensee, owner of 8 of 8 listings"
+2026-12-23,claude,NATHAN SHANNA SWITZER,PO BOX 210391 99521,includes,E001538,SWITZER NATHAN & SHANNA,"PO BOX 210391, ANCHORAGE, AK 99521-    ",the people the owner name lists
+2026-12-23,claude,NATHAN SHANNA SWITZER,PO BOX 210391 99521,includes,E001537,SWITZER NATHAN & SHANNA,"PO BOX 210391, ANCHORAGE, AK 99521-    ",the people the owner name lists
+2026-12-23,claude,NATHAN SHANNA SWITZER,PO BOX 210391 99515,includes,E001538,SWITZER NATHAN & SHANNA,"PO BOX 210391, ANCHORAGE, AK 99515",the people the owner name lists
+2026-12-23,claude,NATHAN SHANNA SWITZER,PO BOX 210391 99515,includes,E001537,SWITZER NATHAN & SHANNA,"PO BOX 210391, ANCHORAGE, AK 99515",the people the owner name lists
+2026-12-23,claude,AIRBNB HOST 256687537,,is,E001539,Josh,,"the one person the host's first name fits behind its listings. Joshua Head: owner, registrant of 6 of 6 listings"
+2026-12-23,claude,BRANDY HEAD JOSHUA,1501 ALPENHORN AVE 99507,includes,E001539,HEAD JOSHUA & BRANDY,"1501 ALPENHORN AVE, ANCHORAGE, AK 99507",the people the owner name lists
+2026-12-23,claude,BRANDY HEAD JOSHUA,1501 ALPENHORN AVE 99507,includes,E001540,HEAD JOSHUA & BRANDY,"1501 ALPENHORN AVE, ANCHORAGE, AK 99507",the people the owner name lists
+2026-12-23,claude,HEAD JOSHUA,6700 STELLA PL 99507,is,E001539,HEAD JOSHUA,"6700 STELLA PLACE, ANCHORAGE, AK 99507",the people the owner name lists
+2026-12-23,claude,AIRBNB HOST 3682901,,is,E001541,Rachel,,the one person the host's first name fits behind its listings. Rachel Hatcher: licensee of 6 of 6 listings
+2026-12-23,claude,AIRBNB HOST 160682837,,is,E001542,Hanna,,the one person the host's first name fits behind its listings. Hanna Correa-Lazar: resident of 5 of 5 listings
+2026-12-23,claude,CORREA HANNA LAZAR,1270 E 64TH AVE 99518,is,E001542,HANNA CORREA-LAZAR,1270  E 64TH AVE,the voter of this name at the owner's mailing address
+2026-12-23,claude,AIRBNB HOST 2010317,,is,E001543,Will,,"the one person the host's first name fits behind its listings. William Serra: official, licensee, resident of 4 of 4 listings"
+2026-12-23,claude,LLC SOC TWO,,is,E001544,SOC TWO LLC,"PO BOX 220681, ANCHORAGE, AK 99522-0681",company name; state entity 10140226
+2026-12-23,claude,JOSEPH SERRA WILLIAM,9046 DEWBERRY ST 99502,is,E001543,WILLIAM JOSEPH SERRA,9046  DEWBERRY ST,the voter of this name at the owner's mailing address
+2026-12-23,claude,AIRBNB HOST 63133371,,is,E001545,Karine,,the one person the host's first name fits behind its listings. Karine Babayan: resident of 4 of 4 listings
+2026-12-23,claude,BABAYAN KARINE,12421 CLIPPER SHIP DR 99515,is,E001545,KARINE BABAYAN,12421  CLIPPER SHIP DR,the voter of this name at the owner's mailing address
+2026-12-23,claude,AIRBNB HOST 77990889,,is,E001546,Scott,,the one person the host's first name fits behind its listings. Scott Stimson: resident of 4 of 4 listings
+2026-12-23,claude,R SCOTT STIMSON,1610 E ST 99501,is,E001546,SCOTT R STIMSON,1610 E ST,the voter of this name at the owner's mailing address
+2026-12-23,claude,AIRBNB HOST 190499894,,is,E001547,Merrileigh,,"the one person the host's first name fits behind its listings. Merrileigh Boring: owner, household of 2 of 3 listings"
+2026-12-23,claude,BORING J MERRILEIGH,2800 LORE RD 99507,is,E001547,BORING MERRILEIGH J,"2800 LORE ROAD, ANCHORAGE, AK 99507",the people the owner name lists
+2026-12-23,claude,AIRBNB HOST 21511476,,is,E001548,Joe,,"the one person the host's first name fits behind its listings. Joseph Connolly: owner, official, licensee, household of 3 of 3 listings"
+2026-12-23,claude,A BROOK CONNOLLY JOSEPH M,13424 ALPWEG 99516,includes,E001548,CONNOLLY JOSEPH A & BROOK M,"13424 ALPWEG, ANCHORAGE, AK 99516",the people the owner name lists
+2026-12-23,claude,A BROOK CONNOLLY JOSEPH M,13424 ALPWEG 99516,includes,E001549,CONNOLLY JOSEPH A & BROOK M,"13424 ALPWEG, ANCHORAGE, AK 99516",the people the owner name lists
+2026-12-23,claude,ALPINIST INC PROPERTIES,,is,E001550,"Alpinist Properties, Inc.",,company name; state entity 10121592
+2026-12-23,claude,A BROOK CONNOLLY JOSEPH M,13520 SUNSHINE LOOP 99516,includes,E001548,CONNOLLY JOSEPH A & BROOK M,"13520 SUNSHINE LOOP, ANCHORAGE, AK 99516",the people the owner name lists
+2026-12-23,claude,A BROOK CONNOLLY JOSEPH M,13520 SUNSHINE LOOP 99516,includes,E001549,CONNOLLY JOSEPH A & BROOK M,"13520 SUNSHINE LOOP, ANCHORAGE, AK 99516",the people the owner name lists
+2026-12-23,claude,A CONNOLLY JOSEPH,13424 ALPWEG 99516,is,E001548,JOSEPH A CONNOLLY,13424 ALPWEG,the voter of this name at the owner's mailing address
+2026-12-23,claude,AIRBNB HOST 350400170,,is,E001551,Aliki,,the one person the host's first name fits behind its listings. Aliki Joannides: resident of 3 of 3 listings
+2026-12-23,claude,ALIKI JOANNIDES,11191 BLUFF CREEK CIR 99515,is,E001551,ALIKI JOANNIDES,11191  BLUFF CREEK CIR,the voter of this name at the owner's mailing address
+2026-12-23,claude,AIRBNB HOST 87152239,,is,E001552,Jamie,,the one person the host's first name fits behind its listings. Jamie Edmondson: resident of 3 of 3 listings
+2026-12-23,claude,EDMONDSON JAMIE L,8441 SULTANA DR 99516,is,E001552,JAMIE L EDMONDSON,8441  SULTANA DR,the voter of this name at the owner's mailing address
+2026-12-23,claude,AIRBNB HOST 88810685,,is,E001553,Alan,,"the one person the host's first name fits behind its listings. Alan Erickson: owner, household, resident of 3 of 3 listings"
+2026-12-23,claude,ALAN ERICKSON J NOBLE PORTIA,10900 HIDEAWAY LAKE DR 99507,includes,E001553,ERICKSON ALAN J & NOBLE PORTIA,"10900 HIDEAWAY LAKE DR, ANCHORAGE, AK 99507",the people the owner name lists
+2026-12-23,claude,ALAN ERICKSON J NOBLE PORTIA,10900 HIDEAWAY LAKE DR 99507,includes,E001554,ERICKSON ALAN J & NOBLE PORTIA,"10900 HIDEAWAY LAKE DR, ANCHORAGE, AK 99507",the people the owner name lists
+2026-12-23,claude,ALAN ERICKSON JAMAL,10900 HIDEAWAY LAKE DR 99507,is,E001553,ALAN JAMAL ERICKSON,10900  HIDEAWAY LAKE DR,the voter of this name at the owner's mailing address
+2026-12-23,claude,AIRBNB HOST 102613184,,is,E001555,Tim,,"the one person the host's first name fits behind its listings. Timothy Oshesky: owner, household of 2 of 2 listings"
+2026-12-23,claude,OSHESKY TIMOTHY,21837 SETTLERS DR 99567,is,E001555,OSHESKY TIMOTHY,"21837 SETTLERS DRIVE, CHUGIAK, AK 99567",the people the owner name lists
+2026-12-23,claude,EDWARD OSHESKY TIMOTHY,21837 SETTLERS DR 99567,is,E001555,TIMOTHY EDWARD OSHESKY,21837  SETTLERS DR,the voter of this name at the owner's mailing address
+2026-12-23,claude,AIRBNB HOST 117153297,,is,E001556,Lynette,,the one person the host's first name fits behind its listings. Lynette Hornseth: licensee of 2 of 2 listings
+2026-12-23,claude,AIRBNB HOST 121141305,,is,E001557,Brigitte,,the one person the host's first name fits behind its listings. Brigitte Humphery: resident of 2 of 2 listings
+2026-12-23,claude,BRIGITTE HUMPHERY,11031 GULKANA CIR 99577,is,E001557,BRIGITTE HUMPHERY,11031 GULKANA CIR,the voter of this name at the owner's mailing address
+2026-12-23,claude,AIRBNB HOST 146568015,,is,E001558,Steve,,"the one person the host's first name fits behind its listings. Stephen Corven: owner, licensee of 2 of 2 listings"
+2026-12-23,claude,CORVEN STEPHEN,536 W 15TH AVE B 99501,is,E001558,CORVEN STEPHEN,"536 W 15TH AVENUE UNIT B, ANCHORAGE, AK 99501-    ",the people the owner name lists
+2026-12-23,claude,AIRBNB HOST 150694963,,is,E001559,Nancy,,the one person the host's first name fits behind its listings. Nancy Shamburg-Dimmick: resident of 2 of 2 listings
+2026-12-23,claude,DIMMICK ELIZABTH NANCY SHAMBURG,433 M ST 99501,is,E001559,NANCY ELIZABTH SHAMBURG-DIMMICK,433  M ST,the voter of this name at the owner's mailing address
+2026-12-23,claude,AIRBNB HOST 160426476,,is,E001560,Kelsey,,the one person the host's first name fits behind its listings. Kelsey Gere: resident of 2 of 2 listings
+2026-12-23,claude,GERE KELSEY MARIE,1521 MCHUGH LN 99501,is,E001560,KELSEY MARIE GERE,1521  MCHUGH LN,the voter of this name at the owner's mailing address
+2026-12-23,claude,AIRBNB HOST 17012933,,is,E001561,Nick,,the one person the host's first name fits behind its listings. Nicholas Larson: owner of 2 of 2 listings
+2026-12-23,claude,LARSON LINDSEY NICHOLAS,PO BOX 110835 99511,includes,E001561,LARSON NICHOLAS & LINDSEY,"PO BOX 110835, ANCHORAGE, AK 99511-0835",the people the owner name lists
+2026-12-23,claude,LARSON LINDSEY NICHOLAS,PO BOX 110835 99511,includes,E001562,LARSON NICHOLAS & LINDSEY,"PO BOX 110835, ANCHORAGE, AK 99511-0835",the people the owner name lists
+2026-12-23,claude,AIRBNB HOST 1790814625035090616,,is,E001563,Jerrett,,the one person the host's first name fits behind its listings. Jerrett Chambers: licensee of 2 of 2 listings
+2026-12-23,claude,AIRBNB HOST 224228610,,is,E001564,Jeff,,the one person the host's first name fits behind its listings. Jeffrey Bubna: owner of 2 of 2 listings
+2026-12-23,claude,BUBNA D JEFFREY,18243 WERRE ST 99567,is,E001564,BUBNA JEFFREY D,"18243 WERRE ST, CHUGIAK, AK 99567-6760",the people the owner name lists
+2026-12-23,claude,AIRBNB HOST 23268130,,is,E001565,Lili,,the one person the host's first name fits behind its listings. Liliana Santoro: licensee of 2 of 2 listings
+2026-12-23,claude,AIRBNB HOST 24017632,,is,E001566,Kristen,,the one person the host's first name fits behind its listings. Kristen Whitehurst Hartung: resident of 2 of 2 listings
+2026-12-23,claude,AIRBNB HOST 25910929,,is,E000567,Will,,"the one person the host's first name fits behind its listings. William Schneider: owner, registrant, household of 2 of 2 listings"
+2026-12-23,claude,AIRBNB HOST 26161127,,is,E000077,Ben,,"the one person the host's first name fits behind its listings. Benjamin Ward: owner, official of 2 of 2 listings"
+2026-12-23,claude,INC PROPERTIES QUITMAN,,is,E001567,Quitman Properties Inc.,,company name; state entity 94199
+2026-12-23,claude,AIRBNB HOST 271655037,,is,E001568,Joe,,"the one person the host's first name fits behind its listings. Joseph Carpenter: owner, household of 2 of 2 listings"
+2026-12-23,claude,CARPENTER E JOSEPH LESLIE STEPHEN,PO BOX 670586 99567,includes,E001568,CARPENTER JOSEPH STEPHEN & LESLIE E,"PO BOX 670586, CHUGIAK, AK 99567-0586",the people the owner name lists
+2026-12-23,claude,CARPENTER E JOSEPH LESLIE STEPHEN,PO BOX 670586 99567,includes,E001569,CARPENTER JOSEPH STEPHEN & LESLIE E,"PO BOX 670586, CHUGIAK, AK 99567-0586",the people the owner name lists
+2026-12-23,claude,CARPENTER JOSEPH STEPHEN,18601 OLD GLENN HWY 99567,is,E001568,JOSEPH STEPHEN CARPENTER,18601 OLD GLENN HWY,the voter of this name at the owner's mailing address
+2026-12-23,claude,AIRBNB HOST 284647710,,is,E001570,Sandra,,the one person the host's first name fits behind its listings. Sandra Nunes: resident of 2 of 2 listings
+2026-12-23,claude,I NUNES SANDRA,2925 RED CURRANT CIR 99507,is,E001570,SANDRA I NUNES,2925  RED CURRANT CIR,the voter of this name at the owner's mailing address
+2026-12-23,claude,AIRBNB HOST 29270039,,is,E001571,Kathy,,the one person the host's first name fits behind its listings. Kathy Kolbeck: resident of 2 of 2 listings
+2026-12-23,claude,J KATHY KOLBECK,9040 JEWEL TER ST 99502,is,E001571,KATHY J KOLBECK,9040  JEWEL TERRACE ST,the voter of this name at the owner's mailing address
+2026-12-23,claude,AIRBNB HOST 29693368,,is,E001572,Deb,,the one person the host's first name fits behind its listings. Debra Kuykendall: owner of 2 of 2 listings
+2026-12-23,claude,A BAUMANN CRAIG D DEBRA KUYKENDALL,3131 DEBORAH LYNN CR 99507,includes,E001573,BAUMANN CRAIG A & KUYKENDALL DEBRA D,"3131 DEBORAH LYNN CR, ANCHORAGE, AK 99507",the people the owner name lists
+2026-12-23,claude,A BAUMANN CRAIG D DEBRA KUYKENDALL,3131 DEBORAH LYNN CR 99507,includes,E001572,BAUMANN CRAIG A & KUYKENDALL DEBRA D,"3131 DEBORAH LYNN CR, ANCHORAGE, AK 99507",the people the owner name lists
+2026-12-23,claude,AIRBNB HOST 330078936,,is,E001574,Ben,,"the one person the host's first name fits behind its listings. Benjamin Schiller: licensee, owner of 2 of 2 listings"
+2026-12-23,claude,BENJAMIN SCHILLER,625 LYNWOOD DR 99518,is,E001574,SCHILLER BENJAMIN,"625 LYNWOOD DR, ANCHORAGE, AK 99518-1858",the people the owner name lists
+2026-12-23,claude,AIRBNB HOST 372324585,,is,E001575,Cortney,,the one person the host's first name fits behind its listings. Cortney Moore: resident of 2 of 2 listings
+2026-12-23,claude,CORTNEY M MOORE,17600 MOUNTAINSIDE VILLAGE DR 99516,is,E001575,CORTNEY M MOORE,17600  MOUNTAINSIDE VILLAGE DR,the voter of this name at the owner's mailing address
+2026-12-23,claude,AIRBNB HOST 542508678,,is,E001576,Jen,,"the one person the host's first name fits behind its listings. Jennifer Koontz: owner, official, licensee of 2 of 2 listings"
+2026-12-23,claude,JENNIFER KOONTZ L RUSSELL,PO BOX 112064 99511,includes,E001577,KOONTZ RUSSELL L & JENNIFER L,"PO BOX 112064, ANCHORAGE, AK 99511",the people the owner name lists
+2026-12-23,claude,JENNIFER KOONTZ L RUSSELL,PO BOX 112064 99511,includes,E001576,KOONTZ RUSSELL L & JENNIFER L,"PO BOX 112064, ANCHORAGE, AK 99511",the people the owner name lists
+2026-12-23,claude,CHUGACH ESCAPE LLC MOUNTAIN,,is,E001578,"Chugach Mountain Escape, LLC",,company name; state entity 10294181
+2026-12-23,claude,AIRBNB HOST 554803261,,is,E001579,Steph,,"the one person the host's first name fits behind its listings. Stephenie Wolf: official, owner, household of 2 of 2 listings"
+2026-12-23,claude,BIB LLC,,is,E001580,BIB L.L.C,,company name; state entity 10251996
+2026-12-23,claude,MARSHALL PATRICK STEPHENIE WOLF,PO BOX 771321 99577,includes,E001579,WOLF STEPHENIE 50% & MARSHALL PATRICK 50%,"PO BOX 771321, EAGLE RIVER, AK 99577",the people the owner name lists
+2026-12-23,claude,MARSHALL PATRICK STEPHENIE WOLF,PO BOX 771321 99577,includes,E001581,WOLF STEPHENIE 50% & MARSHALL PATRICK 50%,"PO BOX 771321, EAGLE RIVER, AK 99577",the people the owner name lists
+2026-12-23,claude,LOUISE STEPHENIE WOLF,20939 COUNTRY VIEW DR 99567,is,E001579,STEPHENIE LOUISE WOLF,20939 COUNTRY VIEW DR,the voter of this name at the owner's mailing address
+2026-12-23,claude,AIRBNB HOST 567838062,,is,E001582,Destiny,,the one person the host's first name fits behind its listings. Destiny Anderson: licensee of 2 of 2 listings
+2026-12-23,claude,AIRBNB HOST 56894032,,is,E001583,Tim,,"the one person the host's first name fits behind its listings. Timothy Griffin: owner, household of 2 of 2 listings"
+2026-12-23,claude,GRIFFIN TIMOTHY,3107 W 36TH AVE 99517,is,E001583,GRIFFIN TIMOTHY,"3107 W 36TH AVENUE, ANCHORAGE, AK 99517-2247",the people the owner name lists
+2026-12-23,claude,GRIFFIN LEE TIMOTHY,3107 W 36TH AVE 99517,is,E001583,TIMOTHY LEE GRIFFIN,3107  W 36TH AVE,the voter of this name at the owner's mailing address
+2026-12-23,claude,AIRBNB HOST 74050242,,is,E001584,Bridget,,the one person the host's first name fits behind its listings. Bridget Sanders: resident of 1 of 2 listings
+2026-12-23,claude,BRIDGET ELIZABETH SANDERS,2540 DOUGLAS DR 99517,is,E001584,BRIDGET ELIZABETH SANDERS,2540 DOUGLAS DR,the voter of this name at the owner's mailing address
+2026-12-23,claude,AIRBNB HOST 9451279,,is,E001585,Ray,,"the one person the host's first name fits behind its listings. Raymond Flores: owner, household of 2 of 2 listings"
+2026-12-23,claude,E FLORES RAYMOND,342 W 11TH AVE 99501,is,E001585,FLORES RAYMOND E,"342 W 11TH AVENUE, ANCHORAGE, AK 99501",the people the owner name lists
+2026-12-23,claude,AIRBNB HOST 970787,,is,E001586,Poli,,"the one person the host's first name fits behind its listings. Polina Raygorodskaya: official, licensee, resident of 2 of 2 listings"
+2026-12-23,claude,I LLC PI VENTURES,,is,E001587,PI Ventures I LLC,,company name; state entity 10257186
+2026-12-23,claude,POLINA RAYGORODSKAYA,19452 SULLINS DR 99567,is,E001586,POLINA RAYGORODSKAYA,19452  SULLINS DR,the voter of this name at the owner's mailing address
+2026-12-23,claude,AIRBNB HOST 107024214,,is,E001588,Francisca,,the one person the host's first name fits behind its listings. Francisca Barnett: resident of 1 of 1 listings
+2026-12-23,claude,BARNETT FRANCISCA P,11000 FOREST DR 99516,is,E001588,FRANCISCA P BARNETT,11000 FOREST DR,the voter of this name at the owner's mailing address
+2026-12-23,claude,AIRBNB HOST 10952934,,is,E001589,David,,the one person the host's first name fits behind its listings. David Brophy: resident of 1 of 1 listings
+2026-12-23,claude,BROPHY DAVID,12459 RIDGE PL 99516,is,E001589,DAVID BROPHY,12459  RIDGE PL,the voter of this name at the owner's mailing address
+2026-12-23,claude,AIRBNB HOST 112193304,,is,E001590,Brandy,,the one person the host's first name fits behind its listings. Brandy Eber: resident of 1 of 1 listings
+2026-12-23,claude,BRANDY EBER MAE,14518 WATERFRONT LN 99577,is,E001590,BRANDY MAE EBER,14518  WATERFRONT LN,the voter of this name at the owner's mailing address
+2026-12-23,claude,AIRBNB HOST 112562901,,is,E001591,La'Net,,the one person the host's first name fits behind its listings. Lanet Spence: resident of 1 of 1 listings
+2026-12-23,claude,LANET N SPENCE,8202 ROVENNA ST 99518,is,E001591,LANET N SPENCE,8202 ROVENNA ST,the voter of this name at the owner's mailing address
+2026-12-23,claude,AIRBNB HOST 113842307,,is,E001592,Kate,,"the one person the host's first name fits behind its listings. Katherine Demarest: owner, household of 1 of 1 listings"
+2026-12-23,claude,DEMAREST G KATHERINE KRISTOPHER REIDT,3931 LOCARNO DR 99508,includes,E001593,REIDT KRISTOPHER G & DEMAREST KATHERINE,"3931 LOCARNO DR, ANCHORAGE, AK 99508",the people the owner name lists
+2026-12-23,claude,DEMAREST G KATHERINE KRISTOPHER REIDT,3931 LOCARNO DR 99508,includes,E001592,REIDT KRISTOPHER G & DEMAREST KATHERINE,"3931 LOCARNO DR, ANCHORAGE, AK 99508",the people the owner name lists
+2026-12-23,claude,DEMAREST ELIZABETH KATHERINE,3931 LOCARNO DR 99508,is,E001592,KATHERINE ELIZABETH DEMAREST,3931 LOCARNO DR,the voter of this name at the owner's mailing address
+2026-12-23,claude,AIRBNB HOST 127463212,,is,E001594,Andre,,the one person the host's first name fits behind its listings. Andre Lovett: licensee of 1 of 1 listings
+2026-12-23,claude,AIRBNB HOST 133024331,,is,E001595,Christopher,,the one person the host's first name fits behind its listings. Christopher Putman: licensee of 1 of 1 listings
+2026-12-23,claude,AIRBNB HOST 140831225,,is,E001596,Jan,,"the one person the host's first name fits behind its listings. Janet Mcgillivary: owner, licensee of 1 of 1 listings"
+2026-12-23,claude,JANET MCGILLIVARY,PO BOX 231816 99523,is,E001596,MCGILLIVARY JANET,"PO BOX 231816, ANCHORAGE, AK 99523-1816",the people the owner name lists
+2026-12-23,claude,AIRBNB HOST 141718018,,is,E001597,Kim,,"the one person the host's first name fits behind its listings. Kimberly Nielsen: owner, household of 1 of 1 listings"
+2026-12-23,claude,A KIMBERLY MAULDING MICHAEL NIELSEN R,6601 MARQUEZ CIR 99516,includes,E001598,MAULDING MICHAEL R & NIELSEN KIMBERLY A,"6601 MARQUEZ CIRCLE, ANCHORAGE, AK 99516-4471",the people the owner name lists
+2026-12-23,claude,A KIMBERLY MAULDING MICHAEL NIELSEN R,6601 MARQUEZ CIR 99516,includes,E001597,MAULDING MICHAEL R & NIELSEN KIMBERLY A,"6601 MARQUEZ CIRCLE, ANCHORAGE, AK 99516-4471",the people the owner name lists
+2026-12-23,claude,ANN KIMBERLY NIELSEN,6601 MARQUEZ CIR 99516,is,E001597,KIMBERLY ANN NIELSEN,6601 MARQUEZ CIR,the voter of this name at the owner's mailing address
+2026-12-23,claude,AIRBNB HOST 142479422,,is,E001599,Jim,,the one person the host's first name fits behind its listings. James Mills: licensee of 1 of 1 listings
+2026-12-23,claude,AIRBNB HOST 143224423,,is,E001600,Javier,,the one person the host's first name fits behind its listings. Javier Robinson: resident of 1 of 1 listings
+2026-12-23,claude,JAVIER ODDIE ROBINSON,1151 W 71ST CT 99518,is,E001600,JAVIER ODDIE ROBINSON,1151 W 71ST CT,the voter of this name at the owner's mailing address
+2026-12-23,claude,AIRBNB HOST 146338786,,is,E001601,Dan,,"the one person the host's first name fits behind its listings. Daniel Fordiani: owner, household of 1 of 1 listings"
+2026-12-23,claude,DANIEL FORDIANI JR,15739 CHRIS CT 99577,is,E001601,FORDIANI DANIEL JR,"15739 CHRIS CT, EAGLE RIVER, AK 99577-    ",the people the owner name lists
+2026-12-23,claude,CARMEN DANIEL FORDIANI JR,15739 CHRIS CT 99577,is,E001601,DANIEL CARMEN FORDIANI JR,15739 CHRIS CT,the voter of this name at the owner's mailing address
+2026-12-23,claude,AIRBNB HOST 148282924,,is,E001602,Jonathan,,the one person the host's first name fits behind its listings. Jonathan Briggs: resident of 1 of 1 listings
+2026-12-23,claude,BRIGGS JONATHAN,3016 W 31ST AVE 99517,is,E001602,JONATHAN BRIGGS,3016 W 31ST AVE,the voter of this name at the owner's mailing address
+2026-12-23,claude,AIRBNB HOST 148533628,,is,E001603,Sarah,,the one person the host's first name fits behind its listings. Sarah Magner: resident of 1 of 1 listings
+2026-12-23,claude,ELIZABETH MAGNER SARAH,8591 BROOKRIDGE DR 99504,is,E001603,SARAH ELIZABETH MAGNER,8591  BROOKRIDGE DR,the voter of this name at the owner's mailing address
+2026-12-23,claude,AIRBNB HOST 16354098,,is,E001604,Sam,,"the one person the host's first name fits behind its listings. Samuel Evans: official, licensee of 1 of 1 listings"
+2026-12-23,claude,AIRBNB HOST 1686397983860056590,,is,E001605,Mike,,the one person the host's first name fits behind its listings. Michael Dodge: resident of 1 of 1 listings
+2026-12-23,claude,DODGE MICHAEL R,2303 N STAR ST 99503,is,E001605,MICHAEL R DODGE,2303  NORTH STAR ST,the voter of this name at the owner's mailing address
+2026-12-23,claude,AIRBNB HOST 171175638,,is,E001606,Jake,,"the one person the host's first name fits behind its listings. Jacob Pearse: licensee, resident of 1 of 1 listings"
+2026-12-23,claude,JACOB PEARSE THOMAS,9600 BURNING BUSH DR 99507,is,E001606,JACOB THOMAS PEARSE,9600  BURNING BUSH DR,the voter of this name at the owner's mailing address
+2026-12-23,claude,AIRBNB HOST 17316287,,is,E001607,Joe,,"the one person the host's first name fits behind its listings. Joseph Dirksen: owner, official, licensee of 1 of 1 listings"
+2026-12-23,claude,DIRKSEN JOSEPH LAUR MANILTON,3106 W 35TH AVE 99517,includes,E001607,DIRKSEN JOSEPH MANILTON & LAUR,"3106 W 35TH AVE, ANCHORAGE, AK 99517",the people the owner name lists
+2026-12-23,claude,DIRKSEN JOSEPH LAUR MANILTON,3106 W 35TH AVE 99517,includes,E001608,DIRKSEN JOSEPH MANILTON & LAUR,"3106 W 35TH AVE, ANCHORAGE, AK 99517",the people the owner name lists
+2026-12-23,claude,907 ALPINE LLC PROPERTIES,,is,E001609,"907 Alpine Properties, LLC",,company name; state entity 10223638
+2026-12-23,claude,AIRBNB HOST 174759038,,is,E001610,John,,the one person the host's first name fits behind its listings. John Vong: resident of 1 of 1 listings
+2026-12-23,claude,JOHN VONG,7000 KULCHAY CIR 99577,is,E001610,JOHN VONG,7000  KULCHAY CIR,the voter of this name at the owner's mailing address
+2026-12-23,claude,AIRBNB HOST 17564618,,is,E001611,Jennifer,,the one person the host's first name fits behind its listings. Jennifer Wingard: resident of 1 of 1 listings
+2026-12-23,claude,E JENNIFER WINGARD,PO BOX 742 99587,is,E001611,JENNIFER E WINGARD,PO BOX 742,the voter of this name at the owner's mailing address
+2026-12-23,claude,AIRBNB HOST 1819912120092788440,,is,E001612,Casey,,the one person the host's first name fits behind its listings. Casey Knight: resident of 1 of 1 listings
+2026-12-23,claude,CASEY DOUGLAS KNIGHT,911 MAHO CIR 99515,is,E001612,CASEY DOUGLAS KNIGHT,911  MAHO CIR,the voter of this name at the owner's mailing address
+2026-12-23,claude,AIRBNB HOST 184612950,,is,E001613,Alex,,"the one person the host's first name fits behind its listings. Alexander Oshesky: owner, household of 1 of 1 listings"
+2026-12-23,claude,ALEXANDER EDWARD OSHESKY,9320 ROY ST 99502,is,E001613,OSHESKY ALEXANDER EDWARD,"9320 ROY STREET, ANCHORAGE, AK 99502",the people the owner name lists
+2026-12-23,claude,AIRBNB HOST 189275223,,is,E001614,Dimitri,,the one person the host's first name fits behind its listings. Dimitri Yimga: resident of 1 of 1 listings
+2026-12-23,claude,DIMITRI N YIMGA,9421 ARLENE DR 99502,is,E001614,DIMITRI N YIMGA,9421 ARLENE DR,the voter of this name at the owner's mailing address
+2026-12-23,claude,AIRBNB HOST 189982213,,is,E001615,Blair,,the one person the host's first name fits behind its listings. Blair Wilson: resident of 1 of 1 listings
+2026-12-23,claude,BLAIR MICHAEL WILSON,6938 STELLA PL 99507,is,E001615,BLAIR MICHAEL WILSON,6938  STELLA PL,the voter of this name at the owner's mailing address
+2026-12-23,claude,AIRBNB HOST 190158620,,is,E000033,Jenn,,"the one person the host's first name fits behind its listings. Jennifer Dematteis: owner, licensee, household of 1 of 1 listings"
+2026-12-23,claude,DEMATTEIS JENNIFER LEANNE,118 MONARCH MINE RD 99587,is,E000033,JENNIFER LEANNE DEMATTEIS,118  MONARCH MINE RD,the voter of this name at the owner's mailing address
+2026-12-23,claude,AIRBNB HOST 191942805,,is,E001616,Sandy,,"the one person the host's first name fits behind its listings. Sandra Walters: owner, household of 1 of 1 listings"
+2026-12-23,claude,CRAIG E SANDRA WALTERS Y,30600 KUPARUK AVE 99577,includes,E001617,WALTERS CRAIG E & SANDRA Y,"30600 KUPARUK AVE, EAGLE RIVER, AK 99577-9716",the people the owner name lists
+2026-12-23,claude,CRAIG E SANDRA WALTERS Y,30600 KUPARUK AVE 99577,includes,E001616,WALTERS CRAIG E & SANDRA Y,"30600 KUPARUK AVE, EAGLE RIVER, AK 99577-9716",the people the owner name lists
+2026-12-23,claude,SANDRA WALTERS YESMIN,30600 KUPARUK AVE 99577,is,E001616,SANDRA YESMIN WALTERS,30600 KUPARUK AVE,the voter of this name at the owner's mailing address
+2026-12-23,claude,AIRBNB HOST 194870866,,is,E001618,Ron,,the one person the host's first name fits behind its listings. Ronald Alfaro: owner of 1 of 1 listings
+2026-12-23,claude,ALFARO J RONALD,2780 W 80TH AVE 99502,is,E001618,ALFARO RONALD J,"2780 W 80TH AVE, ANCHORAGE, AK 99502",the people the owner name lists
+2026-12-23,claude,AIRBNB HOST 19701702,,is,E001619,Dave,,"the one person the host's first name fits behind its listings. David Velasquez: owner, household of 1 of 1 listings"
+2026-12-23,claude,DAVID T VELASQUEZ,10040 KASILOF BLVD 99507,is,E001619,VELASQUEZ DAVID T,"10040 KASILOF BLVD, ANCHORAGE, AK 99507",the people the owner name lists
+2026-12-23,claude,DAVID TROY VELASQUEZ,10040 KASILOF BLVD 99507,is,E001619,DAVID TROY VELASQUEZ,10040 KASILOF BLVD,the voter of this name at the owner's mailing address
+2026-12-23,claude,AIRBNB HOST 200865908,,is,E001620,Ben,,"the one person the host's first name fits behind its listings. Benjamin Wernette: owner, household of 1 of 1 listings"
+2026-12-23,claude,BENJAMIN R WERNETTE,10821 FOREST DR 99516,is,E001620,WERNETTE BENJAMIN R,"10821 FOREST DRIVE, ANCHORAGE, AK 99516",the people the owner name lists
+2026-12-23,claude,BENJAMIN RAY WERNETTE,10821 FOREST DR 99516,is,E001620,BENJAMIN RAY WERNETTE,10821  FOREST DR,the voter of this name at the owner's mailing address
+2026-12-23,claude,AIRBNB HOST 201546048,,is,E001621,Natalie,,the one person the host's first name fits behind its listings. Natalie Gocobachi: resident of 1 of 1 listings
+2026-12-23,claude,ASHLEY GOCOBACHI NATALIE,1903 W 36TH AVE 99517,is,E001621,NATALIE ASHLEY GOCOBACHI,1903  W 36TH AVE,the voter of this name at the owner's mailing address
+2026-12-23,claude,AIRBNB HOST 212855003,,is,E001622,Tara,,the one person the host's first name fits behind its listings. Tara Skannes: resident of 1 of 1 listings
+2026-12-23,claude,M SKANNES TARA,2048 MEANDER DR 99516,is,E001622,TARA M SKANNES,2048 MEANDER DR,the voter of this name at the owner's mailing address
+2026-12-23,claude,AIRBNB HOST 21372804,,is,E001623,Maureen,,the one person the host's first name fits behind its listings. Maureen Okeefe: resident of 1 of 1 listings
+2026-12-23,claude,MAUREEN OKEEFE SARA,6301 CHEVIGNY ST 99502,is,E001623,MAUREEN SARA OKEEFE,6301  CHEVIGNY ST,the voter of this name at the owner's mailing address
+2026-12-23,claude,AIRBNB HOST 22087891,,is,E001624,Audrey,,the one person the host's first name fits behind its listings. Audrey Faulkner: resident of 1 of 1 listings
+2026-12-23,claude,AUDREY FAULKNER H,2825 ILLIAMNA AVE 99517,is,E001624,AUDREY H FAULKNER,2825 ILLIAMNA AVE,the voter of this name at the owner's mailing address
+2026-12-23,claude,AIRBNB HOST 222922766,,is,E001625,Cindy,,the one person the host's first name fits behind its listings. Cindy Campbell: resident of 1 of 1 listings
+2026-12-23,claude,CAMPBELL CINDY ROBINSON,2322 LORD BARANOF DR 99517,is,E001625,CINDY ROBINSON CAMPBELL,2322 LORD BARANOF DR,the voter of this name at the owner's mailing address
+2026-12-23,claude,AIRBNB HOST 225349269,,is,E001626,Rick,,the one person the host's first name fits behind its listings. Richard Rodgers: owner of 1 of 1 listings
+2026-12-23,claude,RICHARD RODGERS T,7362 W PARKS HWY 648 99623,is,E001626,RODGERS RICHARD T,"7362 W PARKS HWY # 648, WASILLA, AK 99623-9300",the people the owner name lists
+2026-12-23,claude,AIRBNB HOST 227354235,,is,E001627,Ted,,"the one person the host's first name fits behind its listings. Theodore Popely: owner, official, licensee, household of 1 of 1 listings"
+2026-12-23,claude,JL KATHERINE POPELY THEODORE W,645 G ST 524 99501,includes,E001627,POPELY THEODORE W & KATHERINE JL,"645  G ST #524, ANCHORAGE, AK 99501",the people the owner name lists
+2026-12-23,claude,JL KATHERINE POPELY THEODORE W,645 G ST 524 99501,includes,E001628,POPELY THEODORE W & KATHERINE JL,"645  G ST #524, ANCHORAGE, AK 99501",the people the owner name lists
+2026-12-23,claude,LLC VOYAGERS,,is,E001629,Voyagers LLC,,company name; state entity 10093980
+2026-12-23,claude,POPELY THEODORE WILLIAM,645 G ST 524 99501,is,E001627,THEODORE WILLIAM POPELY,645 G ST # 524,the voter of this name at the owner's mailing address
+2026-12-23,claude,AIRBNB HOST 227565507,,is,E001630,Jim,,"the one person the host's first name fits behind its listings. James Minnery: owner, household of 1 of 1 listings"
+2026-12-23,claude,HUMMER JAMES KIMBERLY MINNERY,PO BOX 231425 99523,includes,E001630,MINNERY JAMES & HUMMER-MINNERY KIMBERLY,"PO BOX 231425, ANCHORAGE, AK 99523-1425",the people the owner name lists
+2026-12-23,claude,HUMMER JAMES KIMBERLY MINNERY,PO BOX 231425 99523,includes,E001631,MINNERY JAMES & HUMMER-MINNERY KIMBERLY,"PO BOX 231425, ANCHORAGE, AK 99523-1425",the people the owner name lists
+2026-12-23,claude,ANDREW JAMES MINNERY,9741 MAIN TREE DR 99507,is,E001630,JAMES ANDREW MINNERY,9741 MAIN TREE DR,the voter of this name at the owner's mailing address
+2026-12-23,claude,AIRBNB HOST 25113986,,is,E001632,Sue,,"the one person the host's first name fits behind its listings. Susan Bailey: owner, household of 1 of 1 listings"
+2026-12-23,claude,BAILEY KAY SUSAN,4205 GARFIELD ST 99503,is,E001632,BAILEY SUSAN KAY (TOD),"4205 GARFIELD ST, ANCHORAGE, AK 99503-6435",the people the owner name lists
+2026-12-23,claude,BAILEY K SUSAN,4205 GARFIELD ST 99503,is,E001632,SUSAN K BAILEY,4205  GARFIELD ST,the voter of this name at the owner's mailing address
+2026-12-23,claude,AIRBNB HOST 25610791,,is,E001633,Becky,,the one person the host's first name fits behind its listings. Rebecca Stephan: owner of 1 of 1 listings
+2026-12-23,claude,G GURNEY J JOHN REBECCA STEPHAN,3301 OUTTA PL 1 99517,includes,E001633,STEPHAN REBECCA G & GURNEY JOHN J,"3301 OUTTA PLACE #1, ANCHORAGE, AK 99517",the people the owner name lists
+2026-12-23,claude,G GURNEY J JOHN REBECCA STEPHAN,3301 OUTTA PL 1 99517,includes,E001634,STEPHAN REBECCA G & GURNEY JOHN J,"3301 OUTTA PLACE #1, ANCHORAGE, AK 99517",the people the owner name lists
+2026-12-23,claude,AIRBNB HOST 258206614,,is,E001635,Kasandra,,the one person the host's first name fits behind its listings. Kasandra Lawrence: resident of 1 of 1 listings
+2026-12-23,claude,KASANDRA LANE LAWRENCE,806 CHUGACH WAY 99503,is,E001635,KASANDRA LANE LAWRENCE,806  CHUGACH WY,the voter of this name at the owner's mailing address
+2026-12-23,claude,AIRBNB HOST 258597368,,is,E001636,David,,the one person the host's first name fits behind its listings. David Kelly: resident of 1 of 1 listings
+2026-12-23,claude,DAVID G KELLY,3761 CHINIAK BAY DR 99515,is,E001636,DAVID G KELLY,3761 CHINIAK BAY DR,the voter of this name at the owner's mailing address
+2026-12-23,claude,AIRBNB HOST 26057252,,is,E001637,Jess,,"the one person the host's first name fits behind its listings. Jessica Johnson: owner, licensee, household of 1 of 1 listings"
+2026-12-23,claude,JESSICA JOHNSON S,1102 W 23RD AVE 99503,is,E001637,JOHNSON JESSICA S (TOD),"1102 W 23RD AVENUE, ANCHORAGE, AK 99503",the people the owner name lists
+2026-12-23,claude,JESSICA JOHNSON SARAH,1102 W 23RD AVE 99503,is,E001637,JESSICA SARAH JOHNSON,1102  W 23RD AVE,the voter of this name at the owner's mailing address
+2026-12-23,claude,AIRBNB HOST 266353150,,is,E001638,William,,the one person the host's first name fits behind its listings. William Hill: resident of 1 of 1 listings
+2026-12-23,claude,HILL SPENCER WILLIAM,2130 STANFORD DR 99508,is,E001638,WILLIAM SPENCER HILL,2130  STANFORD DR,the voter of this name at the owner's mailing address
+2026-12-23,claude,AIRBNB HOST 27293614,,is,E001639,Jack O'Brien,,"the one person the host's first name fits behind its listings. John Obrien: owner, household of 1 of 1 listings"
+2026-12-23,claude,BASS III JOHN LINSEY OBRIEN,1536 HILAND RD 99577,includes,E001639,O'BRIEN JOHN III 50% & BASS LINSEY 50%,"1536 HILAND ROAD, EAGLE RIVER, AK 99577-9456",the people the owner name lists
+2026-12-23,claude,BASS III JOHN LINSEY OBRIEN,1536 HILAND RD 99577,includes,E001640,O'BRIEN JOHN III 50% & BASS LINSEY 50%,"1536 HILAND ROAD, EAGLE RIVER, AK 99577-9456",the people the owner name lists
+2026-12-23,claude,DAVIS III JOHN OBRIEN,1536 HILAND RD 99577,is,E001639,JOHN DAVIS O'BRIEN III,1536  HILAND RD,the voter of this name at the owner's mailing address
+2026-12-23,claude,AIRBNB HOST 278011867,,is,E001641,Teo,,"the one person the host's first name fits behind its listings. Teofilo Mejia: licensee, household of 1 of 1 listings"
+2026-12-23,claude,A MEJIA TEOFILO,4079 SCENIC VIEW DR 99504,is,E001641,TEOFILO A MEJIA,4079  SCENIC VIEW DR,the voter of this name at the owner's mailing address
+2026-12-23,claude,AIRBNB HOST 28021789,,includes,E001642,Matt And Caroline,,"the one person the host's first name fits behind its listings. Matthew Kirby: owner, household of 1 of 1 listings; Caroline Kirby: owner, household of 1 of 1 listings"
+2026-12-23,claude,AIRBNB HOST 28021789,,includes,E001643,Matt And Caroline,,"the one person the host's first name fits behind its listings. Matthew Kirby: owner, household of 1 of 1 listings; Caroline Kirby: owner, household of 1 of 1 listings"
+2026-12-23,claude,CAROLINE KIRBY MATTHEW,18700 ROSEBERRY PARK DR 99577,includes,E001642,KIRBY MATTHEW & CAROLINE,"18700 ROSEBERRY PARK DRIVE, EAGLE RIVER, AK 99577",the people the owner name lists
+2026-12-23,claude,CAROLINE KIRBY MATTHEW,18700 ROSEBERRY PARK DR 99577,includes,E001643,KIRBY MATTHEW & CAROLINE,"18700 ROSEBERRY PARK DRIVE, EAGLE RIVER, AK 99577",the people the owner name lists
+2026-12-23,claude,KIRBY MATTHEW TIMOTHY,18700 ROSEBERRY PARK DR 99577,is,E001642,MATTHEW TIMOTHY KIRBY,18700 ROSEBERRY PARK DR,the voter of this name at the owner's mailing address
+2026-12-23,claude,CAROLINE J KIRBY,18700 ROSEBERRY PARK DR 99577,is,E001643,CAROLINE J KIRBY,18700 ROSEBERRY PARK DR,the voter of this name at the owner's mailing address
+2026-12-23,claude,AIRBNB HOST 290007311,,is,E001644,Mel,,the one person the host's first name fits behind its listings. Melissa Trollman: owner of 1 of 1 listings
+2026-12-23,claude,ANN MELISSA TROLLMAN,700 N BUNKER HILL ST 99654,is,E001644,TROLLMAN MELISSA ANN,"700 N BUNKER HILL STREET, WASILLA, AK 99654",the people the owner name lists
+2026-12-23,claude,AIRBNB HOST 299147023,,is,E001645,Xiaoli Han,,the one person the host's first name fits behind its listings. Xiaoli Han: resident of 1 of 1 listings
+2026-12-23,claude,HAN XIAOLI,16659 WATERFORD POINTE CIR 99516,is,E001645,XIAOLI HAN,16659  WATERFORD POINTE CIR,the voter of this name at the owner's mailing address
+2026-12-23,claude,AIRBNB HOST 31829003,,is,E001646,Maggie,,"the one person the host's first name fits behind its listings. Margaret Arwood: owner, household of 1 of 1 listings"
+2026-12-23,claude,ARWOOD MARGARET,500 S COBB ST 2485 99645,is,E001646,ARWOOD MARGARET,"500 S COBB STREET #2485, PALMER, AK 99645",the people the owner name lists
+2026-12-23,claude,ARWOOD MARGARET MICHELLE,500 S COBB ST 2485 99645,is,E001646,MARGARET MICHELLE ARWOOD,500 S COBB ST UNIT 2485,the voter of this name at the owner's mailing address
+2026-12-23,claude,AIRBNB HOST 338186460,,is,E001647,Cindi,,the one person the host's first name fits behind its listings. Cindi Baker: resident of 1 of 1 listings
+2026-12-23,claude,BAKER CINDI MICHELLE,343 W 12TH AVE 99501,is,E001647,CINDI MICHELLE BAKER,343  W 12TH AVE,the voter of this name at the owner's mailing address
+2026-12-23,claude,AIRBNB HOST 34365588,,is,E000153,Zack,,the one person the host's first name fits behind its listings. Zackary Ard: owner of 1 of 1 listings
+2026-12-23,claude,AIRBNB HOST 350457256,,includes,E001648,Andy And Mary,,"the one person the host's first name fits behind its listings. Andrew Hansen: owner, registrant of 1 of 1 listings; Mary Hansen: owner of 1 of 1 listings"
+2026-12-23,claude,AIRBNB HOST 350457256,,includes,E001649,Andy And Mary,,"the one person the host's first name fits behind its listings. Andrew Hansen: owner, registrant of 1 of 1 listings; Mary Hansen: owner of 1 of 1 listings"
+2026-12-23,claude,ANDREW HANSEN J MARY S,3901 WESTWOOD DR 99517,includes,E001648,HANSEN ANDREW J & MARY S,"3901 WESTWOOD DR, ANCHORAGE, AK 99517",the people the owner name lists
+2026-12-23,claude,ANDREW HANSEN J MARY S,3901 WESTWOOD DR 99517,includes,E001649,HANSEN ANDREW J & MARY S,"3901 WESTWOOD DR, ANCHORAGE, AK 99517",the people the owner name lists
+2026-12-23,claude,AIRBNB HOST 35599303,,is,E001650,Eric,,"the one person the host's first name fits behind its listings. Eric Southworth: licensee, resident of 1 of 1 listings"
+2026-12-23,claude,DANE ERIC SOUTHWORTH,6516 BLACKBERRY ST 99502,is,E001650,ERIC DANE SOUTHWORTH,6516  BLACKBERRY ST,the voter of this name at the owner's mailing address
+2026-12-23,claude,AIRBNB HOST 35623362,,is,E001651,Virginie,,the one person the host's first name fits behind its listings. Virginie Algret: resident of 1 of 1 listings
+2026-12-23,claude,ALGRET J MARIE THERESE VIRGINIE,1135 NORTHPOINTE BLUFF DR 99501,is,E001651,VIRGINIE MARIE-THERESE J ALGRET,1135  NORTHPOINTE BLUFF DR,the voter of this name at the owner's mailing address
+2026-12-23,claude,AIRBNB HOST 364688317,,is,E001652,Matt,,"the one person the host's first name fits behind its listings. Matthew Ketchum: official, licensee of 1 of 1 listings"
+2026-12-23,claude,AIRBNB HOST 372912276,,is,E001653,Elizabeth,,the one person the host's first name fits behind its listings. Elizabeth Spiteri Schulpen: resident of 1 of 1 listings
+2026-12-23,claude,AIRBNB HOST 382672084,,is,E001654,Matt,,the one person the host's first name fits behind its listings. Matthew Stewart: resident of 1 of 1 listings
+2026-12-23,claude,JAMES MATTHEW STEWART,15951 FRANCESCA DR 99516,is,E001654,MATTHEW JAMES STEWART,15951  FRANCESCA DR,the voter of this name at the owner's mailing address
+2026-12-23,claude,AIRBNB HOST 386922978,,is,E001655,Carla,,the one person the host's first name fits behind its listings. Carla Hunley: resident of 1 of 1 listings
+2026-12-23,claude,CARLA HUNLEY RAE,6051 BARRY AVE 99507,is,E001655,CARLA RAE HUNLEY,6051 BARRY AVE,the voter of this name at the owner's mailing address
+2026-12-23,claude,AIRBNB HOST 390586154,,is,E001656,Steve,,"the one person the host's first name fits behind its listings. Stephen Arturo: owner, household of 1 of 1 listings"
+2026-12-23,claude,ARTURO JUSTICE L LISA STEPHEN,821 N ST 104 99501,includes,E001656,ARTURO STEPHEN 50% & JUSTICE LISA L (TOD) 50%,"821 N ST #104, ANCHORAGE, AK 99501",the people the owner name lists
+2026-12-23,claude,ARTURO JUSTICE L LISA STEPHEN,821 N ST 104 99501,includes,E001657,ARTURO STEPHEN 50% & JUSTICE LISA L (TOD) 50%,"821 N ST #104, ANCHORAGE, AK 99501",the people the owner name lists
+2026-12-23,claude,A ARTURO STEPHEN,8701 SONORA CIR 99577,is,E001656,STEPHEN A ARTURO,8701  SONORA CIR,the voter of this name at the owner's mailing address
+2026-12-23,claude,AIRBNB HOST 395945180,,is,E001658,Bri,,"the one person the host's first name fits behind its listings. Brianna Olzenak: owner, household of 1 of 1 listings"
+2026-12-23,claude,BRIANNA NICHOLAS OLZENAK,PO BOX 771708 99577,includes,E001659,OLZENAK NICHOLAS & BRIANNA,"PO BOX 771708, EAGLE RIVER, AK 99577",the people the owner name lists
+2026-12-23,claude,BRIANNA NICHOLAS OLZENAK,PO BOX 771708 99577,includes,E001658,OLZENAK NICHOLAS & BRIANNA,"PO BOX 771708, EAGLE RIVER, AK 99577",the people the owner name lists
+2026-12-23,claude,BRIANNA MARIE OLZENAK,PO BOX 771708 99577,is,E001658,BRIANNA MARIE OLZENAK,PO BOX 771708,the voter of this name at the owner's mailing address
+2026-12-23,claude,AIRBNB HOST 399912288,,is,E001660,Erin,,the one person the host's first name fits behind its listings. Erin Fralinger: resident of 1 of 1 listings
+2026-12-23,claude,ERIN FRALINGER REILLY,1708 JEFFERSON AVE 99517,is,E001660,ERIN REILLY FRALINGER,1708  JEFFERSON AVE,the voter of this name at the owner's mailing address
+2026-12-23,claude,AIRBNB HOST 415865739,,is,E001661,Michael Ray,,the one person the host's first name fits behind its listings. Mike Turner: licensee of 1 of 1 listings
+2026-12-23,claude,AIRBNB HOST 417374898,,is,E001662,Lee,,the one person the host's first name fits behind its listings. Lee Cage: resident of 1 of 1 listings
+2026-12-23,claude,CAGE EMIR LEE,18012 HILLCREST DR 99577,is,E001662,LEE EMIR CAGE,18012  HILLCREST DR,the voter of this name at the owner's mailing address
+2026-12-23,claude,AIRBNB HOST 424374016,,includes,E001663,Victoria And Ben,,"the one person the host's first name fits behind its listings. Victoria Nelson Valencia: resident of 1 of 1 listings; Benjamin Nelson: owner, household of 1 of 1 listings"
+2026-12-23,claude,AIRBNB HOST 424374016,,includes,E001664,Victoria And Ben,,"the one person the host's first name fits behind its listings. Victoria Nelson Valencia: resident of 1 of 1 listings; Benjamin Nelson: owner, household of 1 of 1 listings"
+2026-12-23,claude,NELSON VALENCIA VICTORIA,2952 YALE DR 99508,is,E001663,VICTORIA NELSON VALENCIA,2952  YALE DR,the voter of this name at the owner's mailing address
+2026-12-23,claude,BENJAMIN NELSON,2952 YALE DR 99508,is,E001664,NELSON BENJAMIN,"2952 YALE DRIVE, ANCHORAGE, AK 99508",the people the owner name lists
+2026-12-23,claude,AIRBNB HOST 4627889,,is,E001665,Katie,,the one person the host's first name fits behind its listings. Kathleen Mansberger: owner of 1 of 1 listings
+2026-12-23,claude,DANIEL KATHLEEN MANSBERGER,3736 W 82ND AVE 99502,includes,E001665,MANSBERGER KATHLEEN & DANIEL,"3736 W 82ND AVENUE, ANCHORAGE, AK 99502",the people the owner name lists
+2026-12-23,claude,DANIEL KATHLEEN MANSBERGER,3736 W 82ND AVE 99502,includes,E001666,MANSBERGER KATHLEEN & DANIEL,"3736 W 82ND AVENUE, ANCHORAGE, AK 99502",the people the owner name lists
+2026-12-23,claude,AIRBNB HOST 463607269,,is,E001667,Liz,,"the one person the host's first name fits behind its listings. Elizabeth Bowen: owner, licensee of 1 of 1 listings"
+2026-12-23,claude,BOWEN ELIZABETH FRAZIER MARYANN SUZETTE,2636 SHEPHERDIA DR 99508,includes,E001668,FRAZIER MARYANN 51% & BOWEN ELIZABETH SUZETTE 49%,"2636 SHEPHERDIA DR, ANCHORAGE, AK 99508",the people the owner name lists
+2026-12-23,claude,BOWEN ELIZABETH FRAZIER MARYANN SUZETTE,2636 SHEPHERDIA DR 99508,includes,E001667,FRAZIER MARYANN 51% & BOWEN ELIZABETH SUZETTE 49%,"2636 SHEPHERDIA DR, ANCHORAGE, AK 99508",the people the owner name lists
+2026-12-23,claude,AIRBNB HOST 487356225,,is,E001669,Jeff,,the one person the host's first name fits behind its listings. Jeffrey Congdon: owner of 1 of 1 listings
+2026-12-23,claude,C CONGDON JEFFREY JENNIFER WINGATE,1729 W 11TH ST 99501,includes,E001669,CONGDON JEFFREY C & WINGATE JENNIFER,"1729 W 11TH STREET, ANCHORAGE, AK 99501",the people the owner name lists
+2026-12-23,claude,C CONGDON JEFFREY JENNIFER WINGATE,1729 W 11TH ST 99501,includes,E001670,CONGDON JEFFREY C & WINGATE JENNIFER,"1729 W 11TH STREET, ANCHORAGE, AK 99501",the people the owner name lists
+2026-12-23,claude,AIRBNB HOST 48780601,,is,E001671,Jen,,the one person the host's first name fits behind its listings. Jennifer Theulen: owner of 1 of 1 listings
+2026-12-23,claude,JENNIFER MARIE ROSE SCHNEL THEULEN,5135 RHYNER CT 99508,includes,E001671,THEULEN JENNIFER ROSE & SCHNEL MARIE,"5135 RHYNER COURT, ANCHORAGE, AK 99508",the people the owner name lists
+2026-12-23,claude,JENNIFER MARIE ROSE SCHNEL THEULEN,5135 RHYNER CT 99508,includes,E001672,THEULEN JENNIFER ROSE & SCHNEL MARIE,"5135 RHYNER COURT, ANCHORAGE, AK 99508",the people the owner name lists
+2026-12-23,claude,AIRBNB HOST 49052987,,is,E001673,Heather,,the one person the host's first name fits behind its listings. Heather Beat: resident of 1 of 1 listings
+2026-12-23,claude,ANNE BEAT HEATHER,16440 SAINT JAMES CIR 99516,is,E001673,HEATHER ANNE BEAT,16440 SAINT JAMES CIR,the voter of this name at the owner's mailing address
+2026-12-23,claude,AIRBNB HOST 49244115,,includes,E001674,Joel And Jenny,,"the one person the host's first name fits behind its listings. Joel Jacoby: owner, official, licensee, household of 1 of 1 listings; Jennifer Jacoby: owner, official, licensee, household of 1 of 1 listings"
+2026-12-23,claude,AIRBNB HOST 49244115,,includes,E001675,Joel And Jenny,,"the one person the host's first name fits behind its listings. Joel Jacoby: owner, official, licensee, household of 1 of 1 listings; Jennifer Jacoby: owner, official, licensee, household of 1 of 1 listings"
+2026-12-23,claude,JACOBY JENNIFER JOEL MARIE S,645 LYNNWOOD DR 99518,includes,E001674,JACOBY JOEL S & JENNIFER MARIE,"645 LYNNWOOD DR, ANCHORAGE, AK 99518",the people the owner name lists
+2026-12-23,claude,JACOBY JENNIFER JOEL MARIE S,645 LYNNWOOD DR 99518,includes,E001675,JACOBY JOEL S & JENNIFER MARIE,"645 LYNNWOOD DR, ANCHORAGE, AK 99518",the people the owner name lists
+2026-12-23,claude,BERRY LLC MTN,,is,E001676,MTN Berry LLC,,company name; state entity 10217824
+2026-12-23,claude,JACOBY JOEL SIMON,645 LYNNWOOD DR 99518,is,E001674,JOEL SIMON JACOBY,645  LYNNWOOD DR,the voter of this name at the owner's mailing address
+2026-12-23,claude,JACOBY JENNIFER MARIE,645 LYNNWOOD DR 99518,is,E001675,JENNIFER MARIE JACOBY,645  LYNNWOOD DR,the voter of this name at the owner's mailing address
+2026-12-23,claude,AIRBNB HOST 494319320,,is,E001677,Chris,,"the one person the host's first name fits behind its listings. Christopher Jones: owner, registrant, licensee of 1 of 1 listings"
+2026-12-23,claude,CHRISTOPHER JONES R,6608B WHISPERING LOOP B 99504,is,E001677,JONES CHRISTOPHER R (TOD),"6608B WHISPERING LOOP UNIT B, ANCHORAGE, AK 99504-4878",the people the owner name lists
+2026-12-23,claude,AIRBNB HOST 501419130,,is,E001678,Derek,,the one person the host's first name fits behind its listings. Derek Hert: licensee of 1 of 1 listings
+2026-12-23,claude,AIRBNB HOST 51639342,,is,E001679,Pam,,"the one person the host's first name fits behind its listings. Pamela Jenkins: owner, licensee of 1 of 1 listings"
+2026-12-23,claude,JENKINS L PAMELA RAYMOND S,629 W 13TH AVE 99501,includes,E001679,JENKINS PAMELA S & RAYMOND L,"629 W 13TH AVENUE, ANCHORAGE, AK 99501-4340",the people the owner name lists
+2026-12-23,claude,JENKINS L PAMELA RAYMOND S,629 W 13TH AVE 99501,includes,E001680,JENKINS PAMELA S & RAYMOND L,"629 W 13TH AVENUE, ANCHORAGE, AK 99501-4340",the people the owner name lists
+2026-12-23,claude,AIRBNB HOST 520587248,,is,E001681,Clint,,the one person the host's first name fits behind its listings. Clinton Kyffin: resident of 1 of 1 listings
+2026-12-23,claude,CLINTON KYFFIN SCOTT,364 CORTINA RD 99587,is,E001681,CLINTON SCOTT KYFFIN,364 CORTINA RD,the voter of this name at the owner's mailing address
+2026-12-23,claude,AIRBNB HOST 53107025,,is,E001682,Jen,,the one person the host's first name fits behind its listings. Jennifer Witham: resident of 1 of 1 listings
+2026-12-23,claude,COLLEEN JENNIFER WITHAM,1303 VALARIAN ST 99508,is,E001682,JENNIFER COLLEEN WITHAM,1303  VALARIAN ST,the voter of this name at the owner's mailing address
+2026-12-23,claude,AIRBNB HOST 538101929,,is,E001683,Corey,,the one person the host's first name fits behind its listings. Corey Hester: licensee of 1 of 1 listings
+2026-12-23,claude,AIRBNB HOST 540259468,,is,E001684,Miranda,,the one person the host's first name fits behind its listings. Miranda Quevedo: resident of 1 of 1 listings
+2026-12-23,claude,MIRANDA QUEVEDO SALOME,5100 WOOD HALL DR 99516,is,E001684,MIRANDA SALOME QUEVEDO,5100  WOOD HALL DR,the voter of this name at the owner's mailing address
+2026-12-23,claude,AIRBNB HOST 566269356,,is,E001685,Sher,,"the one person the host's first name fits behind its listings. Sherry Perkins: licensee, resident of 1 of 1 listings"
+2026-12-23,claude,L PERKINS SHERRY,2801 E 16TH AVE 99508,is,E001685,SHERRY L PERKINS,2801 E 16TH AVE,the voter of this name at the owner's mailing address
+2026-12-23,claude,AIRBNB HOST 58322393,,is,E000388,Beth,,the one person the host's first name fits behind its listings. Elizabeth Hoeritz: owner of 1 of 1 listings
+2026-12-23,claude,AIRBNB HOST 584295183,,is,E001686,Michelle,,the one person the host's first name fits behind its listings. Michelle Dallas: resident of 1 of 1 listings
+2026-12-23,claude,DALLAS MICHELLE ROQUE,5976 JAN MARIE DR 99502,is,E001686,MICHELLE ROQUE DALLAS,5976  JAN MARIE DR,the voter of this name at the owner's mailing address
+2026-12-23,claude,AIRBNB HOST 64285274,,is,E001687,Liz,,"the one person the host's first name fits behind its listings. Elizabeth Ruskin: owner, household of 1 of 1 listings"
+2026-12-23,claude,ELIZABETH M RUSKIN,1120 G ST 99501,is,E001687,RUSKIN ELIZABETH M,"1120 G STREET, ANCHORAGE, AK 99501",the people the owner name lists
+2026-12-23,claude,ELIZABETH MARGOT RUSKIN,1120 G ST 99501,is,E001687,ELIZABETH MARGOT RUSKIN,1120 G ST,the voter of this name at the owner's mailing address
+2026-12-23,claude,AIRBNB HOST 65546902,,is,E001688,Rod,,the one person the host's first name fits behind its listings. Rodney Hutchings: owner of 1 of 1 listings
+2026-12-23,claude,HUTCHINGS JAMES RODNEY,14960 LOC LOMAN LN 99516,is,E001688,HUTCHINGS RODNEY JAMES,"14960 LOC LOMAN LANE, ANCHORAGE, AK 99516",the people the owner name lists
+2026-12-23,claude,AIRBNB HOST 67270624,,is,E001689,Nick,,"the one person the host's first name fits behind its listings. Nicholas Whitmore: owner, licensee, household of 1 of 1 listings"
+2026-12-23,claude,J NICHOLAS WHITMORE,1716 SCENIC WAY 99501,is,E001689,WHITMORE NICHOLAS J,"1716 SCENIC WAY, ANCHORAGE, AK 99501",the people the owner name lists
+2026-12-23,claude,JAMES NICHOLAS WHITMORE,1716 SCENIC WAY 99501,is,E001689,NICHOLAS JAMES WHITMORE,1716  SCENIC WY,the voter of this name at the owner's mailing address
+2026-12-23,claude,AIRBNB HOST 68548021,,is,E001690,Trish,,"the one person the host's first name fits behind its listings. Patricia Kopp: owner, household of 1 of 1 listings"
+2026-12-23,claude,CHARLES KOPP M PATRICIA S,12010 SHORE CIR 99515,includes,E001691,KOPP CHARLES M & PATRICIA S,"12010 SHORE CIR, ANCHORAGE, AK 99515-3131",the people the owner name lists
+2026-12-23,claude,CHARLES KOPP M PATRICIA S,12010 SHORE CIR 99515,includes,E001690,KOPP CHARLES M & PATRICIA S,"12010 SHORE CIR, ANCHORAGE, AK 99515-3131",the people the owner name lists
+2026-12-23,claude,KOPP PATRICIA SUSAN,12010 SHORE CIR 99515,is,E001690,PATRICIA SUSAN KOPP,12010 SHORE CIR,the voter of this name at the owner's mailing address
+2026-12-23,claude,AIRBNB HOST 69420498,,is,E001692,Bill,,"the one person the host's first name fits behind its listings. William Beck: official, licensee, resident of 1 of 1 listings"
+2026-12-23,claude,ALASKA LLC WB,,is,E001693,Wb alaska llc,,company name; state entity 83619D
+2026-12-23,claude,BECK THOMAS WILLIAM,PO BOX 110513 99511,is,E001692,WILLIAM THOMAS BECK,PO BOX 110513,the voter of this name at the owner's mailing address
+2026-12-23,claude,AIRBNB HOST 6971457,,is,E001694,Kelly,,the one person the host's first name fits behind its listings. Kelly Coutsoubos: resident of 1 of 1 listings
+2026-12-23,claude,AURORA COUTSOUBOS KELLY,3636 BISQUIER DR 99508,is,E001694,KELLY AURORA COUTSOUBOS,3636  BISQUIER DR,the voter of this name at the owner's mailing address
+2026-12-23,claude,AIRBNB HOST 7098371,,is,E001695,Jen,,the one person the host's first name fits behind its listings. Jennifer Bersch: resident of 1 of 1 listings
+2026-12-23,claude,BERSCH FRANCIS JENNIFER,2802 WESLEYAN DR 99508,is,E001695,JENNIFER FRANCIS BERSCH,2802  WESLEYAN DR,the voter of this name at the owner's mailing address
+2026-12-23,claude,AIRBNB HOST 72358525,,is,E001696,Tim,,"the one person the host's first name fits behind its listings. Timothy Kacillas: owner, household of 1 of 1 listings"
+2026-12-23,claude,KACILLAS M TIMOTHY,8221 MAJESTIC DR 99504,is,E001696,KACILLAS TIMOTHY M,"8221 MAJESTIC DR, ANCHORAGE, AK 99504-4702",the people the owner name lists
+2026-12-23,claude,KACILLAS TIMOTHY,8221 MAJESTIC DR 99504,is,E001696,TIMOTHY KACILLAS,8221  MAJESTIC DR,the voter of this name at the owner's mailing address
+2026-12-23,claude,AIRBNB HOST 7320385,,includes,E001697,Mike And Charity,,"the one person the host's first name fits behind its listings. Michael Grunst: owner, licensee of 1 of 1 listings; Charity Grunst: owner, licensee of 1 of 1 listings"
+2026-12-23,claude,AIRBNB HOST 7320385,,includes,E001698,Mike And Charity,,"the one person the host's first name fits behind its listings. Michael Grunst: owner, licensee of 1 of 1 listings; Charity Grunst: owner, licensee of 1 of 1 listings"
+2026-12-23,claude,CHARITY E GRUNST MICHAEL RALPH,3301 GREENLAND DR 99517,includes,E001697,GRUNST MICHAEL RALPH & CHARITY E,"3301 GREENLAND DR, ANCHORAGE, AK 99517",the people the owner name lists
+2026-12-23,claude,CHARITY E GRUNST MICHAEL RALPH,3301 GREENLAND DR 99517,includes,E001698,GRUNST MICHAEL RALPH & CHARITY E,"3301 GREENLAND DR, ANCHORAGE, AK 99517",the people the owner name lists
+2026-12-23,claude,AIRBNB HOST 8475484,,is,E001699,Kris,,the one person the host's first name fits behind its listings. Kristen Natwick: owner of 1 of 1 listings
+2026-12-23,claude,HALBERT HOUGHAM JR KRISTEN NATWICK S,1411 K ST 99501,includes,E001700,HOUGHAM HALBERT S JR & NATWICK KRISTEN,"1411 K ST, ANCHORAGE, AK 99501",the people the owner name lists
+2026-12-23,claude,HALBERT HOUGHAM JR KRISTEN NATWICK S,1411 K ST 99501,includes,E001699,HOUGHAM HALBERT S JR & NATWICK KRISTEN,"1411 K ST, ANCHORAGE, AK 99501",the people the owner name lists
+2026-12-23,claude,AIRBNB HOST 85676380,,is,E000324,Dan,,"the one person the host's first name fits behind its listings. Daniel Starr: owner, household of 1 of 1 listings"
+2026-12-23,claude,DANIEL JACOB STARR,PO BOX 1991 99587,is,E000324,DANIEL JACOB STARR,PO BOX 1991,the voter of this name at the owner's mailing address
+2026-12-23,claude,AIRBNB HOST 87614097,,is,E001701,Jenny,,the one person the host's first name fits behind its listings. Jennifer Barnes: owner of 1 of 1 listings
+2026-12-23,claude,BARNES JENNIFER,1520 G ST 99501,is,E001701,BARNES JENNIFER,"1520 G ST, ANCHORAGE, AK 99501-    ",the people the owner name lists
+2026-12-23,claude,AIRBNB HOST 87630652,,includes,E001702,Josh And Jen,,"the one person the host's first name fits behind its listings. Joshua Armstrong: household of 1 of 1 listings; Jennifer Armstrong: owner, registrant, household of 1 of 1 listings"
+2026-12-23,claude,AIRBNB HOST 87630652,,includes,E000154,Josh And Jen,,"the one person the host's first name fits behind its listings. Joshua Armstrong: household of 1 of 1 listings; Jennifer Armstrong: owner, registrant, household of 1 of 1 listings"
+2026-12-23,claude,ARMSTRONG D JOSHUA,7666 GRIFFITH ST 99507,is,E001702,JOSHUA D ARMSTRONG,7666  GRIFFITH ST,the voter of this name at the owner's mailing address
+2026-12-23,claude,ARMSTRONG JENNIFER LOREEN,7666 GRIFFITH ST 99507,is,E000154,JENNIFER LOREEN ARMSTRONG,7666  GRIFFITH ST,the voter of this name at the owner's mailing address
+2026-12-23,claude,AIRBNB HOST 8927351,,is,E001703,Phil,,the one person the host's first name fits behind its listings. Philip Barnes: owner of 1 of 1 listings
+2026-12-23,claude,BARNES H HARRIS L LAURA PHILIP,3906 WESELYN DR 99508,includes,E001704,HARRIS LAURA L & BARNES PHILIP H,"3906 WESELYN DR, ANCHORAGE, AK 99508-    ",the people the owner name lists
+2026-12-23,claude,BARNES H HARRIS L LAURA PHILIP,3906 WESELYN DR 99508,includes,E001703,HARRIS LAURA L & BARNES PHILIP H,"3906 WESELYN DR, ANCHORAGE, AK 99508-    ",the people the owner name lists
+2026-12-23,claude,AIRBNB HOST 94233447,,is,E001705,Kim,,the one person the host's first name fits behind its listings. Kimberly Langer: owner of 1 of 1 listings
+2026-12-23,claude,KIMBERLY LANGER,21808 ROBIN DR 99567,is,E001705,LANGER KIMBERLY,"21808 ROBIN DRIVE, CHUGIAK, AK 99567",the people the owner name lists
+2026-12-23,claude,AIRBNB HOST 97127123,,is,E001706,Ron,,"the one person the host's first name fits behind its listings. Ronald Yeager: owner, official, household of 1 of 1 listings"
+2026-12-23,claude,CHRISTINE RONALD YEAGER,13541 CARITA LN 99516,includes,E001706,YEAGER RONALD & CHRISTINE,"13541 CARITA LANE, ANCHORAGE, AK 99516-3756",the people the owner name lists
+2026-12-23,claude,CHRISTINE RONALD YEAGER,13541 CARITA LN 99516,includes,E001707,YEAGER RONALD & CHRISTINE,"13541 CARITA LANE, ANCHORAGE, AK 99516-3756",the people the owner name lists
+2026-12-23,claude,ALASKA LLC PLANS TRAVEL,,is,E001708,"Alaska Travel Plans, LLC",,company name; state entity 10178247
+2026-12-23,claude,JOHN RONALD YEAGER,13541 CARITA LN 99516,is,E001706,RONALD JOHN YEAGER,13541 CARITA LN,the voter of this name at the owner's mailing address
+2026-12-23,claude,AIRBNB HOST 8159036,,is,E001709,Ross,,trustee (JOHNSTON W R) of the owner of 10 of its 14 listings and member of the company owning the other 4 (state entity 10224164); the voter at the owners' mailing address has middle name Ross
+2026-12-23,claude,C G HARTNESS JOHNSTON JOY R TRUST TRUSTEES W,16731 STONE RIDGE RD 99516,includes,E001709,HARTNESS JOY TRUST JOHNSTON W R & G C/TRUSTEES,"16731 STONE RIDGE RD, ANCHORAGE, AK 99516",the people the owner name lists
+2026-12-23,claude,AIRBNB HOST 123446103,,is,E001710,Tl,,owner of all 8 of its listings; the host name Tl is their initials
+2026-12-23,claude,LING MIZELLE RYAN TAI,3842 W 82ND AVE A 99502,includes,E001710,MIZELLE TAI-LING & RYAN,"3842 W 82ND AVE UNIT A, ANCHORAGE, AK 99502",the people the owner name lists
+2026-12-23,claude,AIRBNB HOST 53476549,,is,E001711,Johanna,,"holds the business license Boondock Rentals and Services, registrant of 8 of its listings; the profile names a husband Don, and Donald Pohland is a member of the company owning 8 (state entity 10023141)"
+2026-12-23,claude,DONALD JOHANNA POHLAND,10165 VOYAGER CIR 99515,includes,E001711,POHLAND DONALD & JOHANNA,"10165 VOYAGER CIRCLE, ANCHORAGE, AK 99515-    ",the people the owner name lists
+2026-12-23,claude,JOHANNA POHLAND,10165 VOYAGER CIR 99515,is,E001711,JOHANNA  POHLAND,"10165 Voyager Circle, ANCHORAGE, AK 99515",holds the business license Boondock Rentals and Services
+2026-12-23,claude,AIRBNB HOST 225171388,,includes,E001712,Northern Stay,,"the host name is the trade name of their business license, northern stay; owner of 3 of its listings"
+2026-12-23,claude,FERNANDEZ IRAN IRENA IVANOVA,8810 PIONEER DR 99504,includes,E001712,FERNANDEZ IRENA IVANOVA & IRAN,"8810 PIONEER DRIVE, ANCHORAGE, AK 99504-    ",the people the owner name lists
+2026-12-23,claude,AIRBNB HOST 655656995,,is,E000887,Homestead Hideaways,,registrant of 7 of its 8 listings; the host name is a business
+2026-12-23,claude,AIRBNB HOST 671577091,,is,E001713,Dylan,,Nolder Construction is the registrant of 7 of its 8 listings; one voter in the state has the name
+2026-12-23,claude,AIRBNB HOST 76056977,,is,E000366,Ski,,"owner of all 8 of its listings; the host name is the first word of The Ski Inn, a business"
+2026-12-23,claude,AIRBNB HOST 511001259,,includes,E001714,Jin And SY,,"only member of Alaska Vacation Management LLC (state entity 10229572), registrant of 7 of its 8 listings"
+2026-12-23,claude,AIRBNB HOST 6768694,,is,E001715,Clarissa,,registrant Crawford Abodes and owners named Crawford behind all 6 of its listings; one voter in the state has the name
+2026-12-23,claude,AIRBNB HOST 170822857,,is,E001716,Gregg,,owner of all 5 of its listings with Gloria R Clark; registrant GNG Properties
+2026-12-23,claude,CLARK GLORIA GREGORY J R,5340 COUNTRY CLUB LN 99516,includes,E001716,CLARK GREGORY J & GLORIA R,"5340 COUNTRY CLUB LANE, ANCHORAGE, AK 99516",the people the owner name lists
+2026-12-23,claude,AIRBNB HOST 559921802,,includes,E001717,Misty And Avarie,,"only member of Aurora Enterprises LLC (state entity 10331549), registrant of 3 of its 4 listings"
+2026-12-23,claude,AURORA ENTERPRISES LLC,,is,E001718,Aurora Enterprises LLC,"3833 IMAGE DR, ANCHORAGE, AK 99504",company name; state entity 10331549
+2026-12-23,claude,AIRBNB HOST 178470699,,is,E001719,Joy,,"owner of 6 of its 7 listings, or sole member of the owner Joy AK Homes LLC (state entity 10270690)"
+2026-12-23,claude,AEO JOY STEPHENSON,738 W 72ND AVE 99518,is,E001719,STEPHENSON AEO JOY,"738 W 72ND AVE, ANCHORAGE, AK 99518-    ",the people the owner name lists
+2026-12-23,claude,AEO JOY STEPHENSON,PO BOX 221116 99522,is,E001719,STEPHENSON AEO JOY,"PO BOX 221116, ANCHORAGE, AK 99522-1116",the people the owner name lists
+2026-12-23,claude,AEO GRIFFITH JAY JOY STEPHENSON,PO BOX 221116 99522,includes,E001719,STEPHENSON AEO JOY & GRIFFITH JAY,"PO BOX 221116, ANCHORAGE, AK 99522",the people the owner name lists
+2026-12-23,claude,AEO JOY KEVIN RASAVONG SIHOM STEPHENSON,738 W 72ND AVE 99518,includes,E001719,STEPHENSON AEO JOY 50% & RASAVONG KEVIN & SIHOM 50%,"738 W 72ND AVE, ANCHORAGE, AK 99518-    ",the people the owner name lists
+2026-12-23,claude,AK HOMES JOY LLC,,is,E001720,JOY AK HOMES LLC,"PO BOX 221116, ANCHORAGE, AK 99522",company name; state entity 10270690
+2026-12-23,claude,AIRBNB HOST 51866711,,is,E001721,Lawrence,,half owner of all 4 of its listings
+2026-12-23,claude,ALLAN J LAWRENCE MICHAEL RAMSEY T,1130 SOURDOUGH ST 99501,includes,E001721,RAMSEY ALLAN T 50% & MICHAEL LAWRENCE J 50%,"1130 SOURDOUGH ST, ANCHORAGE, AK 99501",the people the owner name lists
+2026-12-23,claude,AIRBNB HOST 513679897,,is,E001722,Natalie,,"member of ArborPeak LLC (state entity 10342885), registrant of all 4 of its listings; an owner name lists them as Natalie M Low"
+2026-12-23,claude,A BRETT LOW M MEYER NATALIE,2440 SENTRY DR A105 99507,includes,E001722,MEYER BRETT A & LOW NATALIE M,"2440 SENTRY DR APT A105, ANCHORAGE, AK 99507-4670",the people the owner name lists
+2026-12-23,claude,ARBORPEAK LLC,,is,E001723,Arborpeak LLC,"2440 SENTRY DR, Unit:COND 105, ANCHORAGE, AK 99507",company name; state entity 10342885
+2026-12-23,claude,AIRBNB HOST 102530524,,includes,E001724,Nicole,,"the profile names Nicole and Dunbar; owner with Bat Dunbar Anders, and as Nicole M Gregson; member of Alaska Corporate Housing, LLC (state entity 10248583), registrant of all 4 of its listings"
+2026-12-23,claude,ANDERS BAT DUNBAR M NICOLE,205 E DIMOND BLVD 99517,includes,E001724,ANDERS NICOLE M & BAT DUNBAR,"205 E DIMOND BLVD, ANCHORAGE, AK 99517-    ",the people the owner name lists
+2026-12-23,claude,GREGSON M NICOLE,1426 O ST 99501,is,E001724,GREGSON NICOLE M,"1426 O STREET, ANCHORAGE, AK 99501-    ",the people the owner name lists
+2026-12-23,claude,AIRBNB HOST 98963191,,is,E001725,The Lovely Place,,"holds the business license The Lovely Place, which is the host name; owner of one of its listings, and Kelly L Labadie at the same address owns the others"
+2026-12-23,claude,LABADIE LISA,8930 WASHBURN ST 99502,is,E001725,LABADIE LISA,"8930 WASHBURN STREET, ANCHORAGE, AK 99502",the people the owner name lists
+2026-12-23,claude,LABADIE LISA,8930 WASHBURN ST SIDE A 99502,is,E001725,Lisa  LaBadie,"8930 Washburn st Side A, Anchorage, AK 99502",holds the business license The Lovely Place
+2026-12-23,claude,AIRBNB HOST 181411307,,is,E001726,Le,,"the profile gives the name Le Van Anh; owner (NGUYEN LE V), and the voter at the owner's mailing address has the full name"
+2026-12-23,claude,LE MINH NGUYEN TUAN V,4290 CHEVELY CIR 99515,includes,E001726,NGUYEN TUAN MINH 50% & NGUYEN LE V 50%,"4290 CHEVELY CIRCLE, ANCHORAGE, AK 99515",the people the owner name lists
+2026-12-23,claude,LE MINH NGUYEN TUAN V,4290 CHEVELEY CIR 99515,includes,E001726,NGUYEN TUAN MINH 50% & NGUYEN LE V 50%,"4290 CHEVELEY CIR, ANCHORAGE, AK 99515",the people the owner name lists
+2026-12-23,claude,LE MINH NGUYEN TUAN V,4920 CHEVELEY CIR 99515,includes,E001726,NGUYEN TUAN MINH & LE V,"4920 CHEVELEY CIRCLE, ANCHORAGE, AK 99515-    ",the people the owner name lists
+2026-12-23,claude,AIRBNB HOST 174673225,,includes,E001727,Mark & Lani,,"owner of the parcels of 3 of its 4 listings, registrant of all"
+2026-12-23,claude,AIRBNB HOST 174673225,,includes,E001728,Mark & Lani,,owner with Mark Ha; the host is Mark & Lani
+2026-12-23,claude,HA HAG LAN MARK,2308 PETES PL 99517,includes,E001727,HA MARK & HAG-LAN,"2308 PETES PLACE, ANCHORAGE, AK 99517",the people the owner name lists
+2026-12-23,claude,HA HAG LAN MARK,2308 PETES PL 99517,includes,E001728,HA MARK & HAG-LAN,"2308 PETES PLACE, ANCHORAGE, AK 99517",the people the owner name lists
+2026-12-23,claude,HA HAG LAN MARK,2308 PETE'S PL 99517,includes,E001727,HA MARK & HAG LAN,"2308 PETE'S PLACE, ANCHORAGE, AK 99517",the people the owner name lists
+2026-12-23,claude,HA HAG LAN MARK,2308 PETE'S PL 99517,includes,E001728,HA MARK & HAG LAN,"2308 PETE'S PLACE, ANCHORAGE, AK 99517",the people the owner name lists
+2026-12-23,claude,AIRBNB HOST 145386751,,is,E001729,Patrick,,"holds the business license Alaska Base Camp Services, registrant of all 3 of its listings; the owner name spells it Flowler"
+2026-12-23,claude,FLOWLER PATRICK,2124 SOLSTICE CIR 99503,is,E001729,FLOWLER PATRICK,"2124 SOLSTICE CIRCLE, ANCHORAGE, AK 99503-    ",the people the owner name lists
+2026-12-23,claude,AIRBNB HOST 33537621,,is,E000337,Darcie,,"owner of all 3 of its listings, one spelled Sorenson"
+2026-12-23,claude,AIRBNB HOST 403402805,,is,E001730,Aaron,,"member of 1634 Investments, LLC (state entity 10163124), registrant of all 3 of its listings, and half owner of one"
+2026-12-23,claude,AARON ALLAN FRIEDMAN JEFFREY JOKELA K,1654 WICKERSHAM DR 99507,includes,E001730,JOKELA AARON K 50% & FRIEDMAN JEFFREY ALLAN 50%,"1654 WICKERSHAM DRIVE, ANCHORAGE, AK 99507",the people the owner name lists
+2026-12-23,claude,1634 INVESTMENTS LLC,,is,E001731,1634 Investments LLC,"1654 WICKERSHAM DR, ANCHORAGE, AK 99507",company name; state entity 10163124
+2026-12-23,claude,AIRBNB HOST 11826372,,is,E001732,Deanna,,"owner of the parcels behind its listings, with J Michael James"
+2026-12-23,claude,A DEANNA J JAMES M MICHAEL SHELLEY,13441 BAYWIND DR 99516,includes,E001732,JAMES J MICHAEL & DEANNA M 50% & JAMES SHELLEY A 50%,"13441 BAYWIND DR, ANCHORAGE, AK 99516-3450",the people the owner name lists
+2026-12-23,claude,1 2 3 ANN DEANNA J JAMES M MICHAEL SHELLEY,1720 W 11TH AVE 99501,includes,E001732,JAMES SHELLEY ANN 1/3 & JAMES J MICHAEL & DEANNA M 2/3 % J MICHAEL JAMES,"1720 WEST 11TH AVE, ANCHORAGE, AK 99501",the people the owner name lists
+2026-12-23,claude,AIRBNB HOST 94274989,,is,E001733,Diane,,the profile names a husband Jonathon Pendergrast; owner of one of its 3 listings with John R Pendergrast
+2026-12-23,claude,AIRBNB HOST 499920268,,is,E001734,Outpost Vacation Rentals,,registrant of all 6 of its listings
+2026-12-23,claude,AK LLC OUTPOST RENTALS VACATION,,is,E001734,Outpost AK Vacation Rentals LLC,"909 E 46TH CT, Unit:APT 1, ANCHORAGE, AK 99503",company name; state entity 10221902
+2026-12-23,claude,AIRBNB HOST 425956162,,is,E001735,Jennifer,,"only officer of Home Buying Alaska Inc. (state entity 10133363), registrant of 4 of its 11 listings; the others are registered to 5 different names"
+2026-12-23,claude,ALASKA BUYING HOME INC,,is,E001736,HOME BUYING ALASKA INC,"10401 HAMPTON DRIVE, ANCHORAGE, AK 99507",company name; state entity 10133363
+2026-12-23,claude,AIRBNB HOST 11915481,,is,E001737,Tanya,,"holds the business license Lake View B&B, registrant of all 4 of its listings; Tanya is short for Tetyana"
+2026-12-23,claude,AIRBNB HOST 191617339,,is,E001738,Alex,,registrant and business licensee of its listing
+2026-12-23,claude,AIRBNB HOST 195692395,,is,E001739,Alex,,owner of its listing and a voter at the owner's mailing address
+2026-12-23,claude,AIRBNB HOST 64860733,,is,E001740,Olga’s Guest Nest,,"owner, registrant and business licensee of its listing"
+2026-12-23,claude,AIRBNB HOST 283100202,,is,E001741,Dan,,owner of both of its listings
+2026-12-23,claude,AIRBNB HOST 8133692,,is,E001742,Kevin,,owner of both of its listings; Kevin is their middle name
+2026-12-23,claude,AIRBNB HOST 303959264,,is,E001743,Scott,,"owner of its listing, registered as Bell Gonzalez Holdings; Scott is their middle name"
+2026-12-23,claude,AIRBNB HOST 52484767,,is,E001744,Bram,,owner of its listing
+2026-12-23,claude,AIRBNB HOST 75098075,,is,E001745,Kathleen,,owner of its listing with Brian Deangelo
+2026-12-23,claude,AIRBNB HOST 688780515,,is,E001746,Oleg,,"half owner of its listings, registered as Oleg"
+2026-12-23,claude,AIRBNB HOST 210781885,,is,E001747,Aaron,,"owner of its listing, registered as Aaron Hessinger"
+2026-12-23,claude,AIRBNB HOST 323155002,,is,E001748,Dimitri,,owner of its listing; Dimitri is a middle name
+2026-12-23,claude,AIRBNB HOST 133660886,,is,E001749,Joey,,owner of its listing; Joey is their middle name
+2026-12-23,claude,AIRBNB HOST 55277936,,is,E001750,Anjuli,,half owner of its listing; Anjuli is their middle name
+2026-12-23,claude,AIRBNB HOST 1681398139006955688,,is,E001751,Sarai,,owner of its listing with Yoni J Recinos Castillo
+2026-12-23,claude,AIRBNB HOST 448936594,,is,E001752,Great North Lodging,,"owner and registrant of its listing, and the host name"
+2026-12-23,claude,GREAT LLC LODGING NORTH,,is,E001752,GREAT NORTH LODGING LLC,"20019 RITCHEY RD, CHENEY, WA 99004-    ",company name
+2026-12-23,claude,AIRBNB HOST 1819912120092788440,,is_not,E001612,,,the voter at the mailing address of Casey Knight's parcels
+2026-12-23,claude,AIRBNB HOST 1819912120092788440,,is,E001526,,,the voter at the mailing address of Casey Knight's parcels
+2026-12-23,claude,CASEY DOUGLAS KNIGHT,911 MAHO CIR 99515,is_not,E001612,,,the voter at the mailing address of Casey Knight's parcels
+2026-12-23,claude,CASEY DOUGLAS KNIGHT,911 MAHO CIR 99515,is,E001526,,,the voter at the mailing address of Casey Knight's parcels
+2026-12-23,claude,DARCIE K SORENSON,2421 REDWOOD ST 99508,is_not,E000339,,,"one owner, spelled Sorenson and Sorensen at one mailing address"
+2026-12-23,claude,DARCIE K SORENSON,2421 REDWOOD ST 99508,is,E000337,,,"one owner, spelled Sorenson and Sorensen at one mailing address"

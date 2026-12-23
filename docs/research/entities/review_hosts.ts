@@ -18,14 +18,21 @@
  * - official    the members, managers and officers the State has for the
  *               company that is its registrant or its parcel's owner;
  * - licensee    the people holding the only state business license under
- *               its registrant's trade name;
+ *               its registrant's trade name, or the officials of the company
+ *               holding it;
  * - household   a voter who has an owner's surname and that owner's mailing
- *               address as their residence or mailing address.
+ *               address as their residence or mailing address;
+ * - resident    a voter of another surname at that address, unless it is one
+ *               of more than MAX_RESIDENTS.
  *
  * A host is a person when, for each first name it shows (two joined by '&' or
  * 'And' are two people), exactly one surname goes with that first name among
  * the people of all its listings, and that person is given by at least half
- * of them. A host of another shape is left unlinked: a first name matching
+ * of them. A person given by one listing counts for the host's others with the
+ * same registrant name, unless it is a name like 'Airbnb'. When nobody has the
+ * first name itself, a nickname ('Bob' for Robert) or a shortening ('Josh' for
+ * Joshua) counts, under the same conditions. A host of
+ * another shape is left unlinked: a first name matching
  * someone behind one home of many is not evidence of who manages the rest.
  *
  * Also decided, for the people so found:
@@ -54,6 +61,7 @@ import { sqlList } from '../../../packages/utils/src/sql.ts';
 const [dbPath, dir, flag] = process.argv.slice(2);
 if (!dbPath || !dir) throw new Error('usage: review_hosts.ts DB ENTITIES_DIR [--write]');
 const MIN_COVERAGE = 0.5;
+const MAX_RESIDENTS = 8;
 const BY = 'claude';
 const TODAY = new Date().toISOString().slice(0, 10) as Decision['decidedOn'];
 
@@ -64,8 +72,23 @@ const SPLIT = /\s*(?:&|;|\bAND\b)\s*/;
 const OWNER_TITLES = new Set(['Member', 'Shareholder', 'General Partner', 'Limited Partner', 'Owner']);
 const OFFICIAL_TITLES = [...OWNER_TITLES, 'Manager', 'President', 'Vice President', 'Director', 'Secretary', 'Treasurer'];
 
+/** Registrant names many unrelated people write. */
+const GENERIC_REGISTRANT = /^(AIRBNB|ABNB|NONE|NA|VRBO|STR|RENTAL|SHORTTERMRENTALS?|TBD|SELF|OWNER|HOME)$/;
+
+const NICKNAMES: Record<string, string[]> = {
+  ABBY: ['ABIGAIL'], ANDY: ['ANDREW'], ANGIE: ['ANGELA'], BARB: ['BARBARA'], BECKY: ['REBECCA'], BETH: ['ELIZABETH'], BILL: ['WILLIAM'],
+  BILLY: ['WILLIAM'], BOB: ['ROBERT'], BOBBY: ['ROBERT'], CATHY: ['CATHERINE', 'KATHLEEN'], CHUCK: ['CHARLES'], CINDY: ['CYNTHIA'],
+  DAVE: ['DAVID'], DEB: ['DEBORAH', 'DEBRA'], DEBBIE: ['DEBORAH', 'DEBRA'], DICK: ['RICHARD'], JACK: ['JOHN'], JAKE: ['JACOB'],
+  JENNY: ['JENNIFER'], JERRY: ['GERALD', 'JEROME'], JIM: ['JAMES'], JIMMY: ['JAMES'], JOE: ['JOSEPH'], JOEY: ['JOSEPH'], JUDY: ['JUDITH'],
+  KATE: ['KATHERINE', 'CATHERINE', 'KATHRYN'], KATHY: ['KATHERINE', 'KATHLEEN', 'KATHRYN'], KATIE: ['KATHERINE', 'KATHRYN', 'KATHLEEN'], KATY: ['KATHERINE', 'KATHRYN'],
+  KENNY: ['KENNETH'], LARRY: ['LAWRENCE'], LIBBY: ['ELIZABETH'], LIZ: ['ELIZABETH'], MAGGIE: ['MARGARET'], MANDY: ['AMANDA'],
+  MIKE: ['MICHAEL'], MOLLY: ['MARY', 'MARGARET'], NICK: ['NICHOLAS'], PAT: ['PATRICIA', 'PATRICK'], PATTY: ['PATRICIA'], PEGGY: ['MARGARET'],
+  RICK: ['RICHARD'], ROB: ['ROBERT'], RON: ['RONALD'], SANDY: ['SANDRA'], STEVE: ['STEVEN', 'STEPHEN'], SUE: ['SUSAN', 'SUZANNE'],
+  TED: ['EDWARD', 'THEODORE'], TERRY: ['TERESA', 'TERRANCE', 'TERRENCE'], TINA: ['CHRISTINA'], TOM: ['THOMAS'], TONY: ['ANTHONY'], TRISH: ['PATRICIA'], WILL: ['WILLIAM'],
+};
+
 interface Person { surname: string; given: string[] }
-type Source = 'owner' | 'registrant' | 'official' | 'licensee' | 'household';
+type Source = 'owner' | 'registrant' | 'official' | 'licensee' | 'household' | 'resident';
 interface Found { person: Person; sources: Set<Source>; listings: Set<string>; anchors: Set<string>; ownerKeys: Set<string>; companies: Set<string>; registrantKeys: Set<string> }
 
 const plain = (s: string | null) =>
@@ -76,6 +99,17 @@ const SUFFIX = /^(JR|SR|II|III|IV)$/;
 /** A name's words without a trailing 'Jr' or 'III'. */
 const nameWords = (text: string) => text.split(' ').filter((w) => w && !SUFFIX.test(w));
 const id = (p: Person) => `${p.surname}|${p.given[0]}`;
+/**
+ * Whether a host shown as `first` could be this person: 2 by first name, 1 by
+ * nickname or shortening, 0 not. A shortening is rarer among voters than the
+ * name it shortens, which keeps Robert from being Roberta.
+ */
+function fits(first: string, p: Person): 0 | 1 | 2 {
+  const g = p.given[0]!;
+  if (g === first) return 2;
+  const shortens = first.length >= 3 && g.startsWith(first) && (asGiven.get(first) ?? 0) < (asGiven.get(g) ?? 0);
+  return NICKNAMES[first]?.includes(g) || NICKNAMES[g]?.includes(first) || shortens ? 1 : 0;
+}
 const title = (s: string) => s.toLowerCase().replace(/(^|[ -])[a-z]/g, (c) => c.toUpperCase());
 
 const db = await connect(dbPath);
@@ -149,6 +183,15 @@ const drops = new Set(files.mailDrops.map((d) => d.addressKey));
 
 // Companies by name, letters and digits only; a name two entities have is no use.
 const wanted = new Set(listings.flatMap((l) => [compact(l.registrant), compact(l.owner_name)]).filter(Boolean));
+const licensees = new Map<string, Set<string>>();
+for (const r of await db.rows<{ owners: string; business_name: string }>(
+  "SELECT owners, business_name FROM state_business_licenses WHERE owners IS NOT NULL AND business_name IS NOT NULL",
+)) {
+  const key = compact(r.business_name);
+  if (wanted.has(key) && key.length >= 8) (licensees.get(key) ?? licensees.set(key, new Set()).get(key)!).add(r.owners);
+}
+
+for (const holders of licensees.values()) if (holders.size === 1) wanted.add(compact([...holders][0]!));
 const companies = new Map<string, { number: string; name: string }>();
 const twice = new Set<string>();
 for (const e of await db.rows<{ entity_number: string; legal_name: string }>(
@@ -174,16 +217,16 @@ for (const o of await db.rows<{ n: string; first: string; last: string; title: s
   if (known) known.titles.add(o.title);
   else list.push({ person: { surname, given }, titles: new Set([o.title]) });
 }
-const licensees = new Map<string, Set<string>>();
-for (const r of await db.rows<{ owners: string; business_name: string }>(
-  "SELECT owners, business_name FROM state_business_licenses WHERE owners IS NOT NULL AND business_name IS NOT NULL",
-)) {
-  const key = compact(r.business_name);
-  if (wanted.has(key) && key.length >= 8) (licensees.get(key) ?? licensees.set(key, new Set()).get(key)!).add(r.owners);
-}
-
-// Voters who could be any of these people, or in an owner's household.
+// Voters who could be any of these people, or at an owner's mailing address.
 const surnames = new Set<string>();
+const ownerAddresses = [...new Set(listings.map((l) => l.owner_address_key).filter((a): a is string => !!a && !drops.has(a)))];
+const residents = new Map<string, Person[]>();
+for (const v of await db.rows<{ first: string; last: string; address_key: string }>(
+  `WITH v AS (SELECT first_name AS first, last_name AS last, ${addressKeySql("replace(replace(upper(residence_address), ' LP', ' LOOP'), ' WY', ' WAY')", 'residence_zip')} AS home,
+      ${addressKeySql('mailing_address1', 'mailing_zip')} AS mail FROM state_voters WHERE first_name IS NOT NULL)
+   SELECT DISTINCT first, last, address_key FROM (SELECT first, last, home AS address_key FROM v UNION ALL SELECT first, last, mail FROM v) WHERE address_key IN ${sqlList(ownerAddresses)}`,
+)) (residents.get(v.address_key) ?? residents.set(v.address_key, []).get(v.address_key)!).push({ surname: plain(v.last), given: plain(v.first).split(' ') });
+for (const list of residents.values()) if (list.length <= MAX_RESIDENTS) for (const p of list) surnames.add(p.surname);
 for (const l of listings) {
   for (const p of ownersOf(l.owner_name) ?? []) surnames.add(p.surname);
   const r = givenFirst(l.registrant);
@@ -271,7 +314,7 @@ for (const [hostId, own] of [...byHost].sort((a, b) => b[1].length - a[1].length
 
   const found = new Map<string, Found>();
   const add = (person: Person, source: Source, l: (typeof own)[number], more: { owner?: boolean; company?: string; registrant?: boolean; anchor?: string }) => {
-    if (!firsts.includes(person.given[0]!)) return;
+    if (!firsts.some((f) => fits(f, person))) return;
     const f = found.get(id(person)) ?? found.set(id(person), {
       person, sources: new Set(), listings: new Set(), anchors: new Set(), ownerKeys: new Set(), companies: new Set(), registrantKeys: new Set(),
     }).get(id(person))!;
@@ -296,15 +339,27 @@ for (const [hostId, own] of [...byHost].sort((a, b) => b[1].length - a[1].length
     if (holders?.size === 1) for (const part of [...holders][0]!.split(';')) {
       const p = givenFirst(part);
       if (p) add(p, 'licensee', l, { anchor: `lic:${compact(l.registrant)}` });
+      const c = companies.get(compact(part));
+      for (const o of (c && officials.get(c.number)) ?? []) add(o.person, 'licensee', l, { anchor: `co:${compact(part)}` });
     }
     if (l.owner_address_key && !drops.has(l.owner_address_key))
       for (const surname of new Set(owners.map((p) => p.surname)))
         for (const [p, v] of bySurname.get(surname) ?? [])
           if (v.address_key === l.owner_address_key || v.mailing_key === l.owner_address_key)
             add(p, 'household', l, { anchor: `addr:${l.owner_address_key}` });
+    const there = residents.get(l.owner_address_key ?? '') ?? [];
+    if (there.length <= MAX_RESIDENTS) for (const p of there)
+      if (!owners.some((o) => o.surname === p.surname)) add(p, 'resident', l, { anchor: `addr:${l.owner_address_key}` });
   }
 
-  const matches = firsts.map((f) => [...found.values()].filter((x) => x.person.given[0] === f));
+  for (const f of found.values()) {
+    const names = new Set(own.filter((l) => f.listings.has(l.listing_id)).map((l) => compact(l.registrant)).filter((r) => r && !GENERIC_REGISTRANT.test(r)));
+    for (const l of own) if (names.has(compact(l.registrant))) f.listings.add(l.listing_id);
+  }
+  const matches = firsts.map((f) => {
+    const exact = [...found.values()].filter((x) => fits(f, x.person) === 2);
+    return exact.length ? exact : [...found.values()].filter((x) => fits(f, x.person) === 1);
+  });
   const label = `${own.length} ${own[0]!.host_name} ${hostId}`;
   if (matches.some((m) => m.length === 0)) { tally.none++; left.push(`no-match  ${label} | ${[...new Set(own.map((l) => l.registrant))].slice(0, 4).join(', ')}`); continue; }
   if (matches.some((m) => m.length > 1)) { tally.several++; left.push(`several   ${label} | ${matches.flat().map((m) => id(m.person)).join(', ')}`); continue; }
@@ -313,7 +368,7 @@ for (const [hostId, own] of [...byHost].sort((a, b) => b[1].length - a[1].length
 
   // The voter each is: their name at the mailing address of a parcel their name or household is on.
   const voterOf = people.map((p) => {
-    const at = new Set(own.filter((l) => p.listings.has(l.listing_id) && (p.sources.has('owner') || p.sources.has('household')))
+    const at = new Set(own.filter((l) => p.listings.has(l.listing_id) && (p.sources.has('owner') || p.sources.has('household') || p.sources.has('resident')))
       .map((l) => l.owner_address_key).filter((a) => a && !drops.has(a)));
     const namesakes = voters.get(id(p.person)) ?? [];
     const same = namesakes.filter((v) => at.has(v.address_key) || at.has(v.mailing_key));
@@ -338,7 +393,7 @@ for (const [hostId, own] of [...byHost].sort((a, b) => b[1].length - a[1].length
     return entityId;
   });
   const why = people.map((p) => `${title(p.person.given[0]!)} ${title(p.person.surname)}: ${[...p.sources].join(', ')} of ${p.listings.size} of ${own.length} listings`).join('; ');
-  decide(hostKey, '', ids, own[0]!.host_name, '', `the one person of the host's first name behind its listings. ${why}`);
+  decide(hostKey, '', ids, own[0]!.host_name, '', `the one person the host's first name fits behind its listings. ${why}`);
   tally.person++;
   lines.push(`${label} -> ${why}`);
 

@@ -39,42 +39,52 @@ such as `VARNELL GRAHAM S & CARRIE 1/3 BLAKE W & YUKI 1/3 & VARNELL T`.
 [`review_hosts.ts`](review_hosts.ts) is a review of every unlinked host of
 an active listing, by an agent (`decided_by` `claude`). Its docstring gives
 the rules: a host is a person when one surname goes with its first name among
-the owners, registrants, company officials, licensees and owners' households
-behind its listings, and that person is behind at least half of them. It was
-run on 2026-12-23 against that day's published database, with the voter list
-of 2026-04-08, starting from the first review and Airbnb host 128720603.
+the people behind its listings, and that person is behind at least half of
+them. It was run on 2026-12-23 against that day's published database, with
+the voter list of 2026-04-08, in two passes:
 
-It linked 574 hosts, adding 904 entities, 1,688 decisions and 120 relations.
-Two managers whose listings are spread over other people's homes, Casey
-Knight and Troy Phillips, were decided by hand. Of the mentions behind the
-Municipality's active STRs:
+| pass | sources | hosts linked | linked with shuffled names |
+| --- | --- | ---: | ---: |
+| 1 | owners, registrants, company officials, licensees, owners' households; exact first names | 574 | 2 to 3 |
+| 2 | also other voters at the owner's mailing address, officials of a licensee company, nicknames, and listings sharing a registrant name | 139 | 0 to 7 |
+
+The script holds the rules of the second pass. Another 44 hosts were decided
+by hand, from profile text, trade names and middle names. Of the mentions
+behind the Municipality's active STRs:
 
 | role | mentions | linked before | linked after |
 | --- | ---: | ---: | ---: |
-| owner | 1,876 | 270 | 808 |
-| registrant | 2,789 | 268 | 535 |
-| host | 1,143 | 89 | 665 |
+| owner | 1,876 | 270 | 905 |
+| registrant | 2,789 | 266 | 620 |
+| host | 1,143 | 88 | 845 |
 
 ## How far to trust it
 
-- **Chance.** With the host names shuffled among the hosts, the same rules
-  linked 2 or 3 of about 1,050. A few of the 574 may be chance matches.
-- **Agreement.** An earlier version of the rules gave the first review's
-  answer for 74 of the 76 of its hosts it decided; for the other two it named
-  a person where the first review has a placeholder, `Airbnb host Emily` and
-  `Airbnb host Brittany`.
+- **Chance.** The last column of the first table shuffles the host names
+  among the unlinked hosts and applies the same rules. By that measure up to
+  1 in 20 of the second pass may be chance, and fewer than 1 in 100 of the
+  first.
+- **Agreement.** An earlier version of the first pass's rules gave the first
+  review's answer for 74 of the 76 of its hosts it decided; for the other two
+  it named a person where the first review has a placeholder, `Airbnb host
+  Emily` and `Airbnb host Brittany`.
 - **A co-owner is not always the host.** The rules find who the first name
   belongs to, not who runs the listing.
-- The matches with one source, such as a licensee alone, are the weakest.
-  Each decision's `note` names its sources.
+- **One source is weakest**, above all `resident` alone: a voter of another
+  surname at the owner's address can be a partner or a tenant. Each
+  decision's `note` names its sources.
 
 ## What is left
 
-478 hosts of active listings:
+298 hosts of active listings:
 
-- most have nobody of their first name behind their listings: nicknames,
-  managers, and companies missing from the state's download
-  ([#133](https://github.com/NickCrews/anchorage-housing/issues/133));
+- most have nobody of their first name behind their listings: managers, and
+  companies missing from the state's download
+  ([#133](https://github.com/NickCrews/anchorage-housing/issues/133)). The
+  largest are Jeff (126511524, 37 listings, registered to Great North Lodging
+  and Arctic Fox Vacation Rentals) and Crystal (64323285, 28 listings,
+  registered to Kingsley's Properties);
 - some have two people of that name, or one behind less than half of the
   listings;
-- some are businesses, such as hotels, which the script does not decide.
+- some are hotels and platforms, such as Evolve, which the script does not
+  decide.
