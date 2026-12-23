@@ -209,3 +209,5 @@ decided_on,decided_by,entity_id,relation,other_entity_id,verdict,note
 2026-12-14,claude,E000541,member_of,E000540,is,proposed from a shared mailing address
 2026-12-14,claude,E000562,member_of,E000561,is,proposed from a shared mailing address
 2026-12-14,claude,E000563,member_of,E000561,is,proposed from a shared mailing address
+2026-12-23,claude,E000618,member_of,E000620,is,50% member in state filing 10184868
+2026-12-23,claude,E000621,member_of,E000620,is,50% member in state filing 10184868

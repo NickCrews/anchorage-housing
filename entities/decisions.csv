@@ -1316,3 +1316,9 @@ decided_on,decided_by,name_key,address_key,verdict,entity_id,example_name,exampl
 2026-12-14,claude,AIRBNB HOST 527907652,,is,E000617,Chugach Properties,,host listing for two or more owner groups: a manager
 2026-12-14,claude,AIRBNB HOST 688903826,,is,E000507,James,,host first names are the first names of people who own or register its listings
 2026-12-14,claude,AIRBNB HOST 748838592,,is,E000566,Russell,,host first names are the first names of people who own or register its listings
+2026-12-23,claude,AIRBNB HOST 128720603,,is,E000618,Whitney,,"first name; hosts both homes registered by Alaska Rental Management and co-owns one, 8912 Kruger Dr; state filing 10184868: Alaska Rental Management LLC, members Whitney Kazmierczak 50% and Andrea Velez Knight 50%"
+2026-12-23,claude,INES KAZMIERCZAK WHITNEY,2310 LUSARDI POINT CIR 99515,is,E000618,WHITNEY INES KAZMIERCZAK,"2310  LUSARDI POINT CIR, ANCHORAGE, 99515",voter residence is the mailing address of homes this host lists
+2026-12-23,claude,ETHAN KAZMIERCZAK WHITNEY,8912 KRUGER DR 99502,includes,E000618,KAZMIERCZAK ETHAN & WHITNEY,"8912 KRUGER DR, ANCHORAGE, AK 99502",co-owner
+2026-12-23,claude,ETHAN KAZMIERCZAK WHITNEY,8912 KRUGER DR 99502,includes,E000619,KAZMIERCZAK ETHAN & WHITNEY,"8912 KRUGER DR, ANCHORAGE, AK 99502",co-owner
+2026-12-23,claude,ALASKA MANAGEMENT RENTAL,,is,E000620,Alaska Rental Management,"8912 KRUGER DR, ANCHORAGE, AK 99502","registrant of 8912 Kruger Dr and 3461 Kvichak Cir; state filing 10184868: Alaska Rental Management LLC, members Whitney Kazmierczak 50% and Andrea Velez Knight 50%"
+2026-12-23,claude,ANDREA INES KNIGHT VELEZ,911 MAHO CIR 99515,is,E000621,ANDREA INES VELEZ KNIGHT,"911  MAHO CIR, ANCHORAGE, 99515","voter residence is the LLC's address; state filing 10184868: Alaska Rental Management LLC, members Whitney Kazmierczak 50% and Andrea Velez Knight 50%"
