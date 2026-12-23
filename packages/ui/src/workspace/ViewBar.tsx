@@ -4,7 +4,7 @@ import { recordName } from '../records/Badge';
 import { useLabel } from '../records/labels';
 import { openRecord, type LinkedFrom } from '../records/route';
 import { useQuery } from '../records/sql';
-import { RECORDS, type Column, type RecordType } from '../records/types';
+import { RECORDS, type Column, type LinkTarget } from '../records/types';
 import { describeFilter, type Filter } from './filters';
 import { columnOf, type View } from './view';
 
@@ -82,7 +82,7 @@ const FilterText: FC<{ column: Column; filter: Filter }> = ({ column, filter }) 
     describeFilter(column, filter)
   );
 
-const LinkedName: FC<{ type: RecordType; id: string }> = ({ type, id }) => recordName(type, useLabel(type, id)?.badge ?? id);
+const LinkedName: FC<{ type: LinkTarget; id: string }> = ({ type, id }) => recordName(type, useLabel(type, id)?.badge ?? id);
 
 /** Says whose linked records the table is narrowed to, and opens that record. */
 const LinkedChip: FC<{ linked: LinkedFrom; onRemove: () => void }> = ({ linked, onRemove }) => {

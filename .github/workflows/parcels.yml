@@ -12,6 +12,10 @@ on:
         description: Start a new, empty archive if R2 has no database.
         type: boolean
         default: false
+      allow_large_change:
+        description: Accept a large jump in the parcels' living units, which adds or retires hundreds of dwellings.
+        type: boolean
+        default: false
 
 # Never let two runs write to the database at once.
 # `queue: max` keeps every waiting run; by default a newer one cancels it.
@@ -61,9 +65,11 @@ jobs:
 
       # Reached only if the source passed its checks and the scrape wrote.
       # Places new parcels, registrations and listings in dwellings; see
-      # "Dwellings" in CONTRIBUTING.md.
+      # "Dwellings" in CONTRIBUTING.md. Stops, before anything is published,
+      # when the living units jump; after a look at the parcels it names, run
+      # this workflow with allow_large_change.
       - name: Assign dwellings
-        run: node packages/cli/src/cli.ts dwellings assign --db "$DB_PATH"
+        run: node packages/cli/src/cli.ts dwellings assign --db "$DB_PATH" ${{ inputs.allow_large_change && '--allow-large-change' || '' }}
 
       - name: Publish updated database
         uses: ./.github/actions/publish-db

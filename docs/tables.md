@@ -14,7 +14,7 @@ For how the sources fit together, see [methodology.md](methodology.md).
 ## Join keys
 
 Other projects can join these tables against their own sources, such as a
-voter file, on these columns:
+voter list, on these columns:
 
 - `listing_id`: the id in the listing's Airbnb URL, stable for the life of
   the listing.
@@ -370,7 +370,9 @@ The files are the record; see [CONTRIBUTING.md](../CONTRIBUTING.md#entities).
   and entity.
 - `entity_decisions_unmatched` *(view)*: decisions no mention or voter has
   the key of.
-- `entity_relations` *(view)*: the relations in force.
+- `entity_relations` *(view)*: the relations in force: `member_of`,
+  `trustee_of`, `manages_for`, `agent_for` or `associated_with`, defined in
+  [TERMINOLOGY.md](TERMINOLOGY.md#entities), with what each rests on in `note`.
 - `entity_groups` *(view)*: each entity's `group_id`, the lowest entity id it
   reaches through `member_of` and `trustee_of`.
 - `entities` *(view)*: one row per entity: kind, name, group, mention counts,
@@ -383,6 +385,17 @@ The files are the record; see [CONTRIBUTING.md](../CONTRIBUTING.md#entities).
   parcel and listing counted once.
 - `listings_active_with_entities` *(view)*: each active listing with its
   host's, registrant's and parcel owners' entities, as lists.
+- `state_entity_names` *(view)*: the `entity_number` of the one company in
+  `state_entities` with each `name_key`.
+- `entity_filings` *(view)*: each company entity's `entity_number` in the
+  State's filings, matched by name.
+- `parcel_owner_officials` *(view)*: who the State's filings name behind each
+  company that owns a parcel, one row per parcel and official: `company_name`,
+  `official_name`, `titles`, `filed_as_person` (false for a company or trust
+  whose own officials are not on file) and `through`, the parent companies the
+  official was found under. It covers every owner filed under its exact name
+  and needs no decision; the names are as filed, so one person can be spelled
+  two ways. `entity_relations` has the ones a reviewer recorded.
 - `entity_unlinked_keys` *(view)*: evidence keys no decision covers, with
   `priority` (STR mentions first).
 - `entity_link_proposals` *(view)*: for each unlinked key, the entities it
@@ -393,6 +406,14 @@ The files are the record; see [CONTRIBUTING.md](../CONTRIBUTING.md#entities).
   entity by a decision about the voter's name and residence (or mailing
   address where the residence is `PRIVATE`), with the residence and mailing
   address: where the person lives as of `list_date`.
+- `entity_places` *(view)*: where each entity lives, works or gets mail, no
+  finer than a community council or a city, so it can be shown without an
+  address. A row per entity, `basis` (`voter_residence`, `voter_mail`,
+  `owner_mail`, `license_office`, `license_mail`) and place, with the
+  `record_keys` it is from. `community_council` is the council of the parcel
+  at the address, and NULL for a post office box or outside the Muni. A voter
+  whose residence is `PRIVATE` has a `confidential` row with no place, and no
+  council on the others.
 - `entity_voter_proposals` *(view)*: for each person entity with no linked
   voter, the voters whose first name and surname are words of its name, with
   `evidence` (`residence_is_mailing`, `mailing_is_mailing`,
@@ -463,11 +484,15 @@ Views:
   entire-home listings, or a correction), its registrations, listings,
   covering combo listings and hosts, its parcel's facts and owner of record,
   `owner_mail_outside_alaska`, `has_homeowner_exemption`, and the entities
-  linked to its owner, registrants and hosts. Owners belong to the parcel,
+  linked to its owner, registrants and hosts. `counted_only`: nothing but the
+  Muni's count of living units says it exists; on a parcel with several, its
+  address is the parcel's and which unit it is is not known. Owners belong to the parcel,
   which may hold other dwellings.
 - `dwelling_redirects` *(view)*: each dwelling id `dwellings` does not
-  show, and `redirect_to`: where it was merged, or where most of its last
-  members are now.
+  show, and `redirect_to`: where it was merged (`reason` `merged`), or where
+  most of its last registrations and listings are now (`emptied`). A dwelling
+  only the parcel's count said existed is `retired` when the count goes down;
+  it has the `parcel_id` and no `redirect_to`.
 - `dwelling_conflicts` *(view)*: dwellings to review, by `kind`:
   `parcel_over` (more dwellings on a parcel than living units),
   `several_whole_listings`, `registration_elsewhere` (a member
@@ -475,9 +500,11 @@ Views:
 - `dwelling_history` *(view)*: one row per event: created, joined, left,
   decision, correction, merged, and each address the Muni published for a
   member registration. Includes the events of dwellings merged into it.
-- `parcel_dwellings` *(view)*: every parcel with its living units, the
-  dwellings identified on it by STR status, and `dwellings_unidentified`:
-  living units no dwelling names.
+- `parcel_dwellings` *(view)*: every parcel with its `living_units` (1 for a
+  condo or house where the Muni gives the count of its whole development), the
+  dwellings on it by STR status, `dwellings_counted_only`: how many of them
+  only that count says exist, and `dwellings_unidentified`: living units with
+  no dwelling, on parcels that are not residential.
 - `council_housing` *(view)*: by community council: living units,
   owner-occupied single-unit parcels (homeowner exemption), and dwellings
   listed whole, by the room, or registered only; `share_listed_whole`.

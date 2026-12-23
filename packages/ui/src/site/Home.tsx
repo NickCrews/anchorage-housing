@@ -13,7 +13,7 @@ export const Home: FC = () => (
       <h1 className="max-w-3xl text-4xl font-semibold tracking-tight text-balance">One database for housing in Anchorage</h1>
       <div className="text-muted-foreground mt-5 max-w-3xl space-y-4 text-lg leading-relaxed">
         <p>
-          Who owns each property, what is built on it, how it is licensed and what it rents for: records from many public
+          Who owns each parcel, what is built on it, how it is licensed and what it rents for: records from many public
           sources, cleaned, linked to one another and updated automatically. It covers the whole Municipality of Anchorage, from Girdwood to Eklutna,
           and anyone can use it for free.
         </p>
@@ -34,8 +34,8 @@ export const Home: FC = () => (
         <div className="flex flex-col justify-center p-6">
           <h2 className="text-2xl font-semibold tracking-tight group-hover:underline">Explore the data</h2>
           <p className="text-muted-foreground mt-2 leading-relaxed">
-            Every parcel, dwelling, rental listing and registration on one map and in linked tables. Filter by any field, and
-            open a record to follow it to its owner, its property and everything else tied to it.
+            Every parcel, dwelling, listing and registration on one map and in linked tables. Filter by any field, and
+            open a record to follow it to its owner, its parcel and everything else tied to it.
           </p>
         </div>
       </Link>

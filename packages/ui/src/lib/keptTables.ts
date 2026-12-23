@@ -18,12 +18,20 @@ let file: string | null = null;
 let statements = '';
 /** What `keepTables` has yet to keep. */
 const unkept: { key: string; table: string }[] = [];
+/** Tables that no longer hold what their statement gives. */
+const replaced = new Set<string>();
 
 /** Called when a database file is opened, before any table is created. */
 export function startTables(tag: string | null): void {
   file = tag;
   statements = '';
   unkept.length = 0;
+  replaced.clear();
+}
+
+/** Called before `table` is filled with something other than what `createTable` gave it, so it is not kept. */
+export function replacing(table: string): void {
+  replaced.add(table);
 }
 
 /** `/kept-tables/<file>/<table>/<statements' digest>`. */
@@ -73,6 +81,12 @@ export async function createTable(connector: DuckDbConnector, table: string, sta
   if (key) unkept.push({ key, table });
 }
 
+/** Creates a view that later tables read, so a change to it recomputes them. */
+export async function createView(connector: DuckDbConnector, statement: string): Promise<void> {
+  statements += `${statement}\n`;
+  await connector.execute(statement).result;
+}
+
 /** Computes `view` once: replaces it with a table of its rows. */
 export async function materialize(connector: DuckDbConnector, view: string): Promise<void> {
   const definition = await connector.query(`SELECT sql FROM duckdb_views() WHERE NOT internal AND database_name = current_database() AND view_name = '${view}'`);
@@ -98,6 +112,7 @@ export async function keepTables(connector: DuckDbConnector): Promise<void> {
     const types = described.toArray().map((r): ColumnType => [String(r.column_name), String(r.data_type)]);
     const columns = types.map(([name, type]) => (DIRECT.has(type) ? quoted(name) : `${quoted(name)}::VARCHAR AS ${quoted(name)}`));
     const rows = await connector.query(`SELECT ${columns.join(', ')} FROM ${table}`);
+    if (replaced.has(table)) continue;
     await cache.put(key, new Response(tableToIPC(rows, 'stream') as BodyInit, { headers: { [TYPES]: encodeURIComponent(JSON.stringify(types)) } }));
   }
 }

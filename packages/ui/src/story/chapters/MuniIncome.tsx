@@ -19,7 +19,7 @@ import { Chapter, ChapterGrid, useStepState } from '../Chapter';
 import { useStory } from '../context';
 import { useStartedMonths } from '../hooks';
 import { listingMonthsSql } from '../sql';
-import { revenueCol } from '../model';
+import { revenueCol } from '../../model/assumptions';
 import { axisProps, Caveat, ChartBox, COLOR, N, Segmented, Select, tooltipProps } from '../ui';
 import { selectedListingsSql, useXf } from '../xf/context';
 import { TABLE_COLUMNS } from '../xf/table';

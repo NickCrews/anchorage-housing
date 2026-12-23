@@ -1,6 +1,8 @@
 import { useSql } from '@sqlrooms/duckdb';
 import { useMemo } from 'react';
 import { useDatabase } from '../components/Loading';
+import { stamped } from './stamp';
+import { useRoomStore } from '../store';
 
 /** Plain JS values: Arrow hands back BigInt for 64-bit integers, which charts cannot plot. */
 function plain(value: unknown): unknown {
@@ -17,7 +19,8 @@ export function useRows<Row extends Record<string, unknown>>(
   { enabled = true }: { enabled?: boolean } = {},
 ): { rows: Row[]; isLoading: boolean; error: Error | null } {
   const ready = useDatabase() === 'ready';
-  const { data, isLoading, error } = useSql<Row>({ query, enabled: ready && enabled });
+  const version = useRoomStore((s) => s.estimates.version);
+  const { data, isLoading, error } = useSql<Row>({ query: stamped(query, version), enabled: ready && enabled });
   const rows = useMemo(
     () =>
       (data?.toArray() ?? []).map((row) => {

@@ -4,14 +4,17 @@ import type { LayerStyle } from './layerStyle';
 import { TYPE_COLOR } from './palette';
 import type { Source } from './view';
 
-/** What the map's tooltip lists for each record type; hosts and entities have no place on the map. */
+/** What the map's tooltip lists for each record type; hosts, people, companies, filings and voter records have no place on the map. */
 const TOOLTIP: Record<RecordType, string[]> = {
-  dwelling: ['str_status', 'community_council', 'bedrooms', 'owner_name'],
+  dwelling: ['dwelling_type', 'owner_lives_there', 'str_status', 'community_council', 'bedrooms', 'owner_name'],
   listing: ['listing_kind', 'bedrooms', 'registration', 'revenue', 'occupancy'],
   registration: ['id', 'status', 'community_council'],
   parcel: ['parcel_type', 'living_units', 'owner_name', 'appraised_total_value'],
   host: [],
-  entity: [],
+  person: [],
+  company: [],
+  voter: [],
+  filing: [],
 };
 
 /** Each record type as a workspace source. */
@@ -26,7 +29,7 @@ export const RECORD_SOURCES = Object.fromEntries(
       idKey: 'id',
       labelKey: 'label',
       columns: info.columns,
-      mapped: info.type !== 'host' && info.type !== 'entity',
+      mapped: !['host', 'person', 'company', 'filing', 'voter'].includes(info.type),
       tooltip: TOOLTIP[info.type],
       defaultSort: info.defaultSort,
     },
@@ -42,7 +45,10 @@ export const DEFAULT_FILTERS: Record<RecordType, Filters> = {
   registration: ACTIVE,
   parcel: {},
   host: ACTIVE,
-  entity: {},
+  person: {},
+  company: {},
+  voter: {},
+  filing: {},
 };
 
 /** The columns charted at first. */
@@ -52,7 +58,10 @@ export const DEFAULT_CHARTS: Record<RecordType, string[]> = {
   registration: ['community_council', 'issued_date', 'status'],
   parcel: ['parcel_type', 'living_units', 'appraised_total_value', 'community_council'],
   host: ['active_listings', 'hosting_started_year'],
-  entity: ['kind', 'dwellings', 'mail_outside_alaska'],
+  person: ['primary_residence_in', 'votes_in', 'dwellings', 'mail_outside_alaska'],
+  company: ['kind', 'office_in', 'dwellings', 'mail_outside_alaska'],
+  voter: ['votes_in', 'voter_mail_in', 'registration_date'],
+  filing: ['entity_type', 'status', 'home_state', 'formed_date'],
 };
 
 /** Bottom to top: the large layers under the small ones. */

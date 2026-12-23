@@ -14,15 +14,24 @@ interface Values {
 export const STR_STATUS: Values = {
   values: ['listed_whole', 'listed_rooms', 'registered'],
   neutral: ['none'],
-  names: { listed_whole: 'Listed whole', listed_rooms: 'Listed by the room', registered: 'Registered only', none: 'Not an STR' },
+  names: { listed_whole: 'Listed whole', listed_rooms: 'Listed by the room', registered: 'Registered, not on Airbnb', none: 'No short-term rental found' },
 };
 export const LISTING_KIND: Values = { values: ['Entire home', 'Room', 'Hotel room'], neutral: ['Unknown'] };
-export const REGISTRATION: Values = { values: REGISTRATION_VALUES };
+export const REGISTRATION: Values = {
+  values: REGISTRATION_VALUES,
+  names: { Lapsed: 'Registration lapsed', 'Number not on file': 'Registration not on file', 'Claims exempt': 'Claims to be exempt', 'None shown': 'No registration shown' },
+};
 export const REGISTRATION_STATUS: Values = { values: ['Active', 'Issued', 'Expired'] };
 export const OWNER_KIND: Values = { values: ['Individual', 'Company', 'Trust'], neutral: ['Unknown'] };
 export const OWNER_MAILING: Values = { values: ['In the Muni', 'Outside Alaska', 'Elsewhere in Alaska'], neutral: ['Unknown'] };
-export const LIVES_THERE: Values = { values: ['Owner lives there', 'Owner lives elsewhere'], neutral: ['Owner not known'] };
+export const LIVES_THERE: Values = { values: ['Owner lives there', 'Owner may live elsewhere'], neutral: ['Owner not known'] };
+/** The same on the parcel's own record. */
+export const LIVES_HERE: Values = { ...LIVES_THERE, names: { 'Owner lives there': 'Owner lives here' } };
+/** The same on a dwelling, which can be one of several on its parcel. */
+export const LIVES_IN: Values = { values: ['Owner lives here', 'Owner may live elsewhere', 'Owner lives on the parcel'], neutral: ['Owner not known'] };
+export const DWELLING_TYPE: Values = { values: ['Single-family house', 'Condo', 'Apartment', 'Duplex', 'Triplex', 'Fourplex', 'House with ADU', 'Mobile home'] };
 export const ENTITY_KIND: Values = { values: ['person', 'company', 'trust'], names: { person: 'Person', company: 'Company', trust: 'Trust' } };
+export const FILING_STATUS: Values = { values: ['Good Standing', 'Non-Compliant'] };
 export const FREHM: Values = { values: ['No', 'Yes'], neutral: ['Unknown'] };
 export const BEDROOMS: Values = {
   values: ['Studio', '1 bedroom', '2 bedrooms', '3 bedrooms', '4 bedrooms', '5 bedrooms', '6 bedrooms', '7 bedrooms', '8 bedrooms', '9 bedrooms', '10 bedrooms'],

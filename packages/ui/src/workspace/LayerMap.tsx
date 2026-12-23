@@ -4,7 +4,9 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { Loading } from '../components/Loading';
 import { recordName } from '../records/Badge';
 import { openRecord } from '../records/route';
+import { stamped } from '../lib/stamp';
 import { queryRows, queryTable } from '../records/sql';
+import { useRoomStore } from '../store';
 import { ident, isCategory, numberLabel, valueName, valueSql, type Bounds } from './filters';
 import { clearHovered, setHovered } from './hover';
 import { Highlight, type MapInstance } from './Highlight';
@@ -33,6 +35,7 @@ function viewOf(bounds: Bounds, width: number, height: number): ViewState {
 
 const MAP_STYLE = 'https://basemaps.cartocdn.com/gl/positron-gl-style/style.json';
 const BACKDROP: Rgb = [150, 155, 165];
+const DARK_RING: Rgb = [15, 23, 42];
 
 interface LayerMapProps {
   /** Bottom to top. */
@@ -249,13 +252,14 @@ function useLayers(layers: MapLayer[]) {
   const [data, setData] = useState<Record<string, LayerData>>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
   const loaded = useRef<Record<string, string>>({});
+  const version = useRoomStore((s) => s.estimates.version);
   const jobs = layers.flatMap((layer) => {
     const { view, style } = layer;
     const name = view.source.noun;
     // Every council's total stays, so a reader can pick another.
     const councils = style.shape === 'councils';
     const where = view.predicateWithout({ bounds: true, column: councils ? 'community_council' : undefined });
-    const main = { key: name, signature: JSON.stringify([view.source.table, where, style, councils && view.picked('community_council')]), load: () => loadLayer(layer, where) };
+    const main = { key: name, signature: JSON.stringify([stamped(view.source.table, version), where, style, councils && view.picked('community_council')]), load: () => loadLayer(layer, where) };
     return layer.backdrop && where !== 'true'
       ? [{ key: `${name} backdrop`, signature: view.source.table, load: () => loadBackdrop(view) }, main]
       : [main];
@@ -368,7 +372,10 @@ const DrawnMap: FC<LayerMapProps & { start: ViewState }> = ({ layers: all, fit, 
 
   const areas = JSON.stringify(layers.filter((l) => l.style.inMeters).map((l) => l.view.source.noun));
 
+  const fills = JSON.stringify(Object.fromEntries(layers.map((l) => [l.view.source.noun, l.style.fill ?? 'solid'])));
+
   const spec = useMemo(() => {
+    const fillOf = JSON.parse(fills) as Record<string, 'solid' | 'hollow' | 'ringed'>;
     const inMeters = new Set(JSON.parse(areas) as string[]);
     const heats = JSON.parse(heat) as Record<string, [number, number]>;
     return {
@@ -407,15 +414,15 @@ const DrawnMap: FC<LayerMapProps & { start: ViewState }> = ({ layers: all, fit, 
               pickable: !k.endsWith(' backdrop'),
               stroked: !k.endsWith(' backdrop'),
               // An area's edge is its own color, darker for lying over the fill.
-              getLineColor: inMeters.has(k) ? '@@=color' : [255, 255, 255, 160],
-              lineWidthMinPixels: inMeters.has(k) ? 2 : 0.5,
+              getLineColor: inMeters.has(k) || fillOf[k] === 'hollow' ? '@@=color' : fillOf[k] === 'ringed' ? DARK_RING : [255, 255, 255, 160],
+              lineWidthMinPixels: inMeters.has(k) ? 2 : fillOf[k] === 'hollow' ? 3 : fillOf[k] === 'ringed' ? 1.75 : 0.5,
               radiusUnits: inMeters.has(k) ? 'meters' : 'pixels',
               getRadius: '@@=radius',
-              getFillColor: '@@=color',
+              getFillColor: fillOf[k] === 'hollow' && !inMeters.has(k) ? [255, 255, 255, 230] : '@@=color',
             },
       ),
     };
-  }, [datasets, data, heat, areas, start]);
+  }, [datasets, data, heat, areas, fills, start]);
 
   /** The layer and row a picked point stands for. */
   const lookup = useCallback((object: Record<string, unknown> | null | undefined, layerId: string | undefined) => {

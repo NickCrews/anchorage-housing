@@ -9,10 +9,12 @@ interface InfoTipProps {
   children?: ReactNode;
   /** Room for `children`. */
   wide?: boolean;
+  /** A button at the end, which also closes the tip. */
+  action?: { label: string; onClick: () => void };
 }
 
 /** An "i" that explains the thing named beside it: on hover, on keyboard focus, or on a tap. */
-export const InfoTip: FC<InfoTipProps> = ({ label, text, children, wide = false }) => {
+export const InfoTip: FC<InfoTipProps> = ({ label, text, children, wide = false, action }) => {
   const [open, setOpen] = useState(false);
   return (
     <Tooltip open={open} onOpenChange={setOpen} delayDuration={150}>
@@ -37,6 +39,19 @@ export const InfoTip: FC<InfoTipProps> = ({ label, text, children, wide = false 
         <b className="font-semibold">{label}</b>
         {text && <p>{text}</p>}
         {children}
+        {action && (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              setOpen(false);
+              action.onClick();
+            }}
+            className="text-primary mt-1.5 block underline"
+          >
+            {action.label}
+          </button>
+        )}
       </TooltipContent>
     </Tooltip>
   );

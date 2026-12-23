@@ -1,9 +1,12 @@
 import type { DuckDbConnector } from '@sqlrooms/duckdb';
 
+import { MODEL_COLUMNS, type Assumptions } from '../model/assumptions';
+import { LAST_MONTH_SQL } from '../model/estimates';
 import { LIVES_THERE_SQL, REGISTRATION_SQL } from '../model/listings';
+import { COMPANY_WORDS } from '../model/nameKind';
 import { createTable, materialize } from '../lib/keptTables';
 import { ensureEntities } from '../linkage/prepare';
-import type { RecordType } from './types';
+import type { LinkTarget } from './types';
 
 const ATTACHED_SCHEMA = 'str';
 
@@ -31,41 +34,113 @@ const DWELLING_VIEWS = [
 
 const MATERIALIZED = new Set(['registration_addresses', 'listing_components', 'dwelling_members', 'dwellings', 'parcel_dwellings', 'dwelling_conflicts']);
 
+/** What an entity is to another, in the words of the site's fields. */
+const ROLE = `CASE relation WHEN 'member_of' THEN 'owner' WHEN 'trustee_of' THEN 'trustee' WHEN 'manages_for' THEN 'manager' ELSE 'connected' END`;
+const ROLE_RANK = `CASE relation WHEN 'member_of' THEN 1 WHEN 'trustee_of' THEN 2 WHEN 'manages_for' THEN 3 ELSE 4 END`;
+
+/** The fields of a person or company that say where it is, and the basis in `entity_places` of each. */
+const PLACES = {
+  votes_in: 'voter_residence',
+  voter_mail_in: 'voter_mail',
+  owner_mail_in: 'owner_mail',
+  office_in: 'license_office',
+  license_mail_in: 'license_mail',
+};
+
+/** Whether a parcel `p` has a tax exemption for its owner's primary residence. Seniors have one of their own. */
+const CLAIMED_AS_HOME = `coalesce(p.exemption_types_all ILIKE '%PRIMARY RESI%', false)`;
+
+/** How far apart the map draws records at one spot, and how far from it at most: a big building's are closer together. */
+const SPREAD_METERS = 5;
+const SPREAD_WITHIN_METERS = 40;
+
+/** The type of the dwellings on a parcel `p`, from what the Muni says the land is used for; nothing where that is not a type of dwelling. */
+const DWELLING_TYPE = `CASE p.land_use
+  WHEN 'Residential 1 Family' THEN 'Single-family house'
+  WHEN 'Single Family Resid. with ADU' THEN 'House with ADU'
+  WHEN 'Residential 2 Family' THEN 'Duplex'
+  WHEN 'Residential 3 Family' THEN 'Triplex'
+  WHEN 'Fourplex' THEN 'Fourplex'
+  WHEN 'Condo (Fee simple)' THEN 'Condo'
+  WHEN 'Mobile Home on Private lot' THEN 'Mobile home'
+  WHEN 'Mobile Home Parks' THEN 'Mobile home'
+  ELSE CASE WHEN p.land_use LIKE 'Apartments%' THEN 'Apartment' END END`;
+
+/** `b.owner_ids` as a column that is never null. */
+const listOrEmpty = (column: string) => `coalesce(${column}, []) AS ${column.split('.')[1]}`;
+
+/** One of a State filing's addresses as filed, on one line; the country only when it is another one. */
+const filedAddress = (kind: 'physical' | 'mailing') =>
+  `nullif(concat_ws(', ', s.${kind}_line1, s.${kind}_line2, s.${kind}_city, nullif(concat_ws(' ', s.${kind}_state, s.${kind}_zip), ''),
+     CASE WHEN s.${kind}_country <> 'UNITED STATES' THEN s.${kind}_country END), '')`;
+
 /**
- * One table per record type, with `id`, `label` and the columns of `types.ts`,
- * then `records_places`, which says where each is.
+ * One table per record type, with `id`, `label` and the columns of `types.ts`
+ * (`dwelling_records` and `listing_records` lack the estimates, which
+ * `estimateStatements` adds), then `records_places`, which says where each is, `records_evidence`,
+ * which says why each name is linked to a person or company, and
+ * `records_links`, which says why each record is linked to another.
  * Every id is VARCHAR. `listings` and `hosts` hold a row per version; the
  * current one has no `valid_to`.
  */
 export const RECORD_TABLES: [name: string, sql: string][] = [
+  // Who the State's filings name behind the company that owns a parcel: nearest to the owner first, then those with a share.
   [
-    'records_dwellings',
+    'records_owner_officials',
+    `SELECT parcel_id,
+            list(official_name ORDER BY depth, NOT has_share, official_name) AS officials,
+            list(role ORDER BY depth, NOT has_share, official_name) AS roles,
+            list(CASE WHEN filed_as_person THEN 'person' ELSE '' END ORDER BY depth, NOT has_share, official_name) AS kinds,
+            list(DISTINCT entity_number) AS filing_ids
+     FROM (SELECT *, len(through) AS depth,
+                  list_has_any(titles, ['Member', 'Shareholder', 'General Partner', 'Limited Partner', 'Owner']) AS has_share,
+                  array_to_string(titles, ', ') || CASE WHEN len(through) > 0 THEN ' of ' || through[-1] ELSE '' END AS role
+           FROM parcel_owner_officials)
+     GROUP BY 1`,
+  ],
+  [
+    'dwelling_records',
     `SELECT
         d.dwelling_id AS id,
-        coalesce(d.address, 'Listing: ' || l.name, 'Covered by listing ' || d.covering_listing_ids[1]::VARCHAR, d.dwelling_id) AS label,
-        d.* EXCLUDE (dwelling_id, listing_ids, covering_listing_ids, host_ids)
+        coalesce(d.address, l.name, 'Covered by listing ' || d.covering_listing_ids[1]::VARCHAR, 'Dwelling of ' || d.registration_ids[1], 'Dwelling with no known address') AS label,
+        d.* EXCLUDE (dwelling_id, listing_ids, covering_listing_ids, host_ids, lng, lat)
             -- The view says false when no owner is known; here that is empty, so shares leave it out.
             REPLACE (CASE WHEN d.owner_name IS NOT NULL THEN d.owner_mail_outside_alaska END AS owner_mail_outside_alaska,
                      CASE WHEN d.owner_name IS NOT NULL THEN d.has_homeowner_exemption END AS has_homeowner_exemption),
         [x::VARCHAR FOR x IN d.listing_ids] AS listing_ids,
         [x::VARCHAR FOR x IN d.covering_listing_ids] AS covering_listing_ids,
         [x::VARCHAR FOR x IN d.host_ids] AS host_ids,
-        coalesce(c.conflicts, []) AS conflicts
+        coalesce(o.officials, []) AS owner_officials, coalesce(o.roles, []) AS owner_official_roles, coalesce(o.kinds, []) AS owner_official_kinds,
+        coalesce(c.conflicts, []) AS conflicts,
+        ${DWELLING_TYPE} AS dwelling_type,
+        -- One of several on its parcel, and nothing says which.
+        d.counted_only AND d.parcel_living_units > 1 AS unnamed,
+        -- Its building is where the registrations of the others on the parcel are, not in the middle of the lot.
+        coalesce(min_by(d.lng, d.dwelling_id) FILTER (WHERE NOT d.counted_only) OVER on_parcel, d.lng) AS near_lng,
+        coalesce(min_by(d.lat, d.dwelling_id) FILTER (WHERE NOT d.counted_only) OVER on_parcel, d.lat) AS near_lat,
+        -- As for a parcel. The exemption is the parcel's, so with several dwellings there it does not say which the owner lives in.
+        CASE WHEN list_has_any(coalesce(d.owner_entity_ids, []), coalesce((SELECT list(entity_id) FROM entity_places WHERE confidential), [])) THEN NULL
+             WHEN d.owner_name IS NULL THEN 'Owner not known'
+             WHEN ${CLAIMED_AS_HOME} THEN CASE WHEN d.parcel_living_units > 1 THEN 'Owner lives on the parcel' ELSE 'Owner lives here' END
+             WHEN NOT regexp_matches(d.owner_name, '${COMPANY_WORDS}') THEN 'Owner may live elsewhere' END AS owner_lives_there
      FROM dwellings d
+     LEFT JOIN property_parcels p USING (parcel_id)
+     LEFT JOIN records_owner_officials o USING (parcel_id)
      LEFT JOIN listings l ON l.listing_id = d.listing_ids[1] AND l.valid_to IS NULL
-     LEFT JOIN (SELECT dwelling_id, list(DISTINCT kind ORDER BY kind) AS conflicts FROM dwelling_conflicts GROUP BY 1) c USING (dwelling_id)`,
+     LEFT JOIN (SELECT dwelling_id, list(DISTINCT kind ORDER BY kind) AS conflicts FROM dwelling_conflicts GROUP BY 1) c USING (dwelling_id)
+     WINDOW on_parcel AS (PARTITION BY coalesce(d.parcel_id, d.dwelling_id))`,
   ],
   [
-    'records_listings',
+    'listing_records',
     `SELECT
         l.listing_id::VARCHAR AS id,
         coalesce(l.name, 'Listing ' || l.listing_id) AS label,
         l.is_active, x.listing_kind, l.bedrooms, x.community_council, x.registration,
-        round(mo.revenue) AS revenue, round(100 * mo.occupancy) AS occupancy, round(mo.nightly_rate) AS nightly_price,
         coalesce(m.dwelling_ids, []) AS dwelling_ids,
         coalesce(m.covers_dwelling_ids, []) AS covers_dwelling_ids,
-        coalesce(m.owner_entity_ids, []) AS owner_entity_ids, x.owner_name,
-        mo.nights::INTEGER AS calendar_nights, (mo.nights_available + mo.nights_booked)::INTEGER AS nights_offered,
+        coalesce(m.owner_entity_ids, []) AS owner_entity_ids, coalesce(m.owner_name, x.owner_name) AS owner_name,
+        coalesce(m.owner_officials, []) AS owner_officials, coalesce(m.owner_official_roles, []) AS owner_official_roles,
+        coalesce(m.owner_official_kinds, []) AS owner_official_kinds,
         l.registration_id, l.host_id::VARCHAR AS host_id, x.owner_kind, x.owner_mailing, x.owner_lives_there,
         (count(*) FILTER (WHERE l.is_active) OVER (PARTITION BY l.host_id))::INTEGER AS host_listings,
         l.first_seen_date, l.last_seen_date, l.url,
@@ -76,23 +151,25 @@ export const RECORD_TABLES: [name: string, sql: string][] = [
         m.room, coalesce(m.address, x.registered_address) AS address
      FROM listings l
      LEFT JOIN (SELECT l.*, ${REGISTRATION_SQL} AS registration, ${LIVES_THERE_SQL} AS owner_lives_there FROM est_listings l) x USING (listing_id)
-     -- The last month that is over for every listing.
-     LEFT JOIN est_listing_months mo ON mo.listing_id = l.listing_id
-          AND mo.month = (SELECT max(month) FROM (SELECT month FROM est_listing_months GROUP BY month HAVING bool_and(is_past)))
      LEFT JOIN (
         SELECT source_id,
                list(dwelling_id ORDER BY dwelling_id) FILTER (WHERE relation = 'is') AS dwelling_ids,
                list(dwelling_id ORDER BY dwelling_id) FILTER (WHERE relation = 'covers') AS covers_dwelling_ids,
                list_sort(list_distinct(flatten(list(d.owner_entity_ids)))) AS owner_entity_ids,
+               string_agg(DISTINCT d.owner_name, '; ' ORDER BY d.owner_name) AS owner_name,
+               -- A listing of several dwellings can have several owners, and then the officials would be shown as one owner's.
+               CASE WHEN count(DISTINCT d.owner_name) = 1 THEN any_value(d.owner_officials) END AS owner_officials,
+               CASE WHEN count(DISTINCT d.owner_name) = 1 THEN any_value(d.owner_official_roles) END AS owner_official_roles,
+               CASE WHEN count(DISTINCT d.owner_name) = 1 THEN any_value(d.owner_official_kinds) END AS owner_official_kinds,
                any_value(room) FILTER (WHERE relation = 'is') AS room,
                string_agg(DISTINCT d.address, '; ' ORDER BY d.address) AS address
-        FROM dwelling_members JOIN records_dwellings d ON d.id = dwelling_id
+        FROM dwelling_members JOIN dwelling_records d ON d.id = dwelling_id
         WHERE source = 'listing' GROUP BY 1
      ) m ON m.source_id = l.listing_id::VARCHAR
      WHERE l.valid_to IS NULL`,
   ],
   [
-    'records_registrations',
+    'registration_records',
     `SELECT
         r.registration_id AS id,
         coalesce(r.registered_address, r.registration_id) AS label,
@@ -115,20 +192,32 @@ export const RECORD_TABLES: [name: string, sql: string][] = [
     'records_parcels',
     `SELECT
         p.parcel_id AS id,
-        coalesce(p.parcel_address, p.parcel_id) AS label,
-        p.community_council, p.parcel_type, p.total_living_units AS living_units,
+        -- Condos of one building can share an address, and then only the dwelling's has the unit.
+        coalesce(CASE WHEN len(pd.dwelling_ids) = 1 AND pd.living_units = 1 THEN d.address END, p.parcel_address, p.parcel_id) AS label,
+        p.community_council, p.parcel_type, pd.living_units,
         pd.dwelling_ids, pd.listed_whole, pd.dwellings_unidentified,
+        -- Nobody lives on land without a dwelling, and a company lives nowhere.
+        -- Nor is it said of someone whose address the voter list withholds.
+        CASE WHEN e.confidential THEN NULL
+             WHEN p.owner_name IS NULL THEN 'Owner not known'
+             WHEN ${CLAIMED_AS_HOME} THEN 'Owner lives there'
+             WHEN pd.living_units > 0 AND NOT regexp_matches(p.owner_name, '${COMPANY_WORDS}') THEN 'Owner may live elsewhere' END AS owner_lives_there,
         coalesce(r.registration_ids, []) AS registration_ids,
         p.owner_name, upper(trim(p.owner_state)) AS owner_state,
         coalesce(e.entity_ids, []) AS owner_entity_ids,
-        pd.has_homeowner_exemption, p.land_use, p.zoning_district, p.appraised_total_value,
-        p.owner_address, p.owner_city, p.owner_zip, p.exemption_types_all, p.centroid_lon AS lng, p.centroid_lat AS lat
+        coalesce(o.officials, []) AS owner_officials, coalesce(o.roles, []) AS owner_official_roles, coalesce(o.kinds, []) AS owner_official_kinds,
+        coalesce(o.filing_ids, []) AS filing_ids,
+        ${CLAIMED_AS_HOME} AS has_homeowner_exemption, p.land_use, p.zoning_district, p.appraised_total_value,
+        p.owner_city, p.exemption_types_all, p.centroid_lon AS lng, p.centroid_lat AS lat
      FROM property_parcels p
      JOIN parcel_dwellings pd USING (parcel_id)
+     LEFT JOIN dwelling_records d ON d.id = pd.dwelling_ids[1]
      LEFT JOIN (SELECT parcel_id, list(registration_id ORDER BY registration_id) AS registration_ids FROM registrations
                 WHERE parcel_id IS NOT NULL GROUP BY 1) r USING (parcel_id)
-     LEFT JOIN (SELECT record_key, list(DISTINCT entity_id ORDER BY entity_id) AS entity_ids FROM entity_mention_links
-                WHERE source = 'property_parcels' AND entity_id IS NOT NULL GROUP BY 1) e ON e.record_key = p.parcel_id`,
+     LEFT JOIN (SELECT record_key, list(DISTINCT entity_id ORDER BY entity_id) AS entity_ids,
+                       bool_or(entity_id IN (SELECT entity_id FROM entity_places WHERE confidential)) AS confidential FROM entity_mention_links
+                WHERE source = 'property_parcels' AND entity_id IS NOT NULL GROUP BY 1) e ON e.record_key = p.parcel_id
+     LEFT JOIN records_owner_officials o USING (parcel_id)`,
   ],
   [
     'records_hosts',
@@ -146,7 +235,7 @@ export const RECORD_TABLES: [name: string, sql: string][] = [
                        list(listing_id::VARCHAR ORDER BY is_active DESC, listing_id) AS listing_ids
                 FROM listings WHERE valid_to IS NULL GROUP BY 1) l USING (host_id)
      LEFT JOIN (SELECT h.host_id, list(DISTINCT d.id ORDER BY d.id) AS dwelling_ids
-                FROM records_dwellings d, unnest(d.host_ids) AS h(host_id) GROUP BY 1) d ON d.host_id = h.host_id::VARCHAR
+                FROM dwelling_records d, unnest(d.host_ids) AS h(host_id) GROUP BY 1) d ON d.host_id = h.host_id::VARCHAR
      LEFT JOIN (SELECT record_key, list(DISTINCT entity_id ORDER BY entity_id) AS entity_ids FROM entity_mention_links
                 WHERE source = 'hosts' AND entity_id IS NOT NULL GROUP BY 1) e ON e.record_key = h.host_id::VARCHAR
      WHERE h.valid_to IS NULL`,
@@ -158,15 +247,15 @@ export const RECORD_TABLES: [name: string, sql: string][] = [
      ),
      -- What each entity is to each dwelling and active listing.
      links AS (
-        SELECT id, str_status <> 'none' AS is_str, 'dwelling' AS type, 'owner' AS role, unnest(owner_entity_ids) AS entity_id FROM records_dwellings
+        SELECT id, str_status <> 'none' AS is_str, 'dwelling' AS type, 'owner' AS role, unnest(owner_entity_ids) AS entity_id FROM dwelling_records
         UNION ALL
-        SELECT id, str_status <> 'none', 'dwelling', 'registrant', unnest(registrant_entity_ids) FROM records_dwellings
+        SELECT id, str_status <> 'none', 'dwelling', 'registrant', unnest(registrant_entity_ids) FROM dwelling_records
         UNION ALL
-        SELECT id, str_status <> 'none', 'dwelling', 'host', unnest(host_entity_ids) FROM records_dwellings
+        SELECT id, str_status <> 'none', 'dwelling', 'host', unnest(host_entity_ids) FROM dwelling_records
         UNION ALL
-        SELECT id, true, 'listing', 'owner', unnest(owner_entity_ids) FROM records_listings WHERE is_active
+        SELECT id, true, 'listing', 'owner', unnest(owner_entity_ids) FROM listing_records WHERE is_active
         UNION ALL
-        SELECT l.id, true, 'listing', 'host', m.entity_id FROM records_listings l
+        SELECT l.id, true, 'listing', 'host', m.entity_id FROM listing_records l
         JOIN mentions m ON m.source = 'hosts' AND m.record_key = l.host_id WHERE l.is_active
      ),
      linked AS (
@@ -177,11 +266,57 @@ export const RECORD_TABLES: [name: string, sql: string][] = [
                list(DISTINCT id ORDER BY id) FILTER (WHERE type = 'listing' AND role = 'owner') AS owned_listing_ids,
                list(DISTINCT id ORDER BY id) FILTER (WHERE type = 'listing' AND role = 'host') AS hosted_listing_ids
         FROM links GROUP BY 1
-     )
+     ),
+     -- What each person or company is to another: one role each, the closest to owning it.
+     roles AS (
+        SELECT r.entity_id AS person_id, r.other_entity_id AS company_id, m.name AS person, m.kind = 'person' AS is_person, c.name AS company,
+               arg_min(${ROLE}, ${ROLE_RANK}) AS role, arg_min(coalesce(r.note, ''), ${ROLE_RANK}) AS note
+        FROM entity_relations r JOIN entities m ON m.entity_id = r.entity_id JOIN entities c ON c.entity_id = r.other_entity_id
+        GROUP BY ALL
+     ),
+     behind AS (
+        SELECT company_id AS entity_id, ${(['owner', 'trustee', 'manager'] as const).map((role) => `
+               list(person_id ORDER BY is_person DESC, person, person_id) FILTER (WHERE role = '${role}') AS ${role}_ids,
+               list(note ORDER BY is_person DESC, person, person_id) FILTER (WHERE role = '${role}') AS ${role}_notes`).join(',')}
+        FROM roles GROUP BY 1
+     ),
+     held AS (
+        SELECT person_id AS entity_id, ${(['owner', 'trustee', 'manager'] as const).map((role) => `
+               list(company_id ORDER BY company, company_id) FILTER (WHERE role = '${role}') AS ${role}_of_ids,
+               list(note ORDER BY company, company_id) FILTER (WHERE role = '${role}') AS ${role}_of_notes`).join(',')}
+        FROM roles GROUP BY 1
+     ),
+     connected AS (
+        SELECT entity_id, list(other_id ORDER BY other, other_id) AS connected_ids, list(note ORDER BY other, other_id) AS connected_notes
+        FROM (SELECT company_id AS entity_id, person_id AS other_id, person AS other, note FROM roles WHERE role = 'connected'
+              UNION ALL
+              SELECT person_id, company_id, company, note FROM roles WHERE role = 'connected')
+        GROUP BY 1
+     ),
+     parcels AS (
+        SELECT entity_id, list(DISTINCT coalesce(p.community_council, 'Outside every council')) FILTER (WHERE ${CLAIMED_AS_HOME}) AS primary_residence_in
+        FROM (SELECT DISTINCT entity_id, record_key FROM mentions WHERE source = 'property_parcels') m JOIN property_parcels p ON p.parcel_id = m.record_key
+        GROUP BY 1
+     ),
+     places AS (
+        SELECT entity_id, ${Object.entries(PLACES).map(([key, basis]) => `
+               list(DISTINCT coalesce(community_council, place)) FILTER (WHERE basis = '${basis}' AND place IS NOT NULL) AS ${key}`).join(',')},
+               bool_or(confidential) AS residence_confidential
+        FROM entity_places GROUP BY 1
+     ),
+     voters AS (SELECT entity_id, list(voter_id ORDER BY voter_id) AS voter_ids FROM entity_voters GROUP BY 1),
+     filings AS (SELECT entity_id, list(entity_number ORDER BY entity_number) AS filing_ids FROM entity_filings GROUP BY 1)
      SELECT
         e.entity_id AS id,
         e.name AS label,
         e.kind,
+        ${['owner', 'trustee', 'manager'].flatMap((role) => [`b.${role}_ids`, `b.${role}_notes`, `h.${role}_of_ids`, `h.${role}_of_notes`]).map(listOrEmpty).join(', ')},
+        ${['c.connected_ids', 'c.connected_notes', 'f.filing_ids', 'v.voter_ids'].map(listOrEmpty).join(', ')},
+        ${['votes_in', 'voter_mail_in'].map((key) => `p.${key}[1] AS ${key}`).join(', ')},
+        ${['p.owner_mail_in', 'p.office_in', 'p.license_mail_in'].map(listOrEmpty).join(', ')},
+        -- Someone whose address the voter list withholds has asked that it not be given out.
+        CASE WHEN p.residence_confidential THEN ['Withheld'] ELSE coalesce(o.primary_residence_in, []) END AS primary_residence_in,
+        coalesce(p.residence_confidential, false) AS residence_confidential,
         coalesce(k.dwellings, 0) AS dwellings,
         coalesce(k.owned_dwelling_ids, []) AS owned_dwelling_ids,
         coalesce(k.hosted_dwelling_ids, []) AS hosted_dwelling_ids,
@@ -190,37 +325,174 @@ export const RECORD_TABLES: [name: string, sql: string][] = [
         coalesce(list(DISTINCT m.record_key ORDER BY m.record_key) FILTER (WHERE m.source = 'property_parcels'), []) AS parcel_ids,
         coalesce(list(DISTINCT m.record_key ORDER BY m.record_key) FILTER (WHERE m.source = 'registrations'), []) AS registration_ids,
         coalesce(list(DISTINCT m.record_key ORDER BY m.record_key) FILTER (WHERE m.source = 'hosts'), []) AS host_ids,
-        e.mail_outside_alaska, e.living_units, e.mailing_places, e.note
+        e.mail_outside_alaska, e.note
      FROM entities e
      LEFT JOIN mentions m USING (entity_id)
      LEFT JOIN linked k USING (entity_id)
+     LEFT JOIN behind b USING (entity_id)
+     LEFT JOIN held h USING (entity_id)
+     LEFT JOIN connected c USING (entity_id)
+     LEFT JOIN places p USING (entity_id)
+     LEFT JOIN parcels o USING (entity_id)
+     LEFT JOIN filings f USING (entity_id)
+     LEFT JOIN voters v USING (entity_id)
+     -- An entity merged into another keeps its row in the record, with nothing linked to it.
+     WHERE m.entity_id IS NOT NULL OR v.entity_id IS NOT NULL
+        OR e.entity_id IN (SELECT entity_id FROM entity_relations UNION ALL SELECT other_entity_id FROM entity_relations)
      GROUP BY ALL`,
+  ],
+  ['records_people', `SELECT * FROM records_entities WHERE kind = 'person'`],
+  ['records_companies', `SELECT * FROM records_entities WHERE kind <> 'person'`],
+  // Only voters matched to a person here, and where they are only as `entity_places` says it.
+  [
+    'records_voters',
+    `SELECT v.voter_id AS id, v.voter_name AS label, [v.entity_id] AS entity_ids, e.votes_in, e.voter_mail_in, e.residence_confidential, v.registration_date, v.list_date
+     FROM entity_voters v JOIN records_entities e ON e.id = v.entity_id`,
+  ],
+  // The State's filings behind a parcel's owner, a person or company, or what a reviewer cites.
+  [
+    'records_filings',
+    `WITH cited AS (
+        SELECT entity_id, other_entity_id, regexp_extract(note, 'state (?:entity|filing) ([0-9]+[A-Z]?)', 1) AS entity_number FROM entity_relations
+     ),
+     owned AS (SELECT entity_number, list(DISTINCT parcel_id ORDER BY parcel_id) AS parcel_ids FROM parcel_owner_officials GROUP BY 1),
+     companies AS (SELECT entity_number, list(DISTINCT entity_id ORDER BY entity_id) AS entity_ids FROM entity_filings GROUP BY 1),
+     people AS (SELECT entity_number, list(DISTINCT entity_id ORDER BY entity_id) AS official_ids FROM cited WHERE entity_number <> '' GROUP BY 1),
+     named AS (
+        SELECT parent_entity_number AS entity_number, trim(concat_ws(' ', official_first_name, official_last_or_entity_name)) AS name,
+               string_agg(DISTINCT official_title, ', ' ORDER BY official_title) AS titles
+        FROM state_entity_officials GROUP BY 1, 2
+     ),
+     officials AS (SELECT entity_number, list(name ORDER BY titles = 'Registered Agent', name) AS officials, list(titles ORDER BY titles = 'Registered Agent', name) AS official_titles FROM named GROUP BY 1)
+     SELECT s.entity_number AS id, s.legal_name AS label, s.entity_type, s.status, s.ak_formed_date AS formed_date, s.home_state, s.home_country,
+            ${filedAddress('physical')} AS physical_address, ${filedAddress('mailing')} AS mailing_address,
+            coalesce(o.officials, []) AS officials, coalesce(o.official_titles, []) AS official_titles,
+            coalesce(c.entity_ids, []) AS entity_ids, coalesce(p.official_ids, []) AS official_ids, coalesce(w.parcel_ids, []) AS parcel_ids,
+            s.scrape_date AS read_date
+     FROM state_entities s
+     LEFT JOIN owned w USING (entity_number)
+     LEFT JOIN companies c USING (entity_number)
+     LEFT JOIN people p USING (entity_number)
+     LEFT JOIN officials o USING (entity_number)
+     WHERE w.entity_number IS NOT NULL OR c.entity_number IS NOT NULL OR p.entity_number IS NOT NULL`,
+  ],
+  // Why each name in a source, and each voter, is taken for the person or company it is linked to: the decision that links it.
+  [
+    'records_evidence',
+    `WITH named AS (
+        SELECT source, record_key, name, name_key, address_key, unnest(entity_ids) AS entity_id FROM entity_mentions_resolved WHERE len(entity_ids) > 0
+        UNION ALL
+        SELECT 'state_voters', voter_id, voter_name, name_key, address_key, entity_id FROM entity_voters
+     )
+     SELECT n.source, n.record_key, n.entity_id, n.name, d.note, d.decided_by, d.decided_on
+     FROM named n
+     JOIN entity_decisions d ON d.name_key = n.name_key AND d.entity_id = n.entity_id AND d.address_key IN (n.address_key, '') AND d.verdict <> 'is_not'
+     -- A decision about the name at its address counts before one about the name anywhere.
+     QUALIFY row_number() OVER (PARTITION BY n.source, n.record_key, n.name, n.entity_id ORDER BY d.address_key = '') = 1`,
+  ],
+  // Each pair of records a source or a reviewer links directly, once, and what the link rests on (`Proof.tsx`).
+  [
+    'records_links',
+    `SELECT 'listing' AS a_type, l.id AS a_id, 'registration' AS b_type, l.registration_id AS b_id,
+            'shows_number' AS basis, NULL::VARCHAR AS detail, NULL::VARCHAR AS note, NULL::VARCHAR AS decided_by, NULL::DATE AS decided_on
+     FROM listing_records l SEMI JOIN registration_records r ON r.id = l.registration_id
+     UNION ALL
+     SELECT 'listing', id, 'host', host_id, 'names_host', NULL, NULL, NULL, NULL FROM listing_records WHERE host_id IS NOT NULL
+     UNION ALL
+     SELECT source, source_id, 'dwelling', dwelling_id, rule, CASE WHEN rule <> 'decision' THEN evidence END,
+            CASE WHEN rule = 'decision' THEN evidence END, decided_by, CASE WHEN rule = 'decision' THEN since END
+     FROM dwelling_members WHERE source <> 'parcel'
+     UNION ALL
+     SELECT 'dwelling', d.id, 'parcel', d.parcel_id,
+            CASE WHEN list_contains(d.corrected_fields, 'parcel_id') THEN 'corrected_parcel'
+                 WHEN m.dwelling_id IS NOT NULL AND d.parcel_living_units = 1 THEN 'one_unit'
+                 WHEN i.curated THEN 'reviewed_parcel'
+                 WHEN r.ids IS NULL AND m.dwelling_id IS NOT NULL THEN 'counted_unit'
+                 ELSE 'licensed_parcel' END,
+            to_json({registration_ids: r.ids, living_units: d.parcel_living_units})::VARCHAR, i.note, NULL, NULL
+     FROM dwelling_records d
+     LEFT JOIN dwelling_identities i ON i.dwelling_id = d.id
+     LEFT JOIN dwelling_members m ON m.source = 'parcel' AND m.source_id = d.parcel_id AND m.dwelling_id = d.id
+     LEFT JOIN (SELECT d.id, list(r.id ORDER BY r.is_active DESC, r.id) AS ids
+                FROM dwelling_records d JOIN registration_records r ON r.parcel_id = d.parcel_id AND list_contains(d.registration_ids, r.id) GROUP BY 1) r ON r.id = d.id
+     WHERE d.parcel_id IS NOT NULL
+     UNION ALL
+     SELECT 'registration', id, 'parcel', parcel_id, 'license', NULL, NULL, NULL, NULL FROM registration_records WHERE parcel_id IS NOT NULL
+     UNION ALL
+     SELECT 'entity', entity_id, CASE source WHEN 'property_parcels' THEN 'parcel' WHEN 'registrations' THEN 'registration' WHEN 'state_voters' THEN 'voter' ELSE 'host' END, record_key,
+            'name', name, coalesce(note, ''), decided_by, decided_on
+     FROM records_evidence WHERE source IN ('property_parcels', 'registrations', 'hosts', 'state_voters')
+     UNION ALL
+     SELECT 'entity', entity_id, 'entity', other_entity_id, relation, NULL, coalesce(note, ''), decided_by, decided_on FROM entity_relations
+     UNION ALL
+     SELECT 'entity', entity_id, 'filing', entity_number, 'filing_name', NULL, NULL, NULL, NULL FROM entity_filings
+     UNION ALL
+     SELECT 'entity', r.entity_id, 'filing', f.id, 'named_on', NULL, r.note, r.decided_by, r.decided_on
+     FROM entity_relations r JOIN records_filings f ON f.id = regexp_extract(r.note, 'state (?:entity|filing) ([0-9]+[A-Z]?)', 1)
+     UNION ALL
+     SELECT DISTINCT 'filing', entity_number, 'parcel', parcel_id, 'owner_name', NULL, NULL, NULL, NULL::DATE FROM parcel_owner_officials`,
+  ],
+  // Where the map draws each dwelling, registration and listing. Those at one
+  // spot, such as a fourplex's, are set out around it in rings, so that up
+  // close each can be seen and clicked. Those rented to visitors now come first,
+  // nearest the middle. A listing whose place is only roughly known is left where Airbnb puts it.
+  [
+    'records_spots',
+    `WITH located AS (
+        SELECT 'dwelling' AS type, id, near_lng AS lng, near_lat AS lat, CASE WHEN str_status <> 'none' THEN 1 ELSE 4 END AS rank FROM dwelling_records
+        UNION ALL
+        SELECT 'registration', id, lng, lat, CASE WHEN is_active THEN 2 ELSE 5 END FROM registration_records
+        UNION ALL
+        SELECT 'listing', id, lng, lat, CASE WHEN is_active THEN 3 ELSE 6 END FROM listing_records WHERE NOT location_is_approximate
+     ),
+     numbered AS (
+        SELECT *, row_number() OVER spot - 1 AS n, count(*) OVER (PARTITION BY round(lng, 6), round(lat, 6)) AS size
+        FROM located WHERE lng IS NOT NULL AND lat IS NOT NULL
+        WINDOW spot AS (PARTITION BY round(lng, 6), round(lat, 6) ORDER BY rank, id)
+     ),
+     -- One in the middle, then rings of 6, 12, 18 and so on.
+     ringed AS (
+        SELECT *, ceil((sqrt(12 * n + 9) - 3) / 6) AS ring, ceil((sqrt(12 * (size - 1) + 9) - 3) / 6) AS rings FROM numbered
+     ),
+     placed AS (
+        SELECT *, least(${SPREAD_METERS}, ${SPREAD_WITHIN_METERS} / greatest(rings, 1)) * ring / 111320 AS distance,
+               -- The last ring's are spread evenly around it.
+               2 * pi() * (n - 1 - 3 * ring * (ring - 1)) / least(6 * ring, size - 1 - 3 * ring * (ring - 1)) AS angle
+        FROM ringed
+     )
+     SELECT type, id, CASE WHEN n = 0 THEN lng ELSE lng + distance * sin(angle) / cos(radians(lat)) END AS lng,
+            CASE WHEN n = 0 THEN lat ELSE lat + distance * cos(angle) END AS lat
+     FROM placed`,
   ],
   // The dwelling and parcel each dwelling, listing and registration is in, for the profiles' "Also at" sections (`Linked.tsx`).
   // A listing that rents several dwellings together is in no one of them, only on their parcel.
   [
     'records_places',
-    `SELECT 'dwelling' AS type, id, id AS dwelling_id, parcel_id FROM records_dwellings
+    `SELECT 'dwelling' AS type, id, id AS dwelling_id, parcel_id FROM dwelling_records
      UNION ALL
      SELECT 'listing', l.id, l.dwelling_ids[1], d.parcel_id
-     FROM records_listings l
-     LEFT JOIN records_dwellings d ON d.id = coalesce(l.dwelling_ids[1], l.covers_dwelling_ids[1])
+     FROM listing_records l
+     LEFT JOIN dwelling_records d ON d.id = coalesce(l.dwelling_ids[1], l.covers_dwelling_ids[1])
      UNION ALL
      SELECT 'registration', r.id, r.dwelling_ids[1], coalesce(d.parcel_id, r.parcel_id)
-     FROM records_registrations r
-     LEFT JOIN records_dwellings d ON d.id = r.dwelling_ids[1]`,
+     FROM registration_records r
+     LEFT JOIN dwelling_records d ON d.id = r.dwelling_ids[1]`,
   ],
 ];
 
-/** Each type's rows of `records_labels`: what a badge linking to the record says (`labels.ts`). */
-const LABELS: Record<RecordType, string> = {
-  dwelling: `label AS badge, CASE bedrooms WHEN 0 THEN 'studio' ELSE bedrooms || ' bd' END AS detail, true AS active, NULL AS kind FROM records_dwellings`,
+/** Each type's rows of `records_labels`: what a badge linking to the record says (`labels.ts`), people and companies as entities. */
+const LABELS: Record<Exclude<LinkTarget, 'person' | 'company'>, string> = {
+  dwelling: `label AS badge, CASE WHEN unnamed THEN 'unit not known' WHEN bedrooms = 0 THEN 'studio' ELSE bedrooms || ' bd' END AS detail, true AS active, NULL AS kind, [] AS members, [] AS member_roles, [] AS member_notes FROM dwelling_records`,
   listing: `label AS badge, CASE WHEN bedrooms = 'Studio' THEN 'studio' ELSE regexp_extract(bedrooms, '^\\d+') || ' bd' END AS detail,
-            is_active AS active, NULL AS kind FROM records_listings`,
-  registration: `id AS badge, NULL AS detail, is_active AS active, NULL AS kind FROM records_registrations`,
-  parcel: `label AS badge, CASE WHEN living_units > 1 THEN living_units || ' units' END AS detail, true AS active, NULL AS kind FROM records_parcels`,
-  host: `label AS badge, active_listings || CASE active_listings WHEN 1 THEN ' listing' ELSE ' listings' END AS detail, is_active AS active, NULL AS kind FROM records_hosts`,
-  entity: `label AS badge, NULL AS detail, true AS active, kind FROM records_entities`,
+            is_active AS active, NULL AS kind, [] AS members, [] AS member_roles, [] AS member_notes FROM listing_records`,
+  registration: `id AS badge, NULL AS detail, is_active AS active, NULL AS kind, [] AS members, [] AS member_roles, [] AS member_notes FROM registration_records`,
+  parcel: `label AS badge, CASE WHEN living_units > 1 THEN living_units || ' units' END AS detail, true AS active, NULL AS kind, [] AS members, [] AS member_roles, [] AS member_notes FROM records_parcels`,
+  host: `label AS badge, active_listings || CASE active_listings WHEN 1 THEN ' listing' ELSE ' listings' END AS detail, is_active AS active, NULL AS kind, [] AS members, [] AS member_roles, [] AS member_notes FROM records_hosts`,
+  entity: `label AS badge, NULL AS detail, true AS active, kind, owner_ids || trustee_ids || manager_ids AS members,
+           [('owner') FOR x IN owner_ids] || [('trustee') FOR x IN trustee_ids] || [('manager') FOR x IN manager_ids] AS member_roles,
+           owner_notes || trustee_notes || manager_notes AS member_notes FROM records_entities`,
+  filing: `label AS badge, id AS detail, true AS active, NULL AS kind, [] AS members, [] AS member_roles, [] AS member_notes FROM records_filings`,
+  voter: `label AS badge, NULL AS detail, true AS active, NULL AS kind, [] AS members, [] AS member_roles, [] AS member_notes FROM records_voters`,
 };
 
 async function viewSql(connector: DuckDbConnector, view: string): Promise<string> {
@@ -237,7 +509,7 @@ async function viewSql(connector: DuckDbConnector, view: string): Promise<string
  * tables (`ensureEntities`), the dwelling views rebound to them, one table per
  * record type, and `records_labels`, what a badge says of every record.
  */
-async function prepareRecords(connector: DuckDbConnector): Promise<void> {
+async function prepareRecords(connector: DuckDbConnector, assumptions: Assumptions): Promise<void> {
   await ensureEntities(connector);
   for (const view of DWELLING_VIEWS) {
     await connector.execute(await viewSql(connector, view)).result;
@@ -246,6 +518,11 @@ async function prepareRecords(connector: DuckDbConnector): Promise<void> {
   for (const [name, sql] of RECORD_TABLES) {
     await createTable(connector, name, `CREATE OR REPLACE TABLE ${name} AS ${sql}`);
   }
+  await createTable(
+    connector,
+    'records_registrations',
+    `CREATE OR REPLACE TABLE records_registrations AS SELECT r.* REPLACE (s.lng AS lng, s.lat AS lat) FROM registration_records r LEFT JOIN records_spots s ON s.type = 'registration' AND s.id = r.id`,
+  );
   // Condo units share their lot's outline, so the map draws it once. A lot is
   // named by the first of its parcels.
   await createTable(
@@ -261,11 +538,63 @@ async function prepareRecords(connector: DuckDbConnector): Promise<void> {
         .map(([type, rest]) => `SELECT '${type}' AS type, id, label, ${rest}`)
         .join(' UNION ALL '),
   );
+  await createEstimates(connector, assumptions);
+}
+
+/**
+ * What each listing and dwelling is estimated to have earned in the last
+ * month that is over for every listing, and `records_listings` and
+ * `records_dwellings`, which put it beside their other columns.
+ *
+ * Listings of a whole dwelling share its nights, so a dwelling takes the one
+ * that earned most. Listings of its rooms add up. A listing that rents it
+ * together with other dwellings counts for none of them. A month the host
+ * closed whole has no estimate: earning nothing would say nobody came.
+ */
+function estimateStatements({ model }: Assumptions): string[] {
+  const { revenue, booked, occupancy } = MODEL_COLUMNS[model];
+  const offered = model === 'high' ? 'nights' : '(nights_available + nights_booked)';
+  return [
+    `CREATE OR REPLACE TABLE listing_estimates AS
+     SELECT listing_id::VARCHAR AS id, CASE WHEN ${offered} > 0 THEN round(${revenue}) END AS revenue, round(100 * ${occupancy}) AS occupancy, round(nightly_rate) AS nightly_price,
+            nights::INTEGER AS calendar_nights, ${booked}::INTEGER AS nights_booked,
+            ${offered}::INTEGER AS nights_offered
+     FROM est_listing_months WHERE month = ${LAST_MONTH_SQL}`,
+    `CREATE OR REPLACE TABLE dwelling_estimates AS
+     WITH parts AS (
+        SELECT d.id AS dwelling_id, l.listing_kind = 'Room' AS is_room, e.*
+        FROM (SELECT id, unnest(listing_ids) AS listing_id FROM dwelling_records) d
+        JOIN listing_records l ON l.id = d.listing_id
+        JOIN listing_estimates e ON e.id = d.listing_id
+     ),
+     ways AS (
+        SELECT dwelling_id, id AS estimate_listing_id, revenue, nightly_price, calendar_nights, nights_booked, nights_offered FROM parts WHERE NOT is_room
+        UNION ALL
+        SELECT dwelling_id, arg_max(id, coalesce(revenue, 0)), sum(revenue), round(avg(nightly_price)), sum(calendar_nights)::INTEGER, sum(nights_booked)::INTEGER, sum(nights_offered)::INTEGER
+        FROM parts WHERE is_room GROUP BY 1
+     )
+     SELECT *, round(100 * nights_booked / nullif(nights_offered, 0)) AS occupancy
+     FROM ways
+     QUALIFY row_number() OVER (PARTITION BY dwelling_id ORDER BY revenue DESC NULLS LAST, nights_booked DESC, estimate_listing_id) = 1`,
+    `CREATE OR REPLACE VIEW records_listings AS SELECT r.* REPLACE (coalesce(s.lng, r.lng) AS lng, coalesce(s.lat, r.lat) AS lat), e.* EXCLUDE (id) FROM listing_records r LEFT JOIN records_spots s ON s.type = 'listing' AND s.id = r.id LEFT JOIN listing_estimates e ON e.id = r.id`,
+    `CREATE OR REPLACE VIEW records_dwellings AS SELECT r.* EXCLUDE (near_lng, near_lat), s.lng, s.lat, e.* EXCLUDE (dwelling_id) FROM dwelling_records r LEFT JOIN records_spots s ON s.type = 'dwelling' AND s.id = r.id LEFT JOIN dwelling_estimates e ON e.dwelling_id = r.id`,
+  ];
+}
+
+async function createEstimates(connector: DuckDbConnector, assumptions: Assumptions): Promise<void> {
+  for (const sql of estimateStatements(assumptions)) await connector.execute(sql).result;
 }
 
 let prepared: Promise<void> | null = null;
 
-export function ensureRecords(connector: DuckDbConnector): Promise<void> {
-  prepared ??= prepareRecords(connector);
+export function ensureRecords(connector: DuckDbConnector, assumptions: Assumptions): Promise<void> {
+  prepared ??= prepareRecords(connector, assumptions);
   return prepared;
+}
+
+/** Brings the records' estimates up to date with `est_listing_months`, if the records have been built. */
+export async function rebuildRecordEstimates(connector: DuckDbConnector, assumptions: Assumptions): Promise<void> {
+  if (!prepared) return;
+  await prepared;
+  await createEstimates(connector, assumptions);
 }

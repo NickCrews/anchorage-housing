@@ -5,9 +5,9 @@ dwellings, and the decision files under `dwellings/`. See "Dwellings" in
 [CONTRIBUTING.md](../../CONTRIBUTING.md#dwellings) and
 [docs/tables.md](../../docs/tables.md#dwellings).
 
-- `assign.ts`: the rules (`parcel@1`, `address@1`, `printed_id@1`,
+- `assign.ts`: the rules (`parcel@2`, `address@2`, `printed_id@1`,
   `unlinked@1`, `combo@1`): mint ids, record placements, close those a rule
-  no longer makes
+  no longer makes, and stop when the parcels' living units jump
 - `files.ts`: reading, checking and appending `dwellings/`
 - `load.ts`: loading the files into the `curated_dwelling` tables
 - `ids.ts`: dwelling ids, `dwl` and a random UUID in base64url

@@ -1237,7 +1237,7 @@ export const dwellingAssignments = pgTable(
     relation: varchar('relation').notNull(),
     // The room a registration's address names: 'B'.
     room: varchar('room'),
-    // DWELLING_RULES: 'parcel@1', 'address@1', 'printed_id@1', 'unlinked@1', 'combo@1'.
+    // DWELLING_RULES: 'parcel@2', 'address@2', ..., or an earlier version.
     rule: varchar('rule').notNull(),
     // JSON: what the rule matched on.
     evidence: varchar('evidence'),

@@ -1,7 +1,9 @@
 import type { ListingType } from '@anchorage-housing/utils/airbnbValues';
 import { sqlList, sqlLiteral } from '@anchorage-housing/utils/sql';
 
+import type { Assumptions } from './assumptions';
 import { FREHM_STATEMENT } from './freh';
+import { COMPANY_WORDS, TRUST_WORDS } from './nameKind';
 
 /**
  * The estimates the story is told with, as SQL run in the browser once the
@@ -15,8 +17,8 @@ import { FREHM_STATEMENT } from './freh';
  * - A night's state is the last one observed on a run *before* that night.
  *   Airbnb closes most nights on their own date (same-day cutoff), so a run
  *   on the night itself would read that cutoff as a booking.
- * - A not-available night in a run of more than `BLOCK_RUN_NIGHTS`
- *   consecutive not-available nights is **blocked**: a season closed, an
+ * - A not-available night in a run of more than `blockRunNights`
+ *   (`assumptions.ts`) consecutive not-available nights is **blocked**: a season closed, an
  *   owner's stay, a long-term tenant. Shorter runs are **booked**.
  * - A booked night is **observed** when an earlier run saw it available, so
  *   the change to not available was seen. Otherwise it was already closed
@@ -28,9 +30,6 @@ import { FREHM_STATEMENT } from './freh';
  * Every figure has a band: low counts only observed bookings, high counts
  * every not-available night as booked.
  */
-
-/** A run of consecutive not-available nights longer than this is blocked, not booked. */
-export const BLOCK_RUN_NIGHTS = 14;
 
 /** Anchorage's room tax on stays under 30 days (AMC 12.20). */
 export const ROOM_TAX_RATE = 0.12;
@@ -55,9 +54,12 @@ const COUNCIL_AREA = `CASE
   ELSE 'Anchorage Bowl'
 END`;
 
+/** The last month that is over for every listing, as a scalar subquery. */
+export const LAST_MONTH_SQL = `(SELECT max(month) FROM (SELECT month FROM est_listing_months GROUP BY month HAVING bool_and(is_past)))`;
+
 /**
- * Statements that create the `est_*` tables, in order. Each is a separate
- * statement so a failure names the table.
+ * Statements that create the `est_*` tables no assumption changes, in order.
+ * Each is a separate statement so a failure names the table.
  */
 export const ESTIMATE_STATEMENTS: [table: string, sql: string][] = [
   [
@@ -70,11 +72,12 @@ export const ESTIMATE_STATEMENTS: [table: string, sql: string][] = [
   ],
   [
     // One row per listing per night with calendar data from a run before
-    // the night. Past nights are settled; future nights are on the books.
-    'est_nights',
-    `CREATE OR REPLACE TABLE est_nights AS
+    // the night, and how many nights in a row were like it. Past nights are
+    // settled; future nights are on the books.
+    'est_night_runs',
+    `CREATE OR REPLACE TABLE est_night_runs AS
      WITH before_night AS (
-       SELECT listing_id, night_date, available, valid_from
+       SELECT listing_id, night_date, available, valid_from, valid_to
        FROM airbnb_calendar_status
        WHERE valid_from < night_date
      ),
@@ -82,7 +85,8 @@ export const ESTIMATE_STATEMENTS: [table: string, sql: string][] = [
        SELECT listing_id, night_date, available,
          bool_or(available) OVER (PARTITION BY listing_id, night_date) AS ever_available
        FROM before_night
-       QUALIFY row_number() OVER (PARTITION BY listing_id, night_date ORDER BY valid_from DESC) = 1
+       -- Of two readings on one day, the later is the one that held longer.
+       QUALIFY row_number() OVER (PARTITION BY listing_id, night_date ORDER BY valid_from DESC, valid_to DESC NULLS FIRST) = 1
      ),
      -- Keep the nights calendar_current keeps: it drops inactive listings' frozen future nights.
      kept AS (
@@ -96,7 +100,7 @@ export const ESTIMATE_STATEMENTS: [table: string, sql: string][] = [
        FROM kept
      ),
      sized AS (
-       SELECT *, count(*) OVER (PARTITION BY listing_id, available, run_key) AS run_nights
+       SELECT *, CAST(count(*) OVER (PARTITION BY listing_id, available, run_key) AS INTEGER) AS run_nights
        FROM grouped
      )
      SELECT
@@ -104,12 +108,9 @@ export const ESTIMATE_STATEMENTS: [table: string, sql: string][] = [
        night_date,
        CAST(date_trunc('month', night_date) AS DATE) AS month,
        night_date < (SELECT latest_run_date FROM est_run_dates) AS is_past,
-       CASE
-         WHEN available THEN 'available'
-         WHEN run_nights > ${BLOCK_RUN_NIGHTS} THEN 'blocked'
-         WHEN ever_available THEN 'booked_observed'
-         ELSE 'booked_inferred'
-       END AS state
+       available,
+       ever_available,
+       run_nights
      FROM sized`,
   ],
   [
@@ -134,40 +135,6 @@ export const ESTIMATE_STATEMENTS: [table: string, sql: string][] = [
      FROM airbnb_listing_observations
      WHERE quote_total IS NOT NULL AND quote_nights > 0
      GROUP BY ALL`,
-  ],
-  [
-    // One row per listing per month with calendar data.
-    'est_listing_months',
-    `CREATE OR REPLACE TABLE est_listing_months AS
-     WITH counts AS (
-       SELECT
-         listing_id,
-         month,
-         bool_and(is_past) AS is_past,
-         count(*) AS nights,
-         count(*) FILTER (WHERE state = 'available') AS nights_available,
-         count(*) FILTER (WHERE state = 'blocked') AS nights_blocked,
-         count(*) FILTER (WHERE state = 'booked_observed') AS nights_booked_low,
-         count(*) FILTER (WHERE state LIKE 'booked%') AS nights_booked,
-         count(*) FILTER (WHERE state <> 'available') AS nights_booked_high
-       FROM est_nights
-       GROUP BY ALL
-     )
-     SELECT
-       c.*,
-       coalesce(q.quoted_nightly, r.quoted_nightly) AS nightly_rate,
-       q.quoted_nightly IS NOT NULL AS rate_from_month,
-       -- Occupancy is booked nights over nights offered (booked + available);
-       -- the high bound counts every not-available night as booked.
-       nights_booked_low / nullif(nights_available + nights_booked, 0) AS occupancy_low,
-       nights_booked / nullif(nights_available + nights_booked, 0) AS occupancy,
-       nights_booked_high / nullif(nights, 0) AS occupancy_high,
-       nights_booked_low * coalesce(q.quoted_nightly, r.quoted_nightly) AS revenue_low,
-       nights_booked * coalesce(q.quoted_nightly, r.quoted_nightly) AS revenue,
-       nights_booked_high * coalesce(q.quoted_nightly, r.quoted_nightly) AS revenue_high
-     FROM counts c
-     LEFT JOIN est_quotes q USING (listing_id, month)
-     LEFT JOIN est_listing_rate r USING (listing_id)`,
   ],
   [
     // Each listing seen on the latest run's version, with its host,
@@ -210,8 +177,8 @@ export const ESTIMATE_STATEMENTS: [table: string, sql: string][] = [
        try_cast(regexp_extract(bedrooms, '^(\\d+)', 1) AS INTEGER) AS bedroom_count,
        CASE
          WHEN owner_name IS NULL THEN 'Unknown'
-         WHEN regexp_matches(owner_name, '\\b(LLC|L L C|INC|CORP|CORPORATION|CO|COMPANY|LP|LLP|LTD|PARTNERS|PARTNERSHIP|HOLDINGS|PROPERTIES|ENTERPRISES|INVESTMENTS|ASSN|ASSOCIATION|GROUP)\\b') THEN 'Company'
-         WHEN regexp_matches(owner_name, '\\b(TRUST|TRST|TR|TRUSTEE|TRUSTEES|REVOCABLE|LIVING TR)\\b') THEN 'Trust'
+         WHEN regexp_matches(owner_name, ${sqlLiteral(COMPANY_WORDS)}) THEN 'Company'
+         WHEN regexp_matches(owner_name, ${sqlLiteral(TRUST_WORDS)}) THEN 'Trust'
          ELSE 'Individual'
        END AS owner_kind,
        CASE
@@ -222,6 +189,56 @@ export const ESTIMATE_STATEMENTS: [table: string, sql: string][] = [
        END AS owner_mailing,
        coalesce(exemption_types_all ILIKE '%PRIMARY RES%', false) AS owner_occupied_exemption
      FROM joined`,
+  ],
+];
+
+/** Each night with what its calendar state is taken to mean: `available`, `blocked`, `booked_observed` or `booked_inferred`. */
+export const nightsView = ({ blockRunNights }: Assumptions): string =>
+  `CREATE OR REPLACE VIEW est_nights AS
+   SELECT listing_id, night_date, month, is_past,
+     CASE
+       WHEN available THEN 'available'
+       WHEN run_nights > ${blockRunNights} THEN 'blocked'
+       WHEN ever_available THEN 'booked_observed'
+       ELSE 'booked_inferred'
+     END AS state
+   FROM est_night_runs`;
+
+/** Statements that create the tables read from `est_nights`, which follow the assumptions. */
+export const assumedStatements = ({ pricePercent }: Assumptions): [table: string, sql: string][] => [
+  [
+    // One row per listing per month with calendar data.
+    'est_listing_months',
+    `CREATE OR REPLACE TABLE est_listing_months AS
+     WITH counts AS (
+       SELECT
+         listing_id,
+         month,
+         bool_and(is_past) AS is_past,
+         count(*) AS nights,
+         count(*) FILTER (WHERE state = 'available') AS nights_available,
+         count(*) FILTER (WHERE state = 'blocked') AS nights_blocked,
+         count(*) FILTER (WHERE state = 'booked_observed') AS nights_booked_low,
+         count(*) FILTER (WHERE state LIKE 'booked%') AS nights_booked,
+         count(*) FILTER (WHERE state <> 'available') AS nights_booked_high
+       FROM est_nights
+       GROUP BY ALL
+     )
+     SELECT
+       c.*,
+       coalesce(q.quoted_nightly, r.quoted_nightly) AS nightly_rate,
+       q.quoted_nightly IS NOT NULL AS rate_from_month,
+       -- Occupancy is booked nights over nights offered (booked + available);
+       -- the high bound counts every not-available night as booked.
+       nights_booked_low / nullif(nights_available + nights_booked, 0) AS occupancy_low,
+       nights_booked / nullif(nights_available + nights_booked, 0) AS occupancy,
+       nights_booked_high / nullif(nights, 0) AS occupancy_high,
+       nights_booked_low * coalesce(q.quoted_nightly, r.quoted_nightly) * ${pricePercent / 100} AS revenue_low,
+       nights_booked * coalesce(q.quoted_nightly, r.quoted_nightly) * ${pricePercent / 100} AS revenue,
+       nights_booked_high * coalesce(q.quoted_nightly, r.quoted_nightly) * ${pricePercent / 100} AS revenue_high
+     FROM counts c
+     LEFT JOIN est_quotes q USING (listing_id, month)
+     LEFT JOIN est_listing_rate r USING (listing_id)`,
   ],
   FREHM_STATEMENT,
 ];

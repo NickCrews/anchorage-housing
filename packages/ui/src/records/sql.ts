@@ -2,7 +2,8 @@ import type { DuckDbConnector } from '@sqlrooms/duckdb';
 import { Vector, type Table } from 'apache-arrow';
 import { useEffect, useState } from 'react';
 
-import { roomStore } from '../store';
+import { stamped } from '../lib/stamp';
+import { roomStore, useRoomStore } from '../store';
 import { ensureRecords } from './prepare';
 
 export type Row = Record<string, unknown>;
@@ -35,7 +36,7 @@ async function connectorWith(needs: Needs): Promise<DuckDbConnector> {
   const { dataInit, db } = roomStore.getState();
   await dataInit.load();
   const connector = await db.getConnector();
-  if (needs === 'records') await ensureRecords(connector);
+  if (needs === 'records') await ensureRecords(connector, roomStore.getState().estimates.assumptions);
   return connector;
 }
 
@@ -50,8 +51,8 @@ export async function queryRows(sql: string, needs: Needs = 'records'): Promise<
 }
 
 /**
- * Recent results by query. Every table `useQuery` reads is built once and
- * never changed, so a query's text names its result; headers, charts and
+ * Recent results by query. The tables `useQuery` reads change only when the
+ * estimates do, which `stamped` marks, so a query's text names its result; headers, charts and
  * counts that ask the same thing share one, and reopening a table is instant.
  */
 const recent = new Map<string, Promise<Row[]>>();
@@ -72,14 +73,16 @@ function recentRows(sql: string, needs: Needs): Promise<Row[]> {
 }
 
 /**
- * The rows of `sql` (null skips it), rerun when `sql` changes. The last
+ * The rows of `query` (null skips it), rerun when it or the estimates it reads change. The last
  * rows stay in `previous` while the next ones load, so a chart can keep
  * drawing instead of blinking.
  */
 export function useQuery(
-  sql: string | null,
+  query: string | null,
   needs: Needs = 'records',
 ): { rows: Row[]; previous: Row[]; loading: boolean; error: string | null } {
+  const version = useRoomStore((s) => s.estimates.version);
+  const sql = query === null ? null : stamped(query, version);
   const [state, setState] = useState<{ sql: string | null; rows: Row[]; error: string | null }>({ sql: null, rows: [], error: null });
   useEffect(() => {
     if (sql === null) return;

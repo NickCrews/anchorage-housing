@@ -3,7 +3,9 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FC } from 'reac
 import { Loading } from '../components/Loading';
 import { renderValue } from '../records/Badge';
 import { openRecord } from '../records/route';
+import { stamped } from '../lib/stamp';
 import { queryRows, sqlString, useQuery, type Row } from '../records/sql';
+import { useRoomStore } from '../store';
 import type { Column } from '../records/types';
 import { CellMenu } from './CellMenu';
 import { HeaderChart } from './charts';
@@ -46,7 +48,8 @@ export const Grid: FC<{ view: View; /** The columns to show, by key, in order; e
   const layout = useColumnLayout(shown ? `${source.noun}:${shown.join()}` : source.noun, defaults);
   const { columns } = layout;
   const total = useCount(view);
-  const query = `SELECT * FROM ${source.table} WHERE ${predicate} ${orderSql(view)}`;
+  const version = useRoomStore((s) => s.estimates.version);
+  const query = stamped(`SELECT * FROM ${source.table} WHERE ${predicate} ${orderSql(view)}`, version);
 
   const [pages, setPages] = useState<{ query: string; rows: Map<number, Row[]> }>({ query: '', rows: new Map() });
   const [error, setError] = useState<string | null>(null);
@@ -120,6 +123,10 @@ export const Grid: FC<{ view: View; /** The columns to show, by key, in order; e
         key={c.key}
         data-column={c.key}
         data-row={index}
+        // Tabbing to a badge past the cell's edge scrolls the cell.
+        onBlur={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget)) e.currentTarget.scrollLeft = 0;
+        }}
         className={`flex shrink-0 items-center gap-1 overflow-hidden border-r px-2 whitespace-nowrap ${i === 0 ? `sticky z-10 font-medium ${tint}` : ''}`}
         style={{ width: c.width, left: i === 0 ? NUMBER_WIDTH : undefined }}
       >

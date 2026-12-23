@@ -15,8 +15,10 @@ import { Occupancy } from './chapters/Occupancy';
 import { Supply } from './chapters/Supply';
 import { Tourism } from './chapters/Tourism';
 import { WhoEarns } from './chapters/WhoEarns';
+import { Estimated } from '../estimates/Estimated';
+import { isDefault, modelLabel } from '../model/assumptions';
+import { useRoomStore } from '../store';
 import { StoryProvider, useStory } from './context';
-import { Methodology } from './Methodology';
 
 const CHAPTERS = [
   ['q1', 'Earnings'],
@@ -44,7 +46,7 @@ const ScrollToRoute: FC = () => {
 
 /**
  * The short-term rentals report: the site header, a work-in-progress banner,
- * a header with the Methodology menu and section links, then one section per
+ * a header with the Methodology button and section links, then one section per
  * question. The page scrolls inside `main`, which the sections' step
  * observers watch.
  */
@@ -94,6 +96,21 @@ const SectionLink: FC<{ id: string; className: string; children: ReactNode }> = 
   </Link>
 );
 
+/** Opens the estimates dialog, and names the estimate the charts show. */
+const Methodology: FC = () => {
+  const { assumptions } = useStory();
+  const explain = useRoomStore((s) => s.estimates.explain);
+  return (
+    <button type="button" onClick={() => explain()} className="hover:bg-muted flex shrink-0 flex-col rounded-md border px-2.5 py-1 text-left leading-tight">
+      <span className="text-xs font-medium">Methodology</span>
+      <span className="text-muted-foreground text-[11px]">
+        {modelLabel(assumptions.model)}
+        {isDefault({ ...assumptions, model: 'middle' }) ? '' : ', adjusted'}
+      </span>
+    </button>
+  );
+};
+
 const Header: FC = () => (
   <header className="bg-background/95 sticky top-0 z-40 flex h-12 items-center gap-3 border-b px-4 backdrop-blur lg:px-8">
     <Methodology />
@@ -122,19 +139,18 @@ const Intro: FC = () => {
       </h1>
       <p className="text-muted-foreground mt-5 text-lg leading-relaxed">
         Every day we record every Airbnb listing in the Municipality of Anchorage: which nights are booked, what
-        each one charges, who runs it and who owns the property. Each section below asks one question. Read on
+        each one charges, who runs it and who owns the dwelling. Each section below asks one question. Read on
         the left; the chart, map and table follow along.
       </p>
       <p className="text-muted-foreground mt-4 leading-relaxed">
         You can explore too. Drag across a chart, click a bar, or open the menu at the top of a table column, to narrow
         everything in that section to those listings. Click a dot on the map or a row in the table to see one
-        listing up close, and the badges there to follow it to its host, property and registration.
+        listing up close, and the badges there to follow it to its host, parcel and registration.
       </p>
       <p className="text-muted-foreground mt-4 text-sm">
         Recorded daily since <strong className="text-foreground">{meta ? longDate(meta.firstRunDate) : '…'}</strong>,
         most recently on <strong className="text-foreground">{meta ? longDate(meta.latestRunDate) : '…'}</strong>.
-        Earnings and bookings are estimates; the <strong className="text-foreground">Methodology</strong> menu at the
-        top left explains how they are made and lets you choose how cautious to be.
+        Earnings and bookings are estimates. <Estimated>See how they are made</Estimated>, and change what they assume.
       </p>
     </section>
   );

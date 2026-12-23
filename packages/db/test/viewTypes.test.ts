@@ -55,6 +55,7 @@ describe('renaming a column', { timeout: 60_000 }, () => {
       'entities',
       'entityGroupHoldings',
       'entityVoterProposals',
+      'entityPlaces',
       'registrationAddresses',
       'parcelAddresses',
       'parcelDwellings',

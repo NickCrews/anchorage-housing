@@ -1,7 +1,7 @@
 import { useNavigate } from '@tanstack/react-router';
 import { useState, type FC } from 'react';
 import { searchOf, useRoute } from '../records/route';
-import { BY_PLURAL, RECORD_TYPES, RECORDS } from '../records/types';
+import { BY_PLURAL, RECORD_TYPES, RECORDS, typesOf } from '../records/types';
 import { SiteHeader } from '../site/SiteHeader';
 import { LAYER_ORDER, type LayerType } from '../workspace/sources';
 import { Workspace, type Preset } from '../workspace/Workspace';
@@ -21,7 +21,7 @@ export const Explorer: FC = () => {
   });
   // A hand-edited link may name a field that doesn't hold this table's records.
   const via = from && RECORDS[from.type].columns.find((c) => c.key === from.via);
-  const linked = via && via.kind === 'links' && via.to === active ? from : null;
+  const linked = via && via.kind === 'links' && typesOf(via.to).includes(active) ? from : null;
   return (
     <main className="bg-background flex h-full w-full flex-col">
       <SiteHeader />

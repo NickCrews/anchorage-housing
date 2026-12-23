@@ -3,12 +3,12 @@
 Work in progress!
 
 One clean, open database of housing in the Municipality of Anchorage, combined
-from many sources and updated automatically. It covers how each home is used,
+from many sources and updated automatically. It covers how each dwelling is used,
 who owns it, what it earns, and how policy changes that. It includes every Muni
 parcel with its shape, appraised value and owner of record; the Muni's
 short-term rental registrations and other business licenses; and every Airbnb
 listing with its nightly calendar. Records from different sources about the
-same home, person or company are linked. The Muni needs the rest of Anchorage as a baseline for any
+same dwelling, person, company or trust are linked. The Muni needs the rest of Anchorage as a baseline for any
 one neighborhood, so all of it is covered to the same depth.
 
 It is for housing researchers, policy makers such as the Girdwood Board of
@@ -16,21 +16,21 @@ Supervisors, and the public.
 
 ## Questions
 
-Each question is asked per home or listing and per night, so it can be
-summed up to any neighborhood, operator, month or season.
+Each question is asked per dwelling or listing and per night, so it can be
+summed up to any community council, host, month or season.
 
-**How homes are used**
+**How dwellings are used**
 
-1. How many homes are there, and how is each used: lived in by its owner,
+1. How many dwellings are there, and how is each used: lived in by its owner,
    rented long-term, rented short-term, or empty or seasonal? How does that
    change over time?
-2. What is each short-term rental: a whole home or a room, with the owner
+2. What is each short-term rental: a whole dwelling or a room, with the owner
    living on site or not, open year-round or seasonally, and was it a
    long-term rental before?
 
 **What short-term rentals earn**
 
-3. What does each listing earn each night, and each operator across all of
+3. What does each listing earn each night, and each host across all of
    their listings?
 4. What does a night cost, and how does that vary by date, season, size and
    neighborhood?
@@ -44,10 +44,10 @@ summed up to any neighborhood, operator, month or season.
 
 **What that means for policy**
 
-7. Incentives: for each home, does short-term renting pay more than
+7. Incentives: for each dwelling, does short-term renting pay more than
    renting it long-term or living in it, and which rules would change the
    answer?
-8. Neighborhoods: how many homes have no one living in them year-round, and
+8. Neighborhoods: how many dwellings have no one living in them year-round, and
    where?
 9. Visitors: how many guests do rentals house each night, and on those
    nights would hotels have had room for them?
@@ -65,14 +65,14 @@ What each question can answer today. The quoted questions are sections of the
 
 | # | Answered today | Missing |
 | --- | --- | --- |
-| 1 | Short-term rentals only: listings and registrations, by area. Parcels carry living units and homeowner exemptions | Long-term rentals, owner-occupied and vacant homes as counts of homes |
-| 2 | Whole home or room for every listing; the owner's homeowner exemption on the property, for registered listings | Whether the owner lives on site, seasonality and past use: the Muni asks registrants all three but does not publish the answers |
+| 1 | Short-term rentals only: listings and registrations, by area. Parcels carry living units and homeowner exemptions | Long-term rentals, owner-occupied and vacant dwellings as counts of dwellings |
+| 2 | Whole dwelling or room for every listing; the owner's homeowner exemption on the parcel, for registered listings | Whether the owner lives on site, seasonality and past use: the Muni asks registrants all three but does not publish the answers |
 | 3 | Estimated nightly, shown by month, per listing and per host ("How much does a short-term rental earn?", "Who runs them, and how much do they make?") | Hosts' listings outside Anchorage ([#26](https://github.com/NickCrews/anchorage-housing/issues/26)) |
 | 4 | Each listing's asking price for its earliest open stay, every day ("What does a night cost?"). Long-term asking rents and sale prices from Facebook posts, with a rent and sale estimate for any size, area or parcel (the [prices report](https://anchoragehousing.info/reports/prices)) | What guests actually paid: a booked night has no price. Signed rents and closed sales |
 | 5 | Open or closed for every listing and night; closed nights estimated as booked or owner-closed ("How often are they booked?") | Airbnb does not say why a night is closed, so booked nights are a range |
 | 6 | Owner kind and where their tax bill goes, for registered listings; hosts by number of listings ("Who earns the money?") | Owners of listings that show no registration |
 | 7 | One month of earnings against HUD fair market rent, per entire home ("Would owners earn more renting long-term?"). Asking rents from Facebook, and a rent estimate by bedrooms, building and area | A full year of earnings; signed Anchorage rents |
-| 8 | Entire homes by community council, and those whose owner has no homeowner exemption ("What do they take from neighborhoods?"). `dwellings` and `council_housing` count homes, and the share of each council's living units listed whole | Whether several registrations at one address with no unit designator are rooms or separate homes, until someone decides |
+| 8 | Entire homes by community council, and those whose owner has no homeowner exemption ("What do they take from neighborhoods?"). `dwellings` and `council_housing` count dwellings, and the share of each council's living units listed whole | Whether several registrations at one address with no unit designator are rooms or separate dwellings, until someone decides |
 | 9 | Guest nights and guest capacity per night ("How many visitors do they house?") | Hotel rooms and occupancy by night |
 | 10 | Estimated room tax by listing, and the share the busiest pay ("What do they pay the Muni in room tax?") | The room tax the Muni actually collected, to check the estimate |
 | 11 | Every active listing with a registration problem, at <https://anchorage-str-problems.nickcrews.workers.dev> | |
@@ -84,7 +84,7 @@ What each question can answer today. The quoted questions are sections of the
 
 - Reviewing `dwelling_conflicts` and recording decisions in `dwellings/`,
   starting with addresses whose registrations carry no unit designator.
-- Long-term rentals, owner-occupied and vacant homes, so question 1 covers
+- Long-term rentals, owner-occupied and vacant dwellings, so question 1 covers
   every home and not only short-term rentals.
 - Vrbo and other platforms. A registration with no Airbnb listing may be
   rented elsewhere.
@@ -105,7 +105,7 @@ What each question can answer today. The quoted questions are sections of the
 
 **Data from others**
 
-- The Muni's registration answers: whole home or room, owner on site,
+- The Muni's registration answers: whole dwelling or room, owner on site,
   seasonal or year-round, previously a long-term rental.
 - Hotel and motel rooms and their occupancy, by night or month.
 - Room tax collected each month from hotels and from short-term rental
@@ -251,7 +251,7 @@ send 60 requests a minute. How it works:
 ## Privacy
 
 The database and both sites publish names and addresses together with how
-a property is used: Airbnb hosts' names and profiles; each STR
+a dwelling is used: Airbnb hosts' names and bios; each STR
 registration's registrant, address and parcel; and each parcel's owner of
 record and mailing address. A registered listing links to all three.
 
@@ -259,7 +259,7 @@ Each piece is already public. Airbnb shows the listing and its host. Since
 July 31, 2026 the Muni has required every listing to show its registration
 number, and the Muni's license portal turns that number into a street
 address. The Muni's parcel records name every owner. This repo joins them so
-that every figure can be traced to the listings and properties behind it and
+that every figure can be traced to the listings and parcels behind it and
 checked.
 
 The Municipal Clerk took the Muni's own registration map private in October
@@ -278,7 +278,15 @@ mailing address, party and voting history. The list is a public record; the
 Division provides it to anyone who asks, for a $20 fee. It is how an owner of
 record or a host is matched to a person and a primary residence. A voter
 whose residence address is confidential is listed with `PRIVATE` in its
-place, and this repo has no other address for them.
+place, and this repo has no other address for them. The site says where a
+person votes, and where their voter, tax and business mail goes, only as a
+community council in the Muni or a city elsewhere, and for a confidential voter
+not where they vote, get voter mail or claim a primary residence. Its table of voter records holds only the
+voters matched to a person on the site, with their name as listed, their
+ascension number (the Division's number for a voter) and registration date, and
+leaves out party, gender and voting history. A company's State filing is shown with
+its addresses as filed, which for a small company can be an owner's home. All
+of these addresses are in the downloadable database.
 
 What this repo does not do:
 

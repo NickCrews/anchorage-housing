@@ -35,8 +35,8 @@ The cross-source concept: a dwelling may have listings on several platforms,
 a registration, both, or neither. Every dwelling the project knows of has a
 **dwelling id**, `dwl` and 22 characters (`dwlq2Zk7W1nT0yb3Xv8rJp4m9A`),
 minted once and kept when its address is corrected, so it can be linked to.
-Each single-unit parcel is a dwelling; in other parcels only the units a
-registration or listing names are. See [Dwellings](#dwellings).
+Every living unit the Muni counts on a residential parcel is a dwelling; on
+other parcels only the units a registration or listing names are. See [Dwellings](#dwellings).
 _Avoid_: unit, property, rental, home, STR
 
 **Room**:
@@ -136,6 +136,30 @@ _Avoid_: FMR (in UI copy), market rent, median rent, average rent
 
 ### Dwellings
 
+**Dwelling type**:
+What kind of building a dwelling is in, on the site: single-family house,
+condo, apartment, duplex, triplex, fourplex, house with ADU or mobile home,
+from its parcel's `land_use`. Empty where the Muni records another use. A
+condo is a way of owning, so it can be a flat or a detached house.
+_Avoid_: kind of home, building type (Airbnb's, above), parcel type (below)
+
+**Living unit**:
+One of the Muni's count of the dwellings on a parcel, `total_living_units`.
+It is a number, not a record: each on a residential parcel has a dwelling
+here, but on a commercial or other parcel there can be more living units than
+dwellings. Where the Muni gives a condo or house the count of its whole
+development, `living_units` in the views says 1.
+_Avoid_: using it for a dwelling that has a record
+
+**Unnamed dwelling**:
+A dwelling only the Muni's count of living units says exists, among several on
+its parcel (`counted_only`): no registration, listing or decision says which
+unit it is. A registration on the parcel **claims** one, which keeps its id
+and takes the registration's address. When the count goes down, those beyond
+it are **retired**: they leave `dwellings`, and their ids still resolve and say
+why.
+_Avoid_: unidentified, placeholder or missing dwelling
+
 **Placement**:
 A record (a parcel, a registration or a listing) in a dwelling. `is`: the
 record is the dwelling, or names one of its rooms (`room`). `covers`: a combo
@@ -143,7 +167,7 @@ listing over the dwelling. A record may have several placements: a combo
 listing covers several dwellings.
 
 **Rule**:
-What placed a record without a person: `parcel@1`, `address@1`,
+What placed a record without a person: `parcel@2`, `address@2`,
 `printed_id@1`, `unlinked@1`, `combo@1`. The suffix is the rule's version; a
 changed rule gets a new name, so placements say which version made them. The
 rules run in the assign step and write `dwelling_assignments`.
@@ -153,7 +177,7 @@ A placement, removal (`is_not`), correction or merge a person or an agent
 recorded in `dwellings/`. A decision outranks every rule.
 
 **Merge**:
-Two dwelling ids found to be one home. The merged id keeps resolving to the
+Two dwelling ids found to be one dwelling. The merged id keeps resolving to the
 one it was merged into, so links to it still work.
 
 
@@ -163,7 +187,8 @@ The Airbnb account a listing is run from, identified by `host_id` and stable
 for the life of the account. The operator: often a property manager or rental
 company listing for many owners, so a host is not necessarily an owner,
 though they may be the same person. Co-hosts are not recorded.
-_Avoid_: operator, owner, property manager, landlord, account, user
+The site's Hosts are these, on a person's or company's profile too.
+_Avoid_: operator, owner, property manager, landlord, account, profile, user
 
 **Owner**:
 The legal owner of a dwelling or room. What this database has is the
@@ -216,7 +241,10 @@ a reviewer has recorded in `entities/entities.csv`, with an id such as
 and host are names in a source, and an entity is what a reviewer decided
 those names refer to. A couple is two entities. `E000000` means "not an
 entity" (blank, `Airbnb`, `None`).
-_Avoid_: party, person (for any entity), owner (for an entity that owns nothing)
+The site shows each by its kind, in the tabs **People** and **Companies and
+trusts**, and writes "person, company or trust" where a field can be any.
+_Avoid_: party, person (for any entity), owner (for an entity that owns
+nothing); entity, organization (in UI copy)
 
 **Mention**:
 One appearance of a name in a source, in a role: a parcel's owner of record,
@@ -265,13 +293,35 @@ about the voter's name and residence, never the name alone, and
 `entity_voters` holds those links. The residence is the address a voter
 declares they live at, `PRIVATE` when it is confidential; it is the best
 evidence of where an owner or a host lives.
-_Avoid_: home address (for a mailing address)
+The site calls a voter's row a **voter record**, and the whole file the **voter
+list**.
+_Avoid_: home address (for a mailing address), voter file, voter roll
+
+**State filing**:
+What a company has filed with the State's Division of Corporations: its legal
+name, status, addresses and officials, `state_entities`. The database's word is
+the State's, "entity", which is not an **entity** above: a filing is one source
+about a company, and a trust has none.
+_Avoid_: state entity (in UI copy), corporate record, registration, license
 
 **Relation**, **entity group**:
-A relation records that one entity is `member_of`, `trustee_of`,
-`manages_for` or `agent_for` another. An entity group is the entities joined
-through `member_of` and `trustee_of`: a person with their LLCs and trusts.
-Count holdings by group when the question is who controls them.
+A relation records what one entity is to another, and its note says how that
+is known:
+
+- `member_of`: owns a share of it. A company filing names it as a member,
+  shareholder, partner or owner; in an LLC, "member" is the word for an owner.
+- `trustee_of`: a record names it as the trust's trustee, or the trust carries
+  its name.
+- `manages_for`: runs it, as a manager, officer or director, without a known
+  share.
+- `agent_for`: is its registered agent, who receives its legal mail.
+- `associated_with`: shares something with it, mostly a mailing address, and no
+  document says what one is to the other.
+
+An entity group is the entities joined through `member_of` and `trustee_of`: a
+person with their LLCs and trusts. Count holdings by group when the question is
+who controls them.
+_Avoid_: member (for a person who only shares a company's address)
 
 ### The Municipality
 
@@ -670,7 +720,9 @@ _Avoid_: report (above, which argues in words), view (below)
 
 **Explorer**:
 The page of the site with every record type on one map and in
-one set of tables, for any question.
+one set of tables, for any question. Its tabs, in order: Parcels, Dwellings,
+People, Companies and trusts, Listings, Registrations, Hosts, State filings,
+Voter records.
 _Avoid_: records page, viewer, GIS
 
 **Layer**:

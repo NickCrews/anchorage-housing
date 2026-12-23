@@ -49,12 +49,15 @@ import {
   derivedNameKeys,
   propertyParcels,
   stateBusinessLicenses,
+  stateEntities,
+  stateEntityOfficials,
   stateVoters,
 } from './schema.ts';
 import {
   hosts,
   licenses,
   listingsActiveWithRegistration,
+  livingUnits,
   registrations,
   registrationsActive,
   SHORT_TERM_RENTALS,
@@ -67,7 +70,16 @@ export const NOT_AN_ENTITY_ID = 'E000000';
 export const ENTITY_KINDS = ['person', 'company', 'trust', 'government', 'nonprofit', 'none'] as const;
 export type EntityKind = (typeof ENTITY_KINDS)[number];
 
-export const ENTITY_RELATIONS = ['member_of', 'trustee_of', 'manages_for', 'agent_for'] as const;
+/**
+ * What one entity can be to another. The first four say what a document says.
+ * member_of: owns part of it, as a member, shareholder, partner or owner in a
+ * company filing. trustee_of: named as a trustee, or as a person the trust is
+ * for. manages_for: runs it, as a manager, officer or director with no share.
+ * agent_for: its registered agent. associated_with: something other than a
+ * document ties them, such as a shared mailing address, and what one is to the
+ * other is not known.
+ */
+export const ENTITY_RELATIONS = ['member_of', 'trustee_of', 'manages_for', 'agent_for', 'associated_with'] as const;
 export type EntityRelation = (typeof ENTITY_RELATIONS)[number];
 
 /**
@@ -713,6 +725,16 @@ export function votersKeyedSql(words: string): string {
   return sqlText(renderQuery(votersKeyed(sql.raw(words))));
 }
 
+/** `nameKeySql` of a SQL expression as text, for a query built as a string. */
+export function nameKeyText(name: string): string {
+  return sqlText(nameKeySql(sql.raw(name)));
+}
+
+/** `addressKeySql` of SQL expressions as text, for a query built as a string. */
+export function addressKeyText(line: string, zip: string): string {
+  return sqlText(addressKeySql(sql.raw(line), sql.raw(zip)));
+}
+
 /** The distinct words of `keys`' name keys. */
 function wordsOf(keys: With<'nameKey'>): SQL {
   return sql`SELECT DISTINCT unnest(string_split(${keys.nameKey}, ' ')) FROM ${keys}`;
@@ -775,8 +797,9 @@ export const entityRelations = defineView(
 /**
  * Entities joined by member_of or trustee_of, transitively: a person, their
  * LLC and their trust form one group. group_id is the smallest entity_id in
- * it. An entity with no such relation is a group of one. manages_for and
- * agent_for do not join groups: a manager's clients are not one owner.
+ * it. An entity with no such relation is a group of one. The other relations
+ * do not join groups: a manager's clients are not one owner, and neither are
+ * all who share an address.
  */
 export const entityGroups = defineView(
   'entity_groups',
@@ -812,6 +835,238 @@ export const entityGroups = defineView(
         sql`FROM ${reach} GROUP BY ${reach.entityId}`,
       ),
     );
+  },
+);
+
+// --------------------------------------------------------------------------
+// The people behind the companies that own parcels
+
+/** Registrations of a name alone. They have no members or officers, and can repeat a company's name. */
+const NAME_REGISTRATIONS = [
+  'Business Name Registration',
+  'Name Reservation',
+  'Foreign Corporate Name Registration',
+] as const;
+
+/** Titles of people hired to file for or represent a company, not to own or run it, and of its foreign affiliates. */
+const FILING_TITLES = ['Registered Agent', 'Organizer', 'Incorporator', 'Alien Affiliate'] as const;
+
+/** How many parent companies deep to look for people. */
+const MAX_PARENTS = 6;
+
+const literals = (values: readonly string[]): SQL =>
+  sql.join(
+    values.map((value) => sql`${value}`),
+    sql`, `,
+  );
+
+/**
+ * The company each filed name belongs to. Alaska requires distinguishable
+ * company names, so a name one company has is that company; a key several
+ * share is left out.
+ */
+export const stateEntityNames = defineView(
+  'state_entity_names',
+  { nameKey: varchar('name_key'), entityNumber: varchar('entity_number') },
+  () => {
+    const se = aliased(stateEntities, 'se');
+    const filed = cte(
+      'filed',
+      select(
+        { entityNumber: se.entityNumber, nameKey: nameKeySql(se.legalName) },
+        sql`FROM ${se} WHERE ${se.entityType} NOT IN (${literals(NAME_REGISTRATIONS)})`,
+      ),
+    );
+    return withCtes(
+      [filed],
+      select(
+        { nameKey: filed.nameKey, entityNumber: sql`any_value(${filed.entityNumber})` },
+        sql`FROM ${filed} WHERE ${filed.nameKey} IS NOT NULL GROUP BY ${filed.nameKey} HAVING count(*) = 1`,
+      ),
+    );
+  },
+  { comment: "The State's company filing with each legal name (by entity_name_key), for names only one company has." },
+);
+
+/** The State's filing of each company entity: the one with its name, or with a name a decision says is its. */
+export const entityFilings = defineView(
+  'entity_filings',
+  { entityId: varchar('entity_id'), entityNumber: varchar('entity_number') },
+  () => {
+    const c = aliased(curatedEntities, 'c');
+    const d = aliased(entityDecisions, 'd');
+    const names = cte(
+      'names',
+      union(
+        select({ entityId: c.entityId, nameKey: nameKeySql(c.name) }, sql`FROM ${c} WHERE ${c.kind} = 'company'`),
+        select(
+          { entityId: d.entityId, nameKey: d.nameKey },
+          sql`FROM ${d} JOIN ${c} ON ${c.entityId} = ${d.entityId} WHERE ${c.kind} = 'company' AND ${d.verdict} = 'is'`,
+        ),
+      ),
+    );
+    const n = aliased(stateEntityNames, 'n');
+    return withCtes(
+      [names],
+      selectDistinct(
+        { entityId: names.entityId, entityNumber: n.entityNumber },
+        sql`FROM ${names} JOIN ${n} ON ${n.nameKey} = ${names.nameKey}`,
+      ),
+    );
+  },
+  { comment: "The State's filings (state_entities) of each company in entities, matched by name." },
+);
+
+/**
+ * One row per parcel owned by a company and official of that company in the
+ * State's filings, following officials that are themselves companies up to
+ * their own officials. A company or trust at the end of a chain, whose
+ * officials the filings do not give, is a row with filed_as_person false.
+ *
+ * It needs no decision: a parcel's owner is a filed company when exactly one
+ * has its name, since Alaska requires distinguishable names. The officials are
+ * names in a filing, not entities: one person can be spelled two ways.
+ */
+export const parcelOwnerOfficials = defineView(
+  'parcel_owner_officials',
+  {
+    parcelId: varchar('parcel_id'),
+    ownerName: varchar('owner_name'),
+    entityNumber: varchar('entity_number'),
+    companyName: varchar('company_name'),
+    officialName: varchar('official_name'),
+    filedAsPerson: boolean('filed_as_person'),
+    titles: varcharList('titles'),
+    through: varcharList('through'),
+  },
+  () => {
+    const se = aliased(stateEntities, 'se');
+    const filed = cte(
+      'filed',
+      select(
+        { entityNumber: se.entityNumber, legalName: se.legalName },
+        sql`FROM ${se}`,
+      ),
+    );
+    const named = cte('named', select(columnsOf(stateEntityNames), sql`FROM ${stateEntityNames}`));
+    const o = aliased(stateEntityOfficials, 'o');
+    const officials = cte(
+      'officials',
+      select(
+        {
+          companyNumber: o.parentEntityNumber,
+          name: sql`trim(concat_ws(' ', ${o.officialFirstName}, ${o.officialLastOrEntityName}))`,
+          filedAsPerson: sql`${o.officialFirstName} IS NOT NULL`,
+          ownNumber: sql`max(${o.officialEntityNumber})`,
+          titles: sql`list(DISTINCT ${o.officialTitle} ORDER BY ${o.officialTitle})`,
+        },
+        sql`FROM ${o}
+          WHERE ${o.officialTitle} NOT IN (${literals(FILING_TITLES)}) AND ${o.officialLastOrEntityName} IS NOT NULL
+          GROUP BY 1, 2, 3`,
+      ),
+    );
+    const companyOfficials = cte(
+      'company_officials',
+      select(
+        { name: officials.name, ownNumber: officials.ownNumber, nameKey: nameKeySql(officials.name) },
+        sql`FROM ${officials} WHERE NOT ${officials.filedAsPerson} GROUP BY ALL`,
+      ),
+    );
+    const parents = cte(
+      'parents',
+      select(
+        {
+          companyNumber: officials.companyNumber,
+          name: officials.name,
+          // Only a company the filings give officials for can be followed.
+          parentNumber: sql`coalesce(${companyOfficials.ownNumber}, ${named.entityNumber})`,
+        },
+        sql`FROM ${officials}
+          JOIN ${companyOfficials} ON ${companyOfficials.name} = ${officials.name}
+            AND ${companyOfficials.ownNumber} IS NOT DISTINCT FROM ${officials.ownNumber}
+          LEFT JOIN ${named} ON ${named.nameKey} = ${companyOfficials.nameKey}
+          WHERE NOT ${officials.filedAsPerson}
+            AND coalesce(${companyOfficials.ownNumber}, ${named.entityNumber}) IN (
+              SELECT ${officials.companyNumber} FROM ${officials})`,
+      ),
+    );
+    const m = aliased(entityMentions, 'm');
+    const owners = cte(
+      'owners',
+      select(
+        { parcelId: m.recordKey, ownerName: m.name, entityNumber: named.entityNumber },
+        sql`FROM ${m} JOIN ${named} ON ${named.nameKey} = ${m.nameKey} WHERE ${m.source} = 'property_parcels'`,
+      ),
+    );
+    const reach = recursiveCte(
+      'reach',
+      selectDistinct(
+        {
+          entityNumber: owners.entityNumber,
+          companyNumber: owners.entityNumber,
+          numbers: sql`[${owners.entityNumber}]`,
+          through: sql`[]::VARCHAR[]`,
+        },
+        sql`FROM ${owners}`,
+      ),
+      unionAll,
+      (self) =>
+        select(
+          {
+            entityNumber: self.entityNumber,
+            companyNumber: parents.parentNumber,
+            numbers: sql`list_append(${self.numbers}, ${parents.parentNumber})`,
+            through: sql`list_append(${self.through}, ${parents.name})`,
+          },
+          sql`FROM ${self} JOIN ${parents} ON ${parents.companyNumber} = ${self.companyNumber}
+            WHERE NOT list_contains(${self.numbers}, ${parents.parentNumber}) AND len(${self.through}) < ${sql.raw(String(MAX_PARENTS))}`,
+        ),
+    );
+    const found = cte(
+      'found',
+      select(
+        {
+          entityNumber: reach.entityNumber,
+          name: officials.name,
+          filedAsPerson: officials.filedAsPerson,
+          titles: officials.titles,
+          through: reach.through,
+        },
+        sql`FROM ${reach} JOIN ${officials} ON ${officials.companyNumber} = ${reach.companyNumber}
+          WHERE ${officials.filedAsPerson} OR NOT EXISTS (
+            SELECT 1 FROM ${parents}
+            WHERE ${parents.companyNumber} = ${officials.companyNumber} AND ${parents.name} = ${officials.name})
+          QUALIFY row_number() OVER (
+            PARTITION BY ${reach.entityNumber}, upper(${officials.name})
+            ORDER BY len(${reach.through}), ${reach.through}, ${officials.name}) = 1`,
+      ),
+    );
+    return withCtes(
+      [filed, named, officials, companyOfficials, parents, owners, reach, found],
+      select(
+        {
+          parcelId: owners.parcelId,
+          ownerName: owners.ownerName,
+          entityNumber: owners.entityNumber,
+          companyName: filed.legalName,
+          officialName: found.name,
+          filedAsPerson: found.filedAsPerson,
+          titles: found.titles,
+          through: found.through,
+        },
+        sql`FROM ${owners} JOIN ${filed} ON ${filed.entityNumber} = ${owners.entityNumber}
+          JOIN ${found} ON ${found.entityNumber} = ${owners.entityNumber}`,
+      ),
+    );
+  },
+  {
+    comment:
+      "One row per parcel owned by a company and member, manager, officer or partner of it in the State's filings, following parent companies to the people behind them.",
+    columnComments: {
+      filedAsPerson: 'Whether the filing gives a first name. Where false, the official is mostly a company or trust whose own officials the filings do not give, but some filers put a person’s whole name in one field.',
+      titles: 'The titles held at the owner, or at the last company in through.',
+      through: 'The parent companies between the owner and the official, nearest the owner first; empty for an official of the owner itself.',
+    },
   },
 );
 
@@ -929,12 +1184,12 @@ function mailOutsideAlaskaSql(m: With<'state'>): SQL {
 
 /** What a group of parcels `p` adds up to; `strActive` is whether the parcel has an active registration. */
 function parcelTotals(
-  p: With<'totalLivingUnits' | 'parcelAddress' | 'exemptionTypesAll'>,
+  p: With<'totalLivingUnits' | 'landUse' | 'parcelAddress' | 'exemptionTypesAll'>,
   strActive: SQLWrapper,
 ) {
   return {
     parcels: sql`count(*)::INTEGER`,
-    livingUnits: sql`sum(coalesce(${p.totalLivingUnits}, 0))::INTEGER`,
+    livingUnits: sql`sum(coalesce(${livingUnits(p)}, 0))::INTEGER`,
     strParcels: sql`count(*) FILTER (WHERE ${strActive})::INTEGER`,
     homeownerExemptionAddresses: sql`list(${p.parcelAddress} ORDER BY ${p.parcelAddress})
       FILTER (WHERE ${p.exemptionTypesAll} ILIKE '%PRIMARY RES%')`,
@@ -1785,5 +2040,201 @@ export const entityVoterProposals = defineView(
   {
     comment:
       'For each person entity with no linked voter, voters whose first name and surname are words of its name, with the evidence beyond the name: its mailing addresses, its parcels.',
+  },
+);
+
+/** The mailing cities of the Municipality of Anchorage. Another place's street can have the name of one here. */
+const MUNI_CITIES = [
+  'ANCHORAGE',
+  'EAGLE RIVER',
+  'CHUGIAK',
+  'GIRDWOOD',
+  'INDIAN',
+  'BIRD CREEK',
+  'PETERS CREEK',
+  'EKLUTNA',
+  'JBER',
+];
+
+/** What `entity_places` says of an entity: `basis`, and where it is from. */
+export const PLACE_BASES = ['voter_residence', 'voter_mail', 'owner_mail', 'license_office', 'license_mail'] as const;
+
+/**
+ * Where a person or company lives, works or gets mail, no finer than a
+ * community council or a city, so that it can be shown without giving
+ * anyone's address. A row per entity, basis and place.
+ *
+ * An address in the Muni is in the council of the parcel with its street
+ * line, once with and once without its last word, which can be a unit. A
+ * line on parcels in several councils, or on none, such as a post office box,
+ * has only its city.
+ *
+ * A voter whose residence is confidential has a voter_residence row with no
+ * place, no voter_mail row, and no council on any other row.
+ */
+export const entityPlaces = defineView(
+  'entity_places',
+  {
+    entityId: varchar('entity_id'),
+    basis: varchar('basis'),
+    place: varchar('place'),
+    communityCouncil: varchar('community_council'),
+    confidential: boolean('confidential'),
+    recordKeys: varcharList('record_keys'),
+  },
+  () => {
+    const e = aliased(entityVoters, 'e');
+    const v = aliased(stateVoters, 'v');
+    const l = aliased(entityMentionLinks, 'l');
+    const p = aliased(propertyParcels, 'p');
+    const b = aliased(stateBusinessLicenses, 'b');
+    const voters = cte(
+      'voters',
+      select(
+        {
+          entityId: e.entityId,
+          confidential: e.residencePrivate,
+          residence: residenceSql(v),
+          residenceCity: v.residenceCity,
+          mail: v.mailingAddress1,
+          mailCity: v.mailingCity,
+          mailState: v.mailingState,
+          listDate: sql`${v.listDate}::VARCHAR`,
+        },
+        sql`FROM ${e} JOIN ${v} ON ${v.voterId} = ${e.voterId}`,
+      ),
+    );
+    const licensed = sql`FROM ${l} JOIN ${b} ON ${b.licenseNumber} = ${l.recordKey}
+      WHERE ${l.source} = 'state_business_licenses' AND ${l.entityId} IS NOT NULL`;
+    const addresses = cte(
+      'addresses',
+      unionAll(
+        select(
+          {
+            entityId: voters.entityId,
+            basis: sql`'voter_residence'`,
+            line: sql`CASE WHEN NOT ${voters.confidential} THEN ${voters.residence} END`,
+            city: voters.residenceCity,
+            state: sql`'AK'`,
+            recordKey: voters.listDate,
+          },
+          sql`FROM ${voters}`,
+        ),
+        select(
+          {
+            entityId: voters.entityId,
+            basis: sql`'voter_mail'`,
+            line: voters.mail,
+            city: voters.mailCity,
+            state: voters.mailState,
+            recordKey: voters.listDate,
+          },
+          sql`FROM ${voters} WHERE NOT ${voters.confidential}`,
+        ),
+        select(
+          {
+            entityId: l.entityId,
+            basis: sql`'owner_mail'`,
+            line: p.ownerAddress,
+            city: p.ownerCity,
+            state: p.ownerState,
+            recordKey: p.parcelId,
+          },
+          sql`FROM ${l} JOIN ${p} ON ${p.parcelId} = ${l.recordKey}
+            WHERE ${l.source} = 'property_parcels' AND ${l.entityId} IS NOT NULL`,
+        ),
+        select(
+          {
+            entityId: l.entityId,
+            basis: sql`'license_office'`,
+            line: b.physicalLine1,
+            city: b.physicalCity,
+            state: b.physicalState,
+            recordKey: b.licenseNumber,
+          },
+          licensed,
+        ),
+        select(
+          {
+            entityId: l.entityId,
+            basis: sql`'license_mail'`,
+            line: b.mailingLine1,
+            city: b.mailingCity,
+            state: b.mailingState,
+            recordKey: b.licenseNumber,
+          },
+          licensed,
+        ),
+      ),
+    );
+    const keyed = cte(
+      'keyed',
+      select(
+        {
+          ...columnsOf(addresses),
+          streetKey: sql`CASE WHEN upper(trim(${addresses.city})) IN (${literals(MUNI_CITIES)})
+            THEN ${addressKeySql(addresses.line, NULL)} END`,
+        },
+        sql`FROM ${addresses}`,
+      ),
+    );
+    const number = (line: SQLWrapper) => sql`split_part(trim(${line}), ' ', 1)`;
+    const streets = cte(
+      'streets',
+      select(
+        { streetKey: addressKeySql(p.parcelAddress, NULL), communityCouncil: p.communityCouncil },
+        sql`FROM ${p} WHERE ${number(p.parcelAddress)} IN (SELECT ${number(keyed.streetKey)} FROM ${keyed})`,
+      ),
+    );
+    const councils = cte(
+      'councils',
+      select(
+        { streetKey: streets.streetKey, communityCouncil: sql`any_value(${streets.communityCouncil})` },
+        sql`FROM ${streets} WHERE ${streets.streetKey} <> '' GROUP BY ${streets.streetKey}
+          HAVING count(DISTINCT ${streets.communityCouncil}) = 1`,
+      ),
+    );
+    const whole = aliased(councils, 'whole');
+    const building = aliased(councils, 'building');
+    const hidden = sql`${keyed.entityId} IN (SELECT ${voters.entityId} FROM ${voters} WHERE ${voters.confidential})`;
+    const located = cte(
+      'located',
+      select(
+        {
+          entityId: keyed.entityId,
+          basis: keyed.basis,
+          place: sql`CASE WHEN nullif(trim(${keyed.city}), '') IS NOT NULL THEN ${placeSql(keyed.city, keyed.state)} END`,
+          communityCouncil: sql`CASE WHEN NOT ${hidden} THEN coalesce(${whole.communityCouncil}, ${building.communityCouncil}) END`,
+          confidential: sql`${keyed.basis} = 'voter_residence' AND ${hidden}`,
+          recordKey: keyed.recordKey,
+        },
+        sql`FROM ${keyed}
+          LEFT JOIN ${whole} ON ${whole.streetKey} = ${keyed.streetKey}
+          LEFT JOIN ${building} ON ${building.streetKey} = regexp_replace(${keyed.streetKey}, ' [^ ]+$', '')`,
+      ),
+    );
+    return withCtes(
+      [voters, addresses, keyed, streets, councils, located],
+      select(
+        {
+          entityId: located.entityId,
+          basis: located.basis,
+          place: located.place,
+          communityCouncil: located.communityCouncil,
+          confidential: located.confidential,
+          recordKeys: sql`list(DISTINCT ${located.recordKey} ORDER BY ${located.recordKey})`,
+        },
+        sql`FROM ${located} WHERE ${located.place} IS NOT NULL OR ${located.confidential} GROUP BY ALL`,
+      ),
+    );
+  },
+  {
+    comment:
+      'Where each entity lives, works or gets mail, no finer than a community council or a city: a row per entity, basis (voter_residence, voter_mail, owner_mail, license_office, license_mail) and place.',
+    columnComments: {
+      communityCouncil: 'The council of the parcel at the address, in the Muni. NULL for a post office box, an address outside the Muni or one no parcel has.',
+      confidential: 'The voter list withholds this residence, so place is NULL.',
+      recordKeys: 'What the address is on: parcels for owner_mail, state business licenses for license_office and license_mail, and the date of the list for a voter.',
+    },
   },
 );

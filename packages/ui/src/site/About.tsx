@@ -135,8 +135,8 @@ export const About: FC = () => (
 
       <Section title="Names and addresses">
         <p>
-          The site shows owners of record, registrants, hosts' names and addresses together with how a property is used.
-          Each of these is already public, and joining them lets every figure be traced to the listings and properties behind
+          The site shows owners of record, registrants, hosts' names and addresses together with how a dwelling is used.
+          Each of these is already public, and joining them lets every figure be traced to the listings and parcels behind
           it. Nothing about guests is stored. The <A href={`${REPO_URL}#privacy`}>privacy section</A> says what is published
           and why.
         </p>

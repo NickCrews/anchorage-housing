@@ -238,10 +238,13 @@ in [tables.md](docs/tables.md#entities).
 
 ### The files
 
-`entities/` holds the record, edited only by appending:
+`entities/` holds the record, edited only by appending, except that an entity's
+wrong `name` or `kind` is corrected in its row:
 
 - `entities.csv`: `entity_id,kind,name,note`. `E000000` is "not an entity".
-  A couple is two `person` entities.
+  A couple is two `person` entities. A trust is named as people write it,
+  `Nathan & Wendy Tueller Revocable Trust`, without the trustees the Muni's
+  owner name adds: they are entities of their own, with `trustee_of`.
 - `decisions.csv`: `decided_on,decided_by,name_key,address_key,verdict,entity_id,example_name,example_address,note`.
   A decision is about an evidence key, not a record, so it covers every
   mention with that key, including those later scrapes add. An empty
@@ -324,7 +327,7 @@ mention or voter has.
 
 ## Dwellings
 
-A dwelling is one home; terms are in
+Terms are in
 [TERMINOLOGY.md](docs/TERMINOLOGY.md#dwellings), tables and views in
 [tables.md](docs/tables.md#dwellings). Machines and people write to
 different places:
@@ -335,10 +338,10 @@ different places:
   the airbnb, licenses and parcels scrapes, and in `dwellings.yml` after a
   push to `dwellings/`. The rules are in `packages/dwellings/src/assign.ts`.
   A changed rule gets a new name (`address@2`), so the placements say which
-  version made them.
+  version made them. Those an earlier version made stay in force.
 - **Decisions** go in `dwellings/`, edited only by appending:
   - `dwellings.csv`: `dwelling_id,created_on,created_by,street,unit,parcel_id,note`,
-    a home no rule found.
+    a dwelling no rule found.
   - `decisions.csv`: `decided_on,decided_by,source,source_id,verdict,dwelling_id,room,note`.
     `verdict` is `is`, `covers` (a combo listing) or `is_not`. The latest
     decision for a record and dwelling holds, and outranks every rule.
@@ -350,6 +353,23 @@ A dwelling's id never changes: correct its address rather than making a new
 dwelling, and merge two ids rather than deleting one, so links keep working.
 A registration whose address changes stays in its dwelling, and
 `dwelling_conflicts` shows it (`registration_elsewhere`) for a decision.
+
+Each living unit the Muni counts on a residential parcel is a dwelling. Those
+no other record names are unnamed dwellings
+([TERMINOLOGY.md](docs/TERMINOLOGY.md#dwellings)), and live only in the
+database, not in `dwellings.csv`:
+
+- A registration on the parcel claims one, which keeps its id. A listing with
+  no registration does not: record a decision that it `is` one of them.
+- If the registration was for another dwelling, a decision moves it there and
+  the claimed one is unnamed again.
+- When the Muni's count changes, the next run adds or retires unnamed
+  dwellings. One a registration, listing or decision names is never retired;
+  `dwelling_conflicts` shows its parcel (`parcel_over`).
+- A run that would add or retire more than 300 stops with the parcels that
+  changed most, and nothing is published. If their counts are right, run the
+  "Parcel scrape" workflow with `allow_large_change`, or locally
+  `pnpm dwellings assign --allow-large-change`.
 
 ```sh
 pnpm dwellings stats                                  # dwellings by STR status, placements by rule, conflicts
@@ -475,7 +495,7 @@ Every run fails with `LegacySchemaError` until someone:
   geocode's community council), its README says so and why.
 - **Estimates live in the viewer, not the database.** Revenue, occupancy and
   booked-or-blocked are interpretations of the calendar and quotes, with
-  tunable rules (`BLOCK_RUN_NIGHTS`). `packages/ui/src/model/estimates.ts`
+  tunable rules (`DEFAULT_ASSUMPTIONS`). `packages/ui/src/model/estimates.ts`
   builds them in the browser from the published tables, so changing a rule
   needs no migration and the database keeps only what the sources said.
 

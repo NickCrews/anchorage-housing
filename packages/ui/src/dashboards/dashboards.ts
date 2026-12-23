@@ -29,9 +29,9 @@ export const DASHBOARDS: Dashboard[] = [
       stats: [
         { type: 'listing', label: 'Listings', sql: 'count(*)', format: int },
         { type: 'listing', label: 'Entire homes', sql: "count(*) FILTER (WHERE listing_kind = 'Entire home')", format: int },
-        { type: 'listing', label: 'Earned last month, estimated', sql: 'sum(revenue)', format: (n) => money(n, true) },
-        { type: 'listing', label: 'Typical listing earned', sql: 'median(revenue)', format: money },
-        { type: 'listing', label: 'Typical share of nights booked', sql: 'median(occupancy) / 100', format: pct1 },
+        { type: 'listing', label: 'Earned last month', sql: 'sum(revenue)', estimated: true, format: (n) => money(n, true) },
+        { type: 'listing', label: 'Typical listing earned', sql: 'median(revenue)', estimated: true, format: money },
+        { type: 'listing', label: 'Typical share of nights booked', sql: 'median(occupancy) / 100', estimated: true, format: pct1 },
         { type: 'listing', label: 'Hosts', sql: 'count(DISTINCT host_id)', format: int },
       ],
     },
@@ -67,12 +67,13 @@ export const DASHBOARDS: Dashboard[] = [
     preview: 'dashboard-owners.jpg',
     preset: {
       showCharts: true,
-      tables: ['dwelling', 'entity', 'parcel'],
+      tables: ['dwelling', 'person', 'company', 'parcel'],
       layers: { dwelling: { colorBy: 'owner_mail_outside_alaska' } },
       filters: { parcel: { listed_whole: { op: 'range', min: 1, max: null } } },
       charts: {
         dwelling: ['owner_mail_outside_alaska', 'has_homeowner_exemption', 'str_status', 'community_council', 'bedrooms'],
-        entity: ['kind', 'dwellings', 'mail_outside_alaska', 'living_units'],
+        person: ['primary_residence_in', 'dwellings', 'mail_outside_alaska'],
+        company: ['kind', 'dwellings', 'mail_outside_alaska'],
       },
       stats: [
         { type: 'dwelling', label: 'Dwellings', sql: 'count(*)', format: int },

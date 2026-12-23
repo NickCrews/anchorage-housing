@@ -13,7 +13,12 @@ export const Why: FC<{ column: Column; reason: Reason; row: Record<string, unkno
   return (
     <span
       tabIndex={focusable ? 0 : undefined}
-      aria-label={focusable ? text : undefined}
+      aria-description={focusable ? text : undefined}
+      // A tap explains the value, and does not open the card it is on.
+      onClick={(e) => {
+        e.stopPropagation();
+        show(e.currentTarget);
+      }}
       onPointerEnter={(e) => show(e.currentTarget)}
       onPointerLeave={() => setAt(null)}
       onFocus={(e) => show(e.currentTarget)}

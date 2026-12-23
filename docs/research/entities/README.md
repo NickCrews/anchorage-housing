@@ -24,10 +24,9 @@ such as `VARNELL GRAHAM S & CARRIE 1/3 BLAKE W & YUKI 1/3 & VARNELL T`.
 - A person is one per surname and first given name within an owner group.
   `Nick Therrien` and `Nicholas Noel Therrien` are two entities until a
   reviewer merges them, and `Mike` and `Michael Mclane` likewise.
-- Relations come from a shared mailing address alone. A person at the same
-  address as an LLC is `member_of` it. An association that uses a member's
-  address joins that member's group: `PREMIER HANGARS OWNERS ASSOCIATION` is in
-  the Faulkner group.
+- Relations came from a shared mailing address alone. The
+  [fourth review](#the-fourth-review-what-each-relation-rests-on) looked for a
+  document behind each.
 - A trust co-owning with people, as in `KETCHUM MT FAMILY TRUST 50% & KETCHUM
   JOHN M 50% …`, is decided as the trust alone.
 - A host is matched by first name to a person among the owners and
@@ -76,7 +75,7 @@ the mentions behind the Municipality's active STRs:
   surname at the owner's address can be a partner or a tenant. Each
   decision's `note` names its sources.
 
-## What is left
+## What it leaves
 
 296 hosts of active listings:
 
@@ -87,3 +86,62 @@ the mentions behind the Municipality's active STRs:
   listings;
 - some are hotels and platforms, such as Evolve, which the script does not
   decide.
+
+# The third review: the people behind companies
+
+[`review_companies.ts`](review_companies.ts) records who is behind each company
+that owns a short-term rental, by an agent (`decided_by` `claude`), from the
+State's list of officials. Its docstring gives the rules: a member, shareholder,
+partner or owner is `member_of` the company, and a manager with no share
+`manages_for` it. A parent company is followed to its own members. Officers and
+directors with no share are left to the view `parcel_owner_officials`, which has
+every official of every company that owns a parcel.
+
+A relation says what the filing said. A member's share is not recorded, and a
+manager may own nothing.
+
+# The fourth review: what each relation rests on
+
+[`review_relations.ts`](review_relations.ts) looks for a State filing or a
+trust's name behind each relation that cited no more than a shared mailing
+address, or a filing without its number, by an agent (`decided_by` `claude`).
+Its docstring gives the rules. Of 220 relations, 100 are now `member_of` or
+`trustee_of` with a source, 11 are `manages_for`, and 109 are
+`associated_with`: a shared address does not say that one owns the other.
+
+# Girdwood, listing by listing
+
+Every active listing in Girdwood was then traced by hand to its host, its
+parcel, the parcel's owner and the people behind an owner that is a company or
+trust. As of 2026-12-23, of 279 active listings, 277 have a known host and all
+have a parcel; all 230 parcels have a known owner, and 228 lead to a person.
+
+Condo listings often register the building, so 19 corrections in
+`dwellings/corrections.csv` place them on their unit's parcel, from the unit
+number in the listing's text or its registration.
+
+Not known:
+
+| record | what the sources give |
+| --- | --- |
+| host 186976100, Catherine, 100 Powder Dr #D | Registered as "Girdwood Property Management", which has no State filing or license. The co-host Vicki fits an owner, Victoria Malone; no Catherine shares a surname with the owners in the voter list. |
+| host 480668974, Sarah, 293 Brighton Rd | The owners are two trusts, of Janice Tower and James Tanaka. The profile says Anchorage and real estate. No Sarah is tied to the owners, or to the owner or registrant of 186 Banff Cir, which the listing's registration number belongs to. |
+| owner Figuerausch LLC, 350 Hightower Rd #C303 | Not filed in Alaska. Its mail goes to Munster, Indiana; Indiana's registry refuses automated lookups. |
+| owner 515 Vail Drive Trust, 515 Vail Dr | Its name and its mailing address in Buckeye, Arizona, name nobody. |
+
+Weaker than the rest:
+
+- host Amanda is taken to be Amanda Locke, who shares a PO box with the owner;
+- host Tracy is taken to be Tracy Follett, who has the owner's surname;
+- host April is taken to be April Park, who owns condos in Girdwood; the
+  listing shows a registration for an address in Anchorage;
+- units C-208 and 222 were matched to parcels by the order of unit numbers.
+
+## Finding the people behind a company
+
+- A company not filed in Alaska may be in its home state's registry. Oregon's
+  [names members and managers](https://egov.sos.state.or.us/br/pkg_web_name_srch_inq.login).
+- A dissolved company is missing from the State's download but not from its
+  website ([#133](https://github.com/NickCrews/anchorage-housing/issues/133)).
+- A trust files nothing. Its name, its co-owners, and other owners who use its
+  mailing address are the only leads.

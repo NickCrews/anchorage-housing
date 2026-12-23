@@ -4,6 +4,7 @@
  * legend set it, so a chart of a column can leave that column's own filter
  * out and keep every bar clickable.
  */
+import { labelType } from '../records/labels';
 import { int, mediumDate, money } from '../format';
 import type { LinkedFrom } from '../records/route';
 import { RECORDS, type Column } from '../records/types';
@@ -52,6 +53,13 @@ export const measureSql = (c: Column) =>
 export const valueCountsSql = (c: Column, from: string) =>
   `SELECT value, count(*)::INTEGER AS n FROM (SELECT ${c.kind === 'tags' ? `unnest(${ident(c.key)})` : valueSql(c)} AS value FROM ${from}) GROUP BY 1 ORDER BY 2 DESC, 1 LIMIT 300`;
 
+/** True for a row with nothing to show in the column, not even a name to match to a record. */
+function emptySql(column: Column): string {
+  const col = ident(column.key);
+  const empty = isList(column) ? `coalesce(len(${col}), 0) = 0` : `${col} IS NULL`;
+  return `(${empty}${column.unlinked ? ` AND ${ident(column.unlinked.name)} IS NULL` : ''})`;
+}
+
 export function filterSql(column: Column, filter: Filter): string {
   const col = ident(column.key);
   switch (filter.op) {
@@ -61,15 +69,16 @@ export function filterSql(column: Column, filter: Filter): string {
       if (values.length) {
         parts.push(isList(column) ? `list_has_any(${col}, [${values.join(', ')}])` : `${valueSql(column)} IN (${values.join(', ')})`);
       }
-      if (filter.values.includes(null)) parts.push(isList(column) ? `coalesce(len(${col}), 0) = 0` : `${col} IS NULL`);
+      if (filter.values.includes(null)) parts.push(emptySql(column));
       return parts.length ? `(${parts.join(' OR ')})` : 'false';
     }
     case 'contains': {
       const like = literal(`%${filter.text}%`);
       if (column.labelKey) return `${ident(column.labelKey)} ILIKE ${like}`;
       if (isLinked(column)) {
-        const ids = `(SELECT id FROM records_labels WHERE type = ${literal(column.to)} AND label ILIKE ${like})`;
-        return column.kind === 'link' ? `${col} IN ${ids}` : `list_has_any(${col}, (SELECT coalesce(list(id), []) FROM ${ids}))`;
+        const ids = `(SELECT id FROM records_labels WHERE type = ${literal(labelType(column.to))} AND label ILIKE ${like})`;
+        const linked = column.kind === 'link' ? `${col} IN ${ids}` : `list_has_any(${col}, (SELECT coalesce(list(id), []) FROM ${ids}))`;
+        return column.unlinked ? `(${linked} OR coalesce(${ident(column.unlinked.name)} ILIKE ${like}, false))` : linked;
       }
       return `${valueSql(column)} ILIKE ${like}`;
     }
@@ -81,7 +90,7 @@ export function filterSql(column: Column, filter: Filter): string {
       return parts.length ? `(${parts.join(' AND ')})` : 'true';
     }
     case 'filled':
-      return isList(column) ? `coalesce(len(${col}), 0) ${filter.filled ? '>' : '='} 0` : `${col} IS ${filter.filled ? 'NOT ' : ''}NULL`;
+      return filter.filled ? `NOT ${emptySql(column)}` : emptySql(column);
   }
 }
 

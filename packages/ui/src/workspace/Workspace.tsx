@@ -2,6 +2,7 @@ import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from '@sqlrooms/
 import { ChartColumn } from 'lucide-react';
 import { useEffect, useRef, useState, useSyncExternalStore, type FC } from 'react';
 import { tabClass } from '../components/tabs';
+import { Estimated } from '../estimates/Estimated';
 import type { LinkedFrom } from '../records/route';
 import { queryRows, useQuery } from '../records/sql';
 import { ColumnTip } from '../records/ColumnTip';
@@ -22,6 +23,8 @@ export interface Stat {
   /** An aggregate over the type's record table. */
   sql: string;
   format: (n: number) => string;
+  /** Rests on assumptions a reader can change; its label opens the dialog that explains them. */
+  estimated?: true;
 }
 
 /** How a workspace starts. The reader can change everything in it but the statistics. */
@@ -100,7 +103,10 @@ export const Workspace: FC<{
     registration: useView(RECORD_SOURCES.registration, start('registration')),
     parcel: useView(RECORD_SOURCES.parcel, start('parcel')),
     host: useView(RECORD_SOURCES.host, start('host')),
-    entity: useView(RECORD_SOURCES.entity, start('entity')),
+    person: useView(RECORD_SOURCES.person, start('person')),
+    company: useView(RECORD_SOURCES.company, start('company')),
+    voter: useView(RECORD_SOURCES.voter, start('voter')),
+    filing: useView(RECORD_SOURCES.filing, start('filing')),
   };
   const [layers, setLayers] = useState(
     () =>
@@ -260,7 +266,7 @@ const StatNumber: FC<{ stat: Stat; view: View }> = ({ stat, view }) => {
   const n = previous[0]?.n;
   return (
     <div className="flex shrink-0 flex-col-reverse">
-      <dt className="text-muted-foreground text-xs">{stat.label}</dt>
+      <dt className="text-muted-foreground text-xs">{stat.estimated ? <Estimated>{stat.label}</Estimated> : stat.label}</dt>
       <dd className="text-xl font-semibold tabular-nums">{n == null ? '—' : stat.format(Number(n))}</dd>
     </div>
   );

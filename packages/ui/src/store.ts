@@ -5,9 +5,10 @@ import {
 } from '@sqlrooms/room-shell';
 import { createWasmDuckDbConnector } from '@sqlrooms/duckdb';
 import { createDataInitSlice, type DataInitSliceState } from './dataInitSlice';
+import { createEstimatesSlice, type EstimatesSliceState } from './estimates/slice';
 
-/** App state: SQLRooms' room shell for its DuckDB connector, and the database's loading state. */
-export type RoomState = RoomShellSliceState & DataInitSliceState;
+/** App state: SQLRooms' room shell for its DuckDB connector, the database's loading state, and what the estimates assume. */
+export type RoomState = RoomShellSliceState & DataInitSliceState & EstimatesSliceState;
 
 export const { roomStore, useRoomStore } = createRoomStore<RoomState>(
   (set, get, store) => ({
@@ -19,5 +20,7 @@ export const { roomStore, useRoomStore } = createRoomStore<RoomState>(
     })(set, get, store),
 
     ...createDataInitSlice()(set, get, store),
+
+    ...createEstimatesSlice()(set, get, store),
   }),
 );

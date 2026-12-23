@@ -6,7 +6,7 @@
 import { useEffect, useSyncExternalStore } from 'react';
 
 import { queryRows, sqlString } from './sql';
-import type { RecordType } from './types';
+import { isEntity, type LinkTarget } from './types';
 
 export interface Label {
   /** The record's name, as its dialog is titled. */
@@ -19,6 +19,12 @@ export interface Label {
   active: boolean;
   /** An entity's kind, which picks its icon. */
   kind: string | null;
+  /** The ids of a company or trust's owners, trustees and managers, in that order; empty for every other record. */
+  members: string[];
+  /** What each of `members` is to it: 'owner', 'trustee' or 'manager'. */
+  member_roles: string[];
+  /** Where each of those roles is from, such as a State filing. */
+  member_notes: string[];
 }
 
 const labels = new Map<string, Label | null>();
@@ -27,21 +33,22 @@ const listeners = new Set<() => void>();
 let version = 0;
 let scheduled = false;
 
-const keyOf = (type: RecordType, id: string) => `${type}:${id}`;
+/** The type a record has in `records_labels`, which holds people and companies as entities. */
+export const labelType = (type: LinkTarget) => (isEntity(type) ? 'entity' : type);
+const keyOf = (type: LinkTarget, id: string) => `${labelType(type)}:${id}`;
 
 function flush(): void {
   scheduled = false;
   const keys = [...pending];
   pending.clear();
   if (keys.length === 0) return;
-  queryRows(`SELECT type || ':' || id AS key, label, badge, detail, active, kind FROM records_labels WHERE type || ':' || id IN (${keys.map(sqlString).join(', ')})`)
+  queryRows(`SELECT type || ':' || id AS key, label, badge, detail, active, kind, members, member_roles, member_notes FROM records_labels WHERE type || ':' || id IN (${keys.map(sqlString).join(', ')})`)
     .then((rows) => {
       for (const key of keys) labels.set(key, null);
       for (const { key, ...label } of rows) labels.set(key as string, label as unknown as Label);
     })
-    .catch(() => {
-      for (const key of keys) labels.set(key, null);
-    })
+    // Left out, so that the next badge for the record asks again.
+    .catch((err: unknown) => console.error('Could not read the names of linked records:', err))
     .finally(() => {
       version += 1;
       for (const listener of listeners) listener();
@@ -63,7 +70,7 @@ const subscribe = (listener: () => void) => {
 };
 
 /** The record's label; undefined while it loads or when `id` is null, null when there is no such record. */
-export function useLabel(type: RecordType, id: string | null): Label | null | undefined {
+export function useLabel(type: LinkTarget, id: string | null): Label | null | undefined {
   const key = id === null ? null : keyOf(type, id);
   useSyncExternalStore(subscribe, () => version);
   useEffect(() => {

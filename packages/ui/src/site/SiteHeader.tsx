@@ -2,6 +2,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Link } from '@tanstack/react-router';
 import type { FC } from 'react';
 import { tabClass } from '../components/tabs';
+import { YourAssumptions } from '../estimates/Estimated';
 import { dashboardPage, DASHBOARDS } from '../dashboards/dashboards';
 import { useRoute } from '../records/route';
 import { REPORTS } from '../reports/reports';
@@ -28,6 +29,7 @@ export const SiteHeader: FC = () => {
           About
         </Link>
       </nav>
+      <YourAssumptions />
       {newer && (
         <button type="button" onClick={() => window.location.reload()} className="text-primary text-xs whitespace-nowrap underline">
           Newer data is ready. Reload

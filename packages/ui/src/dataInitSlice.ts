@@ -2,8 +2,9 @@ import { isWasmDuckDbConnector } from '@sqlrooms/duckdb';
 import type { RoomShellSliceState } from '@sqlrooms/room-shell';
 import type { StateCreator } from 'zustand';
 import { forgetDatabaseFile, hasDatabaseFile, openDatabaseFile } from './lib/databaseFile';
-import { createTable, startTables } from './lib/keptTables';
-import { ESTIMATE_STATEMENTS } from './model/estimates';
+import { createTable, createView, startTables } from './lib/keptTables';
+import { DEFAULT_ASSUMPTIONS } from './model/assumptions';
+import { assumedStatements, ESTIMATE_STATEMENTS, nightsView } from './model/estimates';
 
 /**
  * Tables and views from the attached database that are exposed in the main
@@ -166,14 +167,19 @@ export function createDataInitSlice(): StateCreator<
         ).result;
 
         report({ message: 'Estimating bookings and earnings' });
-        for (const [table, sql] of ESTIMATE_STATEMENTS) {
-          try {
-            await createTable(connector, table, sql);
-          } catch (err) {
-            const message = err instanceof Error ? err.message : String(err);
-            throw new Error(`Could not build ${table}: ${message}`);
+        const create = async (statements: [table: string, sql: string][]) => {
+          for (const [table, sql] of statements) {
+            try {
+              await createTable(connector, table, sql);
+            } catch (err) {
+              const message = err instanceof Error ? err.message : String(err);
+              throw new Error(`Could not build ${table}: ${message}`);
+            }
           }
-        }
+        };
+        await create(ESTIMATE_STATEMENTS);
+        await createView(connector, nightsView(DEFAULT_ASSUMPTIONS));
+        await create(assumedStatements(DEFAULT_ASSUMPTIONS));
 
         await get().db.refreshTableSchemas();
         report({ status: 'ready', message: '' });

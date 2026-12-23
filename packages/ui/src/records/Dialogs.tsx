@@ -2,18 +2,20 @@ import { ExternalLink, Link as LinkIcon } from 'lucide-react';
 import { useEffect, useState, type FC, type ReactNode } from 'react';
 
 import { Loading } from '../components/Loading';
+import { Estimated, YourAssumptions } from '../estimates/Estimated';
 import { mediumDate } from '../format';
 import { SOURCES } from '../site/sources';
 import { ListingEarnings } from './ListingEarnings';
 import { titleCaseAddress } from './address';
 import { ColumnTip } from './ColumnTip';
-import { recordName, renderValue, TypeIcon } from './Badge';
-import { Linked } from './Linked';
+import { RecordBadge, recordName, renderValue, TypeIcon } from './Badge';
+import { KeyFacts, Linked } from './Linked';
 import { RecordMap } from './RecordMap';
 import { closeRecord, hrefOf, replaceTopRecord, useRoute, type OpenRecord } from './route';
 import { sqlString, useQuery, type Row } from './sql';
 import { TypeTip } from './TypeTip';
-import { RECORDS, type Column, type RecordType } from './types';
+import { ENTITY_KIND } from './values';
+import { isEntity, RECORDS, typeOfKind, type Column, type RecordType } from './types';
 
 /**
  * The record dialogs the URL lists, stacked over whatever page is open. Esc,
@@ -24,7 +26,8 @@ export const RecordDialogs: FC = () => {
   const { open } = useRoute();
   useEffect(() => {
     if (open.length === 0) return;
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && closeRecord();
+    // A menu or dialog over the record closes itself first and marks the key as used.
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && !e.defaultPrevented && closeRecord();
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [open.length]);
@@ -57,25 +60,34 @@ const RecordDetail: FC<{ record: OpenRecord; top: boolean; depth: number }> = ({
   const info = RECORDS[type];
   const { rows, loading, error } = useQuery(`SELECT * FROM ${table(type)} WHERE id = ${sqlString(id)}`);
   const { rows: redirects } = useQuery(
-    type === 'dwelling' && !loading && rows.length === 0 ? `SELECT redirect_to, reason FROM dwelling_redirects WHERE dwelling_id = ${sqlString(id)}` : null,
+    type === 'dwelling' && !loading && rows.length === 0 ? `SELECT redirect_to, reason, parcel_id FROM dwelling_redirects WHERE dwelling_id = ${sqlString(id)}` : null,
   );
   const redirect = redirects[0];
+  // A link that calls a person a company, or the reverse, leads to the one it is.
+  const { rows: entities } = useQuery(isEntity(type) && !loading && rows.length === 0 ? `SELECT kind FROM records_entities WHERE id = ${sqlString(id)}` : null);
+  const kind = entities[0]?.kind as string | undefined;
+  useEffect(() => {
+    if (top && kind && typeOfKind(kind) !== type) replaceTopRecord(typeOfKind(kind), id);
+  }, [top, kind, type, id]);
   useEffect(() => {
     if (top && redirect?.redirect_to) replaceTopRecord('dwelling', String(redirect.redirect_to));
   }, [top, redirect]);
   const row = rows[0];
   const external = row && info.external?.(id, row);
+  /** The listing whose estimates the record shows: itself, or the one a dwelling takes them from. */
+  const estimateOf = !row ? null : type === 'listing' ? id : (row.estimate_listing_id as string | null | undefined);
 
   return (
     <>
       <header className="flex items-start gap-3 border-b px-5 py-3">
         <div className="min-w-0 flex-1">
           <p className="text-muted-foreground flex items-center gap-1.5 text-xs">
-            <TypeIcon type={type} kind={type === 'entity' ? (row?.kind as string | undefined) : undefined} />
-            {info.singular}
+            <TypeIcon type={type} kind={row?.kind as string | undefined} />
+            {row && isEntity(type) ? ENTITY_KIND.names![String(row.kind)] : info.singular}
             <TypeTip type={type} />
           </p>
           <h2 className="truncate text-lg font-semibold">{row ? recordName(type, String(row.label)) : loading ? '…' : id}</h2>
+          {type === 'dwelling' && row && <KeyFacts type={type} row={row} />}
           {type === 'listing' && row && <p className="text-muted-foreground text-sm">{row.address ? titleCaseAddress(String(row.address)) : 'Address not known'}</p>}
         </div>
         {external && (
@@ -107,7 +119,9 @@ const RecordDetail: FC<{ record: OpenRecord; top: boolean; depth: number }> = ({
             {redirect
               ? redirect.redirect_to
                 ? 'This dwelling has moved; opening where its records are now.'
-                : 'This dwelling no longer has any records.'
+                : redirect.reason === 'retired'
+                  ? <>This dwelling was retired. It stood for a living unit on <RecordBadge type="parcel" id={String(redirect.parcel_id)} /> that the Muni no longer counts.</>
+                  : 'This dwelling no longer has any records.'
               : `The database has no ${info.singular.toLowerCase()} ${id}.`}
           </p>
         ) : (
@@ -115,13 +129,29 @@ const RecordDetail: FC<{ record: OpenRecord; top: boolean; depth: number }> = ({
             {/* One map at a time: a browser allows a page only so many. */}
             {top ? <RecordMap type={type} row={row} /> : <div className="bg-muted mb-5 h-64 rounded-md border" />}
             <Fields type={type} row={row} />
-            <Linked type={type} id={id} row={row} />
-            {type === 'listing' && (
+            {isEntity(type) && (
               <section className="mt-6">
-                <h3 className="mb-2 border-b pb-1 font-semibold">Estimated earnings</h3>
-                <Fields type={type} row={row} group="earnings" />
-                <h4 className="text-muted-foreground mt-3 mb-1 text-xs font-medium">By month</h4>
-                <ListingEarnings id={id} />
+                <h3 className="mb-2 border-b pb-1 font-semibold">Locations</h3>
+                <Fields type={type} row={row} group="locations" />
+              </section>
+            )}
+            <Linked type={type} id={id} row={row} />
+            {estimateOf && (
+              <section className="mt-6">
+                <h3 className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 border-b pb-1 font-semibold">
+                  {type === 'dwelling' ? 'From its Airbnb listings: bookings and earnings' : 'Bookings and earnings'}
+                  <YourAssumptions />
+                  <span className="text-muted-foreground ml-auto text-xs font-normal">
+                    <Estimated listing={estimateOf}>How these are estimated</Estimated>
+                  </span>
+                </h3>
+                <Fields type={type} row={row} group="earnings" listing={estimateOf} />
+                {type === 'listing' && (
+                  <>
+                    <h4 className="text-muted-foreground mt-3 mb-1 text-xs font-medium">By month</h4>
+                    <ListingEarnings id={id} />
+                  </>
+                )}
               </section>
             )}
             {type === 'dwelling' && <History id={id} />}
@@ -158,15 +188,15 @@ const CopyLink: FC<{ record: OpenRecord }> = ({ record }) => {
  * they fit: those in `group`, or those in none. The records it links to
  * follow as cards (`Linked.tsx`).
  */
-const Fields: FC<{ type: RecordType; row: Row; group?: Column['group'] }> = ({ type, row, group }) => {
+const Fields: FC<{ type: RecordType; row: Row; group?: Column['group']; listing?: string }> = ({ type, row, group, listing }) => {
   const { columns, details } = RECORDS[type];
   const own = columns.filter((c) => c.key !== 'label' && !c.tableOnly && c.kind !== 'link' && c.kind !== 'links');
   return (
     <dl className="grid gap-x-8 gap-y-1.5 md:grid-cols-2">
       {[...own, ...details]
-        .filter((c) => c.group === group)
+        .filter((c) => c.group === group && (c.appliesTo?.(row) ?? true))
         .map((c) => (
-          <Field key={c.key} type={type} column={c}>
+          <Field key={c.key} type={type} column={c} listing={listing}>
             {renderValue(c, row[c.key], row, true)}
           </Field>
         ))}
@@ -176,12 +206,12 @@ const Fields: FC<{ type: RecordType; row: Row; group?: Column['group'] }> = ({ t
 
 const FIELD = 'grid min-w-0 grid-cols-[10.5rem_minmax(0,1fr)] gap-x-3';
 
-const Field: FC<{ type: RecordType; column: Column; children: ReactNode }> = ({ type, column, children }) => (
+const Field: FC<{ type: RecordType; column: Column; listing?: string; children: ReactNode }> = ({ type, column, listing, children }) => (
   <div className={FIELD}>
     <dt className="text-muted-foreground flex items-start gap-1.5 pt-0.5">
       {column.label}
       <span className="mt-0.5 flex">
-        <ColumnTip column={column} from={{ table: table(type), noun: RECORDS[type].title.toLowerCase() }} />
+        <ColumnTip column={column} listing={listing} from={{ table: table(type), noun: RECORDS[type].title.toLowerCase() }} />
       </span>
     </dt>
     <dd className="flex min-w-0 flex-wrap items-center gap-1 break-words">{children}</dd>
@@ -195,7 +225,10 @@ const READ_FROM: Record<RecordType, readonly string[]> = {
   listing: ['airbnb', 'muni_licenses', 'property_parcels'],
   registration: ['muni_licenses'],
   host: ['airbnb'],
-  entity: ['property_parcels', 'muni_licenses', 'airbnb'],
+  person: ['property_parcels', 'muni_licenses', 'airbnb', 'state_business', 'state_voters'],
+  company: ['property_parcels', 'muni_licenses', 'airbnb', 'state_business'],
+  voter: ['state_voters'],
+  filing: ['state_business'],
 };
 
 /** How current the record is: when it was seen, and when the sources behind it were last read. Closed until a reader asks. */

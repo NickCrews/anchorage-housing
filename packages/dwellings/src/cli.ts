@@ -34,6 +34,8 @@ commands:
   load        check the files and load them into --db
   assign      load the files, then run the rules and record what changed
                 --on DATE        the date to record (default: today, UTC)
+                --allow-large-change
+                                 accept a large jump in the parcels' living units
   stats       dwellings by STR status, records by rule, conflicts by kind
   conflicts   dwellings the rules may have got wrong
                 --kind KIND      only this kind
@@ -48,7 +50,7 @@ commands:
   correct ID FIELD VALUE
               set a dwelling's ${DWELLING_CORRECTABLE_FIELDS.join(', ')}; '' clears it
   merge FROM INTO
-              record that two dwellings are one home; FROM resolves to INTO.
+              record that two dwellings are one; FROM resolves to INTO.
               merge FROM FROM undoes it.
   new         create a dwelling no rule found and print its id
                 --street STREET  normalized: '400 TURPIN ST'
@@ -118,6 +120,7 @@ export async function dwellingsMain(argv: string[], defaults: DwellingsPaths): P
         on: { type: 'string' },
         kind: { type: 'string' },
         limit: { type: 'string', default: '50' },
+        'allow-large-change': { type: 'boolean', default: false },
         json: { type: 'boolean', default: false },
         dwelling: { type: 'string' },
         new: { type: 'boolean', default: false },
@@ -169,7 +172,7 @@ export async function dwellingsMain(argv: string[], defaults: DwellingsPaths): P
         const on = (o.on ?? today) as IsoDate;
         if (!isIsoDate(on)) return usageError(`--on ${on} is not YYYY-MM-DD`);
         await loadDwellings(db, dir);
-        const result = await assignDwellings(db, on);
+        const result = await assignDwellings(db, on, { allowLargeChange: o['allow-large-change'] });
         process.stdout.write(`minted ${result.minted} dwellings, ${result.assigned} placements, ended ${result.ended}\n`);
         return 0;
       }
@@ -202,10 +205,14 @@ export async function dwellingsMain(argv: string[], defaults: DwellingsPaths): P
         const [id] = args;
         if (!id) return usageError('show needs a dwelling id');
         await loadDwellings(db, dir);
-        const redirect = await db.rows<{ redirect_to: string | null; reason: string }>(
-          'SELECT redirect_to, reason FROM dwelling_redirects WHERE dwelling_id = ?',
+        const redirect = await db.rows<{ redirect_to: string | null; reason: string; parcel_id: string | null }>(
+          'SELECT redirect_to, reason, parcel_id FROM dwelling_redirects WHERE dwelling_id = ?',
           [id],
         );
+        if (redirect[0]?.reason === 'retired') {
+          process.stderr.write(`${id} was retired: the Muni counts fewer living units on parcel ${redirect[0].parcel_id}\n`);
+          return 1;
+        }
         if (redirect.length) process.stderr.write(`${id} was ${redirect[0]!.reason}; showing ${redirect[0]!.redirect_to ?? 'nothing'}\n`);
         const shown = redirect[0]?.redirect_to ?? (redirect.length ? null : id);
         if (!shown) return 1;

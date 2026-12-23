@@ -1,7 +1,8 @@
-import { createContext, useContext, useMemo, useState, type FC, type ReactNode } from 'react';
+import { createContext, useContext, useMemo, type FC, type ReactNode } from 'react';
 import { isoDate } from '../format';
 import { useRow } from '../lib/query';
-import type { Model } from './model';
+import type { Assumptions, Model } from '../model/assumptions';
+import { useRoomStore } from '../store';
 
 export interface Meta {
   firstRunDate: number;
@@ -14,15 +15,16 @@ export interface Meta {
 
 interface StoryContextValue {
   meta: Meta | undefined;
-  /** How closed nights are counted, chosen in the Methodology menu. */
+  /** What the reader has the estimates assume. */
+  assumptions: Assumptions;
+  /** How closed nights are counted, one of the assumptions. */
   model: Model;
-  setModel: (m: Model) => void;
 }
 
 const StoryContext = createContext<StoryContextValue | null>(null);
 
 export const StoryProvider: FC<{ children: ReactNode }> = ({ children }) => {
-  const [model, setModel] = useState<Model>('middle');
+  const assumptions = useRoomStore((s) => s.estimates.assumptions);
   const { row } = useRow<{ firstRunDate: number; latestRunDate: number; focusMonth: number }>(`
     SELECT
       first_run_date AS "firstRunDate",
@@ -39,7 +41,7 @@ export const StoryProvider: FC<{ children: ReactNode }> = ({ children }) => {
     () => (row ? { ...row, focusMonthSql: isoDate(row.focusMonth) } : undefined),
     [row],
   );
-  const value = useMemo(() => ({ meta, model, setModel }), [meta, model]);
+  const value = useMemo(() => ({ meta, assumptions, model: assumptions.model }), [meta, assumptions]);
   return <StoryContext.Provider value={value}>{children}</StoryContext.Provider>;
 };
 

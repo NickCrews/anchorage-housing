@@ -203,7 +203,7 @@ Three different parties, and none is an identity across sources:
   registrant. 2,794 active registrations carry 1,791 distinct names, 27
   blank (2026-11-25), and one business is spelled several ways.
   `license_id` names the license, not the licensee, so grouping by it counts
-  licenses, not operators.
+  licenses, not licensees.
 - **Owner of record**: `property_parcels.owner_name`, as the Muni's parcel
   records give it. Text, with no owner id: grouping by it approximates an
   owner dwelling portfolio, and only for the registered listings whose
@@ -315,28 +315,31 @@ browser, from the published tables:
 - **Listings without a registered id have no address** (128 of 2,249
   above: an id not in the registry, an exemption claim, or nothing), and a
   registered listing's address is only as good as the id the host typed.
-- **Dwellings are found, not counted.** Every single-unit parcel is a
-  dwelling. In a parcel with more living units, only the units a
-  registration or listing names are, so `parcel_dwellings.dwellings_unidentified`
-  holds the rest, and a share of STRs among homes uses the parcels' living
-  units (`council_housing`) as the denominator. On 2026-12-13 the rules found
-  75,469 dwellings: 73,972 single-unit parcels and the units registrations
-  and listings named. 1,729 are listed whole, from 1,943 active entire-home
-  listings; Girdwood's 234 are 12.1% of its 1,936 living units. Where the
-  rules go wrong, they go wrong in known ways, and `dwelling_conflicts` lists
-  each case for a decision:
+- **A dwelling can be known only from the Muni's count.** Every living unit
+  the Muni counts on a residential parcel is a dwelling. A registration or
+  listing says which unit some of them are; the rest are unnamed, so nothing
+  here tells them apart, and which one a registration claims is arbitrary. On
+  commercial and other parcels only the units a registration or listing names
+  are dwellings, so the share of dwellings that are STRs uses the parcels'
+  living units (`council_housing`) as the denominator. Some condos and houses
+  carry the count of their whole development; 3 or more on one is read as 1.
+  With data to 2026-12-22 there are 111,644 dwellings, 35,850 of them unnamed.
+  1,823 are listed whole, from 1,912 active entire-home listings; Girdwood's
+  245 are 14.2% of its 1,726 living units. Where the rules go wrong, they go
+  wrong in known ways, and `dwelling_conflicts` lists each case for a
+  decision:
   - Registrations at one address with no unit designator join one
-    dwelling, even where they are separate homes (152 dwellings have
+    dwelling, even where they are separate dwellings (73 dwellings have
     several active entire-home listings). This undercounts.
-  - More dwellings than the parcel's living units (65 dwellings): an
+  - More dwellings than the parcel's living units (130 dwellings on 64 parcels): an
     accessory unit the parcel record does not count, rooms registered as
     units, or a registration whose parcel is wrong.
   - A listing that prints no registration in the registry is a dwelling of
-    its own (142), even when it duplicates a registered one, and has no
+    its own (140), even when it duplicates a registered one, and has no
     council: Airbnb's coordinates are approximate. This overcounts.
   - Combos are found only among active listings with calendars, by the
     rule in the [combo research](research/combo-listings/README.md): 34
-    combo listings covering 41 dwellings.
+    combo listings covering 66 dwellings.
 - **Host portfolios count Anchorage only.** A host with 2 listings here and
   40 elsewhere reads as 2
   ([#34](https://github.com/NickCrews/anchorage-housing/issues/34)).

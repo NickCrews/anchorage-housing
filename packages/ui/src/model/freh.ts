@@ -33,7 +33,7 @@ export const FREHM_MIN_NIGHTS = 28;
  * TODO: test dwellings, not listings. A dwelling with several listings
  * counts once per listing, and a combo listing counts again on top of
  * its component listings, so the count of FREHM listings is not a count
- * of homes taken off the long-term market.
+ * of dwellings taken off the long-term market.
  */
 export const FREHM_STATEMENT: [table: string, sql: string] = [
   'est_listing_frehm',

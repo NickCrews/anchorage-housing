@@ -11,8 +11,8 @@ import { buildXfTableSql, xfSource, xfTableName } from './table';
 /**
  * Builds a chapter's cross-filter table for `month` and provides one view of
  * it to everything in the chapter: the chart in the narrative column, and
- * the map and grid in the panel. The filters stay when the month or model
- * changes. Children render before the table is ready; parts that need it
+ * the map and grid in the panel. The filters stay when the month or an
+ * assumption changes. Children render before the table is ready; parts that need it
  * wait inside `XfReady`.
  */
 export const XfProvider: FC<{ chapterId: string; month: string; children: ReactNode }> = ({ chapterId, month, children }) => {
@@ -20,7 +20,8 @@ export const XfProvider: FC<{ chapterId: string; month: string; children: ReactN
   const getConnector = useRoomStore((s) => s.db.getConnector);
   const near = useChapterNear();
   const { model } = useStory();
-  const table = xfTableName(chapterId, model, month);
+  const version = useRoomStore((s) => s.estimates.version);
+  const table = xfTableName(chapterId, version, month);
   const source = useMemo(() => xfSource(table), [table]);
   const view = useView(source);
 

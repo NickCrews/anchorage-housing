@@ -1,14 +1,17 @@
 import { Link } from '@tanstack/react-router';
 import { Table2 } from 'lucide-react';
-import { useMemo, useState, type FC, type ReactNode } from 'react';
+import { Fragment, useMemo, useState, type FC, type ReactNode } from 'react';
 
 import { InfoTip } from '../components/InfoTip';
-import { int } from '../format';
-import { titleCaseAddress } from './address';
-import { recordName, renderValue, Tag, TypeIcon } from './Badge';
+import { Estimated } from '../estimates/Estimated';
+import { int, mediumDate } from '../format';
+import { shortAddress, titleCaseAddress } from './address';
+import { NamesMatched } from './Evidence';
+import { RecordBadge, recordName, renderValue, Tag, TypeIcon } from './Badge';
+import { Proof } from './Proof';
 import { openRecord, searchOf, type OpenRecord } from './route';
 import { sqlString, useQuery, type Row } from './sql';
-import { RECORDS, type Column, type RecordType } from './types';
+import { isEntity, RECORDS, typesOf, type Column, type RecordType } from './types';
 
 /** How many cards a section shows at first, and how many more each time the reader asks. */
 const SHOWN = 6;
@@ -23,6 +26,8 @@ interface Cards {
   via?: string[];
   /** What the profile's record is to each: `Owned` for an id in `owned_listing_ids`. */
   roles?: { name: string; ids: string[] }[];
+  /** What the profile's record says of each, beside its categories. */
+  says?: ReactNode;
 }
 
 /** One group of a profile's linked records, under a heading. */
@@ -32,6 +37,8 @@ interface Section {
   cards: Cards[];
   /** Why it has no records; a section without a reason is left out when empty. */
   empty?: ReactNode;
+  /** What the cards leave out. */
+  rest?: ReactNode;
 }
 
 /** What a card says under the record's name. */
@@ -40,37 +47,155 @@ interface Card {
   subtitle: (row: Row) => string | null;
   /** Categories that need no label, as tags. */
   tags: readonly string[];
-  /** Labeled fields. */
-  fields: readonly string[];
+  /** Who is behind the record and where they are: labeled lines, each left out when empty. */
+  about: readonly string[];
+  /** Figures and dates, along the bottom. */
+  stats: readonly string[];
 }
 
 const text = (value: unknown) => (value == null ? null : String(value));
 const address = (value: unknown) => (value == null ? 'Address not known' : titleCaseAddress(String(value)));
 
+const line = (...parts: (string | null)[]) => parts.filter(Boolean).join(' · ') || null;
+const bedrooms = (n: unknown) => (n == null ? null : Number(n) === 0 ? 'Studio' : `${Number(n)} bedroom${Number(n) === 1 ? '' : 's'}`);
+const EARNED = ['occupancy', 'nightly_price', 'revenue'];
+const count = (n: unknown, one: string) => `${int(Number(n))} ${one}${Number(n) === 1 ? '' : 's'}`;
+const on = (word: string, date: unknown) => (typeof date === 'number' ? `${word} ${mediumDate(date)}` : null);
+
 const CARDS: Record<RecordType, Card> = {
   parcel: {
-    subtitle: (row) => ['Parcel ' + String(row.id), text(row.land_use)].filter(Boolean).join(' · '),
-    tags: ['parcel_type'],
-    fields: ['owner_entity_ids', 'owner_name', 'has_homeowner_exemption', 'living_units', 'appraised_total_value', 'zoning_district', 'owner_address', 'owner_city'],
+    subtitle: (row) => line(text(row.community_council), text(row.land_use), 'Parcel ' + String(row.id)),
+    tags: ['owner_lives_there'],
+    about: ['owner_entity_ids', 'owner_city'],
+    stats: ['appraised_total_value', 'living_units', 'zoning_district'],
   },
-  dwelling: { subtitle: (row) => text(row.community_council), tags: ['str_status'], fields: ['bedrooms', 'host_ids'] },
-  listing: { subtitle: (row) => address(row.address), tags: ['listing_kind', 'bedrooms', 'registration'], fields: ['host_id', 'nightly_price', 'occupancy', 'revenue'] },
-  registration: { subtitle: (row) => address(row.label === row.id ? null : row.label), tags: ['status'], fields: ['registrant_entity_ids', 'business_name', 'issued_date', 'expires_date'] },
-  host: { subtitle: (row) => (row.hosting_started_year == null ? null : `Hosting since ${String(row.hosting_started_year)}`), tags: [], fields: ['active_listings', 'host_entity_ids'] },
-  entity: { subtitle: () => null, tags: ['kind'], fields: ['dwellings', 'living_units', 'mailing_places'] },
+  dwelling: {
+    subtitle: (row) => line(row.address == null ? 'Address not known' : row.unnamed ? 'Unit not known' : null, text(row.dwelling_type), bedrooms(row.bedrooms), text(row.community_council)),
+    tags: ['owner_lives_there', 'str_status'],
+    about: ['owner_entity_ids'],
+    // What its listings earn is theirs, and is set apart (`FromListings`).
+    stats: [],
+  },
+  listing: {
+    subtitle: (row) => line(row.address == null && row.community_council != null ? null : address(row.address), text(row.community_council)),
+    tags: ['listing_kind', 'bedrooms', 'registration'],
+    about: ['host_id'],
+    stats: EARNED,
+  },
+  registration: {
+    subtitle: (row) => line(row.label === row.id ? 'Address not known' : shortAddress(String(row.label)), text(row.community_council), on('Issued', row.issued_date), on('Expires', row.expires_date)),
+    tags: ['status'],
+    about: ['registrant_entity_ids', 'listing_ids'],
+    stats: [],
+  },
+  host: {
+    subtitle: (row) => line(count(row.active_listings, 'active listing'), row.hosting_started_year == null ? null : `Hosting since ${String(row.hosting_started_year)}`),
+    tags: [],
+    about: ['host_entity_ids'],
+    stats: [],
+  },
+  person: {
+    subtitle: () => null,
+    tags: [],
+    about: ['owner_of_ids', 'trustee_of_ids', 'manager_of_ids', 'primary_residence_in', 'votes_in', 'voter_mail_in', 'owner_mail_in', 'office_in', 'license_mail_in'],
+    stats: ['dwellings'],
+  },
+  company: {
+    subtitle: () => null,
+    tags: [],
+    about: ['owner_ids', 'trustee_ids', 'manager_ids', 'owner_of_ids', 'manager_of_ids', 'primary_residence_in', 'owner_mail_in', 'office_in', 'license_mail_in'],
+    stats: ['dwellings'],
+  },
+  filing: {
+    subtitle: (row) => line(text(row.entity_type), `State filing ${String(row.id)}`, on('Formed', row.formed_date)),
+    tags: ['status'],
+    about: ['physical_address', 'mailing_address'],
+    stats: [],
+  },
+  voter: { subtitle: (row) => `Ascension number ${String(row.id)}`, tags: [], about: ['votes_in', 'voter_mail_in'], stats: [] },
 };
 
-/** Left off a card when empty: the owner or registrant is then named only by the field beside it. */
-const SKIP_EMPTY = new Set(['owner_entity_ids', 'registrant_entity_ids']);
+/** Places as one text, where 'Girdwood', the council, is 'Girdwood, AK', the city of a post office box. */
+const placed = (places: string[]) => places.map((p) => p.replace(/, AK$/, '')).join('; ');
+
+/** Places a card leaves out when they are the same as another it shows. */
+const SAME_AS: Record<string, string> = { voter_mail_in: 'votes_in', license_mail_in: 'office_in', mailing_address: 'physical_address' };
+
+/** Links a card names when there are none, since that is an answer too. */
+const NONE: Partial<Record<RecordType, Record<string, string>>> = {
+  registration: { listing_ids: 'No Airbnb listing' },
+  host: { host_entity_ids: 'Not matched yet' },
+};
+
+/** Tags whose value may need a reader's attention, by field, and those values. */
+const NOTABLE: Record<string, readonly string[]> = {
+  registration: ['Lapsed', 'Number not on file', 'Claims exempt', 'None shown'],
+  status: ['Non-Compliant', 'Expired'],
+};
+/** Tags that only describe. */
+const PLAIN = new Set(['listing_kind', 'bedrooms']);
+
+const CardTag: FC<{ column: Column; value: string }> = ({ column, value }) => {
+  const tone = PLAIN.has(column.key) || value === 'Owner may live elsewhere' ? 'bg-muted' : NOTABLE[column.key]?.includes(value) ? 'bg-amber-100 text-amber-950' : null;
+  if (!tone) return <Tag column={column} value={value} />;
+  return <span className={`truncate rounded-full px-2 py-px text-xs leading-5 ${tone}`}>{column.names?.[value] ?? value}</span>;
+};
+
+/** A value on a card. Its color is kept for the tags on top, so other categories are words. */
+function cardValue(column: Column, row: Row): ReactNode {
+  const values = list(row[column.key]);
+  const none = values.length === 0 && Object.values(NONE).find((of) => column.key in of)?.[column.key];
+  if (none && !(column.unlinked && row[column.unlinked.name])) return <span className="text-muted-foreground">{none}</span>;
+  if ((column.kind !== 'tag' && column.kind !== 'tags') || values.length === 0) return renderValue(column, row[column.key], row, true);
+  return values.map((v) => column.names?.[v] ?? v).join(' · ');
+}
+
+/** What matters most about a record, as its card gives it: a line of facts, then tags. */
+export const KeyFacts: FC<{ type: RecordType; row: Row }> = ({ type, row }) => (
+  <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+    <span>{CARDS[type].subtitle(row)}</span>
+    {CARDS[type].tags.map((key) => row[key] != null && <CardTag key={key} column={columnOf(type, key)!} value={String(row[key])} />)}
+  </div>
+);
+
+/** What `owner_lives_there` says, for beside the owner's own name. */
+const LIVES: Record<string, string> = {
+  'Owner lives there': 'Lives here',
+  'Owner lives here': 'Lives here',
+  'Owner lives on the parcel': 'Lives on the parcel',
+  'Owner may live elsewhere': 'May live elsewhere',
+};
+
+/** Whether an owner lives on a parcel or in a dwelling, for that owner's card or name; nothing where the parcel's record does not say. */
+const LivesHere: FC<{ type: 'parcel' | 'dwelling'; row: Row }> = ({ type, row }) => {
+  const [column, value] = [columnOf(type, 'owner_lives_there')!, String(row.owner_lives_there)];
+  if (!(value in LIVES)) return null;
+  return (
+    <span className="flex items-center gap-1">
+      <CardTag column={{ ...column, names: LIVES }} value={value} />
+      <InfoTip
+        label="How we know"
+        text={
+          value !== 'Owner may live elsewhere'
+            ? "The parcel has the Muni's property tax exemption for an owner's primary residence. It is the owner's claim, and with several owners it can be one owner's."
+            : "No owner claims the Muni's property tax exemption for a primary residence here. Someone who lives here may never have applied."
+        }
+      />
+    </span>
+  );
+};
 
 /** Most relevant first: what is on Airbnb or registered now, then by name. */
 const ORDER: Record<RecordType, string> = {
   parcel: 'living_units DESC NULLS LAST, label, id',
   dwelling: `str_status = 'none', label, id`,
-  listing: 'is_active DESC, label, id',
+  listing: 'is_active DESC, revenue DESC NULLS LAST, label, id',
   registration: 'is_active DESC, id DESC',
   host: 'active_listings DESC, label, id',
-  entity: 'label, id',
+  person: 'label, id',
+  company: 'label, id',
+  voter: 'label, id',
+  filing: 'label, id',
 };
 
 const list = (value: unknown): string[] => (Array.isArray(value) ? value.map(String) : value == null ? [] : [String(value)]);
@@ -86,15 +211,49 @@ const emptyField = (type: RecordType, key: string, row: Row): string | undefined
 /** The sections of each type's profile. */
 function sectionsOf(type: RecordType, id: string, row: Row): Section[] {
   /** The records one field links to, titled and explained as the field is. */
-  const field = (key: string, { optional = false } = {}): Section => {
+  const field = (key: string, { optional = false }: { optional?: boolean } = {}): Section => {
     const column = columnOf(type, key);
     if (column?.kind !== 'link' && column?.kind !== 'links') throw new Error(`${type}.${key} links to no records`);
     return {
       title: column.label,
       help: column.help,
-      cards: [{ type: column.to, where: isIn('id', list(row[key])), via: [key] }],
+      cards: typesOf(column.to).map((to) => ({ type: to, where: isIn('id', list(row[key])), via: [key] })),
       empty: optional ? undefined : emptyField(type, key, row),
     };
+  };
+  /** An owner or registrant: the record a reviewer matched, or else the name the source gives. */
+  const matched = (key: string): Section => {
+    const section = field(key);
+    const says = (type === 'parcel' || type === 'dwelling') && <LivesHere type={type} row={row} />;
+    const column = columnOf(type, key)!;
+    const name = column.unlinked && row[column.unlinked.name];
+    return {
+      ...section,
+      cards: section.cards.map((c) => ({ ...c, says })),
+      empty: name ? (
+        <>
+          <span className="mb-1.5 flex flex-wrap items-center gap-2 text-sm">
+            {renderValue(column, [], row, true)}
+            {says}
+          </span>
+          {section.empty}
+        </>
+      ) : (
+        section.empty
+      ),
+    };
+  };
+  /** What one person or company is to others. */
+  const role = (key: string): Section => field(key, { optional: true });
+  /** The dwellings the Muni counts on a parcel that have no record here: some of those on a parcel that is not residential. */
+  const unidentified = (): ReactNode => {
+    const n = Number(row.dwellings_unidentified);
+    if (!n) return undefined;
+    return (
+      <p>
+        {n === 1 ? '1 more dwelling' : `${int(n)} more dwellings`} on this parcel {n === 1 ? 'has' : 'have'} no record here. The Muni counts {n === 1 ? 'it' : 'them'}, but the parcel is not residential, and no short-term rental registration or listing says which {n === 1 ? 'unit it is' : 'units they are'}.
+      </p>
+    );
   };
   /** The records an entity owns, hosts or both, once each. */
   const ownedOrHosted = (to: RecordType, title: string, help: string, owned: string, hosted: string): Section => ({
@@ -170,7 +329,7 @@ function sectionsOf(type: RecordType, id: string, row: Row): Section[] {
           cards: [{ type: 'parcel', where: `(id IN (${parcels}) OR ${isIn('id', list(row.parcel_id))})` }],
           empty: emptyField(type, 'parcel_id', row),
         },
-        field('registrant_entity_ids'),
+        matched('registrant_entity_ids'),
         ...neighbors(dwellings, parcels, { dwelling: dwellings, listing: list(row.listing_ids) }),
       ];
     }
@@ -178,6 +337,7 @@ function sectionsOf(type: RecordType, id: string, row: Row): Section[] {
       const linked = { listing: [...list(row.listing_ids), ...list(row.covering_listing_ids)], registration: list(row.registration_ids) };
       const others = neighbors([id], row.parcel_id == null ? 'NULL' : sqlString(String(row.parcel_id)), linked);
       return [
+        matched('owner_entity_ids'),
         field('listing_ids'),
         field('covering_listing_ids', { optional: true }),
         field('registration_ids'),
@@ -189,8 +349,9 @@ function sectionsOf(type: RecordType, id: string, row: Row): Section[] {
     case 'parcel': {
       const here = (to: RecordType) => `id IN (SELECT id FROM records_places WHERE type = '${to}' AND parcel_id = ${sqlString(id)})`;
       return [
-        field('owner_entity_ids'),
-        field('dwelling_ids'),
+        matched('owner_entity_ids'),
+        field('filing_ids', { optional: true }),
+        { ...field('dwelling_ids'), rest: list(row.dwelling_ids).length ? unidentified() : undefined },
         {
           title: 'Listings',
           help: 'Active Airbnb listings of the dwellings on the parcel.',
@@ -207,25 +368,41 @@ function sectionsOf(type: RecordType, id: string, row: Row): Section[] {
     }
     case 'host':
       return [field('host_entity_ids'), field('listing_ids'), field('dwelling_ids')];
-    case 'entity':
+    case 'person':
+    case 'company':
       return [
+        ...(type === 'person' ? ['owner_of_ids', 'trustee_of_ids', 'manager_of_ids'] : ['owner_ids', 'trustee_ids', 'manager_ids', 'owner_of_ids', 'manager_of_ids']).map(role),
+        type === 'person' ? field('voter_ids') : field('filing_ids', { optional: row.kind !== 'company' }),
         field('host_ids'),
         field('parcel_ids'),
-        ownedOrHosted('dwelling', 'Dwellings', 'Dwellings on parcels it owns, and dwellings with an active Airbnb listing run from one of its Airbnb profiles.', 'owned_dwelling_ids', 'hosted_dwelling_ids'),
-        ownedOrHosted('listing', 'Listings', 'Active Airbnb listings of dwellings it owns, whoever runs them, and those run from its Airbnb profiles, whoever owns the dwelling.', 'owned_listing_ids', 'hosted_listing_ids'),
+        ownedOrHosted('dwelling', 'Dwellings', 'Dwellings on parcels they own, and dwellings with an active Airbnb listing whose host is matched to them.', 'owned_dwelling_ids', 'hosted_dwelling_ids'),
+        ownedOrHosted('listing', 'Listings', 'Active Airbnb listings of dwellings they own, whoever runs them, and those whose host is matched to them, whoever owns the dwelling.', 'owned_listing_ids', 'hosted_listing_ids'),
         field('registration_ids'),
+        role('connected_ids'),
       ];
+    case 'voter':
+      return [field('entity_ids')];
+    case 'filing':
+      return [field('entity_ids'), field('official_ids'), field('parcel_ids')];
   }
 }
 
 /** The records linked to a profile's record, and those that share its dwelling or parcel, as cards grouped by how they are linked. */
 export const Linked: FC<{ type: RecordType; id: string; row: Row }> = ({ type, id, row }) => {
   const sections = useMemo(() => sectionsOf(type, id, row), [type, id, row]);
-  return sections.map((section) => <LinkedSection key={section.title} section={section} self={{ type, id }} row={row} />);
+  return (
+    <>
+      {type === 'filing' && <NamedOn row={row} />}
+      {sections.map((section) => (
+        <LinkedSection key={section.title} section={section} self={{ type, id }} row={row} />
+      ))}
+      {isEntity(type) && <NamesMatched id={id} />}
+    </>
+  );
 };
 
 const LinkedSection: FC<{ section: Section; self: OpenRecord; row: Row }> = ({ section, self, row }) => {
-  const { title, help, cards, empty } = section;
+  const { title, help, cards, empty, rest } = section;
   const { rows, loading, error } = useQuery(
     cards.map(({ type, where }) => `SELECT '${type}' AS type, count(*)::INTEGER AS n FROM records_${RECORDS[type].plural} WHERE ${where}`).join(' UNION ALL '),
   );
@@ -241,25 +418,62 @@ const LinkedSection: FC<{ section: Section; self: OpenRecord; row: Row }> = ({ s
         {title}
         {total > 1 && <span className="text-muted-foreground font-normal tabular-nums">{int(total)}</span>}
         <InfoTip label={title} text={help} />
-        <InTables cards={cards} self={self} row={row} />
+        <InTables cards={cards.filter((c) => !isEntity(c.type) || found.some((f) => f.type === c.type))} self={self} row={row} />
       </h3>
       {error ? (
         <p className="text-destructive text-xs">{error}</p>
       ) : found.length === 0 ? (
-        <p className="text-muted-foreground text-xs leading-relaxed">{empty}</p>
+        <div className="text-muted-foreground text-xs leading-relaxed">{empty}</div>
       ) : (
         <div className="space-y-3">
           {found.map((c) => (
-            <CardGrid key={c.type} cards={c} count={c.n} self={self} titled={cards.length > 1} />
+            <CardGrid key={c.type} cards={c} count={c.n} self={self} hosts={isEntity(self.type) ? list(row.host_ids) : []} titled={found.length > 1 || (cards.length > 1 && !isEntity(c.type))} />
           ))}
         </div>
+      )}
+      {rest && <div className="text-muted-foreground mt-2 text-xs leading-relaxed">{rest}</div>}
+    </section>
+  );
+};
+
+/** Everyone a State filing names, with their titles as filed. */
+const NamedOn: FC<{ row: Row }> = ({ row }) => {
+  const [names, titles] = [list(row.officials), list(row.official_titles)];
+  const [shown, setShown] = useState(MORE);
+  return (
+    <section className="mt-6">
+      <h3 className="mb-2 flex items-center gap-1.5 border-b pb-1 font-semibold">
+        Names on the filing
+        <InfoTip label="Names on the filing" text="As the State's download gives them. A member, shareholder, partner or owner has a share of the company. A manager, officer or director runs it. A registered agent only receives its legal mail." />
+      </h3>
+      {names.length === 0 && <p className="text-muted-foreground text-xs">The filing names nobody.</p>}
+      <dl className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-x-3 gap-y-1">
+        {names.slice(0, shown).map((name, i) => (
+          <Fragment key={name}>
+            <dt>{name}</dt>
+            <dd className="text-muted-foreground">{titles[i]}</dd>
+          </Fragment>
+        ))}
+      </dl>
+      {names.length > shown && (
+        <button type="button" onClick={() => setShown(shown + MORE)} className="text-muted-foreground hover:text-foreground mt-1.5 text-xs underline">
+          Show {int(Math.min(MORE, names.length - shown))} more
+        </button>
       )}
     </section>
   );
 };
 
-const CardGrid: FC<{ cards: Cards; count: number; self: OpenRecord; /** Names the type, in a section of several. */ titled: boolean }> = ({ cards, count, self, titled }) => {
-  const { type, where, roles = [] } = cards;
+const CardGrid: FC<{
+  cards: Cards;
+  count: number;
+  self: OpenRecord;
+  /** The hosts matched to the person or company whose profile it is. */
+  hosts: string[];
+  /** Names the type, in a section of several. */
+  titled: boolean;
+}> = ({ cards, count, self, hosts, titled }) => {
+  const { type, where, roles = [], says } = cards;
   const [shown, setShown] = useState(SHOWN);
   // `previous` keeps the cards on screen while a longer list loads.
   const { previous, error } = useQuery(`SELECT * FROM records_${RECORDS[type].plural} WHERE ${where} ORDER BY ${ORDER[type]} LIMIT ${shown}`);
@@ -274,7 +488,7 @@ const CardGrid: FC<{ cards: Cards; count: number; self: OpenRecord; /** Names th
       {error && <p className="text-destructive text-xs">{error}</p>}
       <ul className={`grid gap-2 ${count > 1 ? 'sm:grid-cols-2' : ''}`}>
         {previous.map((row) => (
-          <RecordCard key={String(row.id)} type={type} row={row} self={self} roles={roles.filter((r) => r.ids.includes(String(row.id))).map((r) => r.name)} />
+          <RecordCard key={String(row.id)} type={type} row={row} self={self} hosts={hosts} says={says} roles={roles.filter((r) => r.ids.includes(String(row.id))).map((r) => r.name)} />
         ))}
       </ul>
       {more > 0 && (
@@ -286,8 +500,58 @@ const CardGrid: FC<{ cards: Cards; count: number; self: OpenRecord; /** Names th
   );
 };
 
-/** A linked record: its name, where or what it is, its categories, then its main fields. Clicking it opens its profile. */
-const RecordCard: FC<{ type: RecordType; row: Row; self: OpenRecord; roles: string[] }> = ({ type, row, self, roles }) => {
+/** Occupancy, price and earnings, or in words why there are none. `listing` is the one the estimates' explainer works through. */
+const Earned: FC<{ type: 'listing' | 'dwelling'; row: Row; listing: string | null }> = ({ type, row, listing }) => {
+  const columns = EARNED.map((key) => columnOf(type, key)!);
+  if (columns.every((c) => row[c.key] == null)) {
+    const off = type === 'listing' && row.is_active === false && on('Last on Airbnb', row.last_seen_date);
+    return <p className="text-muted-foreground text-xs">{off ? `${off}.` : emptyField(type, EARNED[0]!, row)}</p>;
+  }
+  const closed = row.nights_offered === 0;
+  return (
+      <dl className="grid grid-cols-3 gap-x-3 gap-y-2 text-xs">
+        {columns
+          .filter((c) => !closed || !c.estimated)
+          .map((c) => (
+            <div key={c.key} className="flex min-w-0 flex-col justify-between">
+              <dt className="text-muted-foreground">{c.estimated ? <Estimated listing={listing}>{c.label}</Estimated> : c.label}</dt>
+              <dd className="leading-5">{cardValue(c, row)}</dd>
+            </div>
+          ))}
+        {closed && <p className="text-muted-foreground col-span-2">The host closed all of last month.</p>}
+      </dl>
+  );
+};
+
+/** What a dwelling's card takes from its Airbnb listings: which they are, who hosts them and what they earn, set apart from what is known of the dwelling itself. */
+const FromListings: FC<{ dwelling: Row; hosts: Column[] }> = ({ dwelling, hosts }) => {
+  const listings = list(dwelling.listing_ids);
+  if (listings.length === 0) return null;
+  const source = text(dwelling.estimate_listing_id);
+  const byRoom = dwelling.str_status === 'listed_rooms';
+  return (
+    <div className="bg-muted/60 mt-2.5 rounded-md p-2 text-xs">
+      <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 leading-5">
+        <span className="text-muted-foreground">
+          {listings.length === 1 ? 'From its Airbnb listing' : byRoom ? `From its ${listings.length} room listings, added up` : `From the top earner of its ${listings.length} Airbnb listings`}
+        </span>
+        {(listings.length === 1 || !byRoom) && <RecordBadge type="listing" id={source ?? listings[0]!} />}
+      </div>
+      {hosts.map((c) => (
+        <div key={c.key} className="mt-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 leading-5">
+          <span className="text-muted-foreground">{list(dwelling.host_ids).length === 1 ? 'Host' : 'Hosts'}</span>
+          {cardValue(c, dwelling)}
+        </div>
+      ))}
+      <div className="mt-1.5">
+        <Earned type="dwelling" row={dwelling} listing={source} />
+      </div>
+    </div>
+  );
+};
+
+/** A linked record: its name, where or what it is, its categories, who is behind it, then its figures. Clicking it opens its profile. */
+const RecordCard: FC<{ type: RecordType; row: Row; self: OpenRecord; hosts: string[]; says: ReactNode; roles: string[] }> = ({ type, row, self, hosts, says, roles }) => {
   const id = String(row.id);
   const name = type === 'registration' ? id : recordName(type, String(row.label));
   const notes = [...roles, ...(row.room ? [`Room ${String(row.room)}`] : []), ...(row.is_active === false ? ['Not active now'] : [])];
@@ -295,20 +559,31 @@ const RecordCard: FC<{ type: RecordType; row: Row; self: OpenRecord; roles: stri
   const subtitle = card.subtitle(row);
   const tags = card.tags.flatMap((key) => {
     const column = columnOf(type, key);
-    return column && row[key] != null ? [column] : [];
+    // A license can be 'Active' and still have expired.
+    if (type === 'registration' && row.is_active === false) return [];
+    return column && row[key] != null && row[key] !== 'Owner not known' ? [column] : [];
   });
-  const fields = card.fields.flatMap((key) => {
-    const column = columnOf(type, key);
-    // A link back to the profile's own record says nothing new.
-    const links = column && 'to' in column && column.to === self.type ? list(row[key]) : [];
-    if (SKIP_EMPTY.has(key) && list(row[key]).length === 0) return [];
-    return !column || (links.length > 0 && links.every((x) => x === self.id)) ? [] : [column];
-  });
+  const shown = (keys: readonly string[]) =>
+    keys.flatMap((key) => {
+      const column = columnOf(type, key);
+      if (!column || !(column.appliesTo?.(row) ?? true)) return [];
+      // A link back to the profile's own record says nothing new.
+      const known = !('to' in column) ? [] : typesOf(column.to).includes(self.type) ? [self.id] : column.to === 'host' ? hosts : [];
+      const values = list(row[key]);
+      if (values.length > 0 && values.every((x) => known.includes(x))) return [];
+      const same = SAME_AS[key];
+      return same && placed(values) === placed(list(row[same])) ? [] : [column];
+    });
+  const about = shown(card.about).filter((c) => list(row[c.key]).length > 0 || (c.unlinked && row[c.unlinked.name]) || NONE[type]?.[c.key]);
+  // A person with no dwelling of their own may still own a company that has some, which the card names.
+  const stats = shown(card.stats).filter((c) => !isEntity(type) || Number(row[c.key]) > 0);
   const open = () => openRecord(type, id);
   return (
     <li onClick={open} className="hover:border-primary/60 hover:bg-muted/40 min-w-0 cursor-pointer rounded-md border p-3">
       <div className="flex items-start gap-2">
-        <TypeIcon type={type} kind={type === 'entity' ? String(row.kind) : null} className="mt-0.5 h-4 w-4" />
+        <span className="flex h-5 shrink-0 items-center gap-1.5">
+          <TypeIcon type={type} kind={isEntity(type) ? String(row.kind) : null} className="h-4 w-4" />
+        </span>
         <div className="min-w-0 flex-1">
           <button
             type="button"
@@ -322,25 +597,46 @@ const RecordCard: FC<{ type: RecordType; row: Row; self: OpenRecord; roles: stri
           </button>
           {subtitle && <p className="text-muted-foreground text-xs leading-5 break-words">{subtitle}</p>}
         </div>
-        {notes.length > 0 && <span className="text-muted-foreground shrink-0 text-xs leading-5">{notes.join(' · ')}</span>}
+        <span className="text-muted-foreground flex shrink-0 items-center gap-1 text-xs leading-5">
+          {notes.join(' · ')}
+          <Proof from={self} to={{ type, id }} name={name} />
+        </span>
       </div>
-      {tags.length > 0 && (
-        <div className="mt-2 flex flex-wrap gap-1">
+      {(tags.length > 0 || says) && (
+        <div className="mt-2 flex flex-wrap items-center gap-1">
+          {says}
           {tags.map((c) => (
             <span key={c.key} title={c.label} className="flex min-w-0">
-              <Tag column={c} value={String(row[c.key])} />
+              <CardTag column={c} value={String(row[c.key])} />
             </span>
           ))}
         </div>
       )}
-      <dl className="mt-2.5 grid grid-cols-[repeat(auto-fill,minmax(7rem,1fr))] gap-x-3 gap-y-2 border-t pt-2 text-xs">
-        {fields.map((c) => (
-          <div key={c.key} className="min-w-0">
-            <dt className="text-muted-foreground">{c.label}</dt>
-            <dd className="flex min-w-0 flex-wrap items-center gap-1 leading-5 break-words">{renderValue(c, row[c.key], row, true)}</dd>
-          </div>
-        ))}
-      </dl>
+      {about.length > 0 && (
+        <dl className="mt-2 space-y-1 text-xs">
+          {about.map((c) => (
+            <div key={c.key} className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 leading-5">
+              <dt className="text-muted-foreground shrink-0">{c.key === 'listing_ids' ? 'Shown on' : c.label}</dt>
+              <dd className="flex min-w-0 flex-wrap items-center gap-1 break-words">{cardValue(c, row)}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+      {type === 'dwelling' && <FromListings dwelling={row} hosts={shown(['host_ids'])} />}
+      {type === 'listing' ? (
+        <div className="mt-2.5 border-t pt-2">
+          <Earned type={type} row={row} listing={id} />
+        </div>
+      ) : stats.length > 0 && (
+        <dl className="mt-2.5 grid grid-cols-3 gap-x-3 gap-y-2 border-t pt-2 text-xs">
+          {stats.map((c) => (
+            <div key={c.key} className="flex min-w-0 flex-col justify-between">
+              <dt className="text-muted-foreground">{c.label}</dt>
+              <dd className="flex min-w-0 flex-wrap items-center gap-1 leading-5 break-words">{cardValue(c, row)}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
     </li>
   );
 };
@@ -352,7 +648,7 @@ const InTables: FC<{ cards: Cards[]; self: OpenRecord; row: Row }> = ({ cards, s
       const column = columnOf(self.type, key);
       const n = list(row[key]).length;
       // The explorer narrows by fields that hold a list.
-      return column?.kind === 'links' && n > 0 ? [{ key, plural: RECORDS[type].plural, label: via.length > 1 ? column.label : 'Open in table', n }] : [];
+      return column?.kind === 'links' && n > 0 ? [{ key, plural: RECORDS[type].plural, label: via.length > 1 ? column.label : cards.length > 1 ? `${RECORDS[type].title} in table` : 'Open in table', n }] : [];
     }),
   );
   if (links.length === 0) return null;
@@ -360,7 +656,7 @@ const InTables: FC<{ cards: Cards[]; self: OpenRecord; row: Row }> = ({ cards, s
     <span className="ml-auto flex flex-wrap justify-end gap-x-3 text-xs font-normal">
       {links.map(({ key, plural, label, n }) => (
         <Link
-          key={key}
+          key={`${plural}:${key}`}
           to="/explore/{-$type}"
           params={{ type: plural }}
           search={searchOf({ open: [], from: { ...self, via: key } })}

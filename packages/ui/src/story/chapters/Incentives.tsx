@@ -17,7 +17,7 @@ import { useRow, useRows } from '../../lib/query';
 import { Chapter, ChapterGrid, useStepState } from '../Chapter';
 import { useStory } from '../context';
 import { useStartedMonths } from '../hooks';
-import { revenueCol } from '../model';
+import { revenueCol } from '../../model/assumptions';
 import { axisProps, Caveat, CATEGORY, ChartBox, COLOR, N, Segmented, Select, tooltipProps } from '../ui';
 import { selectedListingsSql, useXf } from '../xf/context';
 import { TABLE_COLUMNS } from '../xf/table';
@@ -147,12 +147,12 @@ export const Incentives: FC = () => {
           other.
         </>,
         <>
-          Some owners live on the property. <N>{int(s?.ownerOcc)}</N> of the {int(s?.withParcel)} entire homes we can
-          match to an owner are on property the owner claims as their home. They are renting part of where they
+          Some owners live on the parcel. <N>{int(s?.ownerOcc)}</N> of the {int(s?.withParcel)} entire homes we can
+          match to an owner are on a parcel the owner claims as their home. They are renting part of where they
           live, which is a different choice from renting out a house nobody lives in.
           <Caveat>
             We can find the owner only for listings that show a Muni registration. The homeowner claim covers the
-            whole property, so in a duplex or condo building the owner may live in one unit and rent another.
+            whole parcel, so in a duplex the owner may live in one dwelling and rent the other.
           </Caveat>
         </>,
       ]}
@@ -339,7 +339,7 @@ const ResidentOwners: FC<PanelProps> = ({ state, rent, costShare }) => {
   const xf = useXf();
   const { model } = useStory();
   const { rows, isLoading, error } = useRows<{ group: string; homes: number; p50: number; beats: number }>(
-    `SELECT CASE WHEN NOT has_parcel THEN 'Owner not known' WHEN owner_occupied_exemption THEN 'Owner lives there' ELSE 'Owner lives elsewhere' END AS "group",
+    `SELECT CASE WHEN NOT has_parcel THEN 'Owner not known' WHEN owner_occupied_exemption THEN 'Owner lives there' ELSE 'Owner may live elsewhere' END AS "group",
        count(*)::INT AS homes, median(str_net) AS p50, count(*) FILTER (WHERE str_net > rent) / count(*) AS beats
      FROM (${entireHomesSql(selectedListingsSql(xf, 'l'), state.month, revenueCol(model), rent, costShare)})
      GROUP BY ALL ORDER BY homes DESC`,

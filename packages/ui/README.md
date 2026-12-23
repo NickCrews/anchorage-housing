@@ -12,7 +12,7 @@ run in the browser with
 | Path | Page |
 | --- | --- |
 | the site's root | the homepage: what the project is, and a card for the explorer and each dashboard and report |
-| `/explore/<type>` | the explorer, with that record type's table open: `listings`, `dwellings`, `registrations`, `parcels`, `hosts` or `entities` |
+| `/explore/<type>` | the explorer, with that record type's table open: `listings`, `dwellings`, `registrations`, `parcels`, `hosts`, `people`, `companies`, `filings` or `voters` |
 | `/dashboards/<slug>` | a dashboard |
 | `/reports/short-term-rentals` | the short-term rentals report, below. `#q3` after it opens the third section |
 | `/reports/prices` | the prices report: rent and sale estimates from [`packages/price-model`](../price-model/README.md), then the offers behind them |
@@ -45,6 +45,8 @@ in `src/workspace/`:
 - `LayerMap` draws views as layers: outlines (parcels only) or points colored
   by a column, a heat map, or a total per community council. Clicking a mark
   opens its record. A parcel without a shape in the database is a point.
+  Dwellings, registrations and listings at one spot are set out around it in
+  rings, 5 meters apart, so they come apart up close (`records_spots`).
 - `Grid` shows categories as filled tags and linked records as bordered badges
   with their type's icon. Each column's header sorts and filters, explains the
   field, and holds a small chart of the column that filters too. Dragging a
@@ -52,12 +54,19 @@ in `src/workspace/`:
   remembers both for each table (`columnLayout.ts`), and a header's menu resets them.
   Right-clicking a cell filters the table to its value (`CellMenu.tsx`). A value
   that is missing or zero says why, from `empty` and `zero` in `records/types.ts`.
+- A company's or trust's badge holds the badges of its owners, trustees and
+  managers, each under the word for its role (`records/Badge.tsx`), three levels deep in a profile and two in a cell; a
+  company left closed says how many are behind it. A solid outline is a record a
+  reviewer matched. A dashed one is a name from a source, holding whom the State's
+  filing names; it opens nothing, and a column's `unlinked` says where it comes from.
 - `charts.tsx` charts a column as bars or a histogram, in the headers and in
   the charts panel; clicking a bar or dragging across the histogram filters.
   A link column's header histogram counts rows by how many records each links to.
 - `palette.ts` gives each category value one color, used by its tag, its bars
   and its marks on the map. Filtering never recolors anything.
-- `hover.ts` holds the record under the pointer. The map rings it, and the grid
+- `hover.ts` holds the record under the pointer. The map rings it,
+  or for a host, person or company all of its records, each in the color of its
+  type (`Highlight.tsx`), and the grid
   highlights its row, or pins it to the top when it is out of sight.
 - `Workspace` lays them out: the map above one row of tabs, a table per record
   type. The map's legend (`Legend.tsx`) is also its controls: it lists every
@@ -67,16 +76,23 @@ in `src/workspace/`:
 
 A profile shows the record's own fields, then a section for each way it links to
 others (`records/Linked.tsx`), such as a listing's registration, dwelling, parcel
-and host. Each linked record is a card with its main fields (`CARDS`), and
-clicking it opens its profile. "Also at this dwelling" and "Also at this parcel"
+and host. Each linked record is a card (`CARDS`): its name and place, who is
+behind it, then its figures. Clicking it opens its profile. "Also at this dwelling" and "Also at this parcel"
 hold the other records there, found through `records_places`, which has each
 record's dwelling and parcel. A listing that rents several dwellings
 together is in no single dwelling, so it appears under their parcel.
 
-A column's `group` moves it out of the profile's main fields: `earnings` to a
-listing's last section, `freshness` to a closed "Data freshness" note at the foot.
+A column's `group` moves it out of the profile's main fields: `earnings` to the
+last section of a listing or dwelling, `locations` to a section of a person's or company's profile, `freshness` to a closed "Data freshness" note at the foot.
 A listing with neither a registered address nor an exact pin on Airbnb is a circle
-on its map (`RecordMap.tsx`), not a dot.
+on its map (`RecordMap.tsx`), not a dot. On a person's or company's map, a mark's
+color is its type, and its fill is what they are to it: solid if they own it,
+hollow if they host it, and ringed dark if both. The key below hides each group.
+
+People and companies are two record types over one table, `records_entities`,
+since an owner, a registrant or a host can be either; trusts are with the
+companies. A column that links to either has `to: 'entity'`, and its badge opens
+the type its record's kind gives. A URL with `entity:E000123` opens the right one.
 
 The record types, their columns and the `records_*` tables behind them are in
 `src/records/`. A new column there appears in the grid, the filters, the
@@ -87,6 +103,20 @@ defines each record type for readers, with examples, counterexamples and how it
 connects to the others; an info tooltip shows it on the type's tab and in its
 records' dialogs. A category column's tooltip lists its values as tags, with how
 many records have each.
+
+Each link between a name in a source and a person or company says how it is
+known: in the magnifying glass at the top right of its card (`Proof.tsx`), and
+for a person or company also in a list at the end of the profile
+(`Evidence.tsx`). `Proof.tsx` reads `records_links`, which has each pair of
+records linked directly and what the link rests on, and follows it through the
+records between two that are not. The words come from the notes in `entities/*.csv`
+through `notes.ts`, which rewrites the review scripts' stock phrases, links the
+State filings they cite and takes out street addresses. The site says where a
+person lives or gets mail only by community council or city, from the view
+`entity_places`, in the profile's Locations section and on voter records.
+A State filing's profile gives the company's addresses as filed.
+The State's site has no address for one company's page, so a
+filing links to its search.
 
 **To add a dashboard**, add it to `DASHBOARDS` in
 [`src/dashboards/dashboards.ts`](src/dashboards/dashboards.ts): its tables,
@@ -106,7 +136,7 @@ which name people.
 
 The report is a scrolling story written for the general public. A banner says
 it is a work in progress, not to be quoted, with a contact address. Its header
-holds the Methodology menu and links to each section.
+holds the Methodology button and links to each section.
 
 The report asks one question per section. The left column holds the
 question, a sticky chart with its controls, and the narrative steps
@@ -118,15 +148,12 @@ step, and "back to the story" restores it.
 The chart, map and grid of a section share one workspace view, so dragging
 across a histogram, clicking a bar in a click-to-filter chart, or filtering in a
 column's header narrows all three; "N filters · clear" resets them. The
-filters stay when the month or model changes.
+filters stay when the month or an assumption changes.
 
-The Methodology menu, top left, explains in plain language where the
-numbers come from, what they assume and what they can't tell, and holds
-the report-wide choice of model: low, middle or high estimate, which decides
-how closed nights are counted (`src/story/model.ts`). Every chart, map and
-table follows it; the narrative quotes the middle estimate and gives the
-low-to-high range where it matters. Closed, the menu shows the current
-model under its name.
+The Methodology button, top left, opens the estimates dialog, below, and shows
+the current model under its name. Every chart, map and table follows the
+reader's assumptions; the narrative quotes the middle estimate and gives the
+low-to-high range where it matters.
 
 | Section | Question |
 | --- | --- |
@@ -151,9 +178,11 @@ Airbnb publishes: one open/closed bit per night and a price for an open
 stay. [`src/model/estimates.ts`](src/model/estimates.ts) builds the `est_*`
 tables after the database loads:
 
-- `est_nights`: each listing-night's state on the last run before it,
-  classified as open, blocked (in a run of more than 14 closed nights),
-  booked and observed (seen open earlier), or booked and inferred
+- `est_night_runs`: each listing-night's state on the last run before it, and
+  how many nights in a row were like it
+- `est_nights` *(view)*: the same, classified as open, blocked (in a run of
+  more than 14 closed nights), booked and observed (seen open earlier), or
+  booked and inferred
 - `est_quotes`, `est_listing_rate`: median quoted nightly price per listing
   per check-in month, and overall
 - `est_listing_months`: per listing per month, nights by state, the nightly
@@ -166,7 +195,21 @@ tables after the database loads:
   chapter's table has a `FREHM?` column, and a `FREHM reason` column that
   the "Occupancy" section shows. It counts listings, not dwellings
 
-The Methodology menu explains them to readers.
+A reader can change what they assume: which closed nights count as booked, how
+long a closed stretch can be and still be guests, and what guests pay compared
+with the asking price ([`src/model/assumptions.ts`](src/model/assumptions.ts)).
+One dialog, `src/estimates/EstimatesDialog.tsx`, explains the estimates, works
+them through for a listing and holds those choices, for the report and every
+other page. `Estimated` makes any words a button that opens it, and a column
+with `estimated` set links to it from its tooltip, so a new estimate needs one
+or the other.
+
+The choices are in `src/estimates/slice.ts` and last until the page is
+reloaded. A change rebuilds only the tables that follow from it
+(`assumedStatements`, and `estimateStatements` in `src/records/prepare.ts` for
+the listing and dwelling records) and raises `version`, which reruns the
+queries that read them (`src/lib/stamp.ts`). The header says while they are in
+use. The nightly price is recorded, not estimated, and no choice changes it.
 
 ## Layout
 
@@ -175,6 +218,7 @@ The Methodology menu explains them to readers.
 - `src/explorer/`, `src/dashboards/`: the explorer page and the dashboards
 - `src/records/`: record types, their tables, badges and dialogs, and the
   URL's page and dialog stack (`route.ts`)
+- `src/model/`, `src/estimates/`: the estimates, above
 - `src/reports/`: the reports' descriptions and paths
 - `src/prices/`: the prices report
 - `src/story/Story.tsx`: the short-term rentals report: banner, header,
@@ -183,7 +227,6 @@ The Methodology menu explains them to readers.
   `ChapterGrid`, the two-column layout, and `useStepState`, the per-step
   view presets
 - `src/story/chapters/`: one file per chapter
-- `src/story/Methodology.tsx`: the Methodology menu
 - `src/story/xf/`: what a section's chart, map and grid read. `XfProvider`
   builds the section's table (`table.ts`: one row per listing for the chosen
   month and model) and provides a view of it; `XfSide` stacks the map over the
