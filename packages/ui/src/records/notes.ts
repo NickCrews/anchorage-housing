@@ -26,10 +26,10 @@ const ADDRESS = new RegExp(String.raw`\bP\.?\s?O\.? B(?:ox|OX) \w+|\b\d+ (?:[A-Z
 /** The note without any street address or post office box: the site says where people are only by council or city. */
 const withoutAddresses = (note: string) => note.replace(ADDRESS, '[address]');
 
-/** What a note says to a reader; '' when it gives no reason beyond the name. */
+/** What a note says to a reader, as a sentence; '' when it gives no reason beyond the name. */
 export function evidenceText(note: string): string {
   const said = SCRIPTED.reduce((text, [pattern, says]) => text.replace(pattern, says), withoutAddresses(note)).trim();
-  return said && said[0]!.toUpperCase() + said.slice(1);
+  return said && `${said[0]!.toUpperCase()}${said.slice(1)}${said.endsWith('.') ? '' : '.'}`;
 }
 
 /** A State filing's number in a note, after the words that introduce it. */

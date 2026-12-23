@@ -84,7 +84,7 @@ export const DEFINITIONS: Record<RecordType, Definition> = {
       { type: 'host', text: 'are Airbnb accounts they run.' },
       { type: 'dwelling', text: 'are linked through any of those roles.' },
     ],
-    caution: 'Covers mostly those involved in short-term rentals, not every property owner. Every match is a judgment: “How we know” on each record gives its reason.',
+    caution: 'Covers mostly those involved in short-term rentals, not every property owner. Every match is a judgment: the magnifying glass on each linked record gives its reason.',
   },
   filing: {
     about: 'What a company has told the State of Alaska about itself: its legal name, and who its members, managers and officers are.',

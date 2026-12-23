@@ -14,6 +14,7 @@ import { RecordMap } from './RecordMap';
 import { closeRecord, hrefOf, replaceTopRecord, useRoute, type OpenRecord } from './route';
 import { sqlString, useQuery, type Row } from './sql';
 import { TypeTip } from './TypeTip';
+import { ENTITY_KIND } from './values';
 import { RECORDS, type Column, type RecordType } from './types';
 
 /**
@@ -76,7 +77,7 @@ const RecordDetail: FC<{ record: OpenRecord; top: boolean; depth: number }> = ({
         <div className="min-w-0 flex-1">
           <p className="text-muted-foreground flex items-center gap-1.5 text-xs">
             <TypeIcon type={type} kind={type === 'entity' ? (row?.kind as string | undefined) : undefined} />
-            {info.singular}
+            {type !== 'entity' ? info.singular : row ? ENTITY_KIND.names![String(row.kind)] : '…'}
             <TypeTip type={type} />
           </p>
           <h2 className="truncate text-lg font-semibold">{row ? recordName(type, String(row.label)) : loading ? '…' : id}</h2>

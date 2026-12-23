@@ -93,16 +93,3 @@ const Licenses: FC<{ numbers: string[]; source: string }> = ({ numbers, source }
     )}
   </span>
 );
-
-/** Why the records of one source are linked to a person or company, for that one's card on their profile. */
-export const MatchedBecause: FC<{ source: string; record: string; entity: string }> = ({ source, record, entity }) => {
-  const { rows } = useQuery(`SELECT name, coalesce(note, '') AS note FROM records_evidence WHERE source = ${sqlString(source)} AND record_key = ${sqlString(record)} AND entity_id = ${sqlString(entity)} LIMIT 1`);
-  const row = rows[0];
-  if (!row) return null;
-  return (
-    <>
-      <span>&ldquo;{String(row.name)}&rdquo;. </span>
-      <EvidenceText note={String(row.note) || 'The name is the same.'} />
-    </>
-  );
-};

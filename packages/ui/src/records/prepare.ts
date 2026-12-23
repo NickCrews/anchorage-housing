@@ -57,8 +57,9 @@ const filedAddress = (kind: 'physical' | 'mailing') =>
 /**
  * One table per record type, with `id`, `label` and the columns of `types.ts`
  * (`dwelling_records` and `listing_records` lack the estimates, which
- * `estimateStatements` adds), then `records_places`, which says where each is, and `records_evidence`,
- * which says why each name is linked to a person or company.
+ * `estimateStatements` adds), then `records_places`, which says where each is, `records_evidence`,
+ * which says why each name is linked to a person or company, and
+ * `records_links`, which says why each record is linked to another.
  * Every id is VARCHAR. `listings` and `hosts` hold a row per version; the
  * current one has no `valid_to`.
  */
@@ -325,6 +326,44 @@ export const RECORD_TABLES: [name: string, sql: string][] = [
      JOIN entity_decisions d ON d.name_key = n.name_key AND d.entity_id = n.entity_id AND d.address_key IN (n.address_key, '') AND d.verdict <> 'is_not'
      -- A decision about the name at its address counts before one about the name anywhere.
      QUALIFY row_number() OVER (PARTITION BY n.source, n.record_key, n.name, n.entity_id ORDER BY d.address_key = '') = 1`,
+  ],
+  // Each pair of records a source or a reviewer links directly, once, and what the link rests on (`Proof.tsx`).
+  [
+    'records_links',
+    `SELECT 'listing' AS a_type, l.id AS a_id, 'registration' AS b_type, l.registration_id AS b_id,
+            'shows_number' AS basis, NULL::VARCHAR AS detail, NULL::VARCHAR AS note, NULL::VARCHAR AS decided_by, NULL::DATE AS decided_on
+     FROM listing_records l SEMI JOIN records_registrations r ON r.id = l.registration_id
+     UNION ALL
+     SELECT 'listing', id, 'host', host_id, 'names_host', NULL, NULL, NULL, NULL FROM listing_records WHERE host_id IS NOT NULL
+     UNION ALL
+     SELECT source, source_id, 'dwelling', dwelling_id, rule, CASE WHEN rule <> 'decision' THEN evidence END,
+            CASE WHEN rule = 'decision' THEN evidence END, decided_by, CASE WHEN rule = 'decision' THEN since END
+     FROM dwelling_members WHERE source <> 'parcel'
+     UNION ALL
+     SELECT 'dwelling', d.id, 'parcel', d.parcel_id,
+            CASE WHEN list_contains(d.corrected_fields, 'parcel_id') THEN 'corrected_parcel'
+                 WHEN m.dwelling_id IS NOT NULL THEN 'one_unit'
+                 WHEN i.curated THEN 'reviewed_parcel'
+                 ELSE 'licensed_parcel' END, NULL, i.note, NULL, NULL
+     FROM dwelling_records d
+     LEFT JOIN dwelling_identities i ON i.dwelling_id = d.id
+     LEFT JOIN dwelling_members m ON m.source = 'parcel' AND m.source_id = d.parcel_id AND m.dwelling_id = d.id
+     WHERE d.parcel_id IS NOT NULL
+     UNION ALL
+     SELECT 'registration', id, 'parcel', parcel_id, 'license', NULL, NULL, NULL, NULL FROM records_registrations WHERE parcel_id IS NOT NULL
+     UNION ALL
+     SELECT 'entity', entity_id, CASE source WHEN 'property_parcels' THEN 'parcel' WHEN 'registrations' THEN 'registration' ELSE 'host' END, record_key,
+            'name', name, coalesce(note, ''), decided_by, decided_on
+     FROM records_evidence WHERE source IN ('property_parcels', 'registrations', 'hosts')
+     UNION ALL
+     SELECT 'entity', entity_id, 'entity', other_entity_id, relation, NULL, coalesce(note, ''), decided_by, decided_on FROM entity_relations
+     UNION ALL
+     SELECT 'entity', entity_id, 'filing', entity_number, 'filing_name', NULL, NULL, NULL, NULL FROM entity_filings
+     UNION ALL
+     SELECT 'entity', r.entity_id, 'filing', f.id, 'named_on', NULL, r.note, r.decided_by, r.decided_on
+     FROM entity_relations r JOIN records_filings f ON f.id = regexp_extract(r.note, 'state (?:entity|filing) ([0-9]+[A-Z]?)', 1)
+     UNION ALL
+     SELECT DISTINCT 'filing', entity_number, 'parcel', parcel_id, 'owner_name', NULL, NULL, NULL, NULL::DATE FROM parcel_owner_officials`,
   ],
   // The dwelling and parcel each dwelling, listing and registration is in, for the profiles' "Also at" sections (`Linked.tsx`).
   // A listing that rents several dwellings together is in no one of them, only on their parcel.

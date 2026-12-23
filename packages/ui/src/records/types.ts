@@ -318,7 +318,7 @@ export const RECORDS: Record<RecordType, RecordTypeInfo> = {
     defaultSort: { key: 'dwellings', desc: true },
     columns: [
       { key: 'label', label: 'Name', kind: 'text', width: 220, help: 'The name a reviewer gave it. The sources may spell it several ways.' },
-      { key: 'kind', label: 'Kind', kind: 'tag', width: 120, ...ENTITY_KIND, help: 'A person, a company or a trust. Two people who own a dwelling together are two records.' },
+      { key: 'kind', label: 'Kind', kind: 'tag', tableOnly: true, width: 120, ...ENTITY_KIND, help: 'A person, a company or a trust. Two people who own a dwelling together are two records.' },
       ...ROLES,
       { key: 'votes_in', label: 'Registered to vote in', appliesTo: isPerson, kind: 'tag', width: 170, help: `Where the State's voter list says the person lives. A voter declares it as their home. ${COARSE}`, empty: (row) => (!isPerson(row) ? 'Only a person can vote.' : row.residence_confidential ? 'The voter list keeps this address confidential.' : 'Not matched to a voter in Alaska. They may live elsewhere, not be registered, or share a name with others.') },
       { key: 'voter_mail_in', label: 'Voter mail goes to', appliesTo: isPerson, kind: 'tag', width: 160, help: `The mailing address on the State's voter list. ${COARSE}`, empty: (row) => (!isPerson(row) ? 'Only a person can vote.' : row.residence_confidential ? 'Left out, because the voter list keeps their home address confidential.' : 'Not matched to a voter in Alaska.') },
