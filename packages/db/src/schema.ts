@@ -132,8 +132,8 @@
  * from every bundle in the private archive:
  *
  * - `facebook_post_occurrences`: one row per post occurrence (a post as seen in one
- *   group or Marketplace search), with keyed hashes in place of the author
- *   and text.
+ *   group or Marketplace search), with hashes in place of the text and
+ *   without the author.
  * - `facebook_offers`: what each post offers or asks for, as the parser read
  *   it, with the parser's confidence per field.
  * - `facebook_offer_prices`: every dollar amount in an offer, with its role.
@@ -866,7 +866,7 @@ export const stateVoterListLoads = pgTable('state_voter_list_loads', {
 /**
  * One row per post occurrence: a post as seen in one group or Marketplace
  * search. The same post shared to two groups is two occurrences, which
- * `text_key` links. The author's name, the post's text and its photos are
+ * `text_key` links. The author, the post's text and its photos are
  * not published; see `packages/facebook-import/README.md`.
  */
 export const facebookPostOccurrences = pgTable('facebook_post_occurrences', {
@@ -889,14 +889,10 @@ export const facebookPostOccurrences = pgTable('facebook_post_occurrences', {
   // Facebook's relative time ('3d').
   postedAt: naiveTimestamp('posted_at'),
   fetchedAt: naiveTimestamp('fetched_at').notNull(),
-  // HMAC-SHA256 of the author's Facebook id under the import's private key,
-  // first 16 hex digits: the same author has the same key across posts and
-  // imports, and the id cannot be recovered from it.
-  authorKey: varchar('author_key'),
-  // The same HMAC of the text the parser read; NULL for a post with no
-  // text. Equal keys mean identical text.
+  // The first 16 hex digits of the SHA-256 of the text the parser read;
+  // NULL for a post with no text. Equal keys mean identical text.
   textKey: varchar('text_key'),
-  // The same HMAC of the text lowercased with digits, punctuation and
+  // The same hash of the text lowercased with digits, punctuation and
   // spaces removed, so a repost with a changed price or date still matches.
   normalizedTextKey: varchar('normalized_text_key'),
   textLength: integer('text_length'),

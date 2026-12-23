@@ -7,7 +7,8 @@ bundles into the published `facebook_` tables. It uses the words defined in
 - **In:** every bundle in `data/private/facebook/exports/`, in the format
   `packages/facebook-export` defines.
 - **Out:** the `facebook_` tables, replaced whole, new rows in
-  `muni_address_geocodes`, and one row in `facebook_import_runs`.
+  `muni_address_geocodes`, and one row in `facebook_import_runs`. With
+  `--save`, the same rows as files.
 
 ## Running it
 
@@ -16,6 +17,8 @@ pnpm scrape facebook                          # rules parser
 pnpm scrape facebook --parser local           # rules + Clef-Flash at http://127.0.0.1:8931
 pnpm scrape facebook --parser local --clairic --parse-limit 200
 pnpm scrape facebook --no-geocode --db /tmp/scratch.duckdb
+pnpm scrape facebook --save facebook_tables   # also save the published tables, to commit
+pnpm scrape facebook --load facebook_tables   # load saved tables; needs no bundles
 ```
 
 | Option | Default | Effect |
@@ -26,9 +29,11 @@ pnpm scrape facebook --no-geocode --db /tmp/scratch.duckdb
 | `--parse-limit N` | none | Parse at most N texts the cache lacks. Posts whose text is left unparsed are published with no offers. |
 | `--archive DIR` | `data/private/facebook` | The private archive |
 | `--no-geocode` | geocode | Skip the Muni geocoder, for example offline |
+| `--save DIR` | off | After the import, write the published tables to `DIR` as Parquet files (`saveTables` in `src/files.ts`) |
+| `--load DIR` | off | Load the files `--save` wrote, in place of an import. Takes only `--db` and `--verbose`. |
 | `--db PATH`, `--date DATE` | as for every scrape | |
 
-From TypeScript, `importFacebook({ dbPath, parser, archiveDir?, importDate?, parseLimit?, skipGeocoding?, geocode? })`
+From TypeScript, `importFacebook({ dbPath, parser, archiveDir?, importDate?, parseLimit?, skipGeocoding?, geocode?, saveDir? })`
 in `src/import.ts` resolves to `true` when the tables were replaced.
 
 ## Steps
@@ -43,7 +48,7 @@ in `src/import.ts` resolves to `true` when the tables were replaced.
 3. **Parse** each distinct text, built with `postText`, through the
    parser's cache (`parseWithCache`), so only new texts are parsed.
 4. **Build** the published rows (`buildRows` in `src/rows.ts`). Each
-   post's author and text are replaced with keyed hashes, and each value
+   post's text is replaced with hashes, its author is dropped, and each value
    carries a short excerpt.
 5. **Check** the rows (`src/checks.ts`). The privacy checks are errors and
    stop the import; the others are warnings.
@@ -53,6 +58,17 @@ in `src/import.ts` resolves to `true` when the tables were replaced.
    `muni_address_geocodes`, keyed by the address as published.
 7. **Write**, in one transaction: drop and recreate the `facebook_` tables,
    then log the import in `facebook_import_runs`.
+
+## Publishing
+
+The bundles are private, so the import runs on a maintainer's machine. Its
+result reaches the published database through
+[`facebook_tables/`](../../facebook_tables/README.md): run the import with
+`--save facebook_tables` and commit the files, and the `Facebook load`
+workflow runs `--load`. The load replaces the `facebook_` tables, adds the
+geocodes the database lacks, and copies the import's log row, in one
+transaction. It stops, changing nothing, if a file's columns differ from its
+table's, or if the posts are not the number the import wrote.
 
 ## Example: one post
 
@@ -74,14 +90,13 @@ A made-up row of `post_occurrences.csv`, shown as JSON, with times as `readBundl
 }
 ```
 
-With the rules parser, it is published as the rows below. The keys are
-HMACs under the private key, so they depend on it.
+With the rules parser, it is published as the rows below.
 
 `facebook_post_occurrences`:
 
-| post_occurrence_id | surface | group_id | url | posted_at | author_key | text_key | normalized_text_key | text_length | photo_count | housing_probability | parser |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| test:2000000000000001 | group | 1000000000000001 | https://www.facebook.com/groups/… | 2026-11-01 18:00:00 | d055fcbc6f90583d | b52ee9e46ce4b7ae | ec1367e9745f2a43 | 100 | 0 | 0.9 | rules@2 |
+| post_occurrence_id | surface | group_id | url | posted_at | text_key | normalized_text_key | text_length | photo_count | housing_probability | parser |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| test:2000000000000001 | group | 1000000000000001 | https://www.facebook.com/groups/… | 2026-11-01 18:00:00 | 6ec1eced44fd6181 | ed60c1e97da77a37 | 100 | 0 | 0.9 | rules@2 |
 
 `facebook_offers`, with each `_confidence` column shown in parentheses:
 
@@ -120,9 +135,8 @@ body, and the phone number.
 | --- | --- |
 | Post and listing ids, URLs, group, search, posted and fetched times | as they are |
 | Photo URLs | only their count, `photo_count` |
-| Author's Facebook id | `author_key`: HMAC-SHA256 of `author:<id>` under the private key, the first 16 hex digits |
-| Author's name | nothing |
-| Title, body, price and location lines | `text_key` (HMAC of the text), `normalized_text_key` (HMAC of the text lowercased with everything but letters removed, so a repost with a new price or date matches), `text_length`, and what the parser read |
+| Author's Facebook id and name | nothing |
+| Title, body, price and location lines | `text_key` (the first 16 hex digits of the text's SHA-256), `normalized_text_key` (the same hash of the text lowercased with everything but letters removed, so a repost with a new price or date matches), `text_length`, and what the parser read |
 | What the parser read | `facebook_offers`, `facebook_offer_prices`, `facebook_post_classifications` |
 | The text behind each value | `facebook_offer_excerpts`: at most 40 characters, every run of 7 or more digits (spaces, dots, dashes and parentheses between them allowed) replaced by `#` |
 | Street address | only on `for_rent` and `for_sale` offers, which are advertisements; never on a post by someone looking for a place |
@@ -131,11 +145,9 @@ An **excerpt** is the published evidence for one value, since the text
 itself is not published. It is not a "quote", which in this repo is
 Airbnb's price for a stay.
 
-The HMAC key is `data/private/facebook/hash-key`, which the first import
-creates, or `FACEBOOK_HASH_KEY` if set. Keep it: under a new key, the same
-author or text gets a different key, so authors and reposts stop matching
-across releases. Without the key, a published key cannot be turned back
-into an id or a text.
+The author's id is not published even as a hash: ids are numbers, so anyone
+could hash one and look for it. A post's text can't be guessed that way;
+finding it by its hash takes the exact text, which is on Facebook at `url`.
 
 ## Checks
 
@@ -157,7 +169,6 @@ into an id or a text.
 
 - `exports/<bundle_id>/`: the bundles.
 - `parse-cache/<parser>@<version>.jsonl`: parse results by text key.
-- `hash-key`: the HMAC key.
 
 ## Tests
 
@@ -166,4 +177,4 @@ into an id or a text.
 - `test/rows.test.ts`: the rows and checks on synthetic bundles from
   `facebook-export/test/fixtures.ts`.
 - `test/import.test.ts`: a whole import into a scratch database, with a
-  fake geocoder.
+  fake geocoder, and saving and loading its tables.

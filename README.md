@@ -288,8 +288,8 @@ What this repo does not do:
   Facebook housing posts. Those are read by a separate scraper from a
   logged-in browser and kept private; this repo publishes only what a
   parser read from each post (kind of offer, size, prices, and the
-  address of an advertisement to rent or sell), with the author and text
-  replaced by keyed hashes and no names, photos, contact details or post
+  address of an advertisement to rent or sell), with the text
+  replaced by hashes and no authors, photos, contact details or post
   text ([what is published](packages/facebook-import/README.md#what-is-published)).
 
 To report a privacy problem with a specific record, email

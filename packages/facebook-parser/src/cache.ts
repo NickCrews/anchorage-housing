@@ -4,7 +4,7 @@
  * takes hours, so an import reuses every result it has and parses only new
  * text; changing a parser's version starts a new file.
  *
- * The cache lives in the private archive: a text key is an HMAC, but spans
+ * The cache lives in the private archive: a text key is a hash, but spans
  * point into the private text. Node only.
  */
 

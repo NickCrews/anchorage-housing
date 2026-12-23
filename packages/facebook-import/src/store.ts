@@ -22,16 +22,11 @@ export type RunRow = typeof facebookImportRuns.$inferInsert;
 export type GeocodeRow = typeof muniAddressGeocodes.$inferInsert;
 
 /**
- * Replace every row of `table`. Dropped and recreated from its own DDL
+ * Empty the table. Dropped and recreated from its own DDL
  * rather than emptied with DELETE, which grows a DuckDB file by the deleted
  * keys' index blocks.
  */
-async function replaceTable<T extends Parameters<Database['appendRows']>[0]>(
-  db: Database,
-  name: string,
-  table: T,
-  rows: readonly T['$inferInsert'][],
-): Promise<void> {
+export async function emptyTable(db: Database, name: string): Promise<void> {
   const ddl = await db.value(
     'SELECT sql FROM duckdb_tables() ' +
       "WHERE database_name = current_database() AND schema_name = 'main' AND table_name = ?",
@@ -40,6 +35,15 @@ async function replaceTable<T extends Parameters<Database['appendRows']>[0]>(
   if (typeof ddl !== 'string') throw new Error(`${name} does not exist`);
   await db.run(`DROP TABLE ${name}`);
   await db.run(ddl);
+}
+
+async function replaceTable<T extends Parameters<Database['appendRows']>[0]>(
+  db: Database,
+  name: string,
+  table: T,
+  rows: readonly T['$inferInsert'][],
+): Promise<void> {
+  await emptyTable(db, name);
   await db.appendRows(table, rows);
 }
 

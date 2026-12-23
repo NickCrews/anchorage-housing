@@ -1,0 +1,1 @@
+ALTER TABLE "facebook_post_occurrences" DROP COLUMN "author_key";
