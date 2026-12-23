@@ -157,13 +157,17 @@ const EARNINGS: Column[] = [
   { group: 'earnings', key: 'nightly_price', label: 'Price per night', kind: 'money', width: 140, help: 'The asking price Airbnb showed for open stays in the last full month, before cleaning fees and taxes: the middle one of those we recorded. It is not estimated, but guests may have paid a different price.', empty: (row) => (row.calendar_nights == null ? noEstimate(row) : 'No asking price was recorded, because no stay could be priced.') },
   { group: 'earnings', estimated: true, key: 'revenue', label: 'Earnings last month', kind: 'money', width: 180, help: "Estimated earnings in the last full month: the nights estimated to be booked, times the price per night. Before costs and Airbnb's fees.", empty: noEstimate, zero: noBooking },
 ];
-const hasListing = (row: Record<string, unknown>) => Array.isArray(row.listing_ids) && row.listing_ids.length > 0;
-const OF_DWELLING = ' Of several listings of the whole dwelling, the one that earned most counts; listings of its rooms are added up.';
-const noListing = 'No active Airbnb listing was traced to it.';
+/** Whether a dwelling has a listing of it alone. What a listing of several dwellings earns is not any one's. */
+const hasListing = (row: Record<string, unknown>) => Number(row.listings_of_it_alone) > 0;
+const OF_DWELLING = ' Of several listings of the whole dwelling, the one that earned most counts; listings of its rooms are added up. Listings of it together with other dwellings are left out.';
+const noListing = (row: Record<string, unknown>) =>
+  Array.isArray(row.listing_ids) && row.listing_ids.length > 0
+    ? 'It is listed only together with other dwellings, and what that earns is not split between them.'
+    : 'No active Airbnb listing was traced to it.';
 /** The same for a dwelling. */
 const DWELLING_EARNINGS: Column[] = EARNINGS.map((c) => {
   const { empty } = c;
-  return { ...c, help: c.help + OF_DWELLING, appliesTo: hasListing, empty: (row) => (!hasListing(row) ? noListing : typeof empty === 'function' ? empty({ ...row, is_active: true }) : (empty ?? '')) };
+  return { ...c, help: c.help + OF_DWELLING, appliesTo: hasListing, empty: (row) => (!hasListing(row) ? noListing(row) : typeof empty === 'function' ? empty({ ...row, is_active: true }) : (empty ?? '')) };
 });
 
 const COARSE = 'Shown as the community council in Anchorage and as the city elsewhere or for a post office box, never as an address.';
@@ -195,13 +199,13 @@ const ENTITY_COLUMNS: Column[] = [
   { group: 'locations', key: 'license_mail_in', label: 'Business mail goes to', kind: 'tags', width: 170, help: `The mailing address on their State business licenses. ${COARSE}`, empty: 'No State business license is matched to them.' },
   { key: 'dwellings', label: 'STR dwellings', kind: 'int', width: 130, tableOnly: true, help: 'Dwellings that are short-term rentals and that they own, registered or host, each counted once.', zero: 'They are tied to no dwelling that is a short-term rental now.' },
   { key: 'owned_dwelling_ids', label: 'Dwellings owned', kind: 'links', to: 'dwelling', width: 230, help: 'Dwellings on parcels whose owner of record a reviewer matched to them, rented short-term or not. On commercial and other non-residential parcels, only those a registration or listing names.', empty: 'No dwelling is known on a parcel matched to them as owner. They may own others under names not matched yet.' },
-  { key: 'hosted_dwelling_ids', label: 'Dwellings hosted', kind: 'links', to: 'dwelling', width: 230, help: 'Dwellings with an active Airbnb listing whose host is matched to them, whoever owns the dwelling.', empty: (row) => (Array.isArray(row.host_ids) && row.host_ids.length ? 'Their hosts have no active listing traced to a dwelling.' : 'No host is matched to them.') },
-  { key: 'owned_listing_ids', label: 'Listings owned', kind: 'links', to: 'listing', width: 230, help: 'Active Airbnb listings of dwellings they own, whoever runs them.', empty: 'No active Airbnb listing was traced to a dwelling they are known to own.' },
+  { key: 'hosted_dwelling_ids', label: 'Dwellings hosted', kind: 'links', to: 'dwelling', width: 230, help: 'Dwellings that an active Airbnb listing rents out, alone or together with others, and whose host is matched to them. Someone else may own the dwelling.', empty: (row) => (Array.isArray(row.host_ids) && row.host_ids.length ? 'Their hosts have no active listing traced to a dwelling.' : 'No host is matched to them.') },
+  { key: 'owned_listing_ids', label: 'Listings owned', kind: 'links', to: 'listing', width: 230, help: 'Active Airbnb listings that rent out a dwelling they own, alone or together with others, whoever runs them.', empty: 'No active Airbnb listing was traced to a dwelling they are known to own.' },
   { key: 'hosted_listing_ids', label: 'Listings hosted', kind: 'links', to: 'listing', width: 230, help: 'Active Airbnb listings whose host is matched to them, whoever owns the dwelling.', empty: (row) => (Array.isArray(row.host_ids) && row.host_ids.length ? 'Their hosts have no active listing in the Muni.' : 'No host is matched to them.') },
   { key: 'registration_ids', label: 'Registrations', kind: 'links', to: 'registration', width: 200, help: 'Short-term rental registrations made under their name.', empty: 'No registration was made under a name matched to them.' },
   { key: 'host_ids', label: 'Hosts', kind: 'links', to: 'host', width: 190, help: 'The hosts a reviewer matched to them: the Airbnb accounts they run.', empty: 'No host is matched to them. Many hosts give only a first name, which is too little to match.' },
   { key: 'parcel_ids', label: 'Parcels owned', kind: 'links', to: 'parcel', width: 230, help: 'Parcels whose owner of record a reviewer matched to them.', empty: 'No parcel is matched to them as owner. They may own some under names not matched yet.' },
-  { key: 'voter_ids', label: 'Voter record', kind: 'links', to: 'voter', width: 200, help: "Their entry in the State's voter list.", empty: 'Not matched to a voter in Alaska. They may live elsewhere, not be registered, or share a name with others.' },
+  { key: 'voter_ids', label: 'Voter record', kind: 'links', to: 'voter', width: 200, help: "Where they appear on the State's voter list, matched by a reviewer from the name and address.", empty: 'Not matched to a voter in Alaska. They may live elsewhere, not be registered, or share a name with others.' },
   { key: 'filing_ids', label: 'State filing', kind: 'links', to: 'filing', width: 220, help: "The company's filing with the State, which names its members, managers and officers.", empty: (row) => (row.kind === 'company' ? "No company of this name is in the State's download, which leaves out dissolved companies." : 'Only companies file with the State.') },
   mailOutside('mail_outside_alaska', 'Mail outside AK'),
 ];
@@ -256,7 +260,7 @@ export const RECORDS: Record<RecordType, RecordTypeInfo> = {
       { key: 'bedrooms', label: 'Bedrooms', kind: 'int', width: 110, appliesTo: (row) => row.bedrooms != null, help: 'As its Airbnb listing states, or corrected by a reviewer. Known only for dwellings listed whole.', empty: 'Bedrooms come from an Airbnb listing of the whole dwelling, and it has none.', zero: 'A studio.' },
       { key: 'str_status', label: 'STR status', kind: 'tag', width: 150, ...STR_STATUS, help: 'Whether the dwelling is a short-term rental now: listed on Airbnb whole, listed by the room, or registered with no active Airbnb listing. It can still be one that is on another site or that could not be traced.' },
       owner,
-      { key: 'listing_ids', label: 'Listings', kind: 'links', to: 'listing', width: 230, help: 'Active Airbnb listings of this dwelling or of rooms in it. One dwelling can have several, for example from two managers.', empty: (row) => (row.str_status === 'registered' ? 'It is registered as a short-term rental, but no active Airbnb listing shows its id. It may be listed on another site, or not rented now.' : 'No active Airbnb listing was traced to it.') },
+      { key: 'listing_ids', label: 'Listings', kind: 'links', to: 'listing', width: 230, help: 'Active Airbnb listings of this dwelling, of rooms in it, or of it together with others, such as a whole triplex. One dwelling can have several, for example from two managers.', empty: (row) => (row.str_status === 'registered' ? 'It is registered as a short-term rental, but no active Airbnb listing shows its id. It may be listed on another site, or not rented now.' : 'No active Airbnb listing was traced to it.') },
       { key: 'registration_ids', label: 'Registrations', kind: 'links', to: 'registration', width: 200, help: 'Short-term rental registrations at this dwelling, active or not.', empty: 'No short-term rental registration was found at its address.' },
       { key: 'host_ids', label: 'Hosts', kind: 'links', to: 'host', width: 180, help: 'The Airbnb accounts its listings run from. Often a property manager rather than the owner.', empty: 'It has no active Airbnb listing, so no host.' },
       ...DWELLING_EARNINGS,
@@ -268,7 +272,6 @@ export const RECORDS: Record<RecordType, RecordTypeInfo> = {
       { ...ownerName, tableOnly: true },
       mailOutside('owner_mail_outside_alaska', 'Owner mail outside AK'),
       { key: 'parcel_living_units', label: 'Living units on parcel', kind: 'int', tableOnly: true, width: 150, help: parcelUnits, empty: 'No parcel is linked, or the Muni gives no count for it.', zero: noUnits },
-      { key: 'covering_listing_ids', label: 'Part of listings', kind: 'links', to: 'listing', width: 200, help: 'Listings that rent this dwelling together with others, such as a whole triplex. Booking one takes every dwelling in it.', empty: 'No listing rents it together with other dwellings.' },
     ],
     details: [
       { key: 'note', label: 'Note', kind: 'text', help: 'A note from a reviewer.', empty: 'No reviewer has left a note.' },
@@ -284,7 +287,7 @@ export const RECORDS: Record<RecordType, RecordTypeInfo> = {
     columns: [
       { key: 'label', label: 'Name', kind: 'text', width: 260, help: "The listing's title on Airbnb, written by the host." },
       { key: 'host_id', label: 'Host', kind: 'link', to: 'host', width: 190, help: 'The Airbnb account the listing runs from. Often a property manager rather than the owner. Co-hosts are not recorded.', empty: 'Airbnb did not show the host when the listing was read.' },
-      { key: 'dwelling_ids', label: 'Dwelling', kind: 'links', to: 'dwelling', width: 220, help: 'The dwelling the listing is in, found through its registration id.', empty: (row) => (Array.isArray(row.covers_dwelling_ids) && row.covers_dwelling_ids.length ? 'It rents several dwellings together. See Rents together.' : row.is_active ? 'It could not be traced to a dwelling.' : 'Only active listings are traced to a dwelling.') },
+      { key: 'dwelling_ids', label: 'Dwellings', kind: 'links', to: 'dwelling', width: 220, help: 'What the listing rents out: usually one dwelling or a room in it, or several dwellings together, such as a whole triplex. Found mainly through its registration id.', empty: (row) => (row.is_active ? 'It could not be traced to a dwelling.' : 'Only active listings are traced to a dwelling.') },
       owner,
       ...EARNINGS,
       { key: 'listing_kind', label: 'Type', kind: 'tag', width: 130, ...LISTING_KIND, help: 'What the guest gets: an entire home, a room in one, or a hotel room. These are Airbnb\'s own categories, as the host chose.' },
@@ -298,7 +301,6 @@ export const RECORDS: Record<RecordType, RecordTypeInfo> = {
       { key: 'owner_kind', label: 'Owner type', kind: 'tag', width: 120, ...OWNER_KIND, tableOnly: true, help: "Read from the owner's name, such as one ending in LLC, so a few are wrong. Unknown when the listing can't be traced to a parcel." },
       { key: 'owner_mailing', label: "Owner's mail goes to", kind: 'tag', width: 170, ...OWNER_MAILING, tableOnly: true, help: "Where the Muni sends the parcel's property tax bill. Not proof of where the owner lives." },
       { key: 'owner_lives_there', label: 'Owner lives there?', kind: 'tag', width: 180, ...LIVES_THERE, tableOnly: true, help: 'Whether the owner claims the homeowner exemption on the parcel. Some owners who live there never apply.' },
-      { key: 'covers_dwelling_ids', label: 'Rents together', kind: 'links', to: 'dwelling', width: 220, help: 'For a listing that rents several dwellings at once, such as a whole triplex: the dwellings in it.', empty: 'It is not known to rent several dwellings at once.' },
       { group: 'freshness', key: 'first_seen_date', label: 'First seen', kind: 'date', width: 130, help: 'The first daily search that found it. Listings from before the searches began all share the earliest dates.' },
       { group: 'freshness', key: 'last_seen_date', label: 'Last seen', kind: 'date', width: 130, help: 'The latest daily search that found it.' },
       { key: 'url', label: 'Airbnb', kind: 'url', width: 90, tableOnly: true, help: 'The listing on Airbnb. The page is gone if the host removed it.' },
@@ -349,7 +351,7 @@ export const RECORDS: Record<RecordType, RecordTypeInfo> = {
       { key: 'host_entity_ids', label: 'Person, company or trust', kind: 'links', to: 'entity', width: 320, help: 'Who a reviewer matched the host to.', empty: 'No reviewer has matched this host to a person, company or trust yet. A host often gives only a first name.' },
       { key: 'active_listings', label: 'Active listings', kind: 'int', width: 130, tableOnly: true, help: 'Active listings in the Muni. Listings elsewhere are not counted.', zero: 'None of its listings in the Muni was found in the latest daily search.' },
       { key: 'listing_ids', label: 'Listings', kind: 'links', to: 'listing', width: 260, help: "The host's listings in the Muni, active ones first.", empty: 'No listing now names this host. It may have been handed to another account.' },
-      { key: 'dwelling_ids', label: 'Dwellings', kind: 'links', to: 'dwelling', width: 260, help: "The dwellings the host's active listings are in.", empty: 'The host has no active listing traced to a dwelling.' },
+      { key: 'dwelling_ids', label: 'Dwellings', kind: 'links', to: 'dwelling', width: 260, help: "The dwellings the host's active listings rent out, alone or together with others.", empty: 'The host has no active listing traced to a dwelling.' },
       { key: 'hosting_started_year', label: 'Hosting since', kind: 'year', width: 130, help: 'The year on the Airbnb profile, which may have begun with a listing somewhere else.', empty: 'The Airbnb profile did not say when it was read.' },
       { key: 'is_active', label: 'Active', kind: 'bool', width: 110, help: 'Whether the host has a listing in the Muni that the latest daily search found.' },
     ],

@@ -296,7 +296,7 @@ function sectionsOf(type: RecordType, id: string, row: Row): Section[] {
 
   switch (type) {
     case 'listing': {
-      const dwellings = [...list(row.dwelling_ids), ...list(row.covers_dwelling_ids)];
+      const dwellings = list(row.dwelling_ids);
       const registration = list(row.registration_id);
       // A decision can place a listing somewhere other than its registration, so that is only a fallback.
       const parcels = `SELECT parcel_id FROM records_places WHERE ${dwellings.length ? `type = 'dwelling' AND ${isIn('id', dwellings)}` : `type = 'registration' AND ${isIn('id', registration)}`}`;
@@ -306,10 +306,9 @@ function sectionsOf(type: RecordType, id: string, row: Row): Section[] {
           empty: registration.length ? `The listing shows ${registration[0]}, which is not on file with the Muni. It may be a typo or a new registration.` : emptyField(type, 'registration_id', row),
         },
         field('dwelling_ids'),
-        field('covers_dwelling_ids', { optional: true }),
         {
           title: 'Parcel',
-          help: 'The parcel the listing’s dwelling is on, or the one its registration names if it was traced to no dwelling.',
+          help: 'The parcel the listing’s dwellings are on, or the one its registration names if it was traced to no dwelling.',
           cards: [{ type: 'parcel', where: `id IN (${parcels})` }],
           empty: 'The parcel comes from the dwelling or the registration, and neither leads to one.',
         },
@@ -334,12 +333,11 @@ function sectionsOf(type: RecordType, id: string, row: Row): Section[] {
       ];
     }
     case 'dwelling': {
-      const linked = { listing: [...list(row.listing_ids), ...list(row.covering_listing_ids)], registration: list(row.registration_ids) };
+      const linked = { listing: list(row.listing_ids), registration: list(row.registration_ids) };
       const others = neighbors([id], row.parcel_id == null ? 'NULL' : sqlString(String(row.parcel_id)), linked);
       return [
         matched('owner_entity_ids'),
         field('listing_ids'),
-        field('covering_listing_ids', { optional: true }),
         field('registration_ids'),
         field('host_ids', { optional: true }),
         field('parcel_id'),
@@ -354,7 +352,7 @@ function sectionsOf(type: RecordType, id: string, row: Row): Section[] {
         { ...field('dwelling_ids'), rest: list(row.dwelling_ids).length ? unidentified() : undefined },
         {
           title: 'Listings',
-          help: 'Active Airbnb listings of the dwellings on the parcel.',
+          help: 'Active Airbnb listings that rent out a dwelling on the parcel, a room in one, or several together.',
           cards: [{ type: 'listing', where: here('listing') }],
           empty: 'No active Airbnb listing was traced to a dwelling here.',
         },
@@ -523,9 +521,9 @@ const Earned: FC<{ type: 'listing' | 'dwelling'; row: Row; listing: string | nul
   );
 };
 
-/** What a dwelling's card takes from its Airbnb listings: which they are, who hosts them and what they earn, set apart from what is known of the dwelling itself. */
+/** What a dwelling's card takes from the Airbnb listings of it alone: which they are, who hosts them and what they earn, set apart from what is known of the dwelling itself. */
 const FromListings: FC<{ dwelling: Row; hosts: Column[] }> = ({ dwelling, hosts }) => {
-  const listings = list(dwelling.listing_ids);
+  const listings = list(dwelling.listing_ids).slice(0, Number(dwelling.listings_of_it_alone));
   if (listings.length === 0) return null;
   const source = text(dwelling.estimate_listing_id);
   const byRoom = dwelling.str_status === 'listed_rooms';

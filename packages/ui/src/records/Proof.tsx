@@ -103,7 +103,14 @@ const Because: FC<{ link: Link; brief: boolean }> = ({ link, brief }) => {
         return <>{a} shows the id of {badge('registration', detail.registration_id)}, which is for {b}.</>;
       case 'unlinked@1':
         return <>{a} leads to no registration or address, so {b} stands for whatever it rents out.</>;
+      case 'same_dwelling':
+        return (
+          <>
+            {a} seems to rent more of {b} than {(detail.component_listing_ids as string[]).map((id) => <span key={id}>{badge('listing', id)} </span>)}does. They have the same host, and its calendar, registration or name fits.
+          </>
+        );
       case 'combo@1':
+      case 'combo@2':
         return (
           <>
             {a} seems to rent {b} together with other dwellings. It has the same host as {(detail.component_listing_ids as string[]).map((id) => <span key={id}>{badge('listing', id)} </span>)}and more bedrooms, and its calendar, registration or name fits.
