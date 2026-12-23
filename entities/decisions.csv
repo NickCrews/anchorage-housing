@@ -3459,3 +3459,4 @@ decided_on,decided_by,name_key,address_key,verdict,entity_id,example_name,exampl
 2026-12-23,claude,LLC MANOR81,545 W FIREWEED LN 99503,is,E001758,MANOR81 LLC,"545 W FIREWEED LANE, ANCHORAGE, AK 99503",company name; state entity 10151784
 2026-12-23,claude,LLC TURNAGAIN81,545 W FIREWEED LN 99503,is,E001759,TURNAGAIN81 LLC,"545 W FIREWEED LANE, ANCHORAGE, AK 99503-    ",company name
 2026-12-23,claude,KINGSLEYS LLC PROPERTIES,545 W FIREWEED LN 99503,is,E001757,"Kingsley's Properties, LLC","545 W. Fireweed Lane, Anchorage, AK 99503",company name; state entity 10326585
+2026-12-23,claude,AIRBNB HOST 64323285,,is,E001755,Crystal,,"state professional license 114508 names Phung (Crystal) Lam at 545 W Fireweed Ln, the mailing address of Lam's companies; the host profile gives Kingsley Properties as their work, and Lam is the only member of Kingsley's Properties, LLC (state entity 10326585), registrant of 27 of its 28 listings"
