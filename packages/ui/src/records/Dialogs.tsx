@@ -1,15 +1,16 @@
-import { Link } from '@tanstack/react-router';
-import { ExternalLink, Link as LinkIcon, Table2 } from 'lucide-react';
+import { ExternalLink, Link as LinkIcon } from 'lucide-react';
 import { useEffect, useState, type FC, type ReactNode } from 'react';
 
 import { Loading } from '../components/Loading';
+import { mediumDate } from '../format';
+import { SOURCES } from '../site/sources';
 import { ListingEarnings } from './ListingEarnings';
-import { int } from '../format';
+import { titleCaseAddress } from './address';
 import { ColumnTip } from './ColumnTip';
-import { RecordBadge, recordName, renderValue, TypeIcon } from './Badge';
-import { Places } from './Places';
+import { recordName, renderValue, TypeIcon } from './Badge';
+import { Linked } from './Linked';
 import { RecordMap } from './RecordMap';
-import { closeRecord, hrefOf, replaceTopRecord, searchOf, useRoute, type OpenRecord } from './route';
+import { closeRecord, hrefOf, replaceTopRecord, useRoute, type OpenRecord } from './route';
 import { sqlString, useQuery, type Row } from './sql';
 import { TypeTip } from './TypeTip';
 import { RECORDS, type Column, type RecordType } from './types';
@@ -75,6 +76,7 @@ const RecordDetail: FC<{ record: OpenRecord; top: boolean; depth: number }> = ({
             <TypeTip type={type} />
           </p>
           <h2 className="truncate text-lg font-semibold">{row ? recordName(type, String(row.label)) : loading ? '…' : id}</h2>
+          {type === 'listing' && row && <p className="text-muted-foreground text-sm">{row.address ? titleCaseAddress(String(row.address)) : 'Address not known'}</p>}
         </div>
         {external && (
           <a
@@ -112,13 +114,18 @@ const RecordDetail: FC<{ record: OpenRecord; top: boolean; depth: number }> = ({
           <>
             {/* One map at a time: a browser allows a page only so many. */}
             {top ? <RecordMap type={type} row={row} /> : <div className="bg-muted mb-5 h-64 rounded-md border" />}
-            <Fields type={type} id={id} row={row} />
-            {type === 'dwelling' && <History id={id} />}
+            <Fields type={type} row={row} />
+            <Linked type={type} id={id} row={row} />
             {type === 'listing' && (
-              <Section title="Estimated earnings by month">
+              <section className="mt-6">
+                <h3 className="mb-2 border-b pb-1 font-semibold">Estimated earnings</h3>
+                <Fields type={type} row={row} group="earnings" />
+                <h4 className="text-muted-foreground mt-3 mb-1 text-xs font-medium">By month</h4>
                 <ListingEarnings id={id} />
-              </Section>
+              </section>
             )}
+            {type === 'dwelling' && <History id={id} />}
+            <Freshness type={type} row={row} />
           </>
         )}
       </div>
@@ -146,81 +153,75 @@ const CopyLink: FC<{ record: OpenRecord }> = ({ record }) => {
   );
 };
 
-/** How many linked records a field shows before the reader asks for the rest. */
-const BADGES = 12;
-
-/** The record's place in the tree of parcels and dwellings, then its other fields, the table's columns first. */
-const Fields: FC<{ type: RecordType; id: string; row: Row }> = ({ type, id, row }) => {
+/**
+ * The record's own fields, the table's columns first, in two columns where
+ * they fit: those in `group`, or those in none. The records it links to
+ * follow as cards (`Linked.tsx`).
+ */
+const Fields: FC<{ type: RecordType; row: Row; group?: Column['group'] }> = ({ type, row, group }) => {
   const { columns, details } = RECORDS[type];
-  const fields = [...columns.filter((c) => c.key !== 'label' && !c.tableOnly), ...details];
-  const show = (shown: Column[]) =>
-    shown.map((c) => (
-      <Field key={c.key} type={type} column={c}>
-        {c.kind === 'links' ? <LinkedRecords column={c} from={{ type, id }} ids={(row[c.key] as string[] | null) ?? []} row={row} /> : renderValue(c, row[c.key], row, true)}
-      </Field>
-    ));
-  const ofParcel = fields.filter((c) => c.ofParcel);
+  const own = columns.filter((c) => c.key !== 'label' && !c.tableOnly && c.kind !== 'link' && c.kind !== 'links');
   return (
-    <dl className="grid grid-cols-1 gap-x-4 gap-y-1.5 sm:grid-cols-[minmax(8rem,auto)_minmax(0,1fr)]">
-      <Places type={type} id={id} row={row} />
-      {show(fields.filter((c) => !c.ofParcel))}
-      {ofParcel.length > 0 && row.parcel_id !== null && (
-        <>
-          <div className="mt-3 font-semibold sm:col-span-2">About its parcel</div>
-          {show(ofParcel)}
-        </>
-      )}
+    <dl className="grid gap-x-8 gap-y-1.5 md:grid-cols-2">
+      {[...own, ...details]
+        .filter((c) => c.group === group)
+        .map((c) => (
+          <Field key={c.key} type={type} column={c}>
+            {renderValue(c, row[c.key], row, true)}
+          </Field>
+        ))}
     </dl>
   );
 };
 
+const FIELD = 'grid min-w-0 grid-cols-[10.5rem_minmax(0,1fr)] gap-x-3';
+
 const Field: FC<{ type: RecordType; column: Column; children: ReactNode }> = ({ type, column, children }) => (
-  <>
+  <div className={FIELD}>
     <dt className="text-muted-foreground flex items-start gap-1.5 pt-0.5">
       {column.label}
       <span className="mt-0.5 flex">
         <ColumnTip column={column} from={{ table: table(type), noun: RECORDS[type].title.toLowerCase() }} />
       </span>
     </dt>
-    <dd className="mb-1.5 flex min-w-0 flex-wrap items-center gap-1 break-words sm:mb-0">{children}</dd>
-  </>
+    <dd className="flex min-w-0 flex-wrap items-center gap-1 break-words">{children}</dd>
+  </div>
 );
 
-/** The linked records as badges, and a link that shows them all in the explorer's table and map. */
-const LinkedRecords: FC<{ column: Column & { kind: 'links' }; from: OpenRecord; ids: string[]; row: Row }> = ({ column, from, ids, row }) => {
-  const [all, setAll] = useState(false);
-  if (ids.length === 0) return renderValue(column, null, row, true);
-  const { plural, title } = RECORDS[column.to];
-  return (
-    <>
-      {(all ? ids : ids.slice(0, BADGES)).map((id) => (
-        <RecordBadge key={id} type={column.to} id={id} />
-      ))}
-      {!all && ids.length > BADGES && (
-        <button type="button" onClick={() => setAll(true)} className="text-muted-foreground hover:text-foreground px-1 text-xs underline">
-          and {int(ids.length - BADGES)} more
-        </button>
-      )}
-      <Link
-        to="/explore/{-$type}"
-        params={{ type: plural }}
-        search={searchOf({ open: [], from: { ...from, via: column.key } })}
-        title={`Show ${ids.length === 1 ? 'it' : `all ${int(ids.length)}`} in the ${title.toLowerCase()} table and on the map`}
-        className="text-primary hover:bg-muted inline-flex items-center gap-1 rounded border px-1.5 py-px text-xs leading-5 whitespace-nowrap"
-      >
-        <Table2 className="h-3.5 w-3.5" aria-hidden />
-        {ids.length === 1 ? 'Open in table' : `Open all ${int(ids.length)}`}
-      </Link>
-    </>
-  );
+/** The sources each type's fields come from, by their keys in `SOURCES`. */
+const READ_FROM: Record<RecordType, readonly string[]> = {
+  parcel: ['property_parcels'],
+  dwelling: ['property_parcels', 'muni_licenses', 'airbnb'],
+  listing: ['airbnb', 'muni_licenses', 'property_parcels'],
+  registration: ['muni_licenses'],
+  host: ['airbnb'],
+  entity: ['property_parcels', 'muni_licenses', 'airbnb'],
 };
 
-const Section: FC<{ title: string; children: ReactNode }> = ({ title, children }) => (
-  <section className="mt-5">
-    <h3 className="mb-1.5 font-semibold">{title}</h3>
-    {children}
-  </section>
-);
+/** How current the record is: when it was seen, and when the sources behind it were last read. Closed until a reader asks. */
+const Freshness: FC<{ type: RecordType; row: Row }> = ({ type, row }) => {
+  const [open, setOpen] = useState(false);
+  const { rows } = useQuery(open ? 'SELECT source, last_success_date FROM source_freshness' : null);
+  return (
+    <details className="text-muted-foreground mt-6 border-t pt-2 text-xs" onToggle={(e) => setOpen(e.currentTarget.open)}>
+      <summary className="hover:text-foreground cursor-pointer">Data freshness</summary>
+      <div className="mt-2 space-y-1.5">
+        <Fields type={type} row={row} group="freshness" />
+        <dl className="grid gap-x-8 gap-y-1.5 md:grid-cols-2">
+          {SOURCES.filter((s) => READ_FROM[type].includes(s.key)).map((s) => {
+            const read = rows.find((r) => r.source === s.key)?.last_success_date;
+            return (
+              <div key={s.key} className={FIELD}>
+                <dt>{s.name}</dt>
+                <dd>{typeof read === 'number' ? `Last read ${mediumDate(read)}` : rows.length > 0 ? 'Not read yet' : '…'}</dd>
+              </div>
+            );
+          })}
+        </dl>
+      </div>
+    </details>
+  );
+};
 
 /** A small table of `rows`, the cells rendered as `columns` say. */
 const MiniTable: FC<{ columns: Column[]; rows: Row[]; empty: string }> = ({ columns, rows, empty }) =>

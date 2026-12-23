@@ -16,6 +16,15 @@ export const longDate = (epochMs: number) =>
     timeZone: 'UTC',
   });
 
+/** `Dec 22, 2026`: a full date in a table or a record's fields. */
+export const mediumDate = (epochMs: number) =>
+  new Date(epochMs).toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+    timeZone: 'UTC',
+  });
+
 export const monthLabel = (epochMs: number) =>
   new Date(epochMs).toLocaleDateString('en-US', {
     month: 'short',

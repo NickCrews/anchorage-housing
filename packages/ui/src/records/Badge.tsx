@@ -1,7 +1,7 @@
 import { BadgeCheck, BedDouble, Building2, House, KeyRound, Landmark, LandPlot, UserRound, type LucideIcon } from 'lucide-react';
 import type { FC, ReactNode } from 'react';
 
-import { int, isoDate, money } from '../format';
+import { int, mediumDate, money } from '../format';
 import { css, softColor, TYPE_COLOR, valueColor } from '../workspace/palette';
 import { titleCaseAddress } from './address';
 import { useLabel } from './labels';
@@ -109,7 +109,7 @@ export function renderValue(column: Column, value: unknown, row?: Record<string,
     case 'money':
       return <span className="tabular-nums">{money(Number(value))}</span>;
     case 'date':
-      return <span className="tabular-nums">{typeof value === 'number' ? isoDate(value) : String(value)}</span>;
+      return <span className="tabular-nums">{typeof value === 'number' ? mediumDate(value) : String(value)}</span>;
     case 'url':
       return (
         <a href={String(value)} target="_blank" rel="noreferrer" className="text-primary underline" onClick={(e) => e.stopPropagation()}>
