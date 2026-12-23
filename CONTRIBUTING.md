@@ -92,9 +92,9 @@ passing checks too.
 The tables are defined with Drizzle in `packages/db/src/schema.ts`. Every run
 opens the database with `connect` (`packages/db/src/connect.ts`), which
 applies the migrations in `packages/db/drizzle` that the database has not
-recorded, rejects any table that differs from what the migrations create or
-that the schema does not declare, and recreates the views. A run against an
-empty database creates everything.
+recorded and rejects any table that differs from what the migrations create or
+that the schema does not declare. The migrations create the views too. A run
+against an empty database creates everything.
 
 A table's name starts with its source (`airbnb_`, `muni_str_`,
 `muni_license_`, `muni_address_` for the Muni's geocoder, `muni_permit_`
@@ -109,7 +109,11 @@ To change a table:
 3. Read the generated SQL. drizzle-kit writes Postgres DDL, which DuckDB
    mostly accepts; it quotes a struct type (`"STRUCT(a VARCHAR)"[]`), which
    DuckDB reads as a type name, so remove those quotes.
-4. Run the tests. `packages/db/test/connect.test.ts` builds a database from
+4. Fix the type errors `pnpm typecheck` reports in the views that use the
+   column, then write their migration as described below. A view's column
+   types are fixed when it is created, so a changed table column can need
+   this even when no view's definition changes.
+5. Run the tests. `packages/db/test/connect.test.ts` builds a database from
    the migrations.
 
 The deploy that follows the merge applies the migration to the production
@@ -123,11 +127,25 @@ COLUMN` keeps each column's position, which `appendRows` depends on. Edit
 entry, and cover it the way `connect.test.ts` covers 0001: seed a database
 from `0000_baseline.sql` under the old names and assert the rows survive.
 
-Views are SQL in `packages/db/src/views.ts`. They need no migration file: the same
-deploy step recreates them when their SQL changes. To
-**rename** one, add its old name to `DROPPED_VIEWS_SQL` there: `CREATE OR
-REPLACE VIEW` cannot remove a view, so the published database would keep
-answering queries under the old name from a definition nothing maintains.
+The views are Drizzle views in `packages/db/src/views.ts`, `entityViews.ts`
+and `dwellingViews.ts`, written with the helpers in `query.ts`. A definition
+refers to column and view objects (`${propertyParcels.parcelId}`), so renaming
+or removing a column is a type error in every view that uses it. Do not type a
+table or column name into a string; `test/views.test.ts` finds one that is.
+
+To add, change, rename or remove a view:
+
+1. Edit its definition. Export it from one of those three files.
+2. Run `pnpm --filter @anchorage-housing/db generate-views --name <change>`.
+   It compares the views the migrations create with the definitions and writes
+   a migration that drops the views no longer defined and recreates each
+   changed view and every view that reads it.
+3. Run the tests. They fail while the migrated views differ from the
+   definitions, which also happens when a constant a view interpolates
+   changes: a migration holds the value it was generated with.
+
+Do not edit a migration that has been merged: a database that recorded it does
+not run it again.
 
 ### Dependencies
 
@@ -372,7 +390,7 @@ latest successful run. Two more workflows use the file:
 
 - [`deploy.yml`](.github/workflows/deploy.yml) deploys the code to
   <https://anchoragehousing.info> on every push to `main`. If the commit has
-  migrations or views the production database lacks, it first applies them, in
+  migrations the production database lacks, it first applies them, in
   the `db-write` group, so that deploy waits for any running scrape. The live
   site runs its old code between the two steps, so removing or renaming a
   column or view it queries breaks it for the few minutes until the deploy

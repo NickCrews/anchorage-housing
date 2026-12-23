@@ -1,6 +1,6 @@
 /**
  * Every view this package defines, in dependency order, with the statements
- * that create it. `connect` runs these.
+ * that create it. `viewMigration.ts` writes these into migrations.
  */
 
 import { is, SQL, Table, Column, View, type SQLWrapper } from 'drizzle-orm';
@@ -83,14 +83,3 @@ function inDependencyOrder(definitions: readonly ViewDefinition[]): ViewDefiniti
 export const VIEWS: readonly ViewDefinition[] = inDependencyOrder(
   [views, entityViews, dwellingViews].flatMap((module) => Object.values(module).filter(isPgView).map(define)),
 );
-
-/** Views that a database may hold and this package does not define. */
-const DROPPED_VIEWS = ['host_portfolios', 'license_pages_latest'];
-
-/** The SQL `connect` runs to drop `DROPPED_VIEWS` and create every view. */
-export function viewsSql(): string {
-  return [
-    ...DROPPED_VIEWS.map((name) => `DROP VIEW IF EXISTS ${identifier(name)};`),
-    ...VIEWS.flatMap(({ statements }) => statements),
-  ].join('\n');
-}
