@@ -33,3 +33,57 @@ such as `VARNELL GRAHAM S & CARRIE 1/3 BLAKE W & YUKI 1/3 & VARNELL T`.
 - A host is matched by first name to a person among the owners and
   registrants of its listings. A host sharing a first name with a co-owner it
   does not represent is linked to that co-owner.
+
+# The second review: hosts
+
+[`review_hosts.ts`](review_hosts.ts) is a review of every unlinked host of
+an active listing, by an agent (`decided_by` `claude`). Its docstring gives
+the rules: a host is a person when one surname goes with its first name among
+the people behind its listings, and that person is behind at least half of
+them. It was run on 2026-12-23 against that day's published database, with
+the voter list of 2026-04-08, in two passes:
+
+| pass | sources | hosts linked | linked with shuffled names |
+| --- | --- | ---: | ---: |
+| 1 | owners, registrants, company officials, licensees, owners' households; exact first names | 574 | 2 to 3 |
+| 2 | also other voters at the owner's mailing address, officials of a licensee company, nicknames, and listings sharing a registrant name | 139 | 0 to 7 |
+
+The script holds the rules of the second pass. Another 46 hosts were decided
+by hand, from profile text, trade names, middle names, company filings and
+the state's
+[professional licenses](../../../CONTRIBUTING.md#professional-licenses). Of
+the mentions behind the Municipality's active STRs:
+
+| role | mentions | linked before | linked after |
+| --- | ---: | ---: | ---: |
+| owner | 1,876 | 270 | 908 |
+| registrant | 2,789 | 266 | 649 |
+| host | 1,143 | 88 | 847 |
+
+## How far to trust it
+
+- **Chance.** The last column of the first table shuffles the host names
+  among the unlinked hosts and applies the same rules. By that measure up to
+  1 in 20 of the second pass may be chance, and fewer than 1 in 100 of the
+  first.
+- **Agreement.** An earlier version of the first pass's rules gave the first
+  review's answer for 74 of the 76 of its hosts it decided; for the other two
+  it named a person where the first review has a placeholder, `Airbnb host
+  Emily` and `Airbnb host Brittany`.
+- **A co-owner is not always the host.** The rules find who the first name
+  belongs to, not who runs the listing.
+- **One source is weakest**, above all `resident` alone: a voter of another
+  surname at the owner's address can be a partner or a tenant. Each
+  decision's `note` names its sources.
+
+## What is left
+
+296 hosts of active listings:
+
+- most have nobody of their first name behind their listings: managers, and
+  companies missing from the state's download
+  ([#133](https://github.com/NickCrews/anchorage-housing/issues/133));
+- some have two people of that name, or one behind less than half of the
+  listings;
+- some are hotels and platforms, such as Evolve, which the script does not
+  decide.

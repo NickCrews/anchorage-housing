@@ -92,7 +92,7 @@ Figures below are from 2026-12-14 to 2026-12-18.
     corporations and a few others
 - **Status.** Every entity is in good standing, non-compliant (2,391 LLCs,
   539 nonprofits, 312 corporations) or, for names, active. Dissolved and
-  withdrawn entities are not in the file.
+  withdrawn entities are not in the file; see *Missing companies* below.
 - **Home state.** 79% were formed in Alaska; the rest are registered there
   from elsewhere, 8% from Delaware. Use `home_state`, not the entity
   number's suffix. Older numbers end in `D` (domestic), `F` (foreign), `PD`
@@ -153,6 +153,19 @@ Figures below are from 2026-12-14 to 2026-12-18.
   legal name (`Iridium Holdings LLC`, below). Follow those by name. Doing
   this repeatedly walks a chain of holding companies to the people at the
   top.
+- **Missing companies.** A dissolved company can still be the name on an
+  active STR registration or a parcel, and these tables then have neither
+  it nor its officials. Alaska Rental Management LLC (entity 10184868,
+  involuntarily dissolved) is one: it is the registrant of STR20260315 and
+  STR20260418. On 2026-12-22, 68 of the 421 companies on active STR
+  registrations, and 823 of the 3,754 owning parcels, matched no
+  `legal_name` or `assumed_name` by letters and digits. Some of those are
+  misspelled rather than dissolved. So no match does not mean no such
+  company: look it up in the
+  [state's search](https://www.commerce.alaska.gov/cbp/main/search/entities),
+  which includes dissolved entities and their officials but has a CAPTCHA,
+  so it is a lookup by hand. See
+  [#133](https://github.com/NickCrews/anchorage-housing/issues/133).
 - **Snapshots only.** Every table is replaced whole by each scrape. A
   change of officials, a lapsed license or a dissolved entity leaves no
   trace.

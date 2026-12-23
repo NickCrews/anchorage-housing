@@ -263,6 +263,22 @@ an unlinked key stays in the backlog, a wrong link hides there.
 [`docs/research/entities/review_girdwood.py`](docs/research/entities/review_girdwood.py)
 is the first such review, with its rules.
 
+### Professional licenses
+
+The state's professional license list is worth checking when a name leads
+nowhere. It is not in the database: only a reviewer needs it. It has the
+name, status and address of every nurse, real estate agent, barber and other
+license holder, and sometimes the name a person goes by: license 114508,
+`Phung (Crystal) Lam`, is how the Airbnb host Crystal was identified.
+Search it by surname, or by the mailing address of an owner or company:
+
+```sh
+curl -sL https://www.commerce.alaska.gov/cbp/main/dbDownload/ProfessionalLicenseDownload | grep -iE '545 W\.? FIREWEED'
+```
+
+The file is about 16 MB and 97,000 rows. Addresses are as the holder wrote
+them, so match loosely. Give the license number in the decision's `note`.
+
 ### Voters
 
 A person entity is linked to the voter it is in the state voter list
