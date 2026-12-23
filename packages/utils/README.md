@@ -19,6 +19,7 @@ third-party library belongs in the package that uses it.
 | `http` | `fetchText`: a GET with a timeout that throws `HttpStatusError` (with any `Retry-After`) on a non-2xx response; `fetchCookies`: the cookies a page sets, for a `Cookie` header |
 | `airbnbValues` | `LISTING_TYPES` and `BUILDING_TYPES`, the closed sets the Airbnb columns hold, with their types, Imports nothing, so the browser UI uses it too |
 | `sql` | `sqlLiteral` and `sqlList`: SQL string literals for SQL built as strings. Imports nothing, so the browser UI uses it too |
+| `municipalityZips` | `MUNICIPALITY_ZIPS`: the zip codes homes in the Municipality have. Imports nothing, so the browser UI can use it too |
 | `muni_geography` | `MUNICIPALITY_BOUNDARY`: the Municipality's boundary as GeoJSON, which `municipality.sql` builds; `MUNICIPALITY_BOUNDING_BOX` is its extent; `inMunicipality` tests a coordinate against it, `inRings` tests one against any rings (the community councils use it), and `boundingBox` finds any collection's extent. A folder, imported as `@anchorage-housing/utils/muni_geography` |
 
 Import by module path:

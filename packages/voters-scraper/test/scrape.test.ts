@@ -15,8 +15,9 @@ import type { Database } from '@anchorage-housing/db/database';
 /** The files here are small; one test keeps the real minimum. */
 const VOTERS = 200;
 const MIN_VOTERS = 100;
+import { runSourceChecks } from '../src/checks.ts';
 import { scrapeVoters } from '../src/scrape.ts';
-import { listDateFromName, SOURCE_COLUMNS } from '../src/store.ts';
+import { listDateFromName, readSource, SOURCE_COLUMNS } from '../src/store.ts';
 
 const temporary: string[] = [];
 const open: Database[] = [];
@@ -158,6 +159,17 @@ describe('scrapeVoters', () => {
     const db = await opened(dbPath);
     expect(await db.count('SELECT count(*) FROM state_voters')).toBe(0);
     expect(String(await db.value('SELECT error_summary FROM state_voter_list_loads'))).toContain(failed);
+  });
+
+  it("counts voters in the Municipality's zip codes, not every 995 zip", async () => {
+    const dir = await tempDir();
+    const file = join(dir, 'voterlist20260408.csv');
+    const db = await opened(join(dir, 'db.duckdb'));
+    // Half in Anchorage, half in Bethel.
+    await writeFile(db, file, { voters: 10, columns: { RESIDENCE_ZIP: "CASE WHEN i % 2 = 0 THEN '99508' ELSE '99559' END" } });
+
+    const checks = await runSourceChecks(db, await readSource(db, file), 10);
+    expect(checks.find((c) => c.name === 'voter_municipality_count')?.detail).toMatch(/^5 voters /);
   });
 
   it('fails a file of fewer voters than the real minimum by default', async () => {

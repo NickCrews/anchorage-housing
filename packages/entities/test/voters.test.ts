@@ -158,6 +158,17 @@ describe('voter proposals', () => {
     expect((await voterProposals(db, { limit: 10, evidence: true })).map((r) => r.voter_id)).toEqual(['1', '5']);
   });
 
+  it('do not take the same street address outside the Municipality as owning the residence', async () => {
+    await db.appendRows(stateVoters, [
+      voter({ voterId: '6', first: 'BOB', last: 'ROE', residence: '5  TANADA LP', residenceZip: '99559', mailing: 'PO BOX 71', mailingZip: '99559' }),
+    ]);
+    const rows = await voterProposals(db, { limit: 10, entity: 'E000002' });
+    expect(rows.map((r) => [r.voter_id, r.evidence])).toEqual([
+      ['5', ['owns_residence']],
+      ['6', []],
+    ]);
+  });
+
   it('group by entity with what its mentions say, and a line for apply per voter', async () => {
     const [jane] = await voterProposalGroups(db, { limit: 10, entity: 'E000001' });
     expect(jane).toMatchObject({

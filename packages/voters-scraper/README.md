@@ -21,8 +21,9 @@ The Division of Elections provides the list as a CSV on request, for a $20
 fee. There is no URL to fetch on a schedule: the list is committed, gzipped,
 to [`voter_lists/`](../../voter_lists/README.md). The file name carries the date
 the Division produced it (`voterlist20260408.csv`); `--list-date` gives it
-when the name does not. The 2026-04-08 list has 593,241 voters, 233,627 of
-them with an Anchorage residence zip code (995xx).
+when the name does not. The 2026-04-08 list has 593,241 voters, 219,461 of
+them with a residence zip code in the Municipality (`MUNICIPALITY_ZIPS` in
+`packages/utils`). The count leaves out voters whose residence is `PRIVATE`.
 
 | file column | column | notes |
 | --- | --- | --- |
@@ -61,7 +62,7 @@ The checks:
 - every voter has a last name;
 - no registration is after the list date;
 - the list is not older than the one loaded;
-- at least 180,000 Anchorage voters (a warning).
+- at least 180,000 voters in the Municipality's zip codes (a warning).
 
 In CI, the `Voter list load` workflow (`.github/workflows/voters.yml`) runs
 when a commit to `main` changes `voter_lists/`, loads the newest list there

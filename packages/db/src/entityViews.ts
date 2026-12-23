@@ -18,6 +18,9 @@
  * keeps an example name and address for that.
  */
 
+import { MUNICIPALITY_ZIPS } from '@anchorage-housing/utils/municipalityZips';
+import { sqlList } from '@anchorage-housing/utils/sql';
+
 /** The entity a decision links a key to when the key names no entity: 'Airbnb', 'None'. */
 export const NOT_AN_ENTITY_ID = 'E000000';
 
@@ -937,7 +940,8 @@ QUALIFY count(*) OVER (PARTITION BY k.voter_id) = 1;
 --                       entity's linked mentions give
 -- mailing_is_mailing    the voter's mailing address is one they give
 -- owns_residence        the entity owns a parcel at the voter's residence
---                       street address (a unit after it aside), in a 995 zip
+--                       street address (a unit after it aside), in one of
+--                       the Municipality's zip codes
 --
 -- middle_name_agrees is NULL where the entity's name or the voter has no
 -- middle name, true where a middle word of the entity's name is the voter's
@@ -977,7 +981,7 @@ keyed AS (
         ${VOTER_ADDRESS_KEY_SQL} AS address_key,
         CASE WHEN upper(residence_address) = 'PRIVATE' THEN NULL ELSE ${addressKeySql(VOTER_RESIDENCE_SQL, 'residence_zip')} END AS residence_key,
         ${addressKeySql('mailing_address1', 'mailing_zip')} AS mailing_key,
-        CASE WHEN upper(residence_address) = 'PRIVATE' OR NOT starts_with(coalesce(residence_zip, ''), '995') THEN NULL
+        CASE WHEN upper(residence_address) = 'PRIVATE' OR coalesce(left(residence_zip, 5), '') NOT IN ${sqlList(MUNICIPALITY_ZIPS)} THEN NULL
             ELSE ${addressKeySql(VOTER_RESIDENCE_SQL, 'NULL')} END AS residence_street_key,
         list_filter(m.words, lambda x: NOT list_contains(m.first_words, x) AND NOT list_contains(m.last_words, x)
             AND x NOT IN ('JR', 'SR', 'II', 'III', 'IV')) AS middle_words_of_entity
