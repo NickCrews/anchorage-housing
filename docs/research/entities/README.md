@@ -33,3 +33,48 @@ such as `VARNELL GRAHAM S & CARRIE 1/3 BLAKE W & YUKI 1/3 & VARNELL T`.
 - A host is matched by first name to a person among the owners and
   registrants of its listings. A host sharing a first name with a co-owner it
   does not represent is linked to that co-owner.
+
+# The second review: hosts
+
+[`review_hosts.ts`](review_hosts.ts) is a review of every unlinked host of
+an active listing, by an agent (`decided_by` `claude`). Its docstring gives
+the rules: a host is a person when one surname goes with its first name among
+the owners, registrants, company officials, licensees and owners' households
+behind its listings, and that person is behind at least half of them. It was
+run on 2026-12-23 against that day's published database, with the voter list
+of 2026-04-08, starting from the first review and Airbnb host 128720603.
+
+It linked 574 hosts, adding 904 entities, 1,688 decisions and 120 relations.
+Two managers whose listings are spread over other people's homes, Casey
+Knight and Troy Phillips, were decided by hand. Of the mentions behind the
+Municipality's active STRs:
+
+| role | mentions | linked before | linked after |
+| --- | ---: | ---: | ---: |
+| owner | 1,876 | 270 | 808 |
+| registrant | 2,789 | 268 | 535 |
+| host | 1,143 | 89 | 665 |
+
+## How far to trust it
+
+- **Chance.** With the host names shuffled among the hosts, the same rules
+  linked 2 or 3 of about 1,050. A few of the 574 may be chance matches.
+- **Agreement.** An earlier version of the rules gave the first review's
+  answer for 74 of the 76 of its hosts it decided; for the other two it named
+  a person where the first review has a placeholder, `Airbnb host Emily` and
+  `Airbnb host Brittany`.
+- **A co-owner is not always the host.** The rules find who the first name
+  belongs to, not who runs the listing.
+- The matches with one source, such as a licensee alone, are the weakest.
+  Each decision's `note` names its sources.
+
+## What is left
+
+478 hosts of active listings:
+
+- most have nobody of their first name behind their listings: nicknames,
+  managers, and companies missing from the state's download
+  ([#133](https://github.com/NickCrews/anchorage-housing/issues/133));
+- some have two people of that name, or one behind less than half of the
+  listings;
+- some are businesses, such as hotels, which the script does not decide.
