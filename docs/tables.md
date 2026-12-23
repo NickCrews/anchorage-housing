@@ -451,10 +451,23 @@ Loaded from `dwellings/` by `pnpm dwellings load`, replaced whole each time:
 - `curated_dwelling_corrections`: a `field` (`street`, `unit`, `parcel_id`,
   `bedrooms`) and its `value` for a dwelling; an empty value clears it.
 - `curated_dwelling_merges`: `dwelling_id` and the `merged_into` it resolves to.
+- `curated_lodgings`: hotels, motels, inns, hostels and other lodgings a
+  reviewer identified: `lodging_id` (`lod` and a random
+  UUID in base64url), `name`,
+  `lodging_kind`, `parcel_id`, and the `evidence` that ties the name to the
+  parcel.
+- `curated_lodging_decisions`: `seq`, `source` (`listing` or `host`),
+  `source_id`, `verdict` (`is`, `is_not`), `lodging_id`, `decided_on`,
+  `decided_by`, `note`.
 - `curated_dwelling_load_runs`: one row per load, with the git commit.
 
 Views:
 
+- `listing_lodgings` *(view)*: one row per listing in a lodging, with the
+  lodging's name, kind and parcel and `linked_by`: `listing` or `host` for a
+  decision, `airbnb_type` for a listing Airbnb types as a hotel or hostel that
+  shows no registration. The latest decision holds, and one about a listing
+  outranks one about its host. These listings are not placed in dwellings.
 - `registration_addresses` *(view)*: each registration's
   `registered_address` as `street`, `unit` (the unit designator: `APT 1`,
   `#501`, `Unit:COND 5B` give `1`, `501`, `5B`) and `room` (`ROOM 4`,

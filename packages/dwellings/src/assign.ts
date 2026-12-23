@@ -24,7 +24,8 @@
  * - printed_id@1: an active listing joins the dwelling of the registration
  *   it prints, in the registration's room.
  * - unlinked@1: an active listing that prints no placed registration and
- *   covers no other listing is a dwelling of its own.
+ *   covers no other listing is a dwelling of its own, unless it is in a
+ *   lodging (listing_lodgings).
  * - combo@2: an active listing that covers others (listing_components)
  *   covers each of their dwellings when they are in two or more. When they are
  *   all in one, such as the rooms of a house, it is a listing of that dwelling:
@@ -259,7 +260,8 @@ SELECT
        AND a.rule = 'unlinked@1' AND a.ended_on IS NULL) AS dwelling_id
 FROM listings_active l
 WHERE l.listing_id::VARCHAR NOT IN (SELECT source_id FROM assign_desired WHERE source = 'listing')
-  AND l.listing_id NOT IN (SELECT combo_listing_id FROM assign_components);
+  AND l.listing_id NOT IN (SELECT combo_listing_id FROM assign_components)
+  AND l.listing_id NOT IN (SELECT listing_id FROM listing_lodgings);
 
 UPDATE assign_unlinked SET dwelling_id = ${NEW_DWELLING_ID_SQL} WHERE dwelling_id IS NULL;
 

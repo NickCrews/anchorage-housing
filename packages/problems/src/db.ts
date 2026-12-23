@@ -1,5 +1,6 @@
 import * as duckdb from '@duckdb/duckdb-wasm';
 import { useEffect, useState } from 'react';
+import { SETUP_SQL } from './sql';
 
 /** The repo's own copy in dev (`vite.config.ts`), and the published database, which allows any origin, in a build. */
 const DB_URL = import.meta.env.DEV
@@ -9,8 +10,9 @@ const DB_FILE = 'anchorage_housing.duckdb';
 
 /**
  * Starts DuckDB in a web worker, fetches the database and attaches it
- * read-only as the default catalog. The DuckDB bundles load from jsDelivr:
- * each `.wasm` is over the 25 MiB limit on a Workers static asset.
+ * read-only as the default catalog, then builds the tables the queries share.
+ * The DuckDB bundles load from jsDelivr: each `.wasm` is over the 25 MiB limit
+ * on a Workers static asset.
  */
 async function open(): Promise<duckdb.AsyncDuckDBConnection> {
   const bundle = await duckdb.selectBundle(duckdb.getJsDelivrBundles());
@@ -28,6 +30,7 @@ async function open(): Promise<duckdb.AsyncDuckDBConnection> {
   const connection = await db.connect();
   await connection.query(`ATTACH '${DB_FILE}' AS str (READ_ONLY)`);
   await connection.query('USE str');
+  for (const statement of SETUP_SQL) await connection.query(statement);
   return connection;
 }
 

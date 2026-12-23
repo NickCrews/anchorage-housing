@@ -158,10 +158,12 @@ export const ESTIMATE_STATEMENTS: [table: string, sql: string][] = [
          r.geocoded_lat, r.geocoded_lng,
          p.parcel_id, p.parcel_type,
          p.total_living_units, p.owner_name, p.owner_city, p.owner_state,
-         p.exemption_types_all, p.appraised_total_value
+         p.exemption_types_all, p.appraised_total_value,
+         g.lodging_kind, g.lodging_name
        FROM latest l
        LEFT JOIN registrations r USING (registration_id)
        LEFT JOIN property_parcels p ON p.parcel_id = r.parcel_id
+       LEFT JOIN listing_lodgings g ON g.listing_id = l.listing_id
      )
      SELECT
        *,
@@ -169,9 +171,9 @@ export const ESTIMATE_STATEMENTS: [table: string, sql: string][] = [
        coalesce(geocoded_lng, location_lng) AS lng,
        ${COUNCIL_AREA} AS area,
        CASE
+         WHEN lodging_kind IS NOT NULL OR listing_type = ${sqlLiteral('hotel_room' satisfies ListingType)} THEN 'Hotel or hostel'
          WHEN listing_type = ${sqlLiteral('entire_home' satisfies ListingType)} THEN 'Entire home'
          WHEN listing_type IN ${sqlList(['private_room', 'shared_room'] satisfies ListingType[])} THEN 'Room'
-         WHEN listing_type = ${sqlLiteral('hotel_room' satisfies ListingType)} THEN 'Hotel room'
          ELSE 'Unknown'
        END AS listing_kind,
        try_cast(regexp_extract(bedrooms, '^(\\d+)', 1) AS INTEGER) AS bedroom_count,

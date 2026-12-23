@@ -1,40 +1,25 @@
 # @anchorage-housing/problems
 
-A site listing every active Airbnb listing in Anchorage with a registration
-problem, served from Cloudflare Workers static assets at
-<https://anchorage-str-problems.nickcrews.workers.dev>. It is separate from
-the story site in [`packages/ui`](../ui) and shares no code with it.
+A site listing the active Airbnb listings in Anchorage whose registration does
+not line up with the Muni's public records, served from Cloudflare Workers
+static assets at <https://anchorage-str-problems.nickcrews.workers.dev>. It is
+separate from the story site in [`packages/ui`](../ui) and shares no code with
+it.
 
-The layout follows the report in
-[`docs/research/registration-location-mismatch`](../../docs/research/registration-location-mismatch/README.md):
-a card per problem with an example and a suggested fix, a table of every case
-that filters, searches, copies and downloads as CSV, and a case-by-case view
-with a Leaflet map of the listing, its registered address, the other listings
-showing its id and the registrations near it.
+A case is a lead to check, not a finding (see Registration problem in
+[TERMINOLOGY.md](../../docs/TERMINOLOGY.md)). So a listing is a case only when
+nothing in the data explains it, the text says what the records show and never
+that a host broke a rule, and the page counts what it leaves out and why.
 
-Each active listing gets the first problem that applies:
+`LISTING_OUTCOMES` in [`src/sql.ts`](src/sql.ts) gives each active listing one
+outcome: a kind of case, a reason it was left out, or nothing wrong. The kinds
+and their tests are in `PROBLEMS` in [`src/problems.ts`](src/problems.ts), and
+the reasons in `LEFT_OUT` in
+[`src/RegistrationProblems.tsx`](src/RegistrationProblems.tsx).
 
-| Problem | Test |
-| --- | --- |
-| No id shown | the listing shows no registration id, does not claim an exemption, and is not lodging on Airbnb |
-| Doubtful exemption claim | the listing claims an exemption and is not lodging on Airbnb |
-| Id not on file | no registration has the id |
-| Registration lapsed | the registration is not active |
-| Should show a different id | more than 500 m from the registration's geocoded coordinate, and a registration within 200 m of the listing has a matching business name, host name or title |
-| Id reused for another rental | more than 500 m from it, and another listing with the id is within 500 m of it |
-| Addresses don't match | more than 500 m from it, and neither of the above |
-
-Hotels, hostels and similar lodging don't register, so a listing with no id is
-a problem only when Airbnb's type for it is known and is not lodging. Lodging
-is a building type of `HOTEL`, `BOUTIQUE_HOTEL`, `HOSTEL` or
-`SERVICED_APARTMENT`, or a listing type of `hotel_room`. A listing claims an
-exemption when its Registration Details reads "Exempt"
-(`listings.claims_exempt`). A database without `claims_exempt` or
-`building_type` gets the column as NULL from [`src/db.ts`](src/db.ts): without
-the first, exemption claims count as "No id shown", and without the second, no
-listing without an id is a problem.
-
-The page does not mention a problem that no listing has.
+Hotels, hostels and other lodging come from the `listing_lodgings` view. To
+take a lodging's listings off the page, record it in `dwellings/`; see
+Dwellings in [CONTRIBUTING.md](../../CONTRIBUTING.md#dwellings).
 
 ## How it works
 
@@ -43,13 +28,16 @@ The page does not mention a problem that no listing has.
   published database from `anchoragehousing.info`, which allows any origin, so
   a scrape needs no redeploy.
 - [`src/db.ts`](src/db.ts) starts DuckDB-WASM (loaded from jsDelivr, since its
-  `.wasm` files exceed the 25 MiB static asset limit), fetches the database and
-  attaches it read-only.
+  `.wasm` files exceed the 25 MiB static asset limit), fetches the database,
+  attaches it read-only and runs `SETUP_SQL`, the temporary tables the queries
+  share.
 - [`src/sql.ts`](src/sql.ts) holds the queries, which read the database's
   existing views. [`src/problems.ts`](src/problems.ts) sorts the rows into
   problems and writes each case's explanation, with name matching ported from
   the report's `build.mjs`.
 - [`src/RegistrationProblems.tsx`](src/RegistrationProblems.tsx) is the page.
+- [`test/`](test) runs the queries on small databases, one per way a listing
+  can be a case or be left out, and checks how nearby registrations are matched.
 
 ## Running locally
 
@@ -74,3 +62,5 @@ pnpm --filter @anchorage-housing/problems run deploy
 
 This builds the page and runs `wrangler deploy` with the account `wrangler
 login` signed in to. Only code changes need a deploy.
+When a change reads a new view or column, deploy after the published database
+has it.

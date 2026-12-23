@@ -12,6 +12,11 @@
  *   an empty value clears the correction.
  * - `merges.csv`: append-only. A dwelling that is the same home as another.
  *   A merge into itself undoes its earlier merge.
+ * - `lodgings.csv`: hotels, motels, inns, hostels and other lodgings, each on
+ *   its parcel. A lodging is not a dwelling.
+ * - `lodging_decisions.csv`: append-only. Each row says a listing, or every
+ *   listing of a host, is or is not in a lodging. One about a listing
+ *   outranks one about its host.
  */
 
 import { appendFile, readFile, writeFile } from 'node:fs/promises';
@@ -25,10 +30,18 @@ import {
   type DwellingSource,
   type DwellingVerdict,
 } from '@anchorage-housing/db/dwellingViews';
+import {
+  LODGING_KINDS,
+  LODGING_SOURCES,
+  LODGING_VERDICTS,
+  type LodgingKind,
+  type LodgingSource,
+  type LodgingVerdict,
+} from '@anchorage-housing/db/lodgingViews';
 import { formatCsvRow, parseCsv, type CsvRow } from '@anchorage-housing/entities/csv';
 import { isIsoDate, type IsoDate } from '@anchorage-housing/utils/dates';
 
-import { isDwellingId } from './ids.ts';
+import { isDwellingId, isLodgingId } from './ids.ts';
 
 export const FILES = {
   dwellings: { name: 'dwellings.csv', header: ['dwelling_id', 'created_on', 'created_by', 'street', 'unit', 'parcel_id', 'note'] },
@@ -38,6 +51,11 @@ export const FILES = {
   },
   corrections: { name: 'corrections.csv', header: ['decided_on', 'decided_by', 'dwelling_id', 'field', 'value', 'note'] },
   merges: { name: 'merges.csv', header: ['decided_on', 'decided_by', 'dwelling_id', 'merged_into', 'note'] },
+  lodgings: { name: 'lodgings.csv', header: ['lodging_id', 'name', 'lodging_kind', 'parcel_id', 'decided_on', 'decided_by', 'evidence'] },
+  lodgingDecisions: {
+    name: 'lodging_decisions.csv',
+    header: ['decided_on', 'decided_by', 'source', 'source_id', 'verdict', 'lodging_id', 'note'],
+  },
 } as const;
 
 type FileName = keyof typeof FILES;
@@ -82,11 +100,36 @@ export interface Merge {
   note: string;
 }
 
+export interface Lodging {
+  lodgingId: string;
+  name: string;
+  lodgingKind: LodgingKind;
+  parcelId: string;
+  decidedOn: IsoDate;
+  decidedBy: string;
+  /** What ties the name to the parcel. */
+  evidence: string;
+}
+
+export interface LodgingDecision {
+  decidedOn: IsoDate;
+  decidedBy: string;
+  source: LodgingSource;
+  /** listing_id or host_id. */
+  sourceId: string;
+  verdict: LodgingVerdict;
+  /** '' when the verdict is is_not. */
+  lodgingId: string;
+  note: string;
+}
+
 export interface DwellingFiles {
   dwellings: CuratedDwelling[];
   decisions: Decision[];
   corrections: Correction[];
   merges: Merge[];
+  lodgings: Lodging[];
+  lodgingDecisions: LodgingDecision[];
 }
 
 async function readRows(dir: string, file: FileName): Promise<CsvRow[]> {
@@ -98,13 +141,15 @@ async function readRows(dir: string, file: FileName): Promise<CsvRow[]> {
   return rows;
 }
 
-/** Read the four files. Throws if one is missing or malformed; `checkFiles` judges the values. */
+/** Read the files. Throws if one is missing or malformed; `checkFiles` judges the values. */
 export async function readFiles(dir: string): Promise<DwellingFiles> {
-  const [dwellings, decisions, corrections, merges] = await Promise.all([
+  const [dwellings, decisions, corrections, merges, lodgings, lodgingDecisions] = await Promise.all([
     readRows(dir, 'dwellings'),
     readRows(dir, 'decisions'),
     readRows(dir, 'corrections'),
     readRows(dir, 'merges'),
+    readRows(dir, 'lodgings'),
+    readRows(dir, 'lodgingDecisions'),
   ]);
   return {
     dwellings: dwellings.map((r) => ({
@@ -139,6 +184,24 @@ export async function readFiles(dir: string): Promise<DwellingFiles> {
       decidedBy: r.decided_by!,
       dwellingId: r.dwelling_id!,
       mergedInto: r.merged_into!,
+      note: r.note!,
+    })),
+    lodgings: lodgings.map((r) => ({
+      lodgingId: r.lodging_id!,
+      name: r.name!,
+      lodgingKind: r.lodging_kind as LodgingKind,
+      parcelId: r.parcel_id!,
+      decidedOn: r.decided_on!,
+      decidedBy: r.decided_by!,
+      evidence: r.evidence!,
+    })),
+    lodgingDecisions: lodgingDecisions.map((r) => ({
+      decidedOn: r.decided_on!,
+      decidedBy: r.decided_by!,
+      source: r.source as LodgingSource,
+      sourceId: r.source_id!,
+      verdict: r.verdict as LodgingVerdict,
+      lodgingId: r.lodging_id!,
       note: r.note!,
     })),
   };
@@ -193,6 +256,38 @@ export function checkFiles(files: DwellingFiles, knownIds: ReadonlySet<string>):
   });
   const cycle = mergeCycle(files.merges);
   if (cycle) problems.push(`${FILES.merges.name}: the merges form a cycle: ${cycle.join(' -> ')}`);
+  problems.push(...lodgingProblems(files));
+  return problems;
+}
+
+function lodgingProblems({ lodgings, lodgingDecisions }: DwellingFiles): string[] {
+  const problems: string[] = [];
+  const known = new Set<string>();
+  const decided = (at: string, row: { decidedOn: string; decidedBy: string }) => {
+    if (!isIsoDate(row.decidedOn)) problems.push(`${at}: decided_on ${JSON.stringify(row.decidedOn)} is not YYYY-MM-DD`);
+    if (row.decidedBy.trim() === '') problems.push(`${at}: no decided_by`);
+  };
+  lodgings.forEach((l, i) => {
+    const at = `${FILES.lodgings.name} line ${i + 2}`;
+    if (!isLodgingId(l.lodgingId)) problems.push(`${at}: lodging_id ${JSON.stringify(l.lodgingId)} is not lod and 22 characters`);
+    if (known.has(l.lodgingId)) problems.push(`${at}: lodging_id ${l.lodgingId} is used twice`);
+    known.add(l.lodgingId);
+    decided(at, l);
+    if (l.name.trim() === '') problems.push(`${at}: no name`);
+    if (!LODGING_KINDS.includes(l.lodgingKind)) problems.push(`${at}: lodging_kind ${JSON.stringify(l.lodgingKind)} is not one of ${LODGING_KINDS.join(', ')}`);
+    if (!/^\d{11}$/.test(l.parcelId)) problems.push(`${at}: parcel_id ${JSON.stringify(l.parcelId)} is not 11 digits`);
+    if (l.evidence.trim() === '') problems.push(`${at}: no evidence`);
+  });
+  lodgingDecisions.forEach((d, i) => {
+    const at = `${FILES.lodgingDecisions.name} line ${i + 2}`;
+    decided(at, d);
+    if (!LODGING_SOURCES.includes(d.source)) problems.push(`${at}: source ${JSON.stringify(d.source)} is not one of ${LODGING_SOURCES.join(', ')}`);
+    if (!/^\d+$/.test(d.sourceId)) problems.push(`${at}: source_id ${JSON.stringify(d.sourceId)} is not a number`);
+    if (!LODGING_VERDICTS.includes(d.verdict)) problems.push(`${at}: verdict ${JSON.stringify(d.verdict)} is not one of ${LODGING_VERDICTS.join(', ')}`);
+    if (d.verdict === 'is_not' ? d.lodgingId !== '' : !known.has(d.lodgingId)) {
+      problems.push(d.verdict === 'is_not' ? `${at}: is_not names no lodging` : `${at}: lodging_id ${JSON.stringify(d.lodgingId)} is not in ${FILES.lodgings.name}`);
+    }
+  });
   return problems;
 }
 
@@ -282,7 +377,7 @@ export async function appendMerges(dir: string, merges: readonly Merge[]): Promi
   );
 }
 
-/** Create the four files with their headers, for a new checkout or a test. */
+/** Create the files with their headers, for a new checkout or a test. */
 export async function initFiles(dir: string): Promise<void> {
   for (const { name, header } of Object.values(FILES)) {
     await writeFile(join(dir, name), `${header.join(',')}\n`, { flag: 'wx' }).catch((err: NodeJS.ErrnoException) => {

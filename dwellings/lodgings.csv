@@ -1,0 +1,18 @@
+lodging_id,name,lodging_kind,parcel_id,decided_on,decided_by,evidence
+lodj36jgDXuTNq15WXaGxSRPw,The Lakefront Anchorage,hotel,01024171000,2026-12-23,claude,state business license for the hotel at the address; property records class it as a hotel
+lodFaYKZ7QESYSx0BDPC002tg,Aspen Suites Hotel Anchorage North,hotel,00409201000,2026-12-23,claude,owner of record 624 RODEO ASPEN LLC; property records class it as a hotel; the listings' map pins are there
+lodc6ioKTIoR1CUnCR5I0AJCg,"My Place Hotel-Anchorage, AK",hotel,00908233000,2026-12-23,claude,property records class it as a hotel; the listings' map pins are there
+lod-ynh9QdySoex1B63luZYaQ,The Voyager Inn,hotel,00103421000,2026-12-23,claude,state business license for the inn at the address; owner of record VOYAGER HOTEL AK LLC; property records class it as a hotel
+lodl-LPUqcGRKu95g97pFmrNg,Aspen Suites Hotel Anchorage Downtown,hotel,00212459000,2026-12-23,claude,property records class it as a hotel; the listings' map pins are there
+lodKSguEmO4REaa-N2VHlPdlw,Bird Creek Motel,motel,09002104000,2026-12-23,claude,state business license for the motel at the address; property records class it as a restaurant
+lodoxyax5B1TICtW9hBfyFldw,Eagle River Lodge,hotel,05018126000,2026-12-23,claude,owner of record EAGLE RIVER LODGE LLC and its state business license at the address; property records class it as a hotel
+lod57dslNbuQjGs8kSoU--S3g,Base Camp Anchorage Hostel,hostel,00125291000,2026-12-23,claude,state business license of BASE CAMP ANCHORAGE LLC at the address; property records class it as a single-family home so Muni records do not confirm the hostel
+lod6FFo67XTQ5assjGyz61tdQ,Historic Anchorage Hotel,hotel,00210601000,2026-12-23,claude,state business license for the hotel at the address; property records class it as a hotel
+lodkA0b3Fl2RxOf-urcqK2Q8Q,The Hotel Captain Cook,hotel,00103466000,2026-12-23,claude,state business license for the hotel at the address; property records class it as a hotel
+lodnuh0CvNORkW7zqKFXyxpHA,Dimond Center Hotel,hotel,01309227000,2026-12-23,claude,owner of record DIMOND CENTER HOTEL LLC; property records class it as a hotel
+lodN9BYV_mlSweO3QI97Fr6ug,Brown Bear Saloon & Motel,motel,09003105000,2026-12-23,claude,state business license for the motel at the address; property records class it as a hotel
+lodwQio778nS8GX6edhVvoSHg,La Quinta Inn & Suites Anchorage Airport,hotel,01010338000,2026-12-23,claude,state business license for the hotel at the address; property records class it as a hotel
+lodBg55_mJ4SMyRsw7VPeEWCA,Highliner Hotel,hotel,00105326000,2026-12-23,claude,state business license for the hotel at the address; property records class it as a hotel
+lodx4szFTSkTumsHA_XGD8kfg,Highliner Suites Hotel,hotel,00216414000,2026-12-23,claude,state business license for the hotel at the address; property records class it as a hotel
+lodr2x3uwt_TjWE06YIVwhZIQ,Alaska Adventures Lodge,roominghouse,00906249000,2026-12-23,claude,owner of record ALASKA HOSTEL LLC; state business license for the lodge at the address; property records class it as a boarding or rooming house; the listings are its numbered rooms; rooms 304 and 309 also have registrations
+lodZal_6xicTuKUwuP7EG5SLg,Snob Hollow Inn,inn,00207233000,2026-12-23,claude,state business license for the inn at the address; owner of record SNOB HOLLOW LLC; property records class it as an office building

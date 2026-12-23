@@ -9,12 +9,13 @@ dwellings, and the decision files under `dwellings/`. See "Dwellings" in
   `unlinked@1`, `combo@2`): mint ids, record placements, close those a rule
   no longer makes, and stop when the parcels' living units jump
 - `files.ts`: reading, checking and appending `dwellings/`
-- `load.ts`: loading the files into the `curated_dwelling` tables
-- `ids.ts`: dwelling ids, `dwl` and a random UUID in base64url
+- `load.ts`: loading the files into the `curated_dwelling` and `curated_lodging` tables
+- `ids.ts`: dwelling and lodging ids, `dwl` or `lod` and a random UUID in
+  base64url
 - `cli.ts`: `anchorage-housing dwellings <command>`
 
 The views that apply the placements and decisions are in
-`packages/db/src/dwellingViews.ts`.
+`packages/db/src/dwellingViews.ts` and `lodgingViews.ts`.
 
 ```sh
 pnpm dwellings assign

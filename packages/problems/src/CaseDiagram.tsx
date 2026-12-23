@@ -1,8 +1,8 @@
 import { useCallback, useLayoutEffect, useRef, useState, type FC, type ReactNode } from 'react';
 import { date, mapsLink, pinLabel } from './format';
-import { buildingLabel, distance, hostClaims, parcelId, placeNote, title, type Case, type Suggestion } from './problems';
+import { buildingLabel, distance, hostClaims, parcelId, placeNote, rentedLabel, title, type Case, type Suggestion } from './problems';
 import { highlighted, listingKey, parcelKey, regKey } from './keys';
-import type { ListingOnRegistration } from './sql';
+import { NEAR_METERS, type ListingOnRegistration } from './sql';
 
 /**
  * A line from a field on one card to the card it names. `shows`: a listing
@@ -211,7 +211,7 @@ export const CaseDiagram: FC<{ c: Case; hovered: string | null; onHover: (key: s
         })}
         {!shown && suggestions.length === 0 && (
           <p className="muted small">
-            The listing names no registration, and no registration within 200 m matches it by name.
+            The listing names no registration, and no registration within {distance(NEAR_METERS)} matches it by name.
           </p>
         )}
       </div>
@@ -287,7 +287,7 @@ const ListingCard: FC<CardProps & { c: Case; fieldRef: (field: string) => (el: H
       </dd>
       <dt>Type</dt>
       <dd>
-        {c.listing_type}
+        {rentedLabel(c)}
         {c.bedrooms ? `, ${c.bedrooms}` : ''}
         {c.guest_capacity ? `, ${c.guest_capacity} guests` : ''}
       </dd>
@@ -298,7 +298,7 @@ const ListingCard: FC<CardProps & { c: Case; fieldRef: (field: string) => (el: H
           {c.listing_lat.toFixed(5)}, {c.listing_lng.toFixed(5)}
         </a>
       </dd>
-      <dt>Seen</dt>
+      <dt>Last read</dt>
       <dd>{date(c.listing_seen_date)}</dd>
       {c.registration_id ? (
         <LinkedField fieldRef={fieldRef('shows')} label="Shows id">
@@ -307,11 +307,11 @@ const ListingCard: FC<CardProps & { c: Case; fieldRef: (field: string) => (el: H
       ) : (
         <>
           <dt>Shows id</dt>
-          <dd className="muted">none</dd>
+          <dd className="muted">{c.claims_exempt ? 'none, says “Exempt”' : 'none'}</dd>
         </>
       )}
       {c.suggested_registrations.slice(0, MAX_SUGGESTIONS).map((s, i) => (
-        <LinkedField key={s.registration_id} fieldRef={fieldRef(`suggests:${s.registration_id}`)} label={i === 0 ? 'Likely should show' : ''}>
+        <LinkedField key={s.registration_id} fieldRef={fieldRef(`suggests:${s.registration_id}`)} label={i === 0 ? 'May match' : ''}>
           <b>{s.registration_id}</b>
         </LinkedField>
       ))}
@@ -332,7 +332,7 @@ const HostListingsCard: FC<{ c: Case }> = ({ c }) => (
           </a>{' '}
           {o.listing_id === c.listing_id && <span className="muted">(this listing) </span>}
           <span className={o.claims_exempt ? 'claims-exempt' : 'muted'}>
-            {o.registration_id ?? (o.claims_exempt ? 'Claims exemption' : o.claims_exempt === false ? 'Shows no id' : 'Not read yet')}
+            {o.registration_id ?? (o.claims_exempt ? 'Says “Exempt”' : o.claims_exempt === false ? 'Shows no id' : 'Not read yet')}
             {o.building_type && `, ${buildingLabel(o.building_type)}`}
           </span>
         </li>
@@ -376,8 +376,8 @@ const RegistrationCard: FC<CardProps & { c: Case; fieldRef: (el: HTMLElement | n
     return (
       <Card {...card} heading={`Registration ${c.registration_id}`}>
         <p className="note">
-          {c.registration_id} is on no license page the Muni publishes
-          {c.newer_than_newest ? '. It is higher than any id on file, so it may be newer than our data' : ''}.
+          {c.registration_id} is on no license page the Muni publishes. The newest id on file is{' '}
+          {c.newest_registration_id}.
         </p>
       </Card>
     );
@@ -386,7 +386,7 @@ const RegistrationCard: FC<CardProps & { c: Case; fieldRef: (el: HTMLElement | n
   return (
     <Card {...card} heading={`Registration ${c.registration_id}`}>
       <dl>
-        <dt>License</dt>
+        <dt>Registration</dt>
         <dd>
           <a href={c.license_url} target="_blank" rel="noreferrer">
             {c.registration_id}
@@ -408,7 +408,7 @@ const RegistrationCard: FC<CardProps & { c: Case; fieldRef: (el: HTMLElement | n
         )}
         {c.place_source !== 'parcel' && (
           <>
-            <dt>Mapped at</dt>
+            <dt>On the map at</dt>
             <dd>
               {placed ? (
                 <a href={mapsLink(c.registered_lat!, c.registered_lng!)} target="_blank" rel="noreferrer">
@@ -423,13 +423,13 @@ const RegistrationCard: FC<CardProps & { c: Case; fieldRef: (el: HTMLElement | n
         )}
         {c.community_council && (
           <>
-            <dt>Council</dt>
+            <dt>Community council</dt>
             <dd>{c.community_council}</dd>
           </>
         )}
         {c.distance_m != null && (
           <>
-            <dt>From the listing</dt>
+            <dt>Distance</dt>
             <dd>{distance(c.distance_m)}</dd>
           </>
         )}
@@ -441,7 +441,7 @@ const RegistrationCard: FC<CardProps & { c: Case; fieldRef: (el: HTMLElement | n
 const SuggestionCard: FC<CardProps & { s: Suggestion }> = ({ s, ...card }) => (
   <Card {...card} heading={`Registration ${s.registration_id}`}>
     <dl>
-      <dt>License</dt>
+      <dt>Registration</dt>
       <dd>
         <a href={s.license_url ?? undefined} target="_blank" rel="noreferrer">
           {s.registration_id}
@@ -451,9 +451,11 @@ const SuggestionCard: FC<CardProps & { s: Suggestion }> = ({ s, ...card }) => (
       <dd>{title(s.business_name)}</dd>
       <dt>Address</dt>
       <dd>{title(s.address)}</dd>
-      <dt>From the listing</dt>
+      <dt>Distance</dt>
       <dd>{distance(s.distance_m)}</dd>
+      <dt>Shown by</dt>
+      <dd>{s.listings_showing === 0 ? 'no active listing' : `${s.listings_showing} other active ${s.listings_showing === 1 ? 'listing' : 'listings'}`}</dd>
     </dl>
-    <p className="note matches">Matches the listing: {s.reasons.join('; ')}.</p>
+    <p className="note matches">May match the listing: {s.reasons.join('; ')}.</p>
   </Card>
 );

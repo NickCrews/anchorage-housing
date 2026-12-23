@@ -433,9 +433,12 @@ registration's (`registration_community_council`).
 _Avoid_: neighborhood, district, area
 
 **Registration problem**:
-What an active listing shows that falls short of the Muni's rule that every
-listing show its registration id: no id, an id no registration has, a
-lapsed registration's id, or the id of a registration more than 500 m away.
+An active listing whose registration does not line up with the Muni's public
+records, with nothing in the data to explain it: no id, an exemption claim
+at a home outside any lodging, an id far past the newest on file for its year,
+a registration whose status is not current, or a registration more than 500 m
+from everywhere the listing's pin has been. An id missing from the published
+pages but within their number range is not one: the Muni hides some pages.
 A lead to check, not a finding: only the Muni decides whether a rental breaks
 the rules, and a listing can be right in ways this data cannot see.
 _Avoid_: violation, offense, illegal listing
@@ -512,6 +515,16 @@ count operators.
 **`registration_id`**:
 `STR20260309`. On a registration it is the Clerk's; on a listing it is what
 the listing page prints, which may match no registration.
+
+**Lodging**:
+A hotel, motel, inn, hostel, extended-stay lodging, roominghouse or vacation
+camp: a business that rents to visitors, on one parcel, and is not a dwelling.
+A reviewer records one with its parcel and evidence (`lodging_id`,
+`lodging_kind`) and decides which listings or hosts are in it;
+`listing_lodgings` holds the result, plus listings Airbnb itself types as a
+hotel or hostel that show no registration id. Naming a lodging says what the
+business is, not that the Muni has ruled it exempt; see Exempt lodging.
+_Avoid_: hotel (for all kinds), accommodation, property
 
 **Exemption claim**:
 A listing whose "Registration Details" reads `Exempt` in place of a number,

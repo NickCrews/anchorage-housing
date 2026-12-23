@@ -1,10 +1,11 @@
 /** What a listing's records say about it, as SQL over `est_listings l`. */
 
 /** Registration values, in the order charts list them. */
-export const REGISTRATION_VALUES = ['Registered', 'Lapsed', 'Number not on file', 'Claims exempt', 'None shown'] as const;
+export const REGISTRATION_VALUES = ['Registered', 'Lapsed', 'Number not on file', 'Claims exempt', 'None shown', 'Hotel or hostel'] as const;
 
-/** What the registration number a listing shows turns out to be. */
+/** What the registration number a listing shows turns out to be. A listing in a lodging (`listing_lodgings`) need not show one. */
 export const REGISTRATION_SQL = `CASE
+  WHEN l.registration_id IS NULL AND l.lodging_kind IS NOT NULL THEN 'Hotel or hostel'
   WHEN l.claims_exempt THEN 'Claims exempt'
   WHEN l.registration_id IS NULL THEN 'None shown'
   WHEN l.registration_is_active IS NULL THEN 'Number not on file'

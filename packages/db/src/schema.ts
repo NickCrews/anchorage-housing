@@ -1313,6 +1313,42 @@ export const curatedDwellingMerges = pgTable('curated_dwelling_merges', {
   note: varchar('note'),
 });
 
+/**
+ * `dwellings/lodgings.csv`: each hotel, motel, inn, hostel or other lodging a
+ * reviewer has identified, on its parcel. `evidence` says what ties the name
+ * to the parcel.
+ */
+export const curatedLodgings = pgTable('curated_lodgings', {
+  // 'lod' and a random UUID in base64url, like a dwelling_id.
+  lodgingId: varchar('lodging_id').primaryKey(),
+  name: varchar('name').notNull(),
+  // LODGING_KINDS
+  lodgingKind: varchar('lodging_kind').notNull(),
+  parcelId: varchar('parcel_id').notNull(),
+  decidedOn: day('decided_on').notNull(),
+  decidedBy: varchar('decided_by').notNull(),
+  evidence: varchar('evidence').notNull(),
+});
+
+/**
+ * `dwellings/lodging_decisions.csv`, append-only: a listing, or every listing
+ * of a host, is ('is') or is not ('is_not') in a lodging. The latest decision
+ * for a (source, source_id) holds, and one about a listing outranks one about
+ * its host. `is_not` names no lodging.
+ */
+export const curatedLodgingDecisions = pgTable('curated_lodging_decisions', {
+  seq: integer('seq').primaryKey(),
+  decidedOn: day('decided_on').notNull(),
+  decidedBy: varchar('decided_by').notNull(),
+  // LODGING_SOURCES
+  source: varchar('source').notNull(),
+  sourceId: varchar('source_id').notNull(),
+  verdict: varchar('verdict').notNull(),
+  // Null when the verdict is is_not.
+  lodgingId: varchar('lodging_id'),
+  note: varchar('note'),
+});
+
 /** One row per load of the dwellings files. */
 export const curatedDwellingLoadRuns = pgTable('curated_dwelling_load_runs', {
   loadedAt: naiveTimestamp('loaded_at').notNull(),

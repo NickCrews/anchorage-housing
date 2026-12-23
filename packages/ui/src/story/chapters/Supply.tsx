@@ -14,13 +14,14 @@ import { XfSide } from '../xf/XfSide';
 type Top = 'trend' | 'registration' | 'mix';
 
 export const Supply: FC = () => {
-  const { row: s } = useRow<{ active: number; entire: number; registered: number; noId: number; exempt: number; registrations: number; regsNotOnAirbnb: number }>(
+  const { row: s } = useRow<{ active: number; entire: number; registered: number; noId: number; exempt: number; lodging: number; registrations: number; regsNotOnAirbnb: number }>(
     `SELECT
        count(*)::INT AS active,
        count(*) FILTER (WHERE listing_kind = 'Entire home')::INT AS entire,
        count(*) FILTER (WHERE registration_is_active)::INT AS registered,
-       count(*) FILTER (WHERE registration_id IS NULL AND claims_exempt IS NOT TRUE)::INT AS "noId",
-       count(*) FILTER (WHERE claims_exempt)::INT AS exempt,
+       count(*) FILTER (WHERE registration_id IS NULL AND claims_exempt IS NOT TRUE AND lodging_kind IS NULL)::INT AS "noId",
+       count(*) FILTER (WHERE claims_exempt AND lodging_kind IS NULL)::INT AS exempt,
+       count(*) FILTER (WHERE registration_id IS NULL AND lodging_kind IS NOT NULL)::INT AS lodging,
        (SELECT count(*) FROM registrations_active)::INT AS registrations,
        (SELECT count(*) FROM registrations_active WHERE airbnb_listings_active = 0)::INT AS "regsNotOnAirbnb"
      FROM est_listings l WHERE is_active`,
@@ -48,9 +49,11 @@ export const Supply: FC = () => {
         </>,
         <>
           Since July 31, 2026, the Muni has required every short-term rental listing to show its registration
-          number. <N>{pct1(s && s.registered / s.active)}</N> show a current registration, <N>{int(s?.exempt)}</N> say
-          they are exempt instead, and <N>{int(s?.noId)}</N> show nothing at all. Click a bar to see those listings on
-          the map.
+          number. Hotels, hostels and similar lodging don't register, and <N>{int(s?.lodging)}</N> listings are in one.
+          Of the rest, <N>{pct1(s && s.registered / (s.active - s.lodging))}</N> show a current registration,{' '}
+          <N>{int(s?.exempt)}</N> say they are exempt, and{' '}
+          <N>{s?.noId === 0 ? 'none' : int(s?.noId)}</N> show nothing at all. Click a bar to see those listings on the
+          map.
         </>,
         <>
           The Muni has <N>{int(s?.registrations)}</N> current registrations. <N>{int(s?.regsNotOnAirbnb)}</N> of them
@@ -90,7 +93,7 @@ const Visual: FC<{ step: number; focusMonth: string }> = ({ step, focusMonth }) 
         chart={state.top === 'trend' ? <Trend /> : state.top === 'registration' ? <Registration /> : <Mix />}
         caption={
           state.top === 'registration'
-            ? "Click a bar to filter. 'Number not on file' can be a typo, or a registration newer than our last check of the Muni's records. 'Claims exempt' is what the listing says; no Muni record confirms it."
+            ? "Click a bar to filter. 'Number not on file' can be a typo, a registration newer than our last check, or one the Muni does not publish. 'Claims exempt' is what the listing says; no Muni record confirms it."
             : 'Listings on Airbnb each day, as filtered below.'
         }
         side={<XfSide colorBy="registration" columns={TABLE_COLUMNS.supply} />}
@@ -182,7 +185,7 @@ const Mix: FC = () => {
           <Legend iconSize={10} wrapperStyle={{ fontSize: 11 }} />
           <Bar dataKey="entire" name="Entire home" stackId="a" fill={valueFill('type', 'Entire home')} isAnimationActive={false} />
           <Bar dataKey="room" name="Room" stackId="a" fill={valueFill('type', 'Room')} isAnimationActive={false} />
-          <Bar dataKey="other" name="Hotel room or unknown" stackId="a" fill={valueFill('type', 'Unknown')} isAnimationActive={false} />
+          <Bar dataKey="other" name="Hotel, hostel or unknown" stackId="a" fill={valueFill('type', 'Unknown')} isAnimationActive={false} />
         </BarChart>
       </ResponsiveContainer>
     </ChartBox>

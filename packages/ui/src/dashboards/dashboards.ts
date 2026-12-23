@@ -38,7 +38,7 @@ export const DASHBOARDS: Dashboard[] = [
   },
   {
     slug: 'registration',
-    title: 'Registration compliance',
+    title: 'Registrations on listings',
     summary: 'Whether each listing shows a registration number, and whether that number is on file with the Muni and active.',
     preview: 'dashboard-registration.jpg',
     preset: {
@@ -52,6 +52,7 @@ export const DASHBOARDS: Dashboard[] = [
       stats: [
         { type: 'listing', label: 'Listings', sql: 'count(*)', format: int },
         { type: 'listing', label: 'Show an active registration', sql: "avg((registration = 'Registered')::INTEGER)", format: pct1 },
+        { type: 'listing', label: 'Hotels, hostels and similar', sql: "count(*) FILTER (WHERE registration = 'Hotel or hostel')", format: int },
         { type: 'listing', label: 'Show none', sql: "count(*) FILTER (WHERE registration = 'None shown')", format: int },
         { type: 'listing', label: 'Lapsed or not on file', sql: "count(*) FILTER (WHERE registration IN ('Lapsed', 'Number not on file'))", format: int },
         { type: 'listing', label: 'Claim an exemption', sql: "count(*) FILTER (WHERE registration = 'Claims exempt')", format: int },

@@ -6,9 +6,10 @@
 import { describe, expect, it } from 'vitest';
 
 import type { Database } from '@anchorage-housing/db/database';
+import { curatedLodgingDecisions, curatedLodgings } from '@anchorage-housing/db/schema';
 
 import { assignDwellings } from '../src/assign.ts';
-import { isDwellingId, newDwellingId } from '../src/ids.ts';
+import { isDwellingId, isLodgingId, newDwellingId, newLodgingId } from '../src/ids.ts';
 import { freshDb, list, parcel, register } from './seed.ts';
 
 const placements = (db: Database) =>
@@ -22,6 +23,13 @@ describe('newDwellingId', () => {
     const ids = new Set(Array.from({ length: 1000 }, newDwellingId));
     expect(ids.size).toBe(1000);
     for (const id of ids) expect(isDwellingId(id)).toBe(true);
+  });
+});
+
+describe('newLodgingId', () => {
+  it('is lod and 22 base64url characters', () => {
+    expect(isLodgingId(newLodgingId())).toBe(true);
+    expect(isLodgingId(newDwellingId())).toBe(false);
   });
 });
 
@@ -102,6 +110,27 @@ describe('assignDwellings', () => {
     expect(await db.rows('SELECT dwelling_id, redirect_to, reason FROM dwelling_redirects')).toEqual([
       { dwelling_id: unlinked!.dwelling_id, redirect_to: home!.dwelling_id, reason: 'emptied' },
     ]);
+  });
+
+  it('gives a listing in a lodging no dwelling, and ends the one it had', async () => {
+    const db = await freshDb();
+    await list(db, '2026-12-01', [
+      { listingId: 11n, registrationId: null },
+      { listingId: 12n, registrationId: null },
+    ]);
+    await assignDwellings(db, '2026-12-01');
+
+    await db.appendRows(curatedLodgings, [
+      { lodgingId: 'lodAAAAAAAAAAAAAAAAAAAAAA', name: 'Moose Hotel', lodgingKind: 'hotel', parcelId: '00100100000', decidedOn: '2026-12-02', decidedBy: 'nick', evidence: 'land use' },
+    ]);
+    const decision = { decidedOn: '2026-12-02', decidedBy: 'nick', source: 'listing', sourceId: '11', note: null };
+    await db.appendRows(curatedLodgingDecisions, [{ ...decision, seq: 1, verdict: 'is', lodgingId: 'lodAAAAAAAAAAAAAAAAAAAAAA' }]);
+    expect(await assignDwellings(db, '2026-12-02')).toEqual({ minted: 0, assigned: 0, ended: 1 });
+    expect(await db.rows('SELECT listing_ids FROM dwellings')).toEqual([{ listing_ids: ['12'] }]);
+
+    await db.appendRows(curatedLodgingDecisions, [{ ...decision, seq: 2, verdict: 'is_not', lodgingId: null }]);
+    await assignDwellings(db, '2026-12-03');
+    expect(await db.rows('SELECT listing_ids FROM dwellings ORDER BY listing_ids[1]')).toEqual([{ listing_ids: ['11'] }, { listing_ids: ['12'] }]);
   });
 
   it('keeps a registration in its dwelling after its address changes, and reports it', async () => {

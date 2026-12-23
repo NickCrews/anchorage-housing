@@ -3,13 +3,14 @@
  * matching follows docs/research/registration-location-mismatch/build.mjs.
  */
 import { longDate } from './format';
-import { FAR_METERS, NEAR_METERS, type CaseRow, type HostListing, type ListingOnRegistration, type NearbyRegistration } from './sql';
+import { FAR_METERS, NEAR_METERS, PIN_OFFSET_METERS, type CaseRow, type HostListing, type ListingOnRegistration, type NearbyRegistration } from './sql';
 
 export type Problem = 'no-id' | 'doubtful-exemption' | 'not-on-file' | 'lapsed' | 'wrong-id' | 'second-place' | 'not-at-address';
 
-export type Suggestion = NearbyRegistration & { reasons: string[] };
+/** A registration near the listing, why it may be the listing's, and how strong that is (0 is none). */
+export type Suggestion = NearbyRegistration & { reasons: string[]; strength: number };
 
-export type Case = Omit<CaseRow, 'host_listings' | 'listings_on_registration' | 'registrations_near_listing'> & {
+export type Case = Omit<CaseRow, 'host_listings' | 'host_business_names' | 'listings_on_registration' | 'registrations_near_listing'> & {
   problem: Problem;
   /** Every active listing of the host's, for a doubtful exemption claim; else empty. */
   host_listings: HostListing[];
@@ -20,89 +21,122 @@ export type Case = Omit<CaseRow, 'host_listings' | 'listings_on_registration' | 
   business_name_is_address: boolean;
 };
 
+/** Feet up to about a fifth of a mile, then miles. */
 export const distance = (m: number | null | undefined) =>
-  m == null ? '' : m >= 1000 ? `${(m / 1000).toFixed(1)} km` : `${m} m`;
+  m == null ? '' : m > 320 ? `${(m / 1609.344).toFixed(1)} mi` : `${Math.max(10, Math.round((m * 3.28084) / 10) * 10)} ft`;
 
+const FAR_TEST = `The listing's map pin is more than ${distance(FAR_METERS)} from the address on the registration whose id it shows, after allowing ${distance(PIN_OFFSET_METERS)} for pins Airbnb marks as approximate.`;
+
+/**
+ * The kinds of problem. Every text says what the records show and what may
+ * explain it, never that a host broke a rule: only the Muni decides that.
+ */
 export const PROBLEMS: {
   key: Problem;
   label: string;
-  /** The likely way the problem came about. */
-  story: string;
+  /** What the records show, in one sentence. */
+  meaning: string;
+  /** Ways it can come about, the innocent ones included. */
+  explanations: string;
   /** The test that puts a listing in this kind. */
   detection: string;
-  fix: string;
+  /** How to settle it. */
+  next: string;
   /** The registration whose case is the card's example. Without it, or when it has no case, the kind's first case is. */
   example?: string;
 }[] = [
   {
     key: 'wrong-id',
-    label: 'Should show a different id',
-    story: "The host has several rentals, each with its own registration, and put one rental's id on another's listing.",
-    detection:
-      `The listing is more than ${distance(FAR_METERS)} from its id's registered address. A different registration within ${NEAR_METERS} m of it matches the shown registration's business name, the host's name or the listing's title.`,
-    fix: "Ask the host to show the matching registration's id. If that registration is for a different dwelling or room, this rental needs its own.",
+    label: 'May need a different id',
+    meaning: "The listing's map pin is far from the address on its registration, and another registration near the pin may be the match.",
+    explanations: "A host with several rentals may have pasted one rental's id on another's listing. The map pin or the name match can also be wrong.",
+    detection: `${FAR_TEST} A registration within ${distance(NEAR_METERS)} of the pin matches the business name, the host's name, the listing's title, or the business name on the host's other listings.`,
+    next: "The host or the Muni's licensing office can say which registration covers this rental.",
     example: 'STR20261641',
   },
   {
     key: 'second-place',
-    label: 'Id reused for another rental',
-    story: 'The host registered one rental, then used its id on the listing for another rental somewhere else.',
-    detection:
-      `The listing is more than ${distance(FAR_METERS)} from its id's registered address, and another listing with the same id is within ${distance(FAR_METERS)} of that address.`,
-    fix: 'Ask the host to register the second rental and show its id.',
+    label: 'Same id, two places',
+    meaning: 'Listings with map pins far apart show the same id, and only the other pin is near the registered address.',
+    explanations: 'The host may have a second registration and shown the wrong id, or mistyped it. The map pin can also be wrong.',
+    detection: `${FAR_TEST} Another listing with the same id is within ${distance(FAR_METERS)} of that address.`,
+    next: 'The host or the licensing office can say whether this rental has its own registration.',
     example: 'STR20262172',
   },
   {
     key: 'not-at-address',
     label: "Addresses don't match",
-    story: "The registration has the wrong address, or the host used another rental's id.",
-    detection:
-      `The listing is more than ${distance(FAR_METERS)} from its id's registered address. No other listing with the id is near that address, and no registration near the listing matches it.`,
-    fix: 'Ask the registrant where the rental is. Correct the registered address if it is wrong. If the listing is a different rental, it needs its own registration.',
-    example: 'STR20260610',
+    meaning: "The listing's map pin is far from the address on its registration.",
+    explanations:
+      "The registration may give an office or mailing address instead of the rental's own, the id may belong to another rental, or the map pin may be wrong.",
+    detection: `${FAR_TEST} No other listing with the id is near that address, and no registration near the pin matches by name.`,
+    next: 'The host or the licensing office can say whether this registration covers this rental.',
   },
   {
     key: 'no-id',
     label: 'No id shown',
-    story: "The host hasn't registered the rental, or hasn't added its id to the listing.",
-    detection:
-      "The listing shows no id and doesn't claim an exemption, and the host doesn't list it on Airbnb as a hotel, hostel or similar lodging.",
-    fix: "Ask the host to show the rental's registration id, or to register it.",
+    meaning: 'The listing shows neither a registration id nor “Exempt”, and we found no sign that it is a hotel or similar lodging.',
+    explanations: 'The rental may be registered without its id on the listing, not registered, or exempt for a reason the listing leaves out.',
+    detection: "The listing's registration field is empty, Airbnb does not type it as a hotel or hostel, and it is not in lodging we identified.",
+    next: 'The host can say whether the rental is registered or exempt.',
   },
   {
     key: 'doubtful-exemption',
-    label: 'Doubtful exemption claim',
-    story: 'The host claims an exemption meant for hotels, inns, hostels and similar lodging. Dwellings and bed and breakfasts rented for under 30 days must register.',
-    detection:
-      'The listing says “Exempt” in place of an id, but the host lists it on Airbnb as a house, apartment or other non-hotel type.',
-    fix: "Ask the host why the rental is exempt. If it isn't, it must be registered and show its id.",
+    label: 'Exemption to confirm',
+    meaning: 'The listing says “Exempt” where the id goes. The host wrote that, and the public records we have don\'t show the reason.',
+    explanations:
+      "It may belong to an inn, rooming house or vacation camp, or be rented only for 30 days or more. The host may have a registration they don't show. Or they may have misread the rule: a room in your own home or a bed and breakfast is not exempt.",
+    detection: `The listing says “Exempt”, Airbnb types it as a house, apartment or other home, it is not in lodging we identified, and property records show a home at or near its pin.`,
+    next: 'The host can say why it is exempt. The licensing office can say whether that reason counts, though the Muni publishes no list of exempt rentals.',
   },
   {
     key: 'not-on-file',
-    label: 'Id not on file',
-    story: 'The host mistyped the id, or it is too new for our data or on a license page the Muni hides.',
+    label: 'Id not found',
+    meaning: "The id is far past the newest number in the Muni's published registrations.",
+    explanations: 'It is most likely a typing mistake.',
     detection:
-      'The id is on no license page the Muni publishes.',
-    fix: "Ask the host for the rental's registration, and to correct the id on the listing.",
+      'No published license page has the id, and its number is hundreds past the newest one for its year. Ids that could be new or on a hidden page are left out.',
+    next: 'The host can compare the id with their registration certificate.',
   },
   {
     key: 'lapsed',
-    label: 'Registration lapsed',
-    story: 'The registrant let the registration lapse and is still listing the rental.',
-    detection:
-      "The id's STR Certificate is neither Active nor Issued.",
-    fix: 'Ask the registrant to renew the registration, or the host to stop renting.',
+    label: 'Registration not current',
+    meaning: "The registration's published status is neither Active nor Issued.",
+    explanations: 'A renewal may be in progress, or the host may have a newer registration.',
+    detection: "The Muni's license page for the id shows the status.",
+    next: 'The license page shows the latest status. The licensing office can say whether a renewal is in progress.',
   },
 ];
 
+const RENTED: Record<string, string> = {
+  entire_home: 'Entire home',
+  private_room: 'Private room',
+  shared_room: 'Shared room',
+  hotel_room: 'Hotel room',
+};
+
+/** What the guest rents, and the kind of building when the host gave one: 'Entire home' and 'apartment'. */
+export const rented = (c: Pick<Case, 'listing_type' | 'building_type'>) => ({
+  what: c.listing_type ? (RENTED[c.listing_type] ?? c.listing_type.replaceAll('_', ' ')) : 'Not given',
+  building: c.building_type ? buildingLabel(c.building_type) : null,
+});
+
+/** 'Entire home, apartment'. */
+export const rentedLabel = (c: Pick<Case, 'listing_type' | 'building_type'>) => {
+  const { what, building } = rented(c);
+  return building ? `${what}, ${building}` : what;
+};
+
+const BUILDING_LABEL: Record<string, string> = { BNB: 'bed and breakfast', PRIVATE_SUITE: 'guest suite', CONDOMINIUM: 'condo' };
+
 /** 'BOUTIQUE_HOTEL' reads as 'boutique hotel'. */
-export const buildingLabel = (type: string) => type.toLowerCase().replaceAll('_', ' ');
+export const buildingLabel = (type: string) => BUILDING_LABEL[type] ?? type.toLowerCase().replaceAll('_', ' ');
 
 /** 'a hotel', 'an apartment'. */
 const withArticle = (noun: string) => `${/^[aeiou]/.test(noun) ? 'an' : 'a'} ${noun}`;
 
 export const PROBLEM_LABEL = Object.fromEntries(PROBLEMS.map((p) => [p.key, p.label])) as Record<Problem, string>;
-export const PROBLEM_FIX = Object.fromEntries(PROBLEMS.map((p) => [p.key, p.fix])) as Record<Problem, string>;
+export const PROBLEM_NEXT = Object.fromEntries(PROBLEMS.map((p) => [p.key, p.next])) as Record<Problem, string>;
 
 // Business names are typed by registrants, so compare them loosely: case,
 // punctuation and company suffixes are ignored.
@@ -121,8 +155,15 @@ function namesMatch(a: string | null, b: string | null) {
   const na = norm(a);
   const nb = norm(b);
   if (na.length < 5 || nb.length < 5) return false;
-  if (na === nb) return true;
+  // 'Stay Right' and 'StayRight LLC' are one name.
+  if (na.replaceAll(' ', '') === nb.replaceAll(' ', '')) return true;
   return na.length >= 8 && nb.length >= 8 && (na.startsWith(nb) || nb.startsWith(na));
+}
+
+/** 'RUBY 1' and 'RUBY 17': one name with a number for each rental. */
+function numberedAlike(a: string | null, b: string | null) {
+  const name = (text: string | null) => norm(text).replace(/\d+/g, '#');
+  return /[a-z]{3,} #/.test(name(a)) && name(a) === name(b);
 }
 
 function commonPrefixLength(a: string, b: string) {
@@ -159,11 +200,12 @@ function titleNamesStreet(title: string | null, address: string | null) {
 /** '1327 Medfra Street': a business name that is a street address. */
 const looksLikeAddress = (businessName: string | null) => /^\s*\d+\s+[A-Za-z]/.test(businessName ?? '');
 
-function oneDigitApart(a: string, b: string) {
-  if (a.length !== b.length) return false;
+/** How many characters differ between two ids of one length. */
+function digitsApart(a: string, b: string) {
+  if (a.length !== b.length) return Infinity;
   let diff = 0;
   for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) diff++;
-  return diff === 1;
+  return diff;
 }
 
 /** Arrow lists and structs as plain arrays and objects. */
@@ -181,29 +223,46 @@ function plain<T>(value: unknown): T {
 
 export function classify(row: CaseRow): Case {
   const listings = plain<ListingOnRegistration[] | null>(row.listings_on_registration) ?? [];
+  const hostNames = plain<string[] | null>(row.host_business_names) ?? [];
   const near = (plain<NearbyRegistration[] | null>(row.registrations_near_listing) ?? []).map((n) => {
     const reasons: string[] = [];
+    let strength = 0;
     if (row.business_name && namesMatch(n.business_name, row.business_name)) {
       reasons.push(`same business name as ${row.registration_id}`);
+      strength = 1;
+    } else if (n.listings_showing === 0 && hostNames.some((name) => namesMatch(n.business_name, name) || numberedAlike(n.business_name, name))) {
+      reasons.push("same business name as on the host's other listings");
+      strength = 1;
     }
     if (namesMatch(n.business_name, row.host_name)) {
       reasons.push("business name matches the host's name");
+      strength = 2;
     }
     if (titleMatches(row.listing_name, n.business_name)) {
       reasons.push("business name matches the listing's title");
+      strength = 3;
     }
     // Other registrations on the same street are common, so a street named in
     // the title only supports a name match.
     if (reasons.length > 0 && titleNamesStreet(row.listing_name, n.address)) {
       reasons.push("listing's title names its street");
     }
-    return { ...n, reasons };
+    // Ids a digit or two off are common by chance, so they count only for an id
+    // that is on no license page, and only toward one no listing shows.
+    const digits = row.base_problem === 'not-on-file' && row.registration_id ? digitsApart(n.registration_id, row.registration_id) : Infinity;
+    if (reasons.length === 0 && n.listings_showing === 0 && digits <= 2) {
+      reasons.push(`no listing shows it, and it is ${digits === 1 ? 'one digit' : 'two digits'} from ${row.registration_id}, so that may be a typing mistake`);
+      strength = 1;
+    }
+    return { ...n, reasons, strength };
   });
-  const suggested = near.filter((n) => n.reasons.length > 0);
+  const suggested = near
+    .filter((n) => n.reasons.length > 0)
+    .sort((a, b) => b.strength - a.strength || Number(a.listings_showing > 0) - Number(b.listings_showing > 0) || a.distance_m - b.distance_m || a.registration_id.localeCompare(b.registration_id));
   // One digit apart is only telling for a single candidate: an operator who
   // registered several dwellings at once has consecutive ids.
   const [only] = suggested;
-  if (row.registration_id && suggested.length === 1 && only && oneDigitApart(only.registration_id, row.registration_id)) {
+  if (row.registration_id && suggested.length === 1 && only && digitsApart(only.registration_id, row.registration_id) === 1) {
     only.reasons.push(`id differs from ${row.registration_id} by one digit`);
   }
   const atRegistered = listings.filter((o) => o.distance_m != null && o.distance_m <= FAR_METERS);
@@ -264,12 +323,12 @@ export function placeNote(c: Case): string {
         `${c.place_parcel_land_use ? ` (${c.place_parcel_land_use})` : ''}.`
       );
     case 'geocoder':
-      return "The license's address, as placed by the Muni's geocoder.";
+      return "The license's address, as placed by the Muni's address lookup.";
     case 'layer': {
       const when = c.layer_date == null ? '' : ` on ${longDate(c.layer_date)}`;
       const sameAddress = title(c.layer_address).toLowerCase() === title(c.registered_address).toLowerCase();
       return (
-        `The Muni's geocoder could not place the license's address. ` +
+        `The Muni's address lookup could not place the license's address. ` +
         `This is its place on the Muni's registration map${when}` +
         `${c.layer_address && !sameAddress ? `, where the address was ${quoted(c.layer_address)}` : ''}.`
       );
@@ -284,14 +343,14 @@ const registeredAs = (c: Case) =>
 
 const describeSuggestion = (r: Suggestion) =>
   `${r.registration_id}, ${quoted(r.business_name)} at ${street(r.address)}, ` +
-  `${distance(r.distance_m)} away (${r.reasons.join('; ')})`;
+  `${distance(r.distance_m)} away (${r.reasons.join('; ')}${r.listings_showing > 0 ? '; another listing already shows it' : ''})`;
 
 function suggestionText(s: Suggestion[]) {
   const [first] = s;
   if (!first) return '';
-  if (s.length === 1) return ` A nearby registration matches: ${describeSuggestion(first)}.`;
+  if (s.length === 1) return ` A nearby registration may match: ${describeSuggestion(first)}.`;
   return (
-    ` ${s.length} nearby registrations match: ` +
+    ` ${s.length} nearby registrations may match: ` +
     `${s.slice(0, 3).map(describeSuggestion).join('; ')}${s.length > 3 ? `; and ${s.length - 3} more` : ''}.`
   );
 }
@@ -301,8 +360,9 @@ export function hostClaims(c: Case): string {
   const total = c.host_listings.length;
   const claims = c.host_listings.filter((o) => o.claims_exempt).length;
   if (total <= 1) return "It is the host's only Anchorage listing.";
-  if (claims === total) return `All ${total} of the host's Anchorage listings claim an exemption.`;
-  return `${claims} of the host's ${total} Anchorage listings ${claims === 1 ? 'claims' : 'claim'} an exemption.`;
+  if (claims === total && total === 2) return "Both of the host's Anchorage listings say “Exempt”.";
+  if (claims === total) return `All ${total} of the host's Anchorage listings say “Exempt”.`;
+  return `${claims} of the host's ${total} Anchorage listings ${claims === 1 ? 'says' : 'say'} “Exempt”.`;
 }
 
 /** Explains one case in plain sentences. */
@@ -317,38 +377,38 @@ export function caseText(c: Case): string {
       const at = c.listings_at_registered_address;
       return (
         `${name} shows ${registeredAs(c)}, ${distance(c.distance_m)} away. ` +
-        `${at} other ${at === 1 ? 'listing' : 'listings'} with this id ${at === 1 ? 'is' : 'are'} at that address.`
+        `${at} other ${at === 1 ? 'listing' : 'listings'} with this id ${at === 1 ? 'has its pin' : 'have pins'} near that address.` +
+        suggestionText(s)
       );
     }
     case 'not-at-address':
       return (
         `${name} shows ${registeredAs(c)}, ${distance(c.distance_m)} away. ` +
-        (n === 1 ? 'No other listing shows this id.' : `${n} listings show this id, none at that address.`) +
+        (n === 1 ? 'No other listing shows this id.' : `${n} listings show this id, none near that address.`) +
+        suggestionText(s) +
         (c.business_name_is_address ? ' The business name is a street address, different from the registered one.' : '')
       );
     case 'doubtful-exemption':
       return (
-        `${name} says it is exempt, but its host lists it as ${withArticle(buildingLabel(c.building_type ?? 'dwelling'))}.` +
+        `${name} says “Exempt” where the id goes. Its host lists it as ${withArticle(buildingLabel(c.building_type ?? 'home'))}.` +
         ` ${hostClaims(c)}` +
         suggestionText(s)
       );
     case 'no-id': {
       const near = c.registrations_near_listing.length;
       return (
-        `${name} shows no registration id.` +
+        `${name} shows neither a registration id nor “Exempt”.` +
         (s.length > 0
           ? suggestionText(s)
           : near === 0
-            ? ' No registration is within 200 m.'
-            : ` None of the ${near === 1 ? 'registrations' : `${near} registrations`} within 200 m matches it.`)
+            ? ` No registration is within ${distance(NEAR_METERS)}.`
+            : ` None of the ${near === 1 ? 'registrations' : `${near} registrations`} within ${distance(NEAR_METERS)} matches it.`)
       );
     }
     case 'not-on-file':
       return (
-        `${name} shows ${c.registration_id}, which is on no license page the Muni publishes.` +
-        (c.newer_than_newest
-          ? ' It is higher than any id on file, so it may be newer than our data.'
-          : ' It is lower than the newest id on file, so it is likely a typo or on a hidden page.') +
+        `${name} shows ${c.registration_id}, which is on no license page the Muni publishes. ` +
+        `The newest id on file is ${c.newest_registration_id}.` +
         suggestionText(s)
       );
     case 'lapsed':

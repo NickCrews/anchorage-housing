@@ -23,7 +23,7 @@ import { describeError } from '@anchorage-housing/utils/log';
 
 import { assignDwellings } from './assign.ts';
 import { appendCorrections, appendDecisions, appendDwellings, appendMerges, initFiles } from './files.ts';
-import { newDwellingId } from './ids.ts';
+import { newDwellingId, newLodgingId } from './ids.ts';
 import { DwellingFilesError, loadDwellings, readAndCheck } from './load.ts';
 
 export const DWELLINGS_USAGE = `usage: anchorage-housing dwellings <command> [options]
@@ -52,6 +52,7 @@ commands:
   merge FROM INTO
               record that two dwellings are one; FROM resolves to INTO.
               merge FROM FROM undoes it.
+  lodging-id  print a new id for a line in lodgings.csv
   new         create a dwelling no rule found and print its id
                 --street STREET  normalized: '400 TURPIN ST'
                 --unit UNIT      the unit designator: '8'
@@ -150,6 +151,10 @@ export async function dwellingsMain(argv: string[], defaults: DwellingsPaths): P
     return 0;
   }
 
+  if (command === 'lodging-id') {
+    process.stdout.write(`${newLodgingId()}\n`);
+    return 0;
+  }
   const needsBy = ['decide', 'correct', 'merge', 'new'].includes(command);
   if (needsBy && !o.by) return usageError(`${command} needs --by`);
   if (!existsSync(o.db!) && command !== 'check') return usageError(`no database at ${o.db}`);

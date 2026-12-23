@@ -162,6 +162,20 @@
       "when": 1798064216544,
       "tag": "0022_people_and_dwellings",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1798071449301,
+      "tag": "0023_lodgings",
+      "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1798071455981,
+      "tag": "0024_lodging_views",
+      "breakpoints": true
     }
   ]
 }

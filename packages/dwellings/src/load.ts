@@ -1,6 +1,6 @@
 /**
  * Loading the files into the database: check them, then replace the
- * `curated_dwelling` tables and log the load in one transaction. A file with
+ * `curated_dwelling` and `curated_lodging` tables and log the load in one transaction. A file with
  * a problem leaves the tables as they were.
  */
 
@@ -13,6 +13,8 @@ import {
   curatedDwellingLoadRuns,
   curatedDwellingMerges,
   curatedDwellings,
+  curatedLodgingDecisions,
+  curatedLodgings,
 } from '@anchorage-housing/db/schema';
 import { toSqlTimestamp } from '@anchorage-housing/utils/dates';
 
@@ -56,7 +58,14 @@ export async function loadDwellings(db: Database, dir: string): Promise<Dwelling
   if (problems.length) throw new DwellingFilesError(problems);
 
   await db.transaction(async () => {
-    for (const table of ['curated_dwellings', 'curated_dwelling_decisions', 'curated_dwelling_corrections', 'curated_dwelling_merges']) {
+    for (const table of [
+      'curated_dwellings',
+      'curated_dwelling_decisions',
+      'curated_dwelling_corrections',
+      'curated_dwelling_merges',
+      'curated_lodgings',
+      'curated_lodging_decisions',
+    ]) {
       await db.run(`DELETE FROM ${table}`);
     }
     await db.appendRows(
@@ -107,6 +116,11 @@ export async function loadDwellings(db: Database, dir: string): Promise<Dwelling
         mergedInto: m.mergedInto,
         note: blank(m.note),
       })),
+    );
+    await db.appendRows(curatedLodgings, files.lodgings);
+    await db.appendRows(
+      curatedLodgingDecisions,
+      files.lodgingDecisions.map((d, i) => ({ ...d, seq: i + 1, lodgingId: blank(d.lodgingId), note: blank(d.note) })),
     );
     await db.orm.insert(curatedDwellingLoadRuns).values({
       loadedAt: toSqlTimestamp(new Date()),
