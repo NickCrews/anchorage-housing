@@ -832,6 +832,39 @@ FROM "unmatched" WHERE NOT EXISTS (
         SELECT 1 FROM "voters" WHERE "voters"."name_key" = "unmatched"."name_key" AND "voters"."address_key" = "unmatched"."address_key"
       );
 --> statement-breakpoint
+CREATE OR REPLACE VIEW "state_entity_names" AS
+WITH "filed" AS (
+SELECT
+  "se"."entity_number" AS "entity_number",
+  nullif(array_to_string(list_sort(list_distinct(string_split(trim(regexp_replace(regexp_replace(regexp_replace(regexp_replace(regexp_replace(regexp_replace(regexp_replace(regexp_replace(regexp_replace(regexp_replace(regexp_replace(regexp_replace(upper("se"."legal_name"), '[''’]', '', 'g'), '\d+(\.\d+)?\s*%\s*(EACH\b|EA\b)?', ' ', 'g'), '%.*$', '', 'g'), '\bPMB\s*#?\s*\S+', ' ', 'g'), '\(TOD\)', ' ', 'g'), '[^A-Z0-9& ]', ' ', 'g'), '\bL L C\b|\bLIMITED LIABILITY (COMPANY|CO)\b|\bLTD LIABILITY (COMPANY|CO)\b', 'LLC', 'g'), '\bINCORPORATED\b', 'INC', 'g'), '\bCORPORATION\b', 'CORP', 'g'), '\bCOMPANY\b', 'CO', 'g'), '\b(THE|AND)\b|&', ' ', 'g'), '\s+', ' ', 'g')), ' '))), ' '), '') AS "name_key"
+FROM "state_entities" "se" WHERE "se"."entity_type" NOT IN ('Business Name Registration', 'Name Reservation', 'Foreign Corporate Name Registration')
+)
+SELECT
+  "filed"."name_key" AS "name_key",
+  any_value("filed"."entity_number") AS "entity_number"
+FROM "filed" WHERE "filed"."name_key" IS NOT NULL GROUP BY "filed"."name_key" HAVING count(*) = 1;
+--> statement-breakpoint
+COMMENT ON VIEW "state_entity_names" IS 'The State''s company filing with each legal name (by entity_name_key), for names only one company has.';
+--> statement-breakpoint
+CREATE OR REPLACE VIEW "entity_filings" AS
+WITH "names" AS (
+SELECT
+  "c"."entity_id" AS "entity_id",
+  nullif(array_to_string(list_sort(list_distinct(string_split(trim(regexp_replace(regexp_replace(regexp_replace(regexp_replace(regexp_replace(regexp_replace(regexp_replace(regexp_replace(regexp_replace(regexp_replace(regexp_replace(regexp_replace(upper("c"."name"), '[''’]', '', 'g'), '\d+(\.\d+)?\s*%\s*(EACH\b|EA\b)?', ' ', 'g'), '%.*$', '', 'g'), '\bPMB\s*#?\s*\S+', ' ', 'g'), '\(TOD\)', ' ', 'g'), '[^A-Z0-9& ]', ' ', 'g'), '\bL L C\b|\bLIMITED LIABILITY (COMPANY|CO)\b|\bLTD LIABILITY (COMPANY|CO)\b', 'LLC', 'g'), '\bINCORPORATED\b', 'INC', 'g'), '\bCORPORATION\b', 'CORP', 'g'), '\bCOMPANY\b', 'CO', 'g'), '\b(THE|AND)\b|&', ' ', 'g'), '\s+', ' ', 'g')), ' '))), ' '), '') AS "name_key"
+FROM "curated_entities" "c" WHERE "c"."kind" = 'company'
+UNION
+SELECT
+  "d"."entity_id" AS "entity_id",
+  "d"."name_key" AS "name_key"
+FROM "entity_decisions" "d" JOIN "curated_entities" "c" ON "c"."entity_id" = "d"."entity_id" WHERE "c"."kind" = 'company' AND "d"."verdict" = 'is'
+)
+SELECT DISTINCT
+  "names"."entity_id" AS "entity_id",
+  "n"."entity_number" AS "entity_number"
+FROM "names" JOIN "state_entity_names" "n" ON "n"."name_key" = "names"."name_key";
+--> statement-breakpoint
+COMMENT ON VIEW "entity_filings" IS 'The State''s filings (state_entities) of each company in entities, matched by name.';
+--> statement-breakpoint
 CREATE OR REPLACE VIEW "entity_group_holdings" AS
 WITH "m" AS (
 SELECT

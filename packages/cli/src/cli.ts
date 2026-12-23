@@ -14,6 +14,7 @@ import { parseArgs } from 'node:util';
 import { scrapeAirbnb } from '@anchorage-housing/airbnb-scraper/scrape';
 import { dbMain } from '@anchorage-housing/db/cli';
 import { DEFAULT_ARCHIVE_DIR, importFacebook } from '@anchorage-housing/facebook-import/import';
+import { loadFacebookTables } from '@anchorage-housing/facebook-import/files';
 import { DEFAULT_CLEF_URL, makeParser, PARSER_NAMES, type ParserName } from '@anchorage-housing/facebook-import/parsers';
 import { scrapeHud } from '@anchorage-housing/hud-scraper/scrape';
 import { GEOCODE_BUDGET_MS } from '@anchorage-housing/licenses-scraper/geocode';
@@ -67,12 +68,17 @@ export interface ScrapeOptions {
   parseLimit?: number;
   /** facebook only: skip geocoding. */
   skipGeocoding?: boolean;
+  /** facebook only: also save the published tables as files here. */
+  saveDir?: string;
+  /** facebook only: load the tables saved here, in place of an import. */
+  loadDir?: string;
 }
 
 /** Each source's run. Resolves to true iff its error-severity checks passed. */
 export type Scrapers = Record<Source, (options: ScrapeOptions) => Promise<boolean>>;
 
 async function scrapeFacebook(options: ScrapeOptions): Promise<boolean> {
+  if (options.loadDir) return loadFacebookTables({ dbPath: options.dbPath, dir: options.loadDir });
   return importFacebook({
     dbPath: options.dbPath,
     parser: await makeParser({
@@ -84,6 +90,7 @@ async function scrapeFacebook(options: ScrapeOptions): Promise<boolean> {
     ...(options.archiveDir ? { archiveDir: options.archiveDir } : {}),
     ...(options.parseLimit !== undefined ? { parseLimit: options.parseLimit } : {}),
     ...(options.skipGeocoding ? { skipGeocoding: true } : {}),
+    ...(options.saveDir ? { saveDir: options.saveDir } : {}),
   });
 }
 
@@ -158,6 +165,8 @@ facebook options:
   --archive DIR   the private archive (default: ${DEFAULT_ARCHIVE_DIR})
   --parse-limit N parse at most N new texts; the rest get no offers
   --no-geocode    skip geocoding offer addresses
+  --save DIR      also save the published tables as files in DIR
+  --load DIR      load the tables saved in DIR; no import, no private archive
 `;
 
 /** Options that only some sources take. */
@@ -172,6 +181,8 @@ const SOURCE_OPTIONS = {
   archive: ['facebook'],
   'parse-limit': ['facebook'],
   'no-geocode': ['facebook'],
+  save: ['facebook'],
+  load: ['facebook'],
 } as const satisfies Record<string, readonly Source[]>;
 
 function usageError(message: string): number {
@@ -204,6 +215,8 @@ export async function main(argv: string[], scrapers: Scrapers = SCRAPERS): Promi
         archive: { type: 'string' },
         'parse-limit': { type: 'string' },
         'no-geocode': { type: 'boolean' },
+        save: { type: 'string' },
+        load: { type: 'string' },
         verbose: { type: 'boolean', short: 'v', default: false },
         help: { type: 'boolean', short: 'h', default: false },
       },
@@ -270,6 +283,11 @@ export async function main(argv: string[], scrapers: Scrapers = SCRAPERS): Promi
     return usageError(`--parse-limit: not a whole number: ${values['parse-limit']}`);
   }
 
+  if (values.load !== undefined) {
+    const others = (['parser', 'clef-url', 'clairic', 'archive', 'parse-limit', 'no-geocode', 'save', 'date'] as const).filter((o) => values[o] !== undefined);
+    if (others.length) return usageError(`--load does not take --${others[0]}`);
+  }
+
   const dbPath = values.db;
   await mkdir(dirname(dbPath), { recursive: true });
 
@@ -286,6 +304,8 @@ export async function main(argv: string[], scrapers: Scrapers = SCRAPERS): Promi
       ...(values.archive === undefined ? {} : { archiveDir: values.archive }),
       ...(parseLimit === undefined ? {} : { parseLimit }),
       ...(values['no-geocode'] ? { skipGeocoding: true } : {}),
+      ...(values.save === undefined ? {} : { saveDir: values.save }),
+      ...(values.load === undefined ? {} : { loadDir: values.load }),
     });
     return ok ? 0 : 1;
   } catch (err) {

@@ -73,6 +73,7 @@ pnpm scrape voters --source voter_lists/voterlist20260408.csv.gz  # the statewid
 pnpm scrape hud            # HUD's Fair Market Rents for Alaska; needs HUD_API_TOKEN in .env
 pnpm scrape facebook       # every export bundle in data/private/facebook/exports/
 pnpm scrape facebook --parser local --db /tmp/scratch.duckdb
+pnpm scrape facebook --save packages/facebook-import/tables  # and save the published tables, to commit
 pnpm model evaluate        # cross-validate the price model on the database
 pnpm entities --help       # review entity links; see "Entities"
 pnpm dwellings --help      # place records in dwellings and record decisions; see "Dwellings"
@@ -191,7 +192,9 @@ format and its validator are in
 [`packages/facebook-export`](packages/facebook-export/README.md); the
 Facebook scraper is a separate project that writes bundles to that spec.
 What the import publishes, and the privacy checks that stop it, are in
-[`packages/facebook-import`](packages/facebook-import/README.md).
+[`packages/facebook-import`](packages/facebook-import/README.md). To publish
+an import, run it with `--save packages/facebook-import/tables` and commit the files in
+[`packages/facebook-import/tables/`](packages/facebook-import/tables/README.md).
 
 The parser is chosen with `--parser`:
 
@@ -413,6 +416,7 @@ broken source stops only its own updates:
 | [`entities.yml`](.github/workflows/entities.yml) | `entities/` (`pnpm entities load`) | on a push to `main` that changes `entities/` | Loading entities is failing |
 | [`hud.yml`](.github/workflows/hud.yml) | HUD's Fair Market Rents (`pnpm scrape hud`), with the `HUD_API_TOKEN` secret | 21:00 on the 3rd of each month | HUD scrape is failing |
 | [`voters.yml`](.github/workflows/voters.yml) | the statewide voter list (`pnpm scrape voters`) | on a push to `main` that changes `voter_lists/`, or by hand | none: whoever runs it sees the result |
+| [`facebook.yml`](.github/workflows/facebook.yml) | `packages/facebook-import/tables/` (`pnpm scrape facebook --load`) | on a push to `main` that changes `packages/facebook-import/tables/`, or by hand | none: whoever runs it sees the result |
 
 Each first runs `pnpm typecheck` on `packages/cli` and the packages it
 imports, so a type error fails before any request.

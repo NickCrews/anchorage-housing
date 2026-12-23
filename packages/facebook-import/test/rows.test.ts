@@ -4,11 +4,9 @@ import type { ParsedPost } from '@anchorage-housing/facebook-parser/types';
 import type { Bundle } from '@anchorage-housing/facebook-export/bundle';
 
 import { group, manifest, post } from '../../facebook-export/test/fixtures.ts';
-import { hasher, maskDigitRuns, normalizeText, excerpt } from '../src/anonymize.ts';
+import { hashText, maskDigitRuns, normalizeText, excerpt } from '../src/anonymize.ts';
 import { runChecks } from '../src/checks.ts';
 import { buildRows, mergeBundles } from '../src/rows.ts';
-
-const hash = hasher('test-key');
 
 function bundle(posts = [post()], id = 'b1', exportedAt = '2026-12-01T13:00:00Z'): Bundle {
   return { dir: id, manifest: manifest({ bundle_id: id, exported_at: exportedAt }), postOccurrences: posts, groups: [group()], fetchWindows: [] };
@@ -18,10 +16,10 @@ function rowsFor(bundles: Bundle[]) {
   const merged = mergeBundles(bundles);
   const parsed = new Map<string, ParsedPost>();
   for (const p of merged.posts) {
-    const key = hash(p.text);
+    const key = hashText(p.text);
     parsed.set(key, parseText({ textKey: key, text: p.text, postedOn: null }));
   }
-  return { merged, rows: buildRows(merged, parsed, hash, 'rules@2') };
+  return { merged, rows: buildRows(merged, parsed, 'rules@2') };
 }
 
 describe('anonymize', () => {
@@ -47,7 +45,7 @@ describe('buildRows', () => {
     expect(published).not.toContain('3000000000000001');
     expect(published).not.toContain('907-555-0100');
     expect(published).not.toContain('Spenard, $1,650/mo plus');
-    expect(rows.postOccurrences[0]).toMatchObject({ authorKey: hash('author:3000000000000001'), textLength: 83, parser: 'rules@2' });
+    expect(rows.postOccurrences[0]).toMatchObject({ textLength: 83, parser: 'rules@2' });
   });
 
   it('reads the offer with excerpts as evidence', () => {

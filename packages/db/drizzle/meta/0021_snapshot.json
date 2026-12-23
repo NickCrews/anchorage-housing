@@ -1,5 +1,5 @@
 {
-  "id": "8236b09d-4e15-4ad6-bf68-ead19edc33f8",
+  "id": "030e5d0a-2937-43a3-a9b3-844b544f8a7a",
   "prevId": "1b66429c-0e85-4aea-8dba-0473a4442bd8",
   "version": "7",
   "dialect": "postgresql",
@@ -1836,12 +1836,6 @@
           "type": "timestamp",
           "primaryKey": false,
           "notNull": true
-        },
-        "author_key": {
-          "name": "author_key",
-          "type": "varchar",
-          "primaryKey": false,
-          "notNull": false
         },
         "text_key": {
           "name": "text_key",

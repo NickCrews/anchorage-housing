@@ -24,7 +24,7 @@ interface Parser {
 
 ```ts
 interface PostText {
-  textKey: string;         // a stable key for the text; the import passes the HMAC text_key
+  textKey: string;         // a stable key for the text; the import passes text_key
   text: string;            // what the parser reads; build it with postText()
   postedOn: string | null; // 'YYYY-MM-DD'
 }

@@ -1,6 +1,6 @@
 {
-  "id": "6559b712-c5f1-43bd-af2e-42195db3883a",
-  "prevId": "8236b09d-4e15-4ad6-bf68-ead19edc33f8",
+  "id": "ccafc744-de69-4474-80cb-7f8ca099b721",
+  "prevId": "030e5d0a-2937-43a3-a9b3-844b544f8a7a",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -1836,12 +1836,6 @@
           "type": "timestamp",
           "primaryKey": false,
           "notNull": true
-        },
-        "author_key": {
-          "name": "author_key",
-          "type": "varchar",
-          "primaryKey": false,
-          "notNull": false
         },
         "text_key": {
           "name": "text_key",

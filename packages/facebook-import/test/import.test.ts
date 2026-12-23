@@ -8,6 +8,7 @@ import { propertyParcels } from '@anchorage-housing/db/schema';
 import { rulesParser } from '@anchorage-housing/facebook-parser/rules';
 
 import { cleanUpBundles, group, manifest, post, writeBundle } from '../../facebook-export/test/fixtures.ts';
+import { loadFacebookTables, saveTables } from '../src/files.ts';
 import { importFacebook } from '../src/import.ts';
 
 const roots: string[] = [];
@@ -93,5 +94,58 @@ describe('importFacebook', () => {
     } finally {
       db.close();
     }
+  });
+});
+
+describe('saved tables', () => {
+  const geocode = {
+    geocodeOne: async () => ({ matchedAddress: '1234 Example St, Anchorage, AK, 99501', lat: 61.2, lng: -149.9, score: 100, matchType: 'PointAddress' }),
+    fetchCouncils: async () => [],
+  };
+
+  async function contents(dbPath: string) {
+    const db = await connect(dbPath);
+    try {
+      return {
+        offers: await db.rows('SELECT * FROM facebook_offers_located'),
+        prices: await db.rows('SELECT * FROM facebook_offer_prices ORDER BY ALL'),
+        geocodes: await db.rows('SELECT * FROM muni_address_geocodes'),
+        runs: await db.rows('SELECT * FROM facebook_import_runs'),
+      };
+    } finally {
+      db.close();
+    }
+  }
+
+  it('loads into another database what the import wrote, once', async () => {
+    const { archiveDir, dbPath } = await archiveWith([await writeBundle({ postOccurrences: [rental], groups: [group()] })]);
+    const saveDir = join(archiveDir, 'saved');
+    expect(await importFacebook({ dbPath, parser: rulesParser, archiveDir, importDate: '2026-12-06', geocode, saveDir })).toBe(true);
+    const imported = await contents(dbPath);
+    expect(imported.offers).toHaveLength(1);
+    expect(imported.geocodes).toHaveLength(1);
+
+    const other = join(archiveDir, 'other.duckdb');
+    await loadFacebookTables({ dbPath: other, dir: saveDir });
+    expect(await contents(other)).toEqual(imported);
+    await loadFacebookTables({ dbPath: other, dir: saveDir });
+    expect(await contents(other)).toEqual(imported);
+  });
+
+  it('refuses files whose posts are not the ones the import wrote', async () => {
+    const { archiveDir, dbPath } = await archiveWith([await writeBundle({ postOccurrences: [rental], groups: [group()] })]);
+    const saveDir = join(archiveDir, 'saved');
+    await importFacebook({ dbPath, parser: rulesParser, archiveDir, skipGeocoding: true });
+    const before = await contents(dbPath);
+    const db = await connect(dbPath);
+    try {
+      await db.run('UPDATE facebook_import_runs SET post_occurrences_written = 2');
+      await saveTables(db, saveDir);
+      await db.run('UPDATE facebook_import_runs SET post_occurrences_written = 1');
+    } finally {
+      db.close();
+    }
+    await expect(loadFacebookTables({ dbPath, dir: saveDir })).rejects.toThrow(/hold 1 posts, but their import wrote 2/);
+    expect(await contents(dbPath)).toEqual(before);
   });
 });
