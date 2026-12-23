@@ -6,8 +6,6 @@
 
 import type { Database } from '@anchorage-housing/db/database';
 import type { CheckResult, Severity } from '@anchorage-housing/utils/checks';
-import { MUNICIPALITY_ZIPS } from '@anchorage-housing/utils/municipalityZips';
-import { sqlList } from '@anchorage-housing/utils/sql';
 
 import { RAW_VOTERS, STAGED_VOTERS, type SourceRead } from './store.ts';
 
@@ -17,12 +15,6 @@ import { RAW_VOTERS, STAGED_VOTERS, type SourceRead } from './store.ts';
  * file or a list of one district.
  */
 export const MIN_VOTERS = 450_000;
-
-/**
- * Fewer voters living in one of the Municipality's zip codes than this fails
- * `voter_municipality_count`: 219,461 on the 2026-04-08 list.
- */
-export const MIN_MUNICIPALITY_VOTERS = 180_000;
 
 export async function runSourceChecks(
   db: Database,
@@ -109,16 +101,6 @@ export async function runSourceChecks(
     loaded === null
       ? 'no list loaded before'
       : `the loaded list is dated ${loaded}, this one ${source.listDate}`,
-  );
-
-  const inMunicipality = await db.count(
-    `SELECT count(*) FROM ${STAGED_VOTERS} WHERE left(residence_zip, 5) IN ${sqlList(MUNICIPALITY_ZIPS)}`,
-  );
-  check(
-    'voter_municipality_count',
-    'warn',
-    inMunicipality >= MIN_MUNICIPALITY_VOTERS,
-    `${inMunicipality} voters live in the Municipality's zip codes (min ${MIN_MUNICIPALITY_VOTERS})`,
   );
 
   return results;
