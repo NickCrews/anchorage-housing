@@ -23,7 +23,7 @@ const SOURCE: Record<string, { name: string; type?: RecordType }> = {
   licenses: { name: "The Muni's business licenses" },
   hosts: { name: 'Airbnb profiles', type: 'host' },
   state_business_licenses: { name: "The State's business licenses" },
-  state_voters: { name: "The State's voter list" },
+  state_voters: { name: "The State's voter list", type: 'voter' },
 };
 const RECORDS_SHOWN = 6;
 
@@ -62,7 +62,7 @@ const NameMatched: FC<{ row: Row }> = ({ row }) => {
         <span className="font-medium">{String(row.name)}</span>
       </p>
       <p className="flex flex-wrap items-center gap-1">
-        {type ? shown.map((key) => <RecordBadge key={key} type={type} id={key} />) : row.source === 'state_voters' ? `The list of ${keys.join(', ')}` : <Licenses numbers={shown} source={String(row.source)} />}
+        {type ? shown.map((key) => <RecordBadge key={key} type={type} id={key} />) : <Licenses numbers={shown} source={String(row.source)} />}
         {shown.length < keys.length && (
           <button type="button" onClick={() => setOpen(true)} className="text-muted-foreground hover:text-foreground underline">
             +{int(keys.length - shown.length)} more

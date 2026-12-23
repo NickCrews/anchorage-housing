@@ -6,7 +6,7 @@
 import { useEffect, useSyncExternalStore } from 'react';
 
 import { queryRows, sqlString } from './sql';
-import type { RecordType } from './types';
+import { isEntity, type LinkTarget } from './types';
 
 export interface Label {
   /** The record's name, as its dialog is titled. */
@@ -33,7 +33,9 @@ const listeners = new Set<() => void>();
 let version = 0;
 let scheduled = false;
 
-const keyOf = (type: RecordType, id: string) => `${type}:${id}`;
+/** The type a record has in `records_labels`, which holds people and companies as entities. */
+export const labelType = (type: LinkTarget) => (isEntity(type) ? 'entity' : type);
+const keyOf = (type: LinkTarget, id: string) => `${labelType(type)}:${id}`;
 
 function flush(): void {
   scheduled = false;
@@ -68,7 +70,7 @@ const subscribe = (listener: () => void) => {
 };
 
 /** The record's label; undefined while it loads or when `id` is null, null when there is no such record. */
-export function useLabel(type: RecordType, id: string | null): Label | null | undefined {
+export function useLabel(type: LinkTarget, id: string | null): Label | null | undefined {
   const key = id === null ? null : keyOf(type, id);
   useSyncExternalStore(subscribe, () => version);
   useEffect(() => {

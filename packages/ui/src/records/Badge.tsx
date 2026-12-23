@@ -1,4 +1,4 @@
-import { BadgeCheck, BedDouble, Building2, FileText, House, KeyRound, Landmark, LandPlot, UserRound, type LucideIcon } from 'lucide-react';
+import { BadgeCheck, BedDouble, Building2, FileText, House, KeyRound, Landmark, LandPlot, UserRound, Vote, type LucideIcon } from 'lucide-react';
 import { Fragment, type FC, type ReactNode } from 'react';
 
 import { int, mediumDate, money } from '../format';
@@ -8,30 +8,33 @@ import { titleCaseAddress } from './address';
 import { evidenceText } from './notes';
 import { useLabel } from './labels';
 import { openRecord } from './route';
-import { RECORDS, type Column, type RecordType } from './types';
+import { singularOf, typeOfKind, type Column, type LinkTarget } from './types';
 import { Why } from './Why';
 
-const TYPE_ICON: Record<RecordType, LucideIcon> = {
+const TYPE_ICON: Record<LinkTarget, LucideIcon> = {
   dwelling: House,
   listing: BedDouble,
   registration: BadgeCheck,
   parcel: LandPlot,
   host: KeyRound,
   entity: UserRound,
+  person: UserRound,
+  company: Building2,
+  voter: Vote,
   filing: FileText,
 };
 /** An entity's icon says what kind it is. */
 const KIND_ICON: Record<string, LucideIcon> = { company: Building2, trust: Landmark };
 
 /** A record type's icon in its color. */
-export const TypeIcon: FC<{ type: RecordType; kind?: string | null; className?: string }> = ({ type, kind, className = 'h-3.5 w-3.5' }) => {
+export const TypeIcon: FC<{ type: LinkTarget; kind?: string | null; className?: string }> = ({ type, kind, className = 'h-3.5 w-3.5' }) => {
   const Icon = (kind && KIND_ICON[kind]) || TYPE_ICON[type];
   return <Icon className={`shrink-0 ${className}`} style={{ color: css(TYPE_COLOR[type]) }} aria-hidden />;
 };
 
 /** The types labeled by their address, which the sources write in capitals. */
-const ADDRESSED: ReadonlySet<RecordType> = new Set(['dwelling', 'parcel', 'registration']);
-export const recordName = (type: RecordType, label: string) => (ADDRESSED.has(type) ? titleCaseAddress(label) : label);
+const ADDRESSED: ReadonlySet<LinkTarget> = new Set(['dwelling', 'parcel', 'registration']);
+export const recordName = (type: LinkTarget, label: string) => (ADDRESSED.has(type) ? titleCaseAddress(label) : label);
 
 /** How many levels of companies a badge opens up, itself included: in a profile, and in a table's cell of one line. */
 const DEPTH = { profile: 3, cell: 2 };
@@ -69,7 +72,7 @@ export const officialsOf = (row: Record<string, unknown>): Official[] => {
  * the badges of the people behind it.
  */
 export const RecordBadge: FC<{
-  type: RecordType;
+  type: LinkTarget;
   id: string;
   /** Its text, when the row already has it. */
   label?: string;
@@ -86,10 +89,10 @@ export const RecordBadge: FC<{
   const found = useLabel(type, id);
   const missing = found === null;
   // A registration is known by its number, and the rest by a name, which is on its way until `found`.
-  const text = recordName(type, label ?? found?.badge ?? (type === 'registration' ? id : missing ? `${RECORDS[type].singular} ${id}` : '…'));
+  const text = recordName(type, label ?? found?.badge ?? (type === 'registration' ? id : missing ? `${singularOf(type)} ${id}` : '…'));
   const inactive = found ? !found.active : false;
   const title = [
-    capitalized(found?.kind ?? RECORDS[type].singular),
+    capitalized(found?.kind ?? singularOf(type)),
     found && recordName(type, found.label),
     note && `How we know: ${evidenceText(note)}`,
     inactive && 'Not active now',
@@ -108,7 +111,7 @@ export const RecordBadge: FC<{
       title={title}
       onClick={(e) => {
         e.stopPropagation();
-        openRecord(type, id);
+        openRecord(found?.kind ? typeOfKind(found.kind) : type, id);
       }}
       style={holds ? undefined : colors}
       className={`${holds ? 'inline-flex min-w-0 items-center gap-1 py-0.5' : `${FRAME} max-w-full shrink-0 py-px`} hover:brightness-95 ${missing ? 'line-through opacity-60' : inactive ? 'opacity-60' : ''}`}

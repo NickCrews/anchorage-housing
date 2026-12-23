@@ -15,7 +15,7 @@ import { closeRecord, hrefOf, replaceTopRecord, useRoute, type OpenRecord } from
 import { sqlString, useQuery, type Row } from './sql';
 import { TypeTip } from './TypeTip';
 import { ENTITY_KIND } from './values';
-import { RECORDS, type Column, type RecordType } from './types';
+import { isEntity, RECORDS, typeOfKind, type Column, type RecordType } from './types';
 
 /**
  * The record dialogs the URL lists, stacked over whatever page is open. Esc,
@@ -63,6 +63,12 @@ const RecordDetail: FC<{ record: OpenRecord; top: boolean; depth: number }> = ({
     type === 'dwelling' && !loading && rows.length === 0 ? `SELECT redirect_to, reason FROM dwelling_redirects WHERE dwelling_id = ${sqlString(id)}` : null,
   );
   const redirect = redirects[0];
+  // A link that calls a person a company, or the reverse, leads to the one it is.
+  const { rows: entities } = useQuery(isEntity(type) && !loading && rows.length === 0 ? `SELECT kind FROM records_entities WHERE id = ${sqlString(id)}` : null);
+  const kind = entities[0]?.kind as string | undefined;
+  useEffect(() => {
+    if (top && kind && typeOfKind(kind) !== type) replaceTopRecord(typeOfKind(kind), id);
+  }, [top, kind, type, id]);
   useEffect(() => {
     if (top && redirect?.redirect_to) replaceTopRecord('dwelling', String(redirect.redirect_to));
   }, [top, redirect]);
@@ -76,8 +82,8 @@ const RecordDetail: FC<{ record: OpenRecord; top: boolean; depth: number }> = ({
       <header className="flex items-start gap-3 border-b px-5 py-3">
         <div className="min-w-0 flex-1">
           <p className="text-muted-foreground flex items-center gap-1.5 text-xs">
-            <TypeIcon type={type} kind={type === 'entity' ? (row?.kind as string | undefined) : undefined} />
-            {type !== 'entity' ? info.singular : row ? ENTITY_KIND.names![String(row.kind)] : '…'}
+            <TypeIcon type={type} kind={row?.kind as string | undefined} />
+            {row && isEntity(type) ? ENTITY_KIND.names![String(row.kind)] : info.singular}
             <TypeTip type={type} />
           </p>
           <h2 className="truncate text-lg font-semibold">{row ? recordName(type, String(row.label)) : loading ? '…' : id}</h2>
@@ -120,7 +126,7 @@ const RecordDetail: FC<{ record: OpenRecord; top: boolean; depth: number }> = ({
             {/* One map at a time: a browser allows a page only so many. */}
             {top ? <RecordMap type={type} row={row} /> : <div className="bg-muted mb-5 h-64 rounded-md border" />}
             <Fields type={type} row={row} />
-            {type === 'entity' && (
+            {isEntity(type) && (
               <section className="mt-6">
                 <h3 className="mb-2 border-b pb-1 font-semibold">Locations</h3>
                 <Fields type={type} row={row} group="locations" />
@@ -216,7 +222,9 @@ const READ_FROM: Record<RecordType, readonly string[]> = {
   listing: ['airbnb', 'muni_licenses', 'property_parcels'],
   registration: ['muni_licenses'],
   host: ['airbnb'],
-  entity: ['property_parcels', 'muni_licenses', 'airbnb', 'state_business', 'state_voters'],
+  person: ['property_parcels', 'muni_licenses', 'airbnb', 'state_business', 'state_voters'],
+  company: ['property_parcels', 'muni_licenses', 'airbnb', 'state_business'],
+  voter: ['state_voters'],
   filing: ['state_business'],
 };
 

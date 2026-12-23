@@ -4,7 +4,7 @@
  * The color depends on the column and value alone, so a filter never
  * recolors anything.
  */
-import type { Column, RecordType } from '../records/types';
+import type { Column, LinkTarget } from '../records/types';
 
 export type Rgb = [number, number, number];
 
@@ -14,13 +14,16 @@ const hex = (code: string): Rgb => [1, 3, 5].map((i) => parseInt(code.slice(i, i
 const lighter = (c: Rgb, share: number): Rgb => c.map((n) => Math.round(n + (255 - n) * share)) as Rgb;
 
 /** A record type's own color, on its badges' icons and its map layer. */
-export const TYPE_COLOR: Record<RecordType, Rgb> = {
+export const TYPE_COLOR: Record<LinkTarget, Rgb> = {
   dwelling: [79, 70, 229],
   listing: [225, 29, 72],
   registration: [5, 150, 105],
   parcel: [217, 119, 6],
   host: [2, 132, 199],
   entity: [124, 58, 237],
+  person: [124, 58, 237],
+  company: [124, 58, 237],
+  voter: [15, 118, 110],
   filing: [71, 85, 105],
 };
 

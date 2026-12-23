@@ -11,7 +11,7 @@ import { RecordBadge, recordName, renderValue, Tag, TypeIcon } from './Badge';
 import { Proof } from './Proof';
 import { openRecord, searchOf, type OpenRecord } from './route';
 import { sqlString, useQuery, type Row } from './sql';
-import { RECORDS, type Column, type RecordType } from './types';
+import { isEntity, RECORDS, typesOf, type Column, type RecordType } from './types';
 import { ENTITY_KIND } from './values';
 
 /** How many cards a section shows at first, and how many more each time the reader asks. */
@@ -38,6 +38,8 @@ interface Section {
   cards: Cards[];
   /** Why it has no records; a section without a reason is left out when empty. */
   empty?: ReactNode;
+  /** What the cards leave out. */
+  rest?: ReactNode;
 }
 
 /** What a card says under the record's name. */
@@ -93,12 +95,17 @@ const CARDS: Record<RecordType, Card> = {
     about: ['host_entity_ids'],
     stats: [],
   },
-  entity: {
-    // A person's places say what they are.
-    subtitle: (row) => (row.kind === 'person' ? null : ENTITY_KIND.names![String(row.kind)]!),
+  person: {
+    subtitle: () => null,
     tags: [],
-    about: ['owner_ids', 'trustee_ids', 'manager_ids', 'owner_of_ids', 'trustee_of_ids', 'manager_of_ids', 'primary_residence_in', 'votes_in', 'voter_mail_in', 'owner_mail_in', 'office_in', 'license_mail_in'],
-    stats: ['dwellings', 'living_units'],
+    about: ['owner_of_ids', 'trustee_of_ids', 'manager_of_ids', 'primary_residence_in', 'votes_in', 'voter_mail_in', 'owner_mail_in', 'office_in', 'license_mail_in'],
+    stats: ['dwellings', 'homes_owned'],
+  },
+  company: {
+    subtitle: (row) => ENTITY_KIND.names![String(row.kind)]!,
+    tags: [],
+    about: ['owner_ids', 'trustee_ids', 'manager_ids', 'owner_of_ids', 'manager_of_ids', 'primary_residence_in', 'owner_mail_in', 'office_in', 'license_mail_in'],
+    stats: ['dwellings', 'homes_owned'],
   },
   filing: {
     subtitle: (row) => line(text(row.entity_type), `State filing ${String(row.id)}`, on('Formed', row.formed_date)),
@@ -106,6 +113,7 @@ const CARDS: Record<RecordType, Card> = {
     about: ['physical_address', 'mailing_address'],
     stats: [],
   },
+  voter: { subtitle: (row) => `Ascension number ${String(row.id)}`, tags: [], about: ['votes_in', 'voter_mail_in'], stats: [] },
 };
 
 /** Places as one text, where 'Girdwood', the council, is 'Girdwood, AK', the city of a post office box. */
@@ -169,7 +177,9 @@ const ORDER: Record<RecordType, string> = {
   listing: 'is_active DESC, revenue DESC NULLS LAST, label, id',
   registration: 'is_active DESC, id DESC',
   host: 'active_listings DESC, label, id',
-  entity: 'label, id',
+  person: 'label, id',
+  company: 'label, id',
+  voter: 'label, id',
   filing: 'label, id',
 };
 
@@ -192,7 +202,7 @@ function sectionsOf(type: RecordType, id: string, row: Row): Section[] {
     return {
       title: column.label,
       help: column.help,
-      cards: [{ type: column.to, where: isIn('id', list(row[key])), via: [key] }],
+      cards: typesOf(column.to).map((to) => ({ type: to, where: isIn('id', list(row[key])), via: [key] })),
       empty: optional ? undefined : emptyField(type, key, row),
     };
   };
@@ -220,6 +230,26 @@ function sectionsOf(type: RecordType, id: string, row: Row): Section[] {
   };
   /** What one person or company is to others. */
   const role = (key: string): Section => field(key, { optional: true });
+  /** The homes the Muni counts on `parcels` that are no dwelling here. */
+  const unidentified = (parcels: string[]): ReactNode => {
+    const n = Number(row.dwellings_unidentified);
+    if (!n) return undefined;
+    return (
+      <>
+        <p>
+          {n === 1 ? '1 more home' : `${int(n)} more homes`} {type === 'parcel' ? 'on this parcel' : 'on their parcels'} {n === 1 ? 'has' : 'have'} no record here. The Muni counts {n === 1 ? 'it' : 'them'}, but no short-term rental registration or listing says which {n === 1 ? 'unit it is' : 'units they are'}.
+        </p>
+        {type !== 'parcel' && (
+          <p className="mt-1.5 flex flex-wrap items-center gap-1.5">
+            {parcels.slice(0, SHOWN).map((parcel) => (
+              <RecordBadge key={parcel} type="parcel" id={parcel} />
+            ))}
+            {parcels.length > SHOWN && `and ${int(parcels.length - SHOWN)} more`}
+          </p>
+        )}
+      </>
+    );
+  };
   /** The records an entity owns, hosts or both, once each. */
   const ownedOrHosted = (to: RecordType, title: string, help: string, owned: string, hosted: string): Section => ({
     title,
@@ -315,7 +345,7 @@ function sectionsOf(type: RecordType, id: string, row: Row): Section[] {
       return [
         matched('owner_entity_ids'),
         field('filing_ids', { optional: true }),
-        field('dwelling_ids'),
+        { ...field('dwelling_ids'), rest: list(row.dwelling_ids).length ? unidentified([id]) : undefined },
         {
           title: 'Listings',
           help: 'Active Airbnb listings of the dwellings on the parcel.',
@@ -332,17 +362,20 @@ function sectionsOf(type: RecordType, id: string, row: Row): Section[] {
     }
     case 'host':
       return [field('host_entity_ids'), field('listing_ids'), field('dwelling_ids')];
-    case 'entity':
+    case 'person':
+    case 'company':
       return [
-        ...['owner_ids', 'trustee_ids', 'manager_ids', 'owner_of_ids', 'trustee_of_ids', 'manager_of_ids'].map(role),
-        field('filing_ids', { optional: row.kind !== 'company' }),
+        ...(type === 'person' ? ['owner_of_ids', 'trustee_of_ids', 'manager_of_ids'] : ['owner_ids', 'trustee_ids', 'manager_ids', 'owner_of_ids', 'manager_of_ids']).map(role),
+        type === 'person' ? field('voter_ids') : field('filing_ids', { optional: row.kind !== 'company' }),
         field('host_ids'),
         field('parcel_ids'),
-        ownedOrHosted('dwelling', 'Dwellings', 'Dwellings on parcels it owns, and dwellings with an active Airbnb listing run from one of its Airbnb profiles.', 'owned_dwelling_ids', 'hosted_dwelling_ids'),
-        ownedOrHosted('listing', 'Listings', 'Active Airbnb listings of dwellings it owns, whoever runs them, and those run from its Airbnb profiles, whoever owns the dwelling.', 'owned_listing_ids', 'hosted_listing_ids'),
+        { ...ownedOrHosted('dwelling', 'Dwellings', 'Dwellings on parcels they own, and dwellings with an active Airbnb listing run from one of their Airbnb profiles.', 'owned_dwelling_ids', 'hosted_dwelling_ids'), rest: unidentified(list(row.unidentified_parcel_ids)) },
+        ownedOrHosted('listing', 'Listings', 'Active Airbnb listings of dwellings they own, whoever runs them, and those run from their Airbnb profiles, whoever owns the dwelling.', 'owned_listing_ids', 'hosted_listing_ids'),
         field('registration_ids'),
         role('connected_ids'),
       ];
+    case 'voter':
+      return [field('entity_ids')];
     case 'filing':
       return [field('entity_ids'), field('official_ids'), field('parcel_ids')];
   }
@@ -357,13 +390,13 @@ export const Linked: FC<{ type: RecordType; id: string; row: Row }> = ({ type, i
       {sections.map((section) => (
         <LinkedSection key={section.title} section={section} self={{ type, id }} row={row} />
       ))}
-      {type === 'entity' && <NamesMatched id={id} />}
+      {isEntity(type) && <NamesMatched id={id} />}
     </>
   );
 };
 
 const LinkedSection: FC<{ section: Section; self: OpenRecord; row: Row }> = ({ section, self, row }) => {
-  const { title, help, cards, empty } = section;
+  const { title, help, cards, empty, rest } = section;
   const { rows, loading, error } = useQuery(
     cards.map(({ type, where }) => `SELECT '${type}' AS type, count(*)::INTEGER AS n FROM records_${RECORDS[type].plural} WHERE ${where}`).join(' UNION ALL '),
   );
@@ -379,7 +412,7 @@ const LinkedSection: FC<{ section: Section; self: OpenRecord; row: Row }> = ({ s
         {title}
         {total > 1 && <span className="text-muted-foreground font-normal tabular-nums">{int(total)}</span>}
         <InfoTip label={title} text={help} />
-        <InTables cards={cards} self={self} row={row} />
+        <InTables cards={cards.filter((c) => !isEntity(c.type) || found.some((f) => f.type === c.type))} self={self} row={row} />
       </h3>
       {error ? (
         <p className="text-destructive text-xs">{error}</p>
@@ -388,10 +421,11 @@ const LinkedSection: FC<{ section: Section; self: OpenRecord; row: Row }> = ({ s
       ) : (
         <div className="space-y-3">
           {found.map((c) => (
-            <CardGrid key={c.type} cards={c} count={c.n} self={self} hosts={self.type === 'entity' ? list(row.host_ids) : []} titled={cards.length > 1} />
+            <CardGrid key={c.type} cards={c} count={c.n} self={self} hosts={isEntity(self.type) ? list(row.host_ids) : []} titled={found.length > 1 || (cards.length > 1 && !isEntity(c.type))} />
           ))}
         </div>
       )}
+      {rest && <div className="text-muted-foreground mt-2 text-xs leading-relaxed">{rest}</div>}
     </section>
   );
 };
@@ -528,7 +562,7 @@ const RecordCard: FC<{ type: RecordType; row: Row; self: OpenRecord; hosts: stri
       const column = columnOf(type, key);
       if (!column || !(column.appliesTo?.(row) ?? true)) return [];
       // A link back to the profile's own record says nothing new.
-      const known = !('to' in column) ? [] : column.to === self.type ? [self.id] : column.to === 'host' ? hosts : [];
+      const known = !('to' in column) ? [] : typesOf(column.to).includes(self.type) ? [self.id] : column.to === 'host' ? hosts : [];
       const values = list(row[key]);
       if (values.length > 0 && values.every((x) => known.includes(x))) return [];
       const same = SAME_AS[key];
@@ -536,13 +570,13 @@ const RecordCard: FC<{ type: RecordType; row: Row; self: OpenRecord; hosts: stri
     });
   const about = shown(card.about).filter((c) => list(row[c.key]).length > 0 || (c.unlinked && row[c.unlinked.name]) || NONE[type]?.[c.key]);
   // A person with no home of their own may still own a company that has some, which the card names.
-  const stats = shown(card.stats).filter((c) => type !== 'entity' || Number(row[c.key]) > 0);
+  const stats = shown(card.stats).filter((c) => !isEntity(type) || Number(row[c.key]) > 0);
   const open = () => openRecord(type, id);
   return (
     <li onClick={open} className="hover:border-primary/60 hover:bg-muted/40 min-w-0 cursor-pointer rounded-md border p-3">
       <div className="flex items-start gap-2">
         <span className="flex h-5 shrink-0 items-center gap-1.5">
-          <TypeIcon type={type} kind={type === 'entity' ? String(row.kind) : null} className="h-4 w-4" />
+          <TypeIcon type={type} kind={isEntity(type) ? String(row.kind) : null} className="h-4 w-4" />
         </span>
         <div className="min-w-0 flex-1">
           <button
@@ -608,7 +642,7 @@ const InTables: FC<{ cards: Cards[]; self: OpenRecord; row: Row }> = ({ cards, s
       const column = columnOf(self.type, key);
       const n = list(row[key]).length;
       // The explorer narrows by fields that hold a list.
-      return column?.kind === 'links' && n > 0 ? [{ key, plural: RECORDS[type].plural, label: via.length > 1 ? column.label : 'Open in table', n }] : [];
+      return column?.kind === 'links' && n > 0 ? [{ key, plural: RECORDS[type].plural, label: via.length > 1 ? column.label : cards.length > 1 ? `${RECORDS[type].title} in table` : 'Open in table', n }] : [];
     }),
   );
   if (links.length === 0) return null;
@@ -616,7 +650,7 @@ const InTables: FC<{ cards: Cards[]; self: OpenRecord; row: Row }> = ({ cards, s
     <span className="ml-auto flex flex-wrap justify-end gap-x-3 text-xs font-normal">
       {links.map(({ key, plural, label, n }) => (
         <Link
-          key={key}
+          key={`${plural}:${key}`}
           to="/explore/{-$type}"
           params={{ type: plural }}
           search={searchOf({ open: [], from: { ...self, via: key } })}

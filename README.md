@@ -281,7 +281,10 @@ whose residence address is confidential is listed with `PRIVATE` in its
 place, and this repo has no other address for them. The site says where a
 person votes, and where their voter, tax and business mail goes, only as a
 community council in the Muni or a city elsewhere, and for a confidential voter
-not where they vote or get voter mail. A company's State filing is shown with
+not where they vote, get voter mail or claim a primary residence. Its table of voter records holds only the
+voters matched to a person on the site, with their name as listed, their
+ascension number (the Division's number for a voter) and registration date, and
+leaves out party, gender and voting history. A company's State filing is shown with
 its addresses as filed, which for a small company can be an owner's home. All
 of these addresses are in the downloadable database.
 

@@ -6,7 +6,7 @@ import { LIVES_THERE_SQL, REGISTRATION_SQL } from '../model/listings';
 import { COMPANY_WORDS } from '../model/nameKind';
 import { createTable, materialize } from '../lib/keptTables';
 import { ensureEntities } from '../linkage/prepare';
-import type { RecordType } from './types';
+import type { LinkTarget } from './types';
 
 const ATTACHED_SCHEMA = 'str';
 
@@ -175,7 +175,9 @@ export const RECORD_TABLES: [name: string, sql: string][] = [
         p.community_council, p.parcel_type, ${LIVING_UNITS} AS living_units,
         pd.dwelling_ids, pd.listed_whole, greatest(coalesce(${LIVING_UNITS}, 0) - len(pd.dwelling_ids), 0) AS dwellings_unidentified,
         -- Nobody lives on land without a home, and a company lives nowhere.
-        CASE WHEN p.owner_name IS NULL THEN 'Owner not known'
+        -- Nor is it said of someone whose address the voter list withholds.
+        CASE WHEN e.confidential THEN NULL
+             WHEN p.owner_name IS NULL THEN 'Owner not known'
              WHEN ${CLAIMED_AS_HOME} THEN 'Owner lives there'
              WHEN ${LIVING_UNITS} > 0 AND NOT regexp_matches(p.owner_name, '${COMPANY_WORDS}') THEN 'Owner lives elsewhere' END AS owner_lives_there,
         coalesce(r.registration_ids, []) AS registration_ids,
@@ -190,7 +192,8 @@ export const RECORD_TABLES: [name: string, sql: string][] = [
      LEFT JOIN dwelling_records d ON d.id = pd.dwelling_ids[1]
      LEFT JOIN (SELECT parcel_id, list(registration_id ORDER BY registration_id) AS registration_ids FROM registrations
                 WHERE parcel_id IS NOT NULL GROUP BY 1) r USING (parcel_id)
-     LEFT JOIN (SELECT record_key, list(DISTINCT entity_id ORDER BY entity_id) AS entity_ids FROM entity_mention_links
+     LEFT JOIN (SELECT record_key, list(DISTINCT entity_id ORDER BY entity_id) AS entity_ids,
+                       bool_or(entity_id IN (SELECT entity_id FROM entity_places WHERE confidential)) AS confidential FROM entity_mention_links
                 WHERE source = 'property_parcels' AND entity_id IS NOT NULL GROUP BY 1) e ON e.record_key = p.parcel_id
      LEFT JOIN records_owner_officials o USING (parcel_id)`,
   ],
@@ -269,9 +272,13 @@ export const RECORD_TABLES: [name: string, sql: string][] = [
         GROUP BY 1
      ),
      parcels AS (
-        SELECT entity_id, sum(${LIVING_UNITS})::INTEGER AS living_units,
+        -- A parcel can hold more dwellings than the Muni counts units, such as a house with an apartment rented out.
+        SELECT entity_id, sum(greatest(coalesce(${LIVING_UNITS}, 0), pd.dwellings))::INTEGER AS homes_owned,
+               sum(greatest(coalesce(${LIVING_UNITS}, 0) - pd.dwellings, 0))::INTEGER AS dwellings_unidentified,
+               list(p.parcel_id ORDER BY p.parcel_id) FILTER (WHERE ${LIVING_UNITS} > pd.dwellings) AS unidentified_parcel_ids,
                list(DISTINCT coalesce(p.community_council, 'Outside every council')) FILTER (WHERE ${CLAIMED_AS_HOME}) AS primary_residence_in
         FROM (SELECT DISTINCT entity_id, record_key FROM mentions WHERE source = 'property_parcels') m JOIN property_parcels p ON p.parcel_id = m.record_key
+        JOIN parcel_dwellings pd ON pd.parcel_id = p.parcel_id
         GROUP BY 1
      ),
      places AS (
@@ -280,16 +287,18 @@ export const RECORD_TABLES: [name: string, sql: string][] = [
                bool_or(confidential) AS residence_confidential
         FROM entity_places GROUP BY 1
      ),
+     voters AS (SELECT entity_id, list(voter_id ORDER BY voter_id) AS voter_ids FROM entity_voters GROUP BY 1),
      filings AS (SELECT entity_id, list(entity_number ORDER BY entity_number) AS filing_ids FROM entity_filings GROUP BY 1)
      SELECT
         e.entity_id AS id,
         e.name AS label,
         e.kind,
         ${['owner', 'trustee', 'manager'].flatMap((role) => [`b.${role}_ids`, `b.${role}_notes`, `h.${role}_of_ids`, `h.${role}_of_notes`]).map(listOrEmpty).join(', ')},
-        ${['c.connected_ids', 'c.connected_notes', 'f.filing_ids'].map(listOrEmpty).join(', ')},
+        ${['c.connected_ids', 'c.connected_notes', 'f.filing_ids', 'v.voter_ids'].map(listOrEmpty).join(', ')},
         ${['votes_in', 'voter_mail_in'].map((key) => `p.${key}[1] AS ${key}`).join(', ')},
         ${['p.owner_mail_in', 'p.office_in', 'p.license_mail_in'].map(listOrEmpty).join(', ')},
-        coalesce(o.primary_residence_in, []) AS primary_residence_in,
+        -- Someone whose address the voter list withholds has asked that it not be given out.
+        CASE WHEN p.residence_confidential THEN ['Withheld'] ELSE coalesce(o.primary_residence_in, []) END AS primary_residence_in,
         coalesce(p.residence_confidential, false) AS residence_confidential,
         coalesce(k.dwellings, 0) AS dwellings,
         coalesce(k.owned_dwelling_ids, []) AS owned_dwelling_ids,
@@ -299,7 +308,8 @@ export const RECORD_TABLES: [name: string, sql: string][] = [
         coalesce(list(DISTINCT m.record_key ORDER BY m.record_key) FILTER (WHERE m.source = 'property_parcels'), []) AS parcel_ids,
         coalesce(list(DISTINCT m.record_key ORDER BY m.record_key) FILTER (WHERE m.source = 'registrations'), []) AS registration_ids,
         coalesce(list(DISTINCT m.record_key ORDER BY m.record_key) FILTER (WHERE m.source = 'hosts'), []) AS host_ids,
-        e.mail_outside_alaska, coalesce(o.living_units, 0) AS living_units, e.note
+        e.mail_outside_alaska, coalesce(o.homes_owned, 0) AS homes_owned,
+        coalesce(o.dwellings_unidentified, 0) AS dwellings_unidentified, coalesce(o.unidentified_parcel_ids, []) AS unidentified_parcel_ids, e.note
      FROM entities e
      LEFT JOIN mentions m USING (entity_id)
      LEFT JOIN linked k USING (entity_id)
@@ -309,7 +319,16 @@ export const RECORD_TABLES: [name: string, sql: string][] = [
      LEFT JOIN places p USING (entity_id)
      LEFT JOIN parcels o USING (entity_id)
      LEFT JOIN filings f USING (entity_id)
+     LEFT JOIN voters v USING (entity_id)
      GROUP BY ALL`,
+  ],
+  ['records_people', `SELECT * FROM records_entities WHERE kind = 'person'`],
+  ['records_companies', `SELECT * FROM records_entities WHERE kind <> 'person'`],
+  // Only voters matched to a person here, and where they are only as `entity_places` says it.
+  [
+    'records_voters',
+    `SELECT v.voter_id AS id, v.voter_name AS label, [v.entity_id] AS entity_ids, e.votes_in, e.voter_mail_in, e.residence_confidential, v.registration_date, v.list_date
+     FROM entity_voters v JOIN records_entities e ON e.id = v.entity_id`,
   ],
   // The State's filings behind a parcel's owner, a person or company, or what a reviewer cites.
   [
@@ -344,7 +363,7 @@ export const RECORD_TABLES: [name: string, sql: string][] = [
     `WITH named AS (
         SELECT source, record_key, name, name_key, address_key, unnest(entity_ids) AS entity_id FROM entity_mentions_resolved WHERE len(entity_ids) > 0
         UNION ALL
-        SELECT 'state_voters', list_date::VARCHAR, voter_name, name_key, address_key, entity_id FROM entity_voters
+        SELECT 'state_voters', voter_id, voter_name, name_key, address_key, entity_id FROM entity_voters
      )
      SELECT n.source, n.record_key, n.entity_id, n.name, d.note, d.decided_by, d.decided_on
      FROM named n
@@ -369,17 +388,20 @@ export const RECORD_TABLES: [name: string, sql: string][] = [
             CASE WHEN list_contains(d.corrected_fields, 'parcel_id') THEN 'corrected_parcel'
                  WHEN m.dwelling_id IS NOT NULL THEN 'one_unit'
                  WHEN i.curated THEN 'reviewed_parcel'
-                 ELSE 'licensed_parcel' END, NULL, i.note, NULL, NULL
+                 ELSE 'licensed_parcel' END,
+            to_json({registration_ids: r.ids})::VARCHAR, i.note, NULL, NULL
      FROM dwelling_records d
      LEFT JOIN dwelling_identities i ON i.dwelling_id = d.id
      LEFT JOIN dwelling_members m ON m.source = 'parcel' AND m.source_id = d.parcel_id AND m.dwelling_id = d.id
+     LEFT JOIN (SELECT d.id, list(r.id ORDER BY r.is_active DESC, r.id) AS ids
+                FROM dwelling_records d JOIN records_registrations r ON r.parcel_id = d.parcel_id AND list_contains(d.registration_ids, r.id) GROUP BY 1) r ON r.id = d.id
      WHERE d.parcel_id IS NOT NULL
      UNION ALL
      SELECT 'registration', id, 'parcel', parcel_id, 'license', NULL, NULL, NULL, NULL FROM records_registrations WHERE parcel_id IS NOT NULL
      UNION ALL
-     SELECT 'entity', entity_id, CASE source WHEN 'property_parcels' THEN 'parcel' WHEN 'registrations' THEN 'registration' ELSE 'host' END, record_key,
+     SELECT 'entity', entity_id, CASE source WHEN 'property_parcels' THEN 'parcel' WHEN 'registrations' THEN 'registration' WHEN 'state_voters' THEN 'voter' ELSE 'host' END, record_key,
             'name', name, coalesce(note, ''), decided_by, decided_on
-     FROM records_evidence WHERE source IN ('property_parcels', 'registrations', 'hosts')
+     FROM records_evidence WHERE source IN ('property_parcels', 'registrations', 'hosts', 'state_voters')
      UNION ALL
      SELECT 'entity', entity_id, 'entity', other_entity_id, relation, NULL, coalesce(note, ''), decided_by, decided_on FROM entity_relations
      UNION ALL
@@ -406,8 +428,8 @@ export const RECORD_TABLES: [name: string, sql: string][] = [
   ],
 ];
 
-/** Each type's rows of `records_labels`: what a badge linking to the record says (`labels.ts`). */
-const LABELS: Record<RecordType, string> = {
+/** Each type's rows of `records_labels`: what a badge linking to the record says (`labels.ts`), people and companies as entities. */
+const LABELS: Record<Exclude<LinkTarget, 'person' | 'company'>, string> = {
   dwelling: `label AS badge, CASE bedrooms WHEN 0 THEN 'studio' ELSE bedrooms || ' bd' END AS detail, true AS active, NULL AS kind, [] AS members, [] AS member_roles, [] AS member_notes FROM dwelling_records`,
   listing: `label AS badge, CASE WHEN bedrooms = 'Studio' THEN 'studio' ELSE regexp_extract(bedrooms, '^\\d+') || ' bd' END AS detail,
             is_active AS active, NULL AS kind, [] AS members, [] AS member_roles, [] AS member_notes FROM listing_records`,
@@ -418,6 +440,7 @@ const LABELS: Record<RecordType, string> = {
            [('owner') FOR x IN owner_ids] || [('trustee') FOR x IN trustee_ids] || [('manager') FOR x IN manager_ids] AS member_roles,
            owner_notes || trustee_notes || manager_notes AS member_notes FROM records_entities`,
   filing: `label AS badge, id AS detail, true AS active, NULL AS kind, [] AS members, [] AS member_roles, [] AS member_notes FROM records_filings`,
+  voter: `label AS badge, NULL AS detail, true AS active, NULL AS kind, [] AS members, [] AS member_roles, [] AS member_notes FROM records_voters`,
 };
 
 async function viewSql(connector: DuckDbConnector, view: string): Promise<string> {

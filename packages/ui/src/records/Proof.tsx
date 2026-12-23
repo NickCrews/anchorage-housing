@@ -8,14 +8,14 @@ import { RecordBadge } from './Badge';
 import { EvidenceText } from './Evidence';
 import type { OpenRecord } from './route';
 import { sqlString, useQuery, type Row } from './sql';
-import type { RecordType } from './types';
+import { isEntity, type LinkTarget } from './types';
 
 /**
  * The types of record between two that no source links directly, nearest route
  * first. `[]` is a direct link. Each pair is listed once, and read backwards
  * for the other direction.
  */
-const ROUTES: Partial<Record<`${RecordType}-${RecordType}`, RecordType[][]>> = {
+const ROUTES: Partial<Record<`${LinkTarget}-${LinkTarget}`, LinkTarget[][]>> = {
   'listing-registration': [[], ['dwelling'], ['dwelling', 'parcel', 'dwelling'], ['dwelling', 'parcel']],
   'listing-dwelling': [[], ['dwelling', 'parcel']],
   'listing-parcel': [['dwelling'], ['registration']],
@@ -35,9 +35,12 @@ const ROUTES: Partial<Record<`${RecordType}-${RecordType}`, RecordType[][]>> = {
   'host-entity': [[]],
   'entity-entity': [[]],
   'entity-filing': [[]],
+  'entity-voter': [[]],
 };
-const routesBetween = (from: RecordType, to: RecordType): RecordType[][] =>
+const routesBetween = (from: LinkTarget, to: LinkTarget): LinkTarget[][] =>
   ROUTES[`${from}-${to}`] ?? ROUTES[`${to}-${from}`]?.map((route) => [...route].reverse()) ?? [];
+
+const linkedAs = (type: LinkTarget): LinkTarget => (isEntity(type) ? 'entity' : type);
 
 /** Two people or companies can be linked more than once, as a member and a manager. */
 const DIRECT_LINKS = 3;
@@ -46,10 +49,12 @@ type Link = Record<(typeof COLUMNS)[number], unknown>;
 
 /** One row per way the two records are linked, with the columns of each link in turn. */
 function linksSql(from: OpenRecord, to: OpenRecord): string {
-  const routes = routesBetween(from.type, to.type);
+  // The links hold people and companies as entities.
+  const [start, end] = [linkedAs(from.type), linkedAs(to.type)];
+  const routes = routesBetween(start, end);
   const longest = Math.max(...routes.map((r) => r.length)) + 1;
   const ways = routes.map((between, route) => {
-    const types = [from.type, ...between, to.type];
+    const types = [start, ...between, end];
     const steps = types.slice(1).map((_, i) => i);
     const columns = Array.from({ length: longest }, (_, i) => COLUMNS.map((c) => `${steps.includes(i) ? `s${i}.${c}` : 'NULL'} AS ${c}_${i}`).join(', '));
     const joins = steps.map((i) => (i === 0 ? 'ends s0' : `JOIN ends s${i} ON s${i}.near_id = s${i - 1}.far_id`)).join(' ');
@@ -75,11 +80,14 @@ const RELATION: Record<string, string> = {
   associated_with: 'may be connected to',
 };
 
+/** How many registrations a reason names before it counts the rest. */
+const NAMED = 3;
+
 const sentence = (note: string) => note && `${note[0]!.toUpperCase()}${note.slice(1)}${note.endsWith('.') ? '' : '.'}`;
 
 /** What one link rests on, naming both of its records. `brief` leaves out why a name was taken for someone, which the card of that record says. */
 const Because: FC<{ link: Link; brief: boolean }> = ({ link, brief }) => {
-  const badge = (type: unknown, id: unknown) => <RecordBadge type={type as RecordType} id={String(id)} closed />;
+  const badge = (type: unknown, id: unknown) => <RecordBadge type={type as LinkTarget} id={String(id)} closed />;
   const [a, b] = [badge(link.a_type, link.a_id), badge(link.b_type, link.b_id)];
   const note = link.note == null ? '' : String(link.note);
   const detail = link.basis === 'name' ? {} : (JSON.parse(String(link.detail ?? '{}')) as Record<string, unknown>);
@@ -107,8 +115,20 @@ const Because: FC<{ link: Link; brief: boolean }> = ({ link, brief }) => {
         return <>{a} gives no address, so {b} stands for whatever it covers.</>;
       case 'one_unit':
         return <>The Muni records one living unit on the parcel {b}, which is the dwelling {a}.</>;
-      case 'licensed_parcel':
-        return <>The license of a registration at {a} names {b}.</>;
+      case 'licensed_parcel': {
+        const ids = (detail.registration_ids ?? []) as string[];
+        if (ids.length === 0) return <>The license of a registration at {a} names {b}.</>;
+        const others = ids.length - NAMED;
+        return (
+          <>
+            {ids.length === 1 ? 'The license of ' : 'The licenses of '}
+            {ids.slice(0, NAMED).map((id) => <span key={id}>{badge('registration', id)} </span>)}
+            {others > 0 && `and ${others} more `}
+            {ids.length === 1 ? 'names ' : 'name '}
+            {b}, and {ids.length === 1 ? 'it is' : 'they are'} for {a}.
+          </>
+        );
+      }
       case 'corrected_parcel':
         return <>A reviewer corrected the parcel of {a} to {b}.</>;
       case 'reviewed_parcel':
@@ -158,7 +178,7 @@ const Reasons: FC<{ from: OpenRecord; to: OpenRecord }> = ({ from, to }) => {
   if (error) return <p className="text-destructive">{error}</p>;
   if (rows.length === 0) return <p className="text-muted-foreground">{loading ? 'Looking it up…' : 'The data does not say why these are linked.'}</p>;
   // Someone can both own and host a place. Any other two records need only the nearest route.
-  const everyRoute = from.type === 'entity' || to.type === 'entity';
+  const everyRoute = isEntity(from.type) || isEntity(to.type);
   const ways = everyRoute ? rows : rows.filter((row) => row.route === rows[0]!.route);
   return ways.map((row, i) => (
     <ol key={i} className={`space-y-1.5 leading-6 ${i > 0 ? 'mt-2 border-t pt-2' : 'mt-1'} ${Number(row.steps) > 1 ? 'list-decimal pl-5' : ''}`}>

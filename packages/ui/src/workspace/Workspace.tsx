@@ -103,7 +103,9 @@ export const Workspace: FC<{
     registration: useView(RECORD_SOURCES.registration, start('registration')),
     parcel: useView(RECORD_SOURCES.parcel, start('parcel')),
     host: useView(RECORD_SOURCES.host, start('host')),
-    entity: useView(RECORD_SOURCES.entity, start('entity')),
+    person: useView(RECORD_SOURCES.person, start('person')),
+    company: useView(RECORD_SOURCES.company, start('company')),
+    voter: useView(RECORD_SOURCES.voter, start('voter')),
     filing: useView(RECORD_SOURCES.filing, start('filing')),
   };
   const [layers, setLayers] = useState(

@@ -67,12 +67,13 @@ export const DASHBOARDS: Dashboard[] = [
     preview: 'dashboard-owners.jpg',
     preset: {
       showCharts: true,
-      tables: ['dwelling', 'entity', 'parcel'],
+      tables: ['dwelling', 'person', 'company', 'parcel'],
       layers: { dwelling: { colorBy: 'owner_mail_outside_alaska' } },
       filters: { parcel: { listed_whole: { op: 'range', min: 1, max: null } } },
       charts: {
         dwelling: ['owner_mail_outside_alaska', 'has_homeowner_exemption', 'str_status', 'community_council', 'bedrooms'],
-        entity: ['kind', 'dwellings', 'mail_outside_alaska', 'living_units'],
+        person: ['primary_residence_in', 'dwellings', 'mail_outside_alaska', 'homes_owned'],
+        company: ['kind', 'dwellings', 'mail_outside_alaska', 'homes_owned'],
       },
       stats: [
         { type: 'dwelling', label: 'Dwellings', sql: 'count(*)', format: int },

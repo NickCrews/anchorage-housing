@@ -20,14 +20,16 @@ interface Places {
 }
 
 /** Records with no place of their own are shown by these linked records' places. */
-const SHOWN_BY: Partial<Record<RecordType, RecordType>> = { host: 'listing', entity: 'dwelling', filing: 'parcel' };
+const SHOWN_BY: Partial<Record<RecordType, RecordType>> = { host: 'listing', person: 'dwelling', company: 'dwelling', filing: 'parcel' };
 const TABLE: Record<RecordType, string> = {
   dwelling: 'records_dwellings',
   listing: 'records_listings',
   registration: 'records_registrations',
   parcel: 'records_parcels',
   host: 'records_hosts',
-  entity: 'records_entities',
+  person: 'records_people',
+  company: 'records_companies',
+  voter: 'records_voters',
   filing: 'records_filings',
 };
 
@@ -48,7 +50,7 @@ async function placesOf({ type, id, row, source }: Hovered): Promise<Places> {
 
 /**
  * Marks the record under the reader's pointer over the map: a parcel by its
- * outline, a host or entity by all of its places, anything else by a ring.
+ * outline, a host, person or company by all of its places, anything else by a ring.
  * It is an SVG over the map because adding a deck layer blinks the others.
  */
 export const Highlight: FC<{ map: MapInstance }> = ({ map }) => {

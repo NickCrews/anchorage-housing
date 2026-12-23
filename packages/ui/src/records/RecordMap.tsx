@@ -6,8 +6,9 @@ import { TYPE_COLOR } from '../workspace/palette';
 import { RECORD_SOURCES, type LayerType } from '../workspace/sources';
 import { fixedView } from '../workspace/view';
 import { queryRows, sqlString, type Row } from './sql';
-import { RECORDS, type RecordType } from './types';
+import { isEntity, RECORDS, type RecordType } from './types';
 
+const OWNED_AND_HOSTED: { type: LayerType; keys: string[] }[] = [{ type: 'parcel', keys: ['parcel_ids'] }, { type: 'dwelling', keys: ['owned_dwelling_ids', 'hosted_dwelling_ids'] }];
 /** The fields whose records give a type its place on the map, bottom to top, each under the record itself if it has a place too. */
 const SHOWN: Record<RecordType, { type: LayerType; keys: string[] }[]> = {
   parcel: [{ type: 'parcel', keys: ['id'] }],
@@ -15,7 +16,9 @@ const SHOWN: Record<RecordType, { type: LayerType; keys: string[] }[]> = {
   registration: [{ type: 'parcel', keys: ['parcel_id'] }, { type: 'registration', keys: ['id'] }],
   listing: [{ type: 'listing', keys: ['id'] }],
   host: [{ type: 'listing', keys: ['listing_ids'] }],
-  entity: [{ type: 'parcel', keys: ['parcel_ids'] }, { type: 'dwelling', keys: ['owned_dwelling_ids', 'hosted_dwelling_ids'] }],
+  person: OWNED_AND_HOSTED,
+  company: OWNED_AND_HOSTED,
+  voter: [],
   filing: [{ type: 'parcel', keys: ['parcel_ids'] }],
 };
 
@@ -71,10 +74,11 @@ export const RecordMap: FC<{ type: RecordType; row: Row }> = ({ type, row }) => 
     };
   }, [layers]);
 
+  if (SHOWN[type].length === 0) return null;
   if (fit === null) return <p className="text-muted-foreground mb-4 text-xs">This {RECORDS[type].singular.toLowerCase()} has no known location.</p>;
   return (
     <div className="mb-5">
-      <div className="bg-muted relative h-64 overflow-hidden rounded-md border">{fit && <LayerMap layers={layers} fit={fit} legend={type === 'entity'} />}</div>
+      <div className="bg-muted relative h-64 overflow-hidden rounded-md border">{fit && <LayerMap layers={layers} fit={fit} legend={isEntity(type)} />}</div>
       {type === 'listing' && row.location_is_approximate === true && (
         <p className="text-muted-foreground mt-1 text-xs">Somewhere in this circle. Airbnb hides the exact spot, and the listing leads to no registered address.</p>
       )}

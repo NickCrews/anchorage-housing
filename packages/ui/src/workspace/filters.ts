@@ -4,6 +4,7 @@
  * legend set it, so a chart of a column can leave that column's own filter
  * out and keep every bar clickable.
  */
+import { labelType } from '../records/labels';
 import { int, mediumDate, money } from '../format';
 import type { LinkedFrom } from '../records/route';
 import { RECORDS, type Column } from '../records/types';
@@ -75,7 +76,7 @@ export function filterSql(column: Column, filter: Filter): string {
       const like = literal(`%${filter.text}%`);
       if (column.labelKey) return `${ident(column.labelKey)} ILIKE ${like}`;
       if (isLinked(column)) {
-        const ids = `(SELECT id FROM records_labels WHERE type = ${literal(column.to)} AND label ILIKE ${like})`;
+        const ids = `(SELECT id FROM records_labels WHERE type = ${literal(labelType(column.to))} AND label ILIKE ${like})`;
         const linked = column.kind === 'link' ? `${col} IN ${ids}` : `list_has_any(${col}, (SELECT coalesce(list(id), []) FROM ${ids}))`;
         return column.unlinked ? `(${linked} OR coalesce(${ident(column.unlinked.name)} ILIKE ${like}, false))` : linked;
       }

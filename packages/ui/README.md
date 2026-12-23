@@ -12,7 +12,7 @@ run in the browser with
 | Path | Page |
 | --- | --- |
 | the site's root | the homepage: what the project is, and a card for the explorer and each dashboard and report |
-| `/explore/<type>` | the explorer, with that record type's table open: `listings`, `dwellings`, `registrations`, `parcels`, `hosts`, `entities` or `filings` |
+| `/explore/<type>` | the explorer, with that record type's table open: `listings`, `dwellings`, `registrations`, `parcels`, `hosts`, `people`, `companies`, `filings` or `voters` |
 | `/dashboards/<slug>` | a dashboard |
 | `/reports/short-term-rentals` | the short-term rentals report, below. `#q3` after it opens the third section |
 | `/reports/prices` | the prices report: rent and sale estimates from [`packages/price-model`](../price-model/README.md), then the offers behind them |
@@ -79,9 +79,18 @@ record's dwelling and parcel. A listing that rents several dwellings
 together is in no single dwelling, so it appears under their parcel.
 
 A column's `group` moves it out of the profile's main fields: `earnings` to the
-last section of a listing or dwelling, `freshness` to a closed "Data freshness" note at the foot.
+last section of a listing or dwelling, `locations` to a section of a person's or company's profile, `freshness` to a closed "Data freshness" note at the foot.
 A listing with neither a registered address nor an exact pin on Airbnb is a circle
 on its map (`RecordMap.tsx`), not a dot.
+
+People and companies are two record types over one table, `records_entities`,
+since an owner, a registrant or a host can be either; trusts are with the
+companies. A column that links to either has `to: 'entity'`, and its badge opens
+the type its record's kind gives. A URL with `entity:E000123` opens the right one.
+
+"Homes owned" is the dwellings on someone's parcels plus the homes the Muni
+counts there that have no dwelling record. The profile says how many those are,
+and on which parcels, under the dwellings' cards.
 
 The record types, their columns and the `records_*` tables behind them are in
 `src/records/`. A new column there appears in the grid, the filters, the
@@ -94,12 +103,16 @@ records' dialogs. A category column's tooltip lists its values as tags, with how
 many records have each.
 
 Each link between a name in a source and a person or company says how it is
-known: on its card, and for a person or company in a list at the end of the
-profile (`Evidence.tsx`). The words come from the notes in `entities/*.csv`
+known: in the magnifying glass at the top right of its card (`Proof.tsx`), and
+for a person or company also in a list at the end of the profile
+(`Evidence.tsx`). `Proof.tsx` reads `records_links`, which has each pair of
+records linked directly and what the link rests on, and follows it through the
+records between two that are not. The words come from the notes in `entities/*.csv`
 through `notes.ts`, which rewrites the review scripts' stock phrases, links the
 State filings they cite and takes out street addresses. The site says where a
 person lives or gets mail only by community council or city, from the view
-`entity_places`. A State filing's profile gives the company's addresses as filed.
+`entity_places`, in the profile's Locations section and on voter records.
+A State filing's profile gives the company's addresses as filed.
 The State's site has no address for one company's page, so a
 filing links to its search.
 
