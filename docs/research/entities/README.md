@@ -49,10 +49,10 @@ the voter list of 2026-04-08, in two passes:
 | 2 | also other voters at the owner's mailing address, officials of a licensee company, nicknames, and listings sharing a registrant name | 139 | 0 to 7 |
 
 The script holds the rules of the second pass. Another 46 hosts were decided
-by hand, from profile text, trade names, middle names, company filings and the state's
-[professional licenses](https://www.commerce.alaska.gov/cbp/main/), which can
-give the name a person goes by: Airbnb host Crystal is `Phung (Crystal) Lam`. Of the mentions
-behind the Municipality's active STRs:
+by hand, from profile text, trade names, middle names, company filings and
+the state's
+[professional licenses](../../../CONTRIBUTING.md#professional-licenses). Of
+the mentions behind the Municipality's active STRs:
 
 | role | mentions | linked before | linked after |
 | --- | ---: | ---: | ---: |
