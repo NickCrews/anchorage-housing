@@ -6,7 +6,7 @@ import { Chapter, ChapterGrid, useStepState } from '../Chapter';
 import { useStory } from '../context';
 import { useStartedMonths } from '../hooks';
 import { listingMonthsSql } from '../sql';
-import { revenueCol } from '../model';
+import { revenueCol } from '../../model/assumptions';
 import { axisProps, Caveat, ChartBox, N, Segmented, Select, tooltipProps } from '../ui';
 import { selectedListingsSql, useXf } from '../xf/context';
 import { TABLE_COLUMNS, valueFill } from '../xf/table';

@@ -16,13 +16,13 @@ import {
 } from 'recharts';
 import { int, monthLabel, monthName, pct1, shortDate } from '../../format';
 import { useRow, useRows } from '../../lib/query';
-import { BLOCK_RUN_NIGHTS } from '../../model/estimates';
 import { FREH_BOOKED_NIGHTS, FREH_OFFERED_NIGHTS, FREH_WINDOW_NIGHTS, FREHM_MIN_NIGHTS } from '../../model/freh';
+import { Estimated } from '../../estimates/Estimated';
 import { Chapter, ChapterGrid, useStepState } from '../Chapter';
 import { useStory } from '../context';
 import { useStartedMonths } from '../hooks';
 import { listingMonthsSql } from '../sql';
-import type { Model } from '../model';
+import { MODEL_COLUMNS } from '../../model/assumptions';
 import { axisProps, Caveat, ChartBox, COLOR, N, Segmented, Select, Swatch, tooltipProps } from '../ui';
 import { selectedListingsSql, useXf } from '../xf/context';
 import { FREHM_VALUES, TABLE_COLUMNS, valueFill } from '../xf/table';
@@ -36,11 +36,8 @@ interface VisualState {
   month: string;
 }
 
-/** The est_listing_months occupancy column for a model. */
-const occupancyCol = (m: Model) => (m === 'low' ? 'occupancy_low' : m === 'high' ? 'occupancy_high' : 'occupancy');
-
 export const Occupancy: FC = () => {
-  const { meta } = useStory();
+  const { meta, assumptions } = useStory();
   const focus = meta?.focusMonthSql ?? '';
   const { row: s } = useRow<{
     listings: number;
@@ -88,7 +85,7 @@ export const Occupancy: FC = () => {
         <>
           Every night of every listing, colored by what its calendar showed the day before. If we saw a night
           open and later saw it close, a guest probably booked it. If it was already closed when we first looked,
-          a guest probably booked it too, unless it is part of a closed stretch of more than {BLOCK_RUN_NIGHTS}{' '}
+          a guest probably booked it too, unless it is part of a closed stretch of more than {assumptions.blockRunNights}{' '}
           nights, which looks more like the owner closing the calendar.
         </>,
         <>
@@ -101,7 +98,7 @@ export const Occupancy: FC = () => {
           Most were booked between <N>{pct1(s?.p20)}</N> and <N>{pct1(s?.p80)}</N> of the time.
           <Caveat>
             Counting only bookings we saw happen, the typical listing was booked {pct1(s?.p50Low)} of the time;
-            counting every closed night as booked, {pct1(s?.p50High)}. See Methodology at the top left.
+            counting every closed night as booked, {pct1(s?.p50High)}. <Estimated>See how to choose</Estimated>.
           </Caveat>
         </>,
         <>
@@ -237,7 +234,7 @@ const Nights: FC = () => {
 const ByMonth: FC = () => {
   const xf = useXf();
   const { model } = useStory();
-  const col = occupancyCol(model);
+  const col = MODEL_COLUMNS[model].occupancy;
   const { rows, isLoading, error } = useRows<{ month: number; p20: number; p50: number; p80: number; p50Low: number; p50High: number; isPast: boolean }>(
     `SELECT m.month,
        quantile_cont(${col}, 0.2) AS p20, quantile_cont(${col}, 0.5) AS p50, quantile_cont(${col}, 0.8) AS p80,

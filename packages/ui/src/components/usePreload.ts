@@ -15,7 +15,7 @@ export function usePreload(): void {
       await dataInit.preload();
       if (roomStore.getState().dataInit.status !== 'ready') return;
       const connector = await db.getConnector();
-      await ensureRecords(connector);
+      await ensureRecords(connector, roomStore.getState().estimates.assumptions);
       // After the page has drawn with them.
       setTimeout(() => void keepTables(connector).catch(() => {}), 3000);
     };

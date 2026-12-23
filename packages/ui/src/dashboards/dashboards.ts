@@ -29,9 +29,9 @@ export const DASHBOARDS: Dashboard[] = [
       stats: [
         { type: 'listing', label: 'Listings', sql: 'count(*)', format: int },
         { type: 'listing', label: 'Entire homes', sql: "count(*) FILTER (WHERE listing_kind = 'Entire home')", format: int },
-        { type: 'listing', label: 'Earned last month, estimated', sql: 'sum(revenue)', format: (n) => money(n, true) },
-        { type: 'listing', label: 'Typical listing earned', sql: 'median(revenue)', format: money },
-        { type: 'listing', label: 'Typical share of nights booked', sql: 'median(occupancy) / 100', format: pct1 },
+        { type: 'listing', label: 'Earned last month', sql: 'sum(revenue)', estimated: true, format: (n) => money(n, true) },
+        { type: 'listing', label: 'Typical listing earned', sql: 'median(revenue)', estimated: true, format: money },
+        { type: 'listing', label: 'Typical share of nights booked', sql: 'median(occupancy) / 100', estimated: true, format: pct1 },
         { type: 'listing', label: 'Hosts', sql: 'count(DISTINCT host_id)', format: int },
       ],
     },

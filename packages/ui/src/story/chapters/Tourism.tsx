@@ -4,7 +4,7 @@ import { int, monthName, shortDate } from '../../format';
 import { useRow, useRows } from '../../lib/query';
 import { Chapter, ChapterGrid, useStepState } from '../Chapter';
 import { useStory } from '../context';
-import { bookedNightSql } from '../model';
+import { bookedNightSql } from '../../model/assumptions';
 import { axisProps, Caveat, ChartBox, COLOR, N, Segmented, tooltipProps } from '../ui';
 import { selectedListingsSql, useXf } from '../xf/context';
 import { TABLE_COLUMNS } from '../xf/table';

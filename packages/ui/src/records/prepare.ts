@@ -1,5 +1,7 @@
 import type { DuckDbConnector } from '@sqlrooms/duckdb';
 
+import { MODEL_COLUMNS, type Assumptions } from '../model/assumptions';
+import { LAST_MONTH_SQL } from '../model/estimates';
 import { LIVES_THERE_SQL, REGISTRATION_SQL } from '../model/listings';
 import { createTable, materialize } from '../lib/keptTables';
 import { ensureEntities } from '../linkage/prepare';
@@ -47,9 +49,15 @@ const PLACES = {
 /** `b.owner_ids` as a column that is never null. */
 const listOrEmpty = (column: string) => `coalesce(${column}, []) AS ${column.split('.')[1]}`;
 
+/** One of a State filing's addresses as filed, on one line; the country only when it is another one. */
+const filedAddress = (kind: 'physical' | 'mailing') =>
+  `nullif(concat_ws(', ', s.${kind}_line1, s.${kind}_line2, s.${kind}_city, nullif(concat_ws(' ', s.${kind}_state, s.${kind}_zip), ''),
+     CASE WHEN s.${kind}_country <> 'UNITED STATES' THEN s.${kind}_country END), '')`;
+
 /**
- * One table per record type, with `id`, `label` and the columns of `types.ts`,
- * then `records_places`, which says where each is, and `records_evidence`,
+ * One table per record type, with `id`, `label` and the columns of `types.ts`
+ * (`dwelling_records` and `listing_records` lack the estimates, which
+ * `estimateStatements` adds), then `records_places`, which says where each is, and `records_evidence`,
  * which says why each name is linked to a person or company.
  * Every id is VARCHAR. `listings` and `hosts` hold a row per version; the
  * current one has no `valid_to`.
@@ -70,7 +78,7 @@ export const RECORD_TABLES: [name: string, sql: string][] = [
      GROUP BY 1`,
   ],
   [
-    'records_dwellings',
+    'dwelling_records',
     `SELECT
         d.dwelling_id AS id,
         coalesce(d.address, 'Listing: ' || l.name, 'Covered by listing ' || d.covering_listing_ids[1]::VARCHAR, d.dwelling_id) AS label,
@@ -89,18 +97,16 @@ export const RECORD_TABLES: [name: string, sql: string][] = [
      LEFT JOIN (SELECT dwelling_id, list(DISTINCT kind ORDER BY kind) AS conflicts FROM dwelling_conflicts GROUP BY 1) c USING (dwelling_id)`,
   ],
   [
-    'records_listings',
+    'listing_records',
     `SELECT
         l.listing_id::VARCHAR AS id,
         coalesce(l.name, 'Listing ' || l.listing_id) AS label,
         l.is_active, x.listing_kind, l.bedrooms, x.community_council, x.registration,
-        round(mo.revenue) AS revenue, round(100 * mo.occupancy) AS occupancy, round(mo.nightly_rate) AS nightly_price,
         coalesce(m.dwelling_ids, []) AS dwelling_ids,
         coalesce(m.covers_dwelling_ids, []) AS covers_dwelling_ids,
         coalesce(m.owner_entity_ids, []) AS owner_entity_ids, coalesce(m.owner_name, x.owner_name) AS owner_name,
         coalesce(m.owner_officials, []) AS owner_officials, coalesce(m.owner_official_roles, []) AS owner_official_roles,
         coalesce(m.owner_official_kinds, []) AS owner_official_kinds,
-        mo.nights::INTEGER AS calendar_nights, (mo.nights_available + mo.nights_booked)::INTEGER AS nights_offered,
         l.registration_id, l.host_id::VARCHAR AS host_id, x.owner_kind, x.owner_mailing, x.owner_lives_there,
         (count(*) FILTER (WHERE l.is_active) OVER (PARTITION BY l.host_id))::INTEGER AS host_listings,
         l.first_seen_date, l.last_seen_date, l.url,
@@ -111,9 +117,6 @@ export const RECORD_TABLES: [name: string, sql: string][] = [
         m.room, coalesce(m.address, x.registered_address) AS address
      FROM listings l
      LEFT JOIN (SELECT l.*, ${REGISTRATION_SQL} AS registration, ${LIVES_THERE_SQL} AS owner_lives_there FROM est_listings l) x USING (listing_id)
-     -- The last month that is over for every listing.
-     LEFT JOIN est_listing_months mo ON mo.listing_id = l.listing_id
-          AND mo.month = (SELECT max(month) FROM (SELECT month FROM est_listing_months GROUP BY month HAVING bool_and(is_past)))
      LEFT JOIN (
         SELECT source_id,
                list(dwelling_id ORDER BY dwelling_id) FILTER (WHERE relation = 'is') AS dwelling_ids,
@@ -126,7 +129,7 @@ export const RECORD_TABLES: [name: string, sql: string][] = [
                CASE WHEN count(DISTINCT d.owner_name) = 1 THEN any_value(d.owner_official_kinds) END AS owner_official_kinds,
                any_value(room) FILTER (WHERE relation = 'is') AS room,
                string_agg(DISTINCT d.address, '; ' ORDER BY d.address) AS address
-        FROM dwelling_members JOIN records_dwellings d ON d.id = dwelling_id
+        FROM dwelling_members JOIN dwelling_records d ON d.id = dwelling_id
         WHERE source = 'listing' GROUP BY 1
      ) m ON m.source_id = l.listing_id::VARCHAR
      WHERE l.valid_to IS NULL`,
@@ -189,7 +192,7 @@ export const RECORD_TABLES: [name: string, sql: string][] = [
                        list(listing_id::VARCHAR ORDER BY is_active DESC, listing_id) AS listing_ids
                 FROM listings WHERE valid_to IS NULL GROUP BY 1) l USING (host_id)
      LEFT JOIN (SELECT h.host_id, list(DISTINCT d.id ORDER BY d.id) AS dwelling_ids
-                FROM records_dwellings d, unnest(d.host_ids) AS h(host_id) GROUP BY 1) d ON d.host_id = h.host_id::VARCHAR
+                FROM dwelling_records d, unnest(d.host_ids) AS h(host_id) GROUP BY 1) d ON d.host_id = h.host_id::VARCHAR
      LEFT JOIN (SELECT record_key, list(DISTINCT entity_id ORDER BY entity_id) AS entity_ids FROM entity_mention_links
                 WHERE source = 'hosts' AND entity_id IS NOT NULL GROUP BY 1) e ON e.record_key = h.host_id::VARCHAR
      WHERE h.valid_to IS NULL`,
@@ -201,15 +204,15 @@ export const RECORD_TABLES: [name: string, sql: string][] = [
      ),
      -- What each entity is to each dwelling and active listing.
      links AS (
-        SELECT id, str_status <> 'none' AS is_str, 'dwelling' AS type, 'owner' AS role, unnest(owner_entity_ids) AS entity_id FROM records_dwellings
+        SELECT id, str_status <> 'none' AS is_str, 'dwelling' AS type, 'owner' AS role, unnest(owner_entity_ids) AS entity_id FROM dwelling_records
         UNION ALL
-        SELECT id, str_status <> 'none', 'dwelling', 'registrant', unnest(registrant_entity_ids) FROM records_dwellings
+        SELECT id, str_status <> 'none', 'dwelling', 'registrant', unnest(registrant_entity_ids) FROM dwelling_records
         UNION ALL
-        SELECT id, str_status <> 'none', 'dwelling', 'host', unnest(host_entity_ids) FROM records_dwellings
+        SELECT id, str_status <> 'none', 'dwelling', 'host', unnest(host_entity_ids) FROM dwelling_records
         UNION ALL
-        SELECT id, true, 'listing', 'owner', unnest(owner_entity_ids) FROM records_listings WHERE is_active
+        SELECT id, true, 'listing', 'owner', unnest(owner_entity_ids) FROM listing_records WHERE is_active
         UNION ALL
-        SELECT l.id, true, 'listing', 'host', m.entity_id FROM records_listings l
+        SELECT l.id, true, 'listing', 'host', m.entity_id FROM listing_records l
         JOIN mentions m ON m.source = 'hosts' AND m.record_key = l.host_id WHERE l.is_active
      ),
      linked AS (
@@ -298,10 +301,10 @@ export const RECORD_TABLES: [name: string, sql: string][] = [
      ),
      officials AS (SELECT entity_number, list(name ORDER BY titles = 'Registered Agent', name) AS officials, list(titles ORDER BY titles = 'Registered Agent', name) AS official_titles FROM named GROUP BY 1)
      SELECT s.entity_number AS id, s.legal_name AS label, s.entity_type, s.status, s.ak_formed_date AS formed_date, s.home_state, s.home_country,
-            concat_ws(', ', s.physical_city, s.physical_state) AS office_in, concat_ws(', ', s.mailing_city, s.mailing_state) AS mail_in,
+            ${filedAddress('physical')} AS physical_address, ${filedAddress('mailing')} AS mailing_address,
             coalesce(o.officials, []) AS officials, coalesce(o.official_titles, []) AS official_titles,
             coalesce(c.entity_ids, []) AS entity_ids, coalesce(p.official_ids, []) AS official_ids, coalesce(w.parcel_ids, []) AS parcel_ids,
-            s.next_biennial_report_due_date AS report_due_date, s.scrape_date AS read_date
+            s.scrape_date AS read_date
      FROM state_entities s
      LEFT JOIN owned w USING (entity_number)
      LEFT JOIN companies c USING (entity_number)
@@ -327,23 +330,23 @@ export const RECORD_TABLES: [name: string, sql: string][] = [
   // A listing that rents several dwellings together is in no one of them, only on their parcel.
   [
     'records_places',
-    `SELECT 'dwelling' AS type, id, id AS dwelling_id, parcel_id FROM records_dwellings
+    `SELECT 'dwelling' AS type, id, id AS dwelling_id, parcel_id FROM dwelling_records
      UNION ALL
      SELECT 'listing', l.id, l.dwelling_ids[1], d.parcel_id
-     FROM records_listings l
-     LEFT JOIN records_dwellings d ON d.id = coalesce(l.dwelling_ids[1], l.covers_dwelling_ids[1])
+     FROM listing_records l
+     LEFT JOIN dwelling_records d ON d.id = coalesce(l.dwelling_ids[1], l.covers_dwelling_ids[1])
      UNION ALL
      SELECT 'registration', r.id, r.dwelling_ids[1], coalesce(d.parcel_id, r.parcel_id)
      FROM records_registrations r
-     LEFT JOIN records_dwellings d ON d.id = r.dwelling_ids[1]`,
+     LEFT JOIN dwelling_records d ON d.id = r.dwelling_ids[1]`,
   ],
 ];
 
 /** Each type's rows of `records_labels`: what a badge linking to the record says (`labels.ts`). */
 const LABELS: Record<RecordType, string> = {
-  dwelling: `label AS badge, CASE bedrooms WHEN 0 THEN 'studio' ELSE bedrooms || ' bd' END AS detail, true AS active, NULL AS kind, [] AS members, [] AS member_roles, [] AS member_notes FROM records_dwellings`,
+  dwelling: `label AS badge, CASE bedrooms WHEN 0 THEN 'studio' ELSE bedrooms || ' bd' END AS detail, true AS active, NULL AS kind, [] AS members, [] AS member_roles, [] AS member_notes FROM dwelling_records`,
   listing: `label AS badge, CASE WHEN bedrooms = 'Studio' THEN 'studio' ELSE regexp_extract(bedrooms, '^\\d+') || ' bd' END AS detail,
-            is_active AS active, NULL AS kind, [] AS members, [] AS member_roles, [] AS member_notes FROM records_listings`,
+            is_active AS active, NULL AS kind, [] AS members, [] AS member_roles, [] AS member_notes FROM listing_records`,
   registration: `id AS badge, NULL AS detail, is_active AS active, NULL AS kind, [] AS members, [] AS member_roles, [] AS member_notes FROM records_registrations`,
   parcel: `label AS badge, CASE WHEN living_units > 1 THEN living_units || ' units' END AS detail, true AS active, NULL AS kind, [] AS members, [] AS member_roles, [] AS member_notes FROM records_parcels`,
   host: `label AS badge, active_listings || CASE active_listings WHEN 1 THEN ' listing' ELSE ' listings' END AS detail, is_active AS active, NULL AS kind, [] AS members, [] AS member_roles, [] AS member_notes FROM records_hosts`,
@@ -367,7 +370,7 @@ async function viewSql(connector: DuckDbConnector, view: string): Promise<string
  * tables (`ensureEntities`), the dwelling views rebound to them, one table per
  * record type, and `records_labels`, what a badge says of every record.
  */
-async function prepareRecords(connector: DuckDbConnector): Promise<void> {
+async function prepareRecords(connector: DuckDbConnector, assumptions: Assumptions): Promise<void> {
   await ensureEntities(connector);
   for (const view of DWELLING_VIEWS) {
     await connector.execute(await viewSql(connector, view)).result;
@@ -391,11 +394,61 @@ async function prepareRecords(connector: DuckDbConnector): Promise<void> {
         .map(([type, rest]) => `SELECT '${type}' AS type, id, label, ${rest}`)
         .join(' UNION ALL '),
   );
+  await createEstimates(connector, assumptions);
+}
+
+/**
+ * What each listing and dwelling is estimated to have earned in the last
+ * month that is over for every listing, and `records_listings` and
+ * `records_dwellings`, which put it beside their other columns.
+ *
+ * Listings of a whole dwelling share its nights, so a dwelling takes the one
+ * that earned most. Listings of its rooms add up. A listing that rents it
+ * together with other dwellings counts for none of them.
+ */
+function estimateStatements({ model }: Assumptions): string[] {
+  const { revenue, booked, occupancy } = MODEL_COLUMNS[model];
+  return [
+    `CREATE OR REPLACE TABLE listing_estimates AS
+     SELECT listing_id::VARCHAR AS id, round(${revenue}) AS revenue, round(100 * ${occupancy}) AS occupancy, round(nightly_rate) AS nightly_price,
+            nights::INTEGER AS calendar_nights, ${booked}::INTEGER AS nights_booked,
+            ${model === 'high' ? 'nights' : '(nights_available + nights_booked)'}::INTEGER AS nights_offered
+     FROM est_listing_months WHERE month = ${LAST_MONTH_SQL}`,
+    `CREATE OR REPLACE TABLE dwelling_estimates AS
+     WITH parts AS (
+        SELECT d.id AS dwelling_id, l.listing_kind = 'Room' AS is_room, e.*
+        FROM (SELECT id, unnest(listing_ids) AS listing_id FROM dwelling_records) d
+        JOIN listing_records l ON l.id = d.listing_id
+        JOIN listing_estimates e ON e.id = d.listing_id
+     ),
+     ways AS (
+        SELECT dwelling_id, id AS estimate_listing_id, revenue, nightly_price, calendar_nights, nights_booked, nights_offered FROM parts WHERE NOT is_room
+        UNION ALL
+        SELECT dwelling_id, arg_max(id, coalesce(revenue, 0)), sum(revenue), round(avg(nightly_price)), sum(calendar_nights)::INTEGER, sum(nights_booked)::INTEGER, sum(nights_offered)::INTEGER
+        FROM parts WHERE is_room GROUP BY 1
+     )
+     SELECT *, round(100 * nights_booked / nullif(nights_offered, 0)) AS occupancy
+     FROM ways
+     QUALIFY row_number() OVER (PARTITION BY dwelling_id ORDER BY revenue DESC NULLS LAST, nights_booked DESC, estimate_listing_id) = 1`,
+    `CREATE OR REPLACE VIEW records_listings AS SELECT r.*, e.* EXCLUDE (id) FROM listing_records r LEFT JOIN listing_estimates e ON e.id = r.id`,
+    `CREATE OR REPLACE VIEW records_dwellings AS SELECT r.*, e.* EXCLUDE (dwelling_id) FROM dwelling_records r LEFT JOIN dwelling_estimates e ON e.dwelling_id = r.id`,
+  ];
+}
+
+async function createEstimates(connector: DuckDbConnector, assumptions: Assumptions): Promise<void> {
+  for (const sql of estimateStatements(assumptions)) await connector.execute(sql).result;
 }
 
 let prepared: Promise<void> | null = null;
 
-export function ensureRecords(connector: DuckDbConnector): Promise<void> {
-  prepared ??= prepareRecords(connector);
+export function ensureRecords(connector: DuckDbConnector, assumptions: Assumptions): Promise<void> {
+  prepared ??= prepareRecords(connector, assumptions);
   return prepared;
+}
+
+/** Brings the records' estimates up to date with `est_listing_months`, if the records have been built. */
+export async function rebuildRecordEstimates(connector: DuckDbConnector, assumptions: Assumptions): Promise<void> {
+  if (!prepared) return;
+  await prepared;
+  await createEstimates(connector, assumptions);
 }

@@ -58,6 +58,8 @@ export type Column = ColumnKind & {
   zero?: Reason;
   /** Shown in tables, to sort, chart and filter by, but not among a profile's fields: a count or summary of its other fields, or a fact about a linked record, which that record's card gives. Links need no flag: a profile shows them as cards. */
   tableOnly?: boolean;
+  /** Rests on assumptions a reader can change; its explanation opens the estimates dialog. */
+  estimated?: true;
   /** A section at the end of a profile that holds the field, apart from the rest: what a listing earns, or when the record was read. */
   group?: 'earnings' | 'freshness';
 };
@@ -130,6 +132,21 @@ const noEstimate = (row: Record<string, unknown>): string => {
 const noBooking = (row: Record<string, unknown>): string =>
   row.nights_offered === 0 ? noEstimate(row) : `None of the ${String(row.nights_offered)} nights it offered in the last full month looked booked.`;
 
+/** What a listing, or a dwelling through its listings, earns. */
+const EARNINGS: Column[] = [
+  { group: 'earnings', estimated: true, key: 'occupancy', label: 'Occupancy %', kind: 'int', width: 130, help: 'Estimated share of the nights offered in the last full month that were booked. Airbnb shows that a night is closed, not whether a guest booked it.', empty: noEstimate, zero: noBooking },
+  { group: 'earnings', key: 'nightly_price', label: 'Price per night', kind: 'money', width: 140, help: 'The asking price Airbnb showed for open stays in the last full month, before cleaning fees and taxes: the middle one of those we recorded. It is not estimated, but guests may have paid a different price.', empty: (row) => (row.calendar_nights == null ? noEstimate(row) : 'No asking price was recorded, because no stay could be priced.') },
+  { group: 'earnings', estimated: true, key: 'revenue', label: 'Earnings', kind: 'money', width: 130, help: "Estimated earnings in the last full month: the nights estimated to be booked, times the price per night. Before costs and Airbnb's fees.", empty: noEstimate, zero: noBooking },
+];
+const hasListing = (row: Record<string, unknown>) => Array.isArray(row.listing_ids) && row.listing_ids.length > 0;
+const OF_DWELLING = ' Of several listings of the whole dwelling, the one that earned most counts; listings of its rooms are added up.';
+const noListing = 'No active Airbnb listing was traced to it.';
+/** The same for a dwelling. */
+const DWELLING_EARNINGS: Column[] = EARNINGS.map((c) => {
+  const { empty } = c;
+  return { ...c, help: c.help + OF_DWELLING, appliesTo: hasListing, empty: (row) => (!hasListing(row) ? noListing : typeof empty === 'function' ? empty({ ...row, is_active: true }) : (empty ?? '')) };
+});
+
 const isPerson = (row: Record<string, unknown>) => row.kind === 'person';
 const COARSE = 'Shown as the community council in Anchorage and as the city elsewhere or for a post office box, never as an address.';
 
@@ -193,6 +210,7 @@ export const RECORDS: Record<RecordType, RecordTypeInfo> = {
       { key: 'registration_ids', label: 'Registrations', kind: 'links', to: 'registration', width: 200, help: 'Short-term rental registrations at this dwelling, active or not.', empty: 'No short-term rental registration was found at its address.' },
       { key: 'host_ids', label: 'Hosts', kind: 'links', to: 'host', width: 180, help: 'The Airbnb accounts its listings run from. Often a property manager rather than the owner.', empty: 'It has no active Airbnb listing, so no host.' },
       { key: 'bedrooms', label: 'Bedrooms', kind: 'int', width: 110, help: 'As its Airbnb listing states, or corrected by a reviewer. Known only for dwellings listed whole.', empty: 'Bedrooms come from an Airbnb listing of the whole dwelling, and it has none.', zero: 'A studio.' },
+      ...DWELLING_EARNINGS,
       council,
       { key: 'host_entity_ids', label: 'Hosted by', kind: 'links', to: 'entity', width: 320, help: 'The person or company a reviewer matched the Airbnb host to.', empty: (row) => (Array.isArray(row.host_ids) && row.host_ids.length ? 'No reviewer has matched its Airbnb host to a person or company yet.' : 'It has no active Airbnb listing, so no host.') },
       { key: 'registrant_entity_ids', label: 'Registrant', kind: 'links', to: 'entity', width: 200, help: 'The person or company a reviewer matched the name on the registration to.', empty: (row) => (Array.isArray(row.registration_ids) && row.registration_ids.length ? 'No reviewer has matched the name on its registration to a person or company yet.' : 'It has no registration, so no registrant.') },
@@ -219,9 +237,7 @@ export const RECORDS: Record<RecordType, RecordTypeInfo> = {
       { key: 'host_id', label: 'Host', kind: 'link', to: 'host', width: 190, help: 'The Airbnb account the listing runs from. Often a property manager rather than the owner. Co-hosts are not recorded.', empty: 'Airbnb did not show the host when the listing was read.' },
       { key: 'dwelling_ids', label: 'Dwelling', kind: 'links', to: 'dwelling', width: 220, help: 'The dwelling the listing is in, found through its registration number.', empty: (row) => (Array.isArray(row.covers_dwelling_ids) && row.covers_dwelling_ids.length ? 'It rents several dwellings together. See Rents together.' : row.is_active ? 'It could not be traced to a dwelling.' : 'Only active listings are traced to a dwelling.') },
       owner,
-      { group: 'earnings', key: 'revenue', label: 'Earnings', kind: 'money', width: 130, help: "Estimated earnings in the last full month, before costs and Airbnb's fees. Airbnb does not say whether a closed night was booked, so this is a middle estimate; open the listing for its range.", empty: noEstimate, zero: noBooking },
-      { group: 'earnings', key: 'occupancy', label: 'Occupancy %', kind: 'int', width: 130, help: 'Estimated share of the nights offered last month that were booked. A night the host closed can look the same as a booked one.', empty: noEstimate, zero: noBooking },
-      { group: 'earnings', key: 'nightly_price', label: 'Nightly price', kind: 'money', width: 130, help: 'Average asking price in the last full month, before cleaning fees and taxes. Guests may have paid a different price.', empty: (row) => (row.calendar_nights == null ? noEstimate(row) : 'No asking price was recorded for the listing, because no stay could be priced.') },
+      ...EARNINGS,
       { key: 'listing_kind', label: 'Type', kind: 'tag', width: 130, ...LISTING_KIND, help: 'What the guest gets: an entire home, a room in one, or a hotel room. These are Airbnb\'s own categories, as the host chose.' },
       { key: 'bedrooms', label: 'Bedrooms', kind: 'tag', width: 130, ...BEDROOMS, help: 'As the host states on Airbnb.', empty: 'The listing does not say, which is common for a single room.' },
       { key: 'registration', label: 'Registration', kind: 'tag', width: 160, ...REGISTRATION, help: 'Whether the registration number on the listing is on file with the Muni and active. "Number not on file" may be a typo or a new registration, not proof of an unregistered rental.' },
@@ -343,11 +359,10 @@ export const RECORDS: Record<RecordType, RecordTypeInfo> = {
       { key: 'entity_type', label: 'Type', kind: 'tag', width: 190, help: 'The kind of company.' },
       { key: 'formed_date', label: 'Formed', kind: 'date', width: 120, help: 'When it was formed or registered in Alaska.', empty: 'The filing gives no date.' },
       { key: 'home_state', label: 'Home state', kind: 'tag', width: 130, help: 'The state whose law it was formed under.', empty: 'The filing gives none.' },
-      { key: 'office_in', label: 'Office in', kind: 'text', width: 150, address: true, help: 'The city of its physical address.', empty: 'The filing gives none.' },
-      { key: 'mail_in', label: 'Mail goes to', kind: 'text', width: 150, address: true, help: 'The city of its mailing address.', empty: 'The filing gives none.' },
+      { key: 'physical_address', label: 'Physical address', kind: 'text', width: 280, address: true, help: 'As the company filed it with the State. For a small company it is often the home of an owner, or its registered agent.', empty: 'The filing gives none.' },
+      { key: 'mailing_address', label: 'Mailing address', kind: 'text', width: 280, address: true, help: 'As the company filed it with the State.', empty: 'The filing gives none.' },
     ],
     details: [
-      { key: 'report_due_date', label: 'Next report due', kind: 'date', help: 'When its next report to the State, made every two years, is due.', empty: 'The filing gives no date.' },
       { group: 'freshness', key: 'read_date', label: 'Read from the State', kind: 'date', help: "The date of the State's download the filing is from." },
     ],
   },

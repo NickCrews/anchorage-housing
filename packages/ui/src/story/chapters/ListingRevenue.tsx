@@ -1,6 +1,7 @@
 import type { FC } from 'react';
 import { int, money, monthName, pct1 } from '../../format';
 import { useRow } from '../../lib/query';
+import { Estimated } from '../../estimates/Estimated';
 import { Chapter, ChapterGrid, useStepState } from '../Chapter';
 import { useStory } from '../context';
 import { useStartedMonths } from '../hooks';
@@ -64,8 +65,8 @@ export const ListingRevenue: FC = () => {
         </>,
         <>
           These are estimates. Depending on how we count nights the calendar shows as closed, the typical listing
-          earned anywhere from <N>{money(s?.p50Low)}</N> to <N>{money(s?.p50High)}</N>. The{' '}
-          <strong>Methodology</strong> menu at the top left explains why and lets you switch.
+          earned anywhere from <N>{money(s?.p50Low)}</N> to <N>{money(s?.p50High)}</N>.{' '}
+          <Estimated>See why, and choose for yourself</Estimated>.
         </>,
         <>
           Click any dot on the map or row in the table to see one listing month by month: how many nights were

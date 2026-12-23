@@ -3,6 +3,7 @@ import { InfoTip } from '../components/InfoTip';
 import { int } from '../format';
 import { isCategory, valueCountsSql, valueName } from '../workspace/filters';
 import { Tag } from './Badge';
+import { useRoomStore } from '../store';
 import { useQuery, type Needs } from './sql';
 import type { Column } from './types';
 
@@ -18,8 +19,11 @@ interface From {
 const ONE_COLUMN = 10;
 
 /** An "i" that explains a field. For a category it also lists every value, as the tag the table shows, with how many records have it. */
-export const ColumnTip: FC<{ column: Column; from: From }> = ({ column, from }) => {
-  if (!isCategory(column)) return <InfoTip label={column.label} text={column.help} />;
+export const ColumnTip: FC<{ column: Column; from: From; /** The listing a field's estimate is of, on a profile. */ listing?: string | null }> = ({ column, from, listing = null }) => {
+  const explain = useRoomStore((s) => s.estimates.explain);
+  if (!isCategory(column)) {
+    return <InfoTip label={column.label} text={column.help} action={column.estimated && { label: 'How this is estimated, and what to assume', onClick: () => explain(listing) }} />;
+  }
   return (
     <InfoTip label={column.label} text={column.help} wide={column.values === undefined ? column.kind !== 'bool' : column.values.length > ONE_COLUMN}>
       <Values column={column} from={from} />

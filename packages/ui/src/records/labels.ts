@@ -45,9 +45,8 @@ function flush(): void {
       for (const key of keys) labels.set(key, null);
       for (const { key, ...label } of rows) labels.set(key as string, label as unknown as Label);
     })
-    .catch(() => {
-      for (const key of keys) labels.set(key, null);
-    })
+    // Left out, so that the next badge for the record asks again.
+    .catch((err: unknown) => console.error('Could not read the names of linked records:', err))
     .finally(() => {
       version += 1;
       for (const listener of listeners) listener();

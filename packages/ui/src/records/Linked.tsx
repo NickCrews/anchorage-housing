@@ -3,6 +3,7 @@ import { Table2 } from 'lucide-react';
 import { Fragment, useMemo, useState, type FC, type ReactNode } from 'react';
 
 import { InfoTip } from '../components/InfoTip';
+import { Estimated } from '../estimates/Estimated';
 import { int } from '../format';
 import { titleCaseAddress } from './address';
 import { MatchedBecause, EvidenceText, NamesMatched } from './Evidence';
@@ -42,30 +43,50 @@ interface Card {
   /** Where or what the record is, in a line under its name. */
   subtitle: (row: Row) => string | null;
   /** Categories that need no label, as tags. */
-  tags: readonly string[];
-  /** Labeled fields. */
-  fields: readonly string[];
+  tags: (row: Row) => readonly string[];
+  /** Who is behind the record and where they are: labeled lines, each left out when empty. */
+  about: readonly string[];
+  /** Figures and dates, along the bottom. */
+  stats: readonly string[];
 }
 
 const text = (value: unknown) => (value == null ? null : String(value));
 const address = (value: unknown) => (value == null ? 'Address not known' : titleCaseAddress(String(value)));
 
+const line = (...parts: (string | null)[]) => parts.filter(Boolean).join(' · ') || null;
+const bedrooms = (n: unknown) => (n == null ? null : Number(n) === 0 ? 'Studio' : `${Number(n)} bedroom${Number(n) === 1 ? '' : 's'}`);
+const EARNED = ['occupancy', 'nightly_price', 'revenue'];
+
 const CARDS: Record<RecordType, Card> = {
   parcel: {
-    subtitle: (row) => ['Parcel ' + String(row.id), text(row.land_use)].filter(Boolean).join(' · '),
-    tags: ['parcel_type'],
-    fields: ['owner_entity_ids', 'has_homeowner_exemption', 'living_units', 'appraised_total_value', 'zoning_district', 'owner_city'],
+    subtitle: (row) => line('Parcel ' + String(row.id), text(row.land_use)),
+    tags: () => ['parcel_type'],
+    about: ['owner_entity_ids'],
+    stats: ['has_homeowner_exemption', 'living_units', 'appraised_total_value', 'zoning_district', 'owner_city'],
   },
-  dwelling: { subtitle: (row) => text(row.community_council), tags: ['str_status'], fields: ['bedrooms', 'host_ids'] },
-  listing: { subtitle: (row) => address(row.address), tags: ['listing_kind', 'bedrooms', 'registration'], fields: ['host_id', 'nightly_price', 'occupancy', 'revenue'] },
-  registration: { subtitle: (row) => address(row.label === row.id ? null : row.label), tags: ['status'], fields: ['registrant_entity_ids', 'issued_date', 'expires_date'] },
-  host: { subtitle: (row) => (row.hosting_started_year == null ? null : `Hosting since ${String(row.hosting_started_year)}`), tags: [], fields: ['active_listings', 'host_entity_ids'] },
-  entity: { subtitle: () => null, tags: ['kind'], fields: ['owner_ids', 'trustee_ids', 'manager_ids', 'votes_in', 'dwellings', 'living_units', 'owner_mail_in'] },
-  filing: { subtitle: (row) => `Entity number ${String(row.id)}`, tags: ['status', 'entity_type'], fields: ['formed_date', 'office_in'] },
+  dwelling: {
+    subtitle: (row) => line(text(row.community_council), bedrooms(row.bedrooms)),
+    tags: () => ['str_status'],
+    about: ['host_ids'],
+    stats: EARNED,
+  },
+  listing: {
+    subtitle: (row) => line(address(row.address), text(row.community_council)),
+    tags: () => ['listing_kind', 'bedrooms', 'registration'],
+    about: ['host_id'],
+    stats: EARNED,
+  },
+  registration: { subtitle: (row) => address(row.label === row.id ? null : row.label), tags: () => ['status'], about: ['registrant_entity_ids'], stats: ['issued_date', 'expires_date'] },
+  host: { subtitle: (row) => (row.hosting_started_year == null ? null : `Hosting since ${String(row.hosting_started_year)}`), tags: () => [], about: ['host_entity_ids'], stats: ['active_listings'] },
+  entity: {
+    subtitle: () => null,
+    // A person's icon and places say what they are.
+    tags: (row) => (row.kind === 'person' ? [] : ['kind']),
+    about: ['owner_ids', 'trustee_ids', 'manager_ids', 'votes_in', 'voter_mail_in', 'owner_mail_in', 'office_in', 'license_mail_in'],
+    stats: ['dwellings', 'living_units'],
+  },
+  filing: { subtitle: (row) => `Entity number ${String(row.id)}`, tags: () => ['status', 'entity_type'], about: ['physical_address', 'mailing_address'], stats: ['formed_date'] },
 };
-
-/** Left off a card when empty: only a company has owners, only a trust has trustees and only a person votes. */
-const SKIP_EMPTY = new Set(['owner_ids', 'trustee_ids', 'manager_ids', 'votes_in']);
 
 /** Most relevant first: what is on Airbnb or registered now, then by name. */
 const ORDER: Record<RecordType, string> = {
@@ -356,24 +377,29 @@ const CardGrid: FC<{ cards: Cards; count: number; self: OpenRecord; /** Names th
   );
 };
 
-/** A linked record: its name, where or what it is, its categories, then its main fields. Clicking it opens its profile. */
+/** A linked record: its name, where or what it is, its categories, who is behind it, then its figures. Clicking it opens its profile. */
 const RecordCard: FC<{ type: RecordType; row: Row; self: OpenRecord; roles: string[]; evidence: ReactNode }> = ({ type, row, self, roles, evidence }) => {
   const id = String(row.id);
   const name = type === 'registration' ? id : recordName(type, String(row.label));
   const notes = [...roles, ...(row.room ? [`Room ${String(row.room)}`] : []), ...(row.is_active === false ? ['Not active now'] : [])];
   const card = CARDS[type];
   const subtitle = card.subtitle(row);
-  const tags = card.tags.flatMap((key) => {
+  const tags = card.tags(row).flatMap((key) => {
     const column = columnOf(type, key);
     return column && row[key] != null ? [column] : [];
   });
-  const fields = card.fields.flatMap((key) => {
-    const column = columnOf(type, key);
-    // A link back to the profile's own record says nothing new.
-    const links = column && 'to' in column && column.to === self.type ? list(row[key]) : [];
-    if (SKIP_EMPTY.has(key) && list(row[key]).length === 0) return [];
-    return !column || (links.length > 0 && links.every((x) => x === self.id)) ? [] : [column];
-  });
+  const shown = (keys: readonly string[]) =>
+    keys.flatMap((key) => {
+      const column = columnOf(type, key);
+      if (!column || !(column.appliesTo?.(row) ?? true)) return [];
+      // A link back to the profile's own record says nothing new.
+      const links = 'to' in column && column.to === self.type ? list(row[key]) : [];
+      return links.length > 0 && links.every((x) => x === self.id) ? [] : [column];
+    });
+  const about = shown(card.about).filter((c) => list(row[c.key]).length > 0 || (c.unlinked && row[c.unlinked.name]));
+  const stats = shown(card.stats);
+  // A dwelling's figures are those of one of its listings.
+  const estimateOf = type === 'listing' ? id : text(row.estimate_listing_id);
   const open = () => openRecord(type, id);
   return (
     <li onClick={open} className="hover:border-primary/60 hover:bg-muted/40 min-w-0 cursor-pointer rounded-md border p-3">
@@ -403,15 +429,26 @@ const RecordCard: FC<{ type: RecordType; row: Row; self: OpenRecord; roles: stri
           ))}
         </div>
       )}
-      <dl className="mt-2.5 grid grid-cols-[repeat(auto-fill,minmax(7rem,1fr))] gap-x-3 gap-y-2 border-t pt-2 text-xs">
-        {fields.map((c) => (
-          // People and companies take the card's whole width, since a company's badge holds more badges.
-          <div key={c.key} className={`min-w-0 ${c.kind === 'links' && c.to === 'entity' ? 'col-span-full' : ''}`}>
-            <dt className="text-muted-foreground">{c.label}</dt>
-            <dd className="flex min-w-0 flex-wrap items-center gap-1 leading-5 break-words">{renderValue(c, row[c.key], row, true)}</dd>
-          </div>
-        ))}
-      </dl>
+      {about.length > 0 && (
+        <dl className="mt-2 space-y-1 text-xs">
+          {about.map((c) => (
+            <div key={c.key} className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 leading-5">
+              <dt className="text-muted-foreground shrink-0">{c.label}</dt>
+              <dd className="flex min-w-0 flex-wrap items-center gap-1 break-words">{renderValue(c, row[c.key], row, true)}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+      {stats.length > 0 && (
+        <dl className="mt-2.5 grid grid-cols-[repeat(auto-fill,minmax(5.5rem,1fr))] gap-x-3 gap-y-2 border-t pt-2 text-xs">
+          {stats.map((c) => (
+            <div key={c.key} className="min-w-0">
+              <dt className="text-muted-foreground">{c.estimated ? <Estimated listing={estimateOf}>{c.label}</Estimated> : c.label}</dt>
+              <dd className="flex min-w-0 flex-wrap items-center gap-1 leading-5 break-words">{renderValue(c, row[c.key], row, true)}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
       {evidence && (
         <p className="mt-2 border-t pt-2 text-xs leading-6 break-words">
           <span className="text-muted-foreground">How we know: </span>

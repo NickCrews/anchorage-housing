@@ -2,12 +2,15 @@ import type { FC } from 'react';
 import { Bar, BarChart, Cell, ErrorBar, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { money, monthLabel, monthName } from '../format';
 import { useRows } from '../lib/query';
+import { MODEL_COLUMNS } from '../model/assumptions';
+import { useRoomStore } from '../store';
 import { axisProps, ChartBox, COLOR, tooltipProps } from '../story/ui';
 
 /** What a listing is estimated to have earned each month, with the low and high estimates as lines. */
 export const ListingEarnings: FC<{ id: string }> = ({ id }) => {
+  const model = useRoomStore((s) => s.estimates.assumptions.model);
   const { rows, isLoading, error } = useRows<{ month: number; low: number; value: number; high: number; isPast: boolean }>(
-    `SELECT month, coalesce(revenue_low, 0) AS low, coalesce(revenue, 0) AS value, coalesce(revenue_high, 0) AS high, is_past AS "isPast"
+    `SELECT month, coalesce(revenue_low, 0) AS low, coalesce(${MODEL_COLUMNS[model].revenue}, 0) AS value, coalesce(revenue_high, 0) AS high, is_past AS "isPast"
      FROM est_listing_months WHERE listing_id = TRY_CAST('${id.replaceAll("'", "''")}' AS BIGINT) ORDER BY month`,
   );
   if (!isLoading && !error && rows.length === 0) return <p className="text-muted-foreground">No calendar was recorded for it.</p>;

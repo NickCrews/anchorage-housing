@@ -2,6 +2,7 @@ import { ExternalLink, Link as LinkIcon } from 'lucide-react';
 import { useEffect, useState, type FC, type ReactNode } from 'react';
 
 import { Loading } from '../components/Loading';
+import { Estimated, YourAssumptions } from '../estimates/Estimated';
 import { mediumDate } from '../format';
 import { SOURCES } from '../site/sources';
 import { ListingEarnings } from './ListingEarnings';
@@ -24,7 +25,8 @@ export const RecordDialogs: FC = () => {
   const { open } = useRoute();
   useEffect(() => {
     if (open.length === 0) return;
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && closeRecord();
+    // A menu or dialog over the record closes itself first and marks the key as used.
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && !e.defaultPrevented && closeRecord();
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [open.length]);
@@ -65,6 +67,8 @@ const RecordDetail: FC<{ record: OpenRecord; top: boolean; depth: number }> = ({
   }, [top, redirect]);
   const row = rows[0];
   const external = row && info.external?.(id, row);
+  /** The listing whose estimates the record shows: itself, or the one a dwelling takes them from. */
+  const estimateOf = !row ? null : type === 'listing' ? id : (row.estimate_listing_id as string | null | undefined);
 
   return (
     <>
@@ -116,12 +120,22 @@ const RecordDetail: FC<{ record: OpenRecord; top: boolean; depth: number }> = ({
             {top ? <RecordMap type={type} row={row} /> : <div className="bg-muted mb-5 h-64 rounded-md border" />}
             <Fields type={type} row={row} />
             <Linked type={type} id={id} row={row} />
-            {type === 'listing' && (
+            {estimateOf && (
               <section className="mt-6">
-                <h3 className="mb-2 border-b pb-1 font-semibold">Estimated earnings</h3>
-                <Fields type={type} row={row} group="earnings" />
-                <h4 className="text-muted-foreground mt-3 mb-1 text-xs font-medium">By month</h4>
-                <ListingEarnings id={id} />
+                <h3 className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 border-b pb-1 font-semibold">
+                  Bookings and earnings
+                  <YourAssumptions />
+                  <span className="text-muted-foreground ml-auto text-xs font-normal">
+                    <Estimated listing={estimateOf}>How these are estimated</Estimated>
+                  </span>
+                </h3>
+                <Fields type={type} row={row} group="earnings" listing={estimateOf} />
+                {type === 'listing' && (
+                  <>
+                    <h4 className="text-muted-foreground mt-3 mb-1 text-xs font-medium">By month</h4>
+                    <ListingEarnings id={id} />
+                  </>
+                )}
               </section>
             )}
             {type === 'dwelling' && <History id={id} />}
@@ -158,7 +172,7 @@ const CopyLink: FC<{ record: OpenRecord }> = ({ record }) => {
  * they fit: those in `group`, or those in none. The records it links to
  * follow as cards (`Linked.tsx`).
  */
-const Fields: FC<{ type: RecordType; row: Row; group?: Column['group'] }> = ({ type, row, group }) => {
+const Fields: FC<{ type: RecordType; row: Row; group?: Column['group']; listing?: string }> = ({ type, row, group, listing }) => {
   const { columns, details } = RECORDS[type];
   const own = columns.filter((c) => c.key !== 'label' && !c.tableOnly && c.kind !== 'link' && c.kind !== 'links');
   return (
@@ -166,7 +180,7 @@ const Fields: FC<{ type: RecordType; row: Row; group?: Column['group'] }> = ({ t
       {[...own, ...details]
         .filter((c) => c.group === group && (c.appliesTo?.(row) ?? true))
         .map((c) => (
-          <Field key={c.key} type={type} column={c}>
+          <Field key={c.key} type={type} column={c} listing={listing}>
             {renderValue(c, row[c.key], row, true)}
           </Field>
         ))}
@@ -176,12 +190,12 @@ const Fields: FC<{ type: RecordType; row: Row; group?: Column['group'] }> = ({ t
 
 const FIELD = 'grid min-w-0 grid-cols-[10.5rem_minmax(0,1fr)] gap-x-3';
 
-const Field: FC<{ type: RecordType; column: Column; children: ReactNode }> = ({ type, column, children }) => (
+const Field: FC<{ type: RecordType; column: Column; listing?: string; children: ReactNode }> = ({ type, column, listing, children }) => (
   <div className={FIELD}>
     <dt className="text-muted-foreground flex items-start gap-1.5 pt-0.5">
       {column.label}
       <span className="mt-0.5 flex">
-        <ColumnTip column={column} from={{ table: table(type), noun: RECORDS[type].title.toLowerCase() }} />
+        <ColumnTip column={column} listing={listing} from={{ table: table(type), noun: RECORDS[type].title.toLowerCase() }} />
       </span>
     </dt>
     <dd className="flex min-w-0 flex-wrap items-center gap-1 break-words">{children}</dd>

@@ -85,7 +85,8 @@ export const RecordBadge: FC<{
 }> = ({ type, id, label, note, within = [], officials = [], closed = false, inCell = false }) => {
   const found = useLabel(type, id);
   const missing = found === null;
-  const text = recordName(type, label ?? found?.badge ?? id);
+  // A registration is known by its number, and the rest by a name, which is on its way until `found`.
+  const text = recordName(type, label ?? found?.badge ?? (type === 'registration' ? id : missing ? `${RECORDS[type].singular} ${id}` : '…'));
   const inactive = found ? !found.active : false;
   const title = [
     capitalized(found?.kind ?? RECORDS[type].singular),

@@ -471,7 +471,7 @@ Every run fails with `LegacySchemaError` until someone:
   geocode's community council), its README says so and why.
 - **Estimates live in the viewer, not the database.** Revenue, occupancy and
   booked-or-blocked are interpretations of the calendar and quotes, with
-  tunable rules (`BLOCK_RUN_NIGHTS`). `packages/ui/src/model/estimates.ts`
+  tunable rules (`DEFAULT_ASSUMPTIONS`). `packages/ui/src/model/estimates.ts`
   builds them in the browser from the published tables, so changing a rule
   needs no migration and the database keeps only what the sources said.
 

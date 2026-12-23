@@ -9,25 +9,18 @@ import { BEDROOMS_SHORT, FREHM } from '../../records/values';
 import { css, valueColor } from '../../workspace/palette';
 import type { Source } from '../../workspace/view';
 import { LIVES_THERE_SQL, REGISTRATION_SQL } from '../../model/listings';
-import type { Model } from '../model';
+import { MODEL_COLUMNS, type Model } from '../../model/assumptions';
 
 /** Histograms count larger values in their last bar, so a long right tail does not flatten them. */
 export const REVENUE_CAP = 8000;
 export const RATE_CAP = 1000;
 
 /**
- * One table per chapter, model and month, so a query's text names the rows
- * it reads and results can be cached by it.
+ * One table per chapter, version of the estimates and month, so a query's
+ * text names the rows it reads and results can be cached by it.
  */
-export const xfTableName = (chapterId: string, model: Model, month: string) =>
-  `xf_${chapterId}_${model}_${month.replaceAll('-', '')}`;
-
-/** The est_listing_months columns behind each model. */
-const MODEL_COLUMNS: Record<Model, { revenue: string; booked: string; occupancy: string }> = {
-  low: { revenue: 'revenue_low', booked: 'nights_booked_low', occupancy: 'occupancy_low' },
-  middle: { revenue: 'revenue', booked: 'nights_booked', occupancy: 'occupancy' },
-  high: { revenue: 'revenue_high', booked: 'nights_booked_high', occupancy: 'occupancy_high' },
-};
+export const xfTableName = (chapterId: string, version: number, month: string) =>
+  `xf_${chapterId}_${version}_${month.replaceAll('-', '')}`;
 
 /** FREHM values, in the order charts list them. */
 export const FREHM_VALUES = ['Yes', 'No', 'Unknown'] as const;
@@ -109,13 +102,13 @@ const COLUMNS: Column[] = [
   listingColumn('owner_kind', { key: 'owner type', width: 130 }),
   listingColumn('owner_mailing', { key: "owner's mail goes to", width: 190 }),
   listingColumn('owner_lives_there', { key: 'owner lives there?', width: 180 }),
-  { key: 'revenue', label: 'Earnings', kind: 'money', width: 120, help: "Estimated earnings in the month under the estimate you chose, before costs and Airbnb's fees." },
-  { key: 'occupancy %', label: 'Occupancy %', kind: 'int', width: 140, help: 'Estimated share of the nights offered in the month that were booked.' },
+  { estimated: true, key: 'revenue', label: 'Earnings', kind: 'money', width: 120, help: "Estimated earnings in the month under the assumptions you chose, before costs and Airbnb's fees." },
+  { estimated: true, key: 'occupancy %', label: 'Occupancy %', kind: 'int', width: 140, help: 'Estimated share of the nights offered in the month that were booked.' },
   { key: 'nightly price', label: 'Nightly price', kind: 'money', width: 135, help: 'Average asking price in the month, before cleaning fees and taxes.' },
-  { key: 'nights booked', label: 'Nights booked', kind: 'int', width: 140, help: 'Estimated. Airbnb shows that a night is closed, not whether a guest booked it.' },
+  { estimated: true, key: 'nights booked', label: 'Nights booked', kind: 'int', width: 140, help: 'Estimated. Airbnb shows that a night is closed, not whether a guest booked it.' },
   { key: 'nights open', label: 'Nights open', kind: 'int', width: 130, help: 'Nights a guest could still have booked.' },
-  { key: 'nights closed', label: 'Nights closed', kind: 'int', width: 135, help: 'Nights estimated to have been closed by the host rather than booked.' },
-  { key: 'FREHM?', label: 'FREHM?', kind: 'tag', width: 120, ...FREHM, help: 'Whether an entire home is probably used mainly as a short-term rental, from how many nights it was open and booked. Unknown with under 28 nights on record.' },
+  { estimated: true, key: 'nights closed', label: 'Nights closed', kind: 'int', width: 135, help: 'Nights estimated to have been closed by the host rather than booked.' },
+  { estimated: true, key: 'FREHM?', label: 'FREHM?', kind: 'tag', width: 120, ...FREHM, help: 'Whether an entire home is probably used mainly as a short-term rental, from how many nights it was open and booked. Unknown with under 28 nights on record.' },
   { key: 'FREHM reason', label: 'FREHM reason', kind: 'text', width: 320, help: 'The counts behind the FREHM answer.' },
 ];
 

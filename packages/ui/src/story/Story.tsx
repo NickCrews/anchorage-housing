@@ -15,8 +15,10 @@ import { Occupancy } from './chapters/Occupancy';
 import { Supply } from './chapters/Supply';
 import { Tourism } from './chapters/Tourism';
 import { WhoEarns } from './chapters/WhoEarns';
+import { Estimated } from '../estimates/Estimated';
+import { isDefault, modelLabel } from '../model/assumptions';
+import { useRoomStore } from '../store';
 import { StoryProvider, useStory } from './context';
-import { Methodology } from './Methodology';
 
 const CHAPTERS = [
   ['q1', 'Earnings'],
@@ -44,7 +46,7 @@ const ScrollToRoute: FC = () => {
 
 /**
  * The short-term rentals report: the site header, a work-in-progress banner,
- * a header with the Methodology menu and section links, then one section per
+ * a header with the Methodology button and section links, then one section per
  * question. The page scrolls inside `main`, which the sections' step
  * observers watch.
  */
@@ -94,6 +96,21 @@ const SectionLink: FC<{ id: string; className: string; children: ReactNode }> = 
   </Link>
 );
 
+/** Opens the estimates dialog, and names the estimate the charts show. */
+const Methodology: FC = () => {
+  const { assumptions } = useStory();
+  const explain = useRoomStore((s) => s.estimates.explain);
+  return (
+    <button type="button" onClick={() => explain()} className="hover:bg-muted flex shrink-0 flex-col rounded-md border px-2.5 py-1 text-left leading-tight">
+      <span className="text-xs font-medium">Methodology</span>
+      <span className="text-muted-foreground text-[11px]">
+        {modelLabel(assumptions.model)}
+        {isDefault({ ...assumptions, model: 'middle' }) ? '' : ', adjusted'}
+      </span>
+    </button>
+  );
+};
+
 const Header: FC = () => (
   <header className="bg-background/95 sticky top-0 z-40 flex h-12 items-center gap-3 border-b px-4 backdrop-blur lg:px-8">
     <Methodology />
@@ -133,8 +150,7 @@ const Intro: FC = () => {
       <p className="text-muted-foreground mt-4 text-sm">
         Recorded daily since <strong className="text-foreground">{meta ? longDate(meta.firstRunDate) : '…'}</strong>,
         most recently on <strong className="text-foreground">{meta ? longDate(meta.latestRunDate) : '…'}</strong>.
-        Earnings and bookings are estimates; the <strong className="text-foreground">Methodology</strong> menu at the
-        top left explains how they are made and lets you choose how cautious to be.
+        Earnings and bookings are estimates. <Estimated>See how they are made</Estimated>, and change what they assume.
       </p>
     </section>
   );

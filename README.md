@@ -281,8 +281,9 @@ whose residence address is confidential is listed with `PRIVATE` in its
 place, and this repo has no other address for them. The site says where a
 person votes, and where their voter, tax and business mail goes, only as a
 community council in the Muni or a city elsewhere, and for a confidential voter
-not where they vote or get voter mail. The addresses themselves are in the
-downloadable database.
+not where they vote or get voter mail. A company's State filing is shown with
+its addresses as filed, which for a small company can be an owner's home. All
+of these addresses are in the downloadable database.
 
 What this repo does not do:
 
