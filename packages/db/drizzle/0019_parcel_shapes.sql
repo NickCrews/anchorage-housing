@@ -1,0 +1,1 @@
+ALTER TABLE "property_parcels" ADD COLUMN "geom_wkb" blob;

@@ -6,16 +6,13 @@ import { Chapter, ChapterGrid, useStepState } from '../Chapter';
 import { useStory } from '../context';
 import { useStartedMonths } from '../hooks';
 import { axisProps, Caveat, CATEGORY, ChartBox, N, Segmented, Select, tooltipProps } from '../ui';
-import { predicateWithout, selectedValue, toggleEqualsClause } from '../xf/clause';
 import { selectedListingsSql, useXf } from '../xf/context';
-import { LIVES_THERE_SQL, TABLE_COLUMNS } from '../xf/table';
+import { LIVES_THERE_SQL } from '../../model/listings';
+import { TABLE_COLUMNS, valueFill } from '../xf/table';
 import { XfProvider } from '../xf/XfProvider';
 import { XfSide } from '../xf/XfSide';
 
 /** Whether anyone is likely to live in an entire-home listing's dwelling, from its parcel. */
-/** The council chart's identity as a clause source in the chapter selection. */
-const COUNCIL_SOURCE = { name: 'council-bars' };
-
 const RESIDENCE = LIVES_THERE_SQL;
 
 /**
@@ -67,9 +64,9 @@ export const Locals: FC = () => {
       title="What do they take from neighborhoods?"
       lede={
         <>
-          An entire home rented to visitors is a home no neighbor lives in, at least on those nights. Where many
+          An entire home rented to visitors is a dwelling no neighbor lives in, at least on those nights. Where many
           cluster, a street can have dark windows in the off-season and fewer year-round neighbors. A room rented
-          inside a lived-in home doesn't take a home away.
+          inside a lived-in dwelling doesn't take one away.
         </>
       }
       steps={[
@@ -88,10 +85,10 @@ export const Locals: FC = () => {
         </>,
         <>
           A stricter count: in <N>{month}</N>, <N>{int(s?.noResident)}</N> entire homes had no owner living there and
-          were open to guests or booked for at least half the month. These are the homes most likely lost to
+          were open to guests or booked for at least half the month. These are the dwellings most likely lost to
           people who would live in them year-round.
           <Caveat>
-            A long-term tenant could live in a property whose owner lives elsewhere, so this doesn't prove a home
+            A long-term tenant could live in a property whose owner lives elsewhere, so this doesn't prove a dwelling
             sits empty. It shows where to look.
           </Caveat>
         </>,
@@ -137,7 +134,7 @@ const Visual: FC<{ step: number; focusMonth: string }> = ({ step, focusMonth }) 
             ? 'Entire homes on Airbnb by community council, split by whether the owner lives there. Click a bar to filter.'
             : 'Entire homes whose owner lives elsewhere and that were open to guests or booked at least half the month.'
         }
-        side={<XfSide mapColor={{ field: 'owner lives there?', type: 'categorical', scheme: 'Set2', title: 'Owner lives there?' }} columns={TABLE_COLUMNS.locals} />}
+        side={<XfSide colorBy="owner lives there?" columns={TABLE_COLUMNS.locals} />}
       />
     </XfProvider>
   );
@@ -145,7 +142,7 @@ const Visual: FC<{ step: number; focusMonth: string }> = ({ step, focusMonth }) 
 
 const Councils: FC = () => {
   const xf = useXf();
-  const picked = selectedValue(xf.selection, COUNCIL_SOURCE);
+  const picked = xf.view.picked('community council');
   const { rows, isLoading, error } = useRows<{ council: string; exempt: number; notExempt: number; noParcel: number }>(
     `SELECT l.community_council AS council,
        count(*) FILTER (WHERE ${RESIDENCE} = 'Owner lives there')::INT AS exempt,
@@ -153,7 +150,7 @@ const Councils: FC = () => {
        count(*) FILTER (WHERE ${RESIDENCE} = 'Owner not known')::INT AS "noParcel"
      FROM est_listings l
      WHERE l.listing_kind = 'Entire home' AND l.community_council IS NOT NULL
-       AND l.listing_id IN (SELECT listing_id::BIGINT FROM ${xf.table} WHERE ${predicateWithout(xf, COUNCIL_SOURCE)})
+       AND l.listing_id IN (SELECT listing_id::BIGINT FROM ${xf.table} WHERE ${xf.view.predicateWithout({ column: 'community council' })})
      GROUP BY ALL ORDER BY count(*) DESC LIMIT 25`,
   );
   return (
@@ -169,17 +166,17 @@ const Councils: FC = () => {
             dataKey="notExempt"
             name="Owner lives elsewhere"
             stackId="a"
-            fill={CATEGORY[1]}
+            fill={valueFill('owner lives there?', 'Owner lives elsewhere')}
             cursor="pointer"
-            onClick={(d: { council?: string }) => toggleEqualsClause(xf.selection, COUNCIL_SOURCE, 'community council', d.council ?? null)}
+            onClick={(d: { council?: string }) => d.council && xf.view.toggle('community council', d.council)}
             isAnimationActive={false}
           >
             {rows.map((r) => (
-              <Cell key={r.council} fillOpacity={picked && picked !== r.council ? 0.3 : 1} />
+              <Cell key={r.council} fillOpacity={picked.length > 0 && !picked.includes(r.council) ? 0.3 : 1} />
             ))}
           </Bar>
-          <Bar dataKey="exempt" name="Owner lives there" stackId="a" fill={CATEGORY[2]} isAnimationActive={false} />
-          <Bar dataKey="noParcel" name="Owner not known" stackId="a" fill={CATEGORY[5]} isAnimationActive={false} />
+          <Bar dataKey="exempt" name="Owner lives there" stackId="a" fill={valueFill('owner lives there?', 'Owner lives there')} isAnimationActive={false} />
+          <Bar dataKey="noParcel" name="Owner not known" stackId="a" fill={valueFill('owner lives there?', 'Owner not known')} isAnimationActive={false} />
         </BarChart>
       </ResponsiveContainer>
     </ChartBox>

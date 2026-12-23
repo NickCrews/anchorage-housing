@@ -4,10 +4,10 @@ import { int, pct1, shortDate } from '../../format';
 import { useRow, useRows } from '../../lib/query';
 import { Chapter, ChapterGrid, useStepState } from '../Chapter';
 import { useStory } from '../context';
-import { axisProps, Caveat, CATEGORY, ChartBox, COLOR, N, Segmented, tooltipProps } from '../ui';
+import { axisProps, Caveat, ChartBox, COLOR, N, Segmented, tooltipProps } from '../ui';
 import { selectedListingsSql, useXf } from '../xf/context';
-import { predicateWithout, selectedValue, toggleEqualsClause } from '../xf/clause';
-import { REGISTRATION_VALUES, TABLE_COLUMNS } from '../xf/table';
+import { REGISTRATION_VALUES } from '../../model/listings';
+import { TABLE_COLUMNS, valueFill } from '../xf/table';
 import { XfProvider } from '../xf/XfProvider';
 import { XfSide } from '../xf/XfSide';
 
@@ -33,7 +33,7 @@ export const Supply: FC = () => {
       lede={
         <>
           Everything here starts with a count of Airbnb listings. A listing is one page on Airbnb, which isn't
-          quite the same as one home: a house can be listed whole and room by room, and a duplex can be listed as
+          quite the same as one dwelling: a house can be listed whole and room by room, and a duplex can be listed as
           one big rental.
         </>
       }
@@ -57,7 +57,7 @@ export const Supply: FC = () => {
           don't appear on any Airbnb listing: they may be rented on Vrbo or directly, listed without the number,
           or not rented at all.
         </>,
-        <>Entire homes make up most listings in every part of town. They are the listings that can take a home away from people who live here year-round.</>,
+        <>Entire homes make up most listings in every part of town. They are the listings that can take a dwelling away from people who live here year-round.</>,
       ]}
       visual={(step) => <Visual step={step} focusMonth={meta?.focusMonthSql ?? ''} />}
     />
@@ -93,7 +93,7 @@ const Visual: FC<{ step: number; focusMonth: string }> = ({ step, focusMonth }) 
             ? "Click a bar to filter. 'Number not on file' can be a typo, or a registration newer than our last check of the Muni's records. 'Claims exempt' is what the listing says; no Muni record confirms it."
             : 'Listings on Airbnb each day, as filtered below.'
         }
-        side={<XfSide mapColor={{ field: 'registration', type: 'categorical', scheme: 'Set1', title: 'Registration' }} columns={TABLE_COLUMNS.supply} />}
+        side={<XfSide colorBy="registration" columns={TABLE_COLUMNS.supply} />}
       />
     </XfProvider>
   );
@@ -127,18 +127,15 @@ const Trend: FC = () => {
 
 const REGISTRATION_STATUSES = REGISTRATION_VALUES;
 
-/** The registration chart's identity as a clause source in the chapter selection. */
-const REGISTRATION_SOURCE = { name: 'registration-bars' };
-
 /** Listings by registration status; clicking a bar filters the chapter to it. */
 const Registration: FC = () => {
   const xf = useXf();
   const { rows, isLoading, error } = useRows<{ status: string; n: number }>(
-    // Its own clause is left out, as Mosaic does for its clients, so every bar stays clickable.
-    `SELECT registration AS status, count(*)::INT AS n FROM ${xf.table} WHERE ${predicateWithout(xf, REGISTRATION_SOURCE)} GROUP BY ALL`,
+    // Its own filter is left out, so every bar stays clickable.
+    `SELECT registration AS status, count(*)::INT AS n FROM ${xf.table} WHERE ${xf.view.predicateWithout({ column: 'registration' })} GROUP BY ALL`,
   );
   const data = REGISTRATION_STATUSES.map((status) => ({ status, n: rows.find((r) => r.status === status)?.n ?? 0 }));
-  const picked = selectedValue(xf.selection, REGISTRATION_SOURCE);
+  const picked = xf.view.picked('registration');
   return (
     <ChartBox isLoading={isLoading} error={error}>
       <ResponsiveContainer width="100%" height="100%">
@@ -150,13 +147,12 @@ const Registration: FC = () => {
           <Bar
             dataKey="n"
             name="Listings"
-            fill={CATEGORY[0]}
             cursor="pointer"
             isAnimationActive={false}
-            onClick={(d: { status?: string }) => toggleEqualsClause(xf.selection, REGISTRATION_SOURCE, 'registration', d.status ?? null)}
+            onClick={(d: { status?: string }) => d.status && xf.view.toggle('registration', d.status)}
           >
             {data.map((d) => (
-              <Cell key={d.status} fill={picked && picked !== d.status ? COLOR.muted : CATEGORY[0]} />
+              <Cell key={d.status} fill={picked.length > 0 && !picked.includes(d.status) ? COLOR.muted : valueFill('registration', d.status)} />
             ))}
           </Bar>
         </BarChart>
@@ -184,9 +180,9 @@ const Mix: FC = () => {
           <YAxis {...axisProps} width={44} />
           <Tooltip {...tooltipProps} />
           <Legend iconSize={10} wrapperStyle={{ fontSize: 11 }} />
-          <Bar dataKey="entire" name="Entire home" stackId="a" fill={CATEGORY[0]} isAnimationActive={false} />
-          <Bar dataKey="room" name="Room" stackId="a" fill={CATEGORY[2]} isAnimationActive={false} />
-          <Bar dataKey="other" name="Hotel room or unknown" stackId="a" fill={CATEGORY[5]} isAnimationActive={false} />
+          <Bar dataKey="entire" name="Entire home" stackId="a" fill={valueFill('type', 'Entire home')} isAnimationActive={false} />
+          <Bar dataKey="room" name="Room" stackId="a" fill={valueFill('type', 'Room')} isAnimationActive={false} />
+          <Bar dataKey="other" name="Hotel room or unknown" stackId="a" fill={valueFill('type', 'Unknown')} isAnimationActive={false} />
         </BarChart>
       </ResponsiveContainer>
     </ChartBox>

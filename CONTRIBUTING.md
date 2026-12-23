@@ -35,7 +35,7 @@ The workspace packages share the compiler options in `tsconfig.base.json`:
 | `packages/permits-client` | lists Development Services' monthly building permit reports and parses each PDF | `utils`, `pdfjs-dist` |
 | `packages/muni-gis-client` | queries the Muni's ArcGIS services: feature layers, the address geocoder, community councils | `utils` |
 | `packages/utils` | dates, logging, check results, concurrency, request pacing and retries, `fetch`, the Municipality boundary | none |
-| `packages/ui` | the browser story and its estimates, and the Prices page (`#prices`) | `utils`, `price-model`, SQLRooms (DuckDB-WASM, Mosaic, deck.gl), Recharts, React |
+| `packages/ui` | the site at anchoragehousing.info: the map explorer, dashboards, and the reports on short-term rentals (with its estimates) and prices | `utils`, `price-model`, SQLRooms (DuckDB-WASM, deck.gl), Recharts, React |
 | `packages/worker` | the Cloudflare Worker at anchoragehousing.info: the story site, the database file, and the SQL MCP server at mcp.anchoragehousing.info | `sql-server`, MCP TypeScript SDK, Wrangler |
 | `packages/sql-server` | read-only DuckDB query service that runs in a Cloudflare Container behind the MCP server | DuckDB |
 | `packages/problems` | the registration problems site, on a Cloudflare Worker | `@duckdb/duckdb-wasm`, Leaflet, React |
@@ -213,7 +213,7 @@ parses at most N new texts and leaves the rest to the rules.
 
 [`packages/price-model`](packages/price-model/README.md) is the only place
 the Facebook, HUD and parcel data are combined into estimates. Every filter
-and threshold is a field of `ModelSettings`, so the viewer's Prices page
+and threshold is a field of `ModelSettings`, so the site's prices report
 can change one and re-fit in the browser, and `pnpm model` runs the same
 code in Node:
 
@@ -343,9 +343,9 @@ pnpm dwellings correct dwlq2Zk7W1nT0yb3Xv8rJp4m9A bedrooms 3 --by nick
 pnpm dwellings merge dwlFROM… dwlINTO… --by nick
 ```
 
-The viewer's records pages, `#/records/dwellings` in `pnpm dev`, show every
-dwelling, listing, registration, parcel, host and entity with their links,
-and a dwelling's page prints these commands for it.
+The site's explorer, `/explore/dwellings` in `pnpm dev`, shows every
+dwelling, listing, registration, parcel, host and entity with their links.
+A dwelling's id is in the page's address while its dialog is open.
 
 ## Inspecting the database
 
@@ -356,6 +356,13 @@ duckdb data/anchorage_housing.duckdb
 or run queries from [`docs/policy_questions.sql`](docs/policy_questions.sql).
 
 ## CI
+
+[`check.yml`](.github/workflows/check.yml) runs `pnpm typecheck`, `pnpm lint` and
+`pnpm test:datacenter` on every pull request and every push to `main`. That
+includes tests against live services, so an outage at one can fail it. The HUD
+tests need the `HUD_API_TOKEN` secret, which GitHub withholds from pull requests
+by forks and Dependabot; the check skips them there. A failure does not stop a
+deploy.
 
 Each upstream source has its own workflow, schedule and outage issue, so a
 broken source stops only its own updates:
@@ -455,8 +462,10 @@ Every run fails with `LegacySchemaError` until someone:
 ## Tests
 
 ```sh
-pnpm test        # vitest, every package, one package at a time
+pnpm test             # vitest, every package, one package at a time
+pnpm test:datacenter  # the same, for CI and cloud sessions (see below)
 pnpm typecheck
+pnpm lint
 ```
 
 `pnpm test` runs one package at a time: each package's vitest already runs
@@ -466,3 +475,16 @@ packages side by side only makes each test slower, past vitest's 5 s limit.
 Fetching is injected, so most tests run offline. Each package's README
 says what its tests cover, which of them need the network, and what to
 inject to test without it.
+
+Tests carry tags, defined in `vitest.tags.ts`, which every package's vitest
+config uses:
+
+| tag | meaning |
+| --- | --- |
+| `network` | makes requests to a live service |
+| `blocks-datacenter-ips` | that service refuses datacenter IPs, e.g. with a Cloudflare 403 |
+| `hud-api-key` | needs `HUD_API_TOKEN` |
+
+Run everything on your own computer. In CI and in cloud Claude Code sessions,
+run `pnpm test:datacenter`, which skips `blocks-datacenter-ips`. To work
+offline, pass a filter: `pnpm test --tags-filter='!network'`.

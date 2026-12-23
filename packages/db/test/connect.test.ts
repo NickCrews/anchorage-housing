@@ -11,7 +11,7 @@ import { connect, LegacySchemaError, needsMigration } from '../src/connect.ts';
 import { Database } from '../src/database.ts';
 
 /** Migrations in `../drizzle`; every `connect` should end with exactly these applied. */
-const MIGRATION_COUNT = 20;
+const MIGRATION_COUNT = 21;
 
 const temporary: string[] = [];
 const open: Database[] = [];
@@ -51,7 +51,7 @@ describe('connect', () => {
     expect(await db.count('SELECT count(*) FROM drizzle.__drizzle_migrations')).toBe(MIGRATION_COUNT);
   });
 
-  it('drops the views 0019 lists', async () => {
+  it('drops the views 0020 lists', async () => {
     const db = await connected(
       await preexisting(
         "CREATE VIEW host_portfolios AS SELECT 1 AS host_id; CREATE VIEW views_sql_hash AS SELECT 'x' AS hash;",

@@ -14,6 +14,9 @@ export const id = (name: string) => bigint(name, { mode: 'bigint' });
 /** A DuckDB `HUGEINT`, the type `sum` gives a column of integers. */
 export const hugeint = customType<{ data: bigint }>({ dataType: () => 'HUGEINT' });
 
+/** Bytes, such as a WKB geometry. */
+export const blob = customType<{ data: Uint8Array }>({ dataType: () => 'blob' });
+
 export const varcharList = (name: string) => duckDbList<string>(name, 'VARCHAR');
 
 export const idList = (name: string) => duckDbList<bigint>(name, 'BIGINT');

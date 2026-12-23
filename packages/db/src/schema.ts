@@ -161,7 +161,7 @@ import {
 
 import { BUILDING_TYPES, LISTING_TYPES } from '@anchorage-housing/utils/airbnbValues';
 
-import { day, id, naiveTimestamp, structList, varcharList } from './columnTypes.ts';
+import { blob, day, id, naiveTimestamp, structList, varcharList } from './columnTypes.ts';
 
 // --------------------------------------------------------------------------
 // Airbnb
@@ -569,6 +569,9 @@ export const propertyParcels = pgTable('property_parcels', {
   // The community council whose polygon holds the centroid, set by the
   // parcel scrape; NULL where no council's polygon does.
   communityCouncil: varchar('community_council'),
+  // The parcel's outline as WKB, a POLYGON or MULTIPOLYGON in EPSG:4326.
+  // Every condo unit in a building has the building lot's outline.
+  geomWkb: blob('geom_wkb'),
 });
 
 /** Counts are NULL on a failed scrape, which left property_parcels as it was. */

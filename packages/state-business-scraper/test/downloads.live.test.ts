@@ -47,7 +47,7 @@ async function distinct(table: string, column: string): Promise<string[]> {
   return rows.map((row) => row.value ?? 'NULL');
 }
 
-describe('the live state business downloads', () => {
+describe('the live state business downloads', { tags: ['network'] }, () => {
   it('pass the scrape’s checks', () => {
     expect(passed).toBe(true);
   });

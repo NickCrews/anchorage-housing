@@ -15,14 +15,18 @@ const MISSING_DB = `${DB_PATH} not found: run a scrape or download the published
  */
 function serveDatabase(): Plugin {
   const serve = (server: ViteDevServer | PreviewServer) => {
-    server.middlewares.use(`${server.config.base}${DB_FILE}`, (_req, res) => {
+    server.middlewares.use(`${server.config.base}${DB_FILE}`, (req, res) => {
       if (!existsSync(DB_PATH)) {
         res.statusCode = 404;
         res.end(MISSING_DB);
         return;
       }
+      const { size, mtimeMs } = statSync(DB_PATH);
       res.setHeader('Content-Type', 'application/octet-stream');
-      res.setHeader('Content-Length', statSync(DB_PATH).size);
+      res.setHeader('Content-Length', size);
+      // As the Worker does, so the browser can tell whether its copy is current.
+      res.setHeader('ETag', `"${size}-${Math.round(mtimeMs)}"`);
+      if (req.method === 'HEAD') return void res.end();
       createReadStream(DB_PATH).pipe(res);
     });
   };

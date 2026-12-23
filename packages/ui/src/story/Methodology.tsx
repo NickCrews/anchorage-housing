@@ -2,10 +2,9 @@ import { useEffect, useRef, useState, type FC, type ReactNode } from 'react';
 import { longDate, pct1 } from '../format';
 import { BLOCK_RUN_NIGHTS, ROOM_TAX_RATE } from '../model/estimates';
 import { FREH_BOOKED_NIGHTS, FREH_OFFERED_NIGHTS, FREH_WINDOW_NIGHTS, FREHM_MIN_NIGHTS } from '../model/freh';
+import { REPO_URL } from '../site/links';
 import { useStory } from './context';
 import { MODELS, modelLabel } from './model';
-
-export const REPO_URL = 'https://github.com/NickCrews/anchorage-housing';
 
 /**
  * The Methodology menu at the top left: how the numbers are made, what they
@@ -119,7 +118,7 @@ const Panel: FC = () => {
 
       <Section title="Frequently rented entire homes (FREHM)">
         <p>
-          How many homes could short-term rentals give back to long-term housing? An entire home rented to
+          How many dwellings could short-term rentals give back to long-term housing? An entire home rented to
           visitors most of the year is probably being used mainly as a short-term rental, not as someone's home
           or long-term rental that is only rented out now and then. Each one is housing stock that is an
           opportunity for conversion to long-term housing. Airbnb doesn't say which listings these are, so housing
@@ -138,9 +137,9 @@ const Panel: FC = () => {
         </p>
         <p>
           Which nights count as booked follows the estimate chosen above. Our nights so far are fall nights, so
-          FREHM leans toward listings that are busy outside the summer. It counts listings, not homes: one home
-          listed twice counts twice, and a listing that rents several homes together counts on top of the
-          listings for each home.
+          FREHM leans toward listings that are busy outside the summer. It counts listings, not dwellings: one
+          listed twice counts twice, and a listing that rents several dwellings together counts on top of the
+          listings for each one.
         </p>
       </Section>
 
@@ -170,8 +169,8 @@ const Panel: FC = () => {
             busy summer season is still to come.
           </li>
           <li>
-            Exactly how many homes are rented. One home can have several listings, and one listing can cover
-            several homes.
+            Exactly how many dwellings are rented. One can have several listings, and one listing can cover
+            several dwellings.
           </li>
           <li>
             Where an owner actually lives. We know only where their tax bill is mailed.

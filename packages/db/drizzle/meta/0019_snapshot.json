@@ -1,5 +1,5 @@
 {
-  "id": "1de5ba99-cf3e-46b8-87ad-e1c3770ad85a",
+  "id": "55f8182a-95b7-4eb3-ab91-d4a0ed04699d",
   "prevId": "fba4d292-e478-42f2-8306-ee490781ff05",
   "version": "7",
   "dialect": "postgresql",
@@ -2832,6 +2832,12 @@
           "type": "varchar",
           "primaryKey": false,
           "notNull": false
+        },
+        "geom_wkb": {
+          "name": "geom_wkb",
+          "type": "blob",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {},
@@ -3553,10 +3559,10 @@
   },
   "enums": {},
   "schemas": {},
-  "views": {},
   "sequences": {},
   "roles": {},
   "policies": {},
+  "views": {},
   "_meta": {
     "columns": {},
     "schemas": {},

@@ -1,4 +1,4 @@
--- Creates every view. A database last migrated through 0018 may hold these views,
+-- Creates every view. A database last migrated through 0019 may hold these views,
 -- which src/allViews.ts does not define.
 DROP VIEW IF EXISTS "views_sql_hash";
 --> statement-breakpoint
@@ -1286,7 +1286,17 @@ SELECT
   count(DISTINCT "m"."name_key")::INTEGER AS "name_keys",
   count(DISTINCT "m"."address_key") FILTER (WHERE "m"."address_key" <> '')::INTEGER AS "address_keys",
   list(DISTINCT "m"."name" ORDER BY "m"."name")[1:5] AS "example_names",
-  list(DISTINCT coalesce("m"."city" || ', ', '') || "m"."state" ORDER BY coalesce("m"."city" || ', ', '') || "m"."state") FILTER (WHERE "m"."state" IS NOT NULL) AS "mailing_places",
+  list(DISTINCT concat_ws(', ', nullif(array_to_string(list_transform(list_filter(string_split_regex(lower("m"."city"), '\s+'), lambda w: w <> ''), lambda w: CASE
+      WHEN w IN ('apo', 'fpo', 'dpo', 'jber') THEN upper(w)
+      WHEN regexp_matches(w, '^mc[a-z]{3}') THEN 'Mc' || upper(w[3]) || w[4:]
+      ELSE upper(w[1]) || w[2:]
+    END), ' '), ''),
+    upper(trim("m"."state"))) ORDER BY concat_ws(', ', nullif(array_to_string(list_transform(list_filter(string_split_regex(lower("m"."city"), '\s+'), lambda w: w <> ''), lambda w: CASE
+      WHEN w IN ('apo', 'fpo', 'dpo', 'jber') THEN upper(w)
+      WHEN regexp_matches(w, '^mc[a-z]{3}') THEN 'Mc' || upper(w[3]) || w[4:]
+      ELSE upper(w[1]) || w[2:]
+    END), ' '), ''),
+    upper(trim("m"."state")))) FILTER (WHERE "m"."state" IS NOT NULL) AS "mailing_places",
   bool_or("m"."state" IS NOT NULL AND upper("m"."state") <> 'AK') AS "mail_outside_alaska",
   count(*) FILTER (
             WHERE "m"."source" = 'state_business_licenses' AND "m"."role" = 'licensee'
@@ -1492,7 +1502,17 @@ FROM "members" GROUP BY "members"."group_id"
 "mail" AS (
 SELECT
   "groups"."group_id" AS "group_id",
-  list(DISTINCT coalesce("m"."city" || ', ', '') || "m"."state" ORDER BY coalesce("m"."city" || ', ', '') || "m"."state") FILTER (WHERE "m"."state" IS NOT NULL) AS "mailing_places",
+  list(DISTINCT concat_ws(', ', nullif(array_to_string(list_transform(list_filter(string_split_regex(lower("m"."city"), '\s+'), lambda w: w <> ''), lambda w: CASE
+      WHEN w IN ('apo', 'fpo', 'dpo', 'jber') THEN upper(w)
+      WHEN regexp_matches(w, '^mc[a-z]{3}') THEN 'Mc' || upper(w[3]) || w[4:]
+      ELSE upper(w[1]) || w[2:]
+    END), ' '), ''),
+    upper(trim("m"."state"))) ORDER BY concat_ws(', ', nullif(array_to_string(list_transform(list_filter(string_split_regex(lower("m"."city"), '\s+'), lambda w: w <> ''), lambda w: CASE
+      WHEN w IN ('apo', 'fpo', 'dpo', 'jber') THEN upper(w)
+      WHEN regexp_matches(w, '^mc[a-z]{3}') THEN 'Mc' || upper(w[3]) || w[4:]
+      ELSE upper(w[1]) || w[2:]
+    END), ' '), ''),
+    upper(trim("m"."state")))) FILTER (WHERE "m"."state" IS NOT NULL) AS "mailing_places",
   bool_or("m"."state" IS NOT NULL AND upper("m"."state") <> 'AK') AS "mail_outside_alaska"
 FROM "m" JOIN "groups" ON "groups"."entity_id" = "m"."entity_id" GROUP BY "groups"."group_id"
 ),

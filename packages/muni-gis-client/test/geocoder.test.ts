@@ -104,7 +104,7 @@ describe('geocodeAddresses', () => {
   });
 });
 
-describe('the live locator', () => {
+describe('the live locator', { tags: ['network'] }, () => {
   const geocode = liveGeocoder();
 
   it('matches a typed address, a parcel address and one with no city', async () => {

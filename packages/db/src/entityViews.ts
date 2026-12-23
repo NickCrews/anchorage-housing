@@ -84,6 +84,22 @@ type With<K extends string> = SQLWrapper & { readonly [P in K]: SQLWrapper };
 const NULL = sql`NULL`;
 
 /**
+ * A mailing city and state as one place: 'Eagle River, AK' for 'EAGLE RIVER'
+ * and ' eagle  river ' alike. Sources differ in capitals and spaces. Military
+ * post offices and bases keep their capitals: 'APO, AP'.
+ */
+export function placeSql(city: SQLWrapper, state: SQLWrapper): SQL {
+  const words = sql`list_filter(string_split_regex(lower(${city}), ${String.raw`\s+`}), lambda w: w <> '')`;
+  const word = sql`CASE
+      WHEN w IN ('apo', 'fpo', 'dpo', 'jber') THEN upper(w)
+      WHEN regexp_matches(w, '^mc[a-z]{3}') THEN 'Mc' || upper(w[3]) || w[4:]
+      ELSE upper(w[1]) || w[2:]
+    END`;
+  return sql`concat_ws(', ', nullif(array_to_string(list_transform(${words}, lambda w: ${word}), ' '), ''),
+    upper(trim(${state})))`;
+}
+
+/**
  * A name's key: upper case, without apostrophes ('LET'S' is 'LETS'), shares ('50%'), care-of agents (after
  * '%'), private mailbox numbers, '(TOD)', punctuation, 'THE', 'AND' and '&',
  * with company suffixes spelled one way, and its words sorted and
@@ -903,7 +919,7 @@ export const listingsActiveWithEntities = defineView(
 
 /** The distinct mailing cities and states of a group of mentions. */
 function mailingPlacesSql(m: With<'city' | 'state'>): SQL {
-  const place = sql`coalesce(${m.city} || ', ', '') || ${m.state}`;
+  const place = placeSql(m.city, m.state);
   return sql`list(DISTINCT ${place} ORDER BY ${place}) FILTER (WHERE ${m.state} IS NOT NULL)`;
 }
 

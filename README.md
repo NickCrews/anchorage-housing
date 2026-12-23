@@ -2,12 +2,13 @@
 
 Work in progress!
 
-Data and analysis on housing in the Municipality of Anchorage: how each home
-is used, who owns it, what it earns, and how policy changes that. The data so
-far centers on short-term rentals, which the Muni began registering in 2026:
-every Airbnb listing and its nightly calendar, read daily; the Muni's STR
-registrations and other business licenses; and every Muni parcel with its
-owner of record. The Muni needs the rest of Anchorage as a baseline for any
+One clean, open database of housing in the Municipality of Anchorage, combined
+from many sources and updated automatically. It covers how each home is used,
+who owns it, what it earns, and how policy changes that. It includes every Muni
+parcel with its shape, appraised value and owner of record; the Muni's
+short-term rental registrations and other business licenses; and every Airbnb
+listing with its nightly calendar. Records from different sources about the
+same home, person or company are linked. The Muni needs the rest of Anchorage as a baseline for any
 one neighborhood, so all of it is covered to the same depth.
 
 It is for housing researchers, policy makers such as the Girdwood Board of
@@ -59,15 +60,15 @@ summed up to any neighborhood, operator, month or season.
 
 ## Status
 
-What each question can answer today. The story site's chapters are at
-<https://anchoragehousing.info>.
+What each question can answer today. The quoted questions are sections of the
+[short-term rentals report](https://anchoragehousing.info/reports/short-term-rentals).
 
 | # | Answered today | Missing |
 | --- | --- | --- |
 | 1 | Short-term rentals only: listings and registrations, by area. Parcels carry living units and homeowner exemptions | Long-term rentals, owner-occupied and vacant homes as counts of homes |
 | 2 | Whole home or room for every listing; the owner's homeowner exemption on the property, for registered listings | Whether the owner lives on site, seasonality and past use: the Muni asks registrants all three but does not publish the answers |
 | 3 | Estimated nightly, shown by month, per listing and per host ("How much does a short-term rental earn?", "Who runs them, and how much do they make?") | Hosts' listings outside Anchorage ([#26](https://github.com/NickCrews/anchorage-housing/issues/26)) |
-| 4 | Each listing's asking price for its earliest open stay, every day ("What does a night cost?"). Long-term asking rents and sale prices from Facebook posts, with a rent and sale estimate for any size, area or parcel (the story site's Prices page) | What guests actually paid: a booked night has no price. Signed rents and closed sales |
+| 4 | Each listing's asking price for its earliest open stay, every day ("What does a night cost?"). Long-term asking rents and sale prices from Facebook posts, with a rent and sale estimate for any size, area or parcel (the [prices report](https://anchoragehousing.info/reports/prices)) | What guests actually paid: a booked night has no price. Signed rents and closed sales |
 | 5 | Open or closed for every listing and night; closed nights estimated as booked or owner-closed ("How often are they booked?") | Airbnb does not say why a night is closed, so booked nights are a range |
 | 6 | Owner kind and where their tax bill goes, for registered listings; hosts by number of listings ("Who earns the money?") | Owners of listings that show no registration |
 | 7 | One month of earnings against HUD fair market rent, per entire home ("Would owners earn more renting long-term?"). Asking rents from Facebook, and a rent estimate by bedrooms, building and area | A full year of earnings; signed Anchorage rents |
@@ -135,9 +136,14 @@ What each question can answer today. The story site's chapters are at
 - Example queries in [`docs/policy_questions.sql`](docs/policy_questions.sql)
 - An MCP server at <https://mcp.anchoragehousing.info>, so an AI agent
   can query the database in SQL ([setup](#query-it-from-an-ai-agent))
-- A browser story at <https://anchoragehousing.info>, one
-  chapter per question, with earnings and occupancy estimated in the
-  browser
+- The site at <https://anchoragehousing.info>:
+  - an [explorer](https://anchoragehousing.info/explore): a map of every
+    listing, registration, dwelling and parcel, with their tables, filters and
+    links to each other
+  - dashboards: the same map, charts and tables set up for one topic, such as
+    registration compliance or who owns short-term rentals
+  - reports, one per topic: short-term rentals, with earnings and occupancy
+    estimated in the browser, and rents and sale prices
 - A registration problems site at
   <https://anchorage-str-problems.nickcrews.workers.dev>
 

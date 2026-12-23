@@ -35,7 +35,7 @@ describe('councilLocator', () => {
   });
 });
 
-describe('the live council layer', () => {
+describe('the live council layer', { tags: ['network'] }, () => {
   it('places Girdwood and downtown Anchorage', async () => {
     const councils = await fetchCommunityCouncils();
 

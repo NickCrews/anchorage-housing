@@ -125,8 +125,8 @@ export const Incentives: FC = () => {
       title="Would owners earn more renting long-term?"
       lede={
         <>
-          An owner can rent a home to visitors, rent it to someone who lives here, or live in it themselves.
-          Rules meant to move homes from one use to another work by changing which choice pays better. Here we
+          An owner can rent a dwelling to visitors, rent it to someone who lives here, or live in it themselves.
+          Rules meant to move dwellings from one use to another work by changing which choice pays better. Here we
           compare what an entire home earned on Airbnb, minus the costs of running it, with what it would rent for
           to a long-term tenant. You can change both of those figures above the chart.
         </>
@@ -143,7 +143,7 @@ export const Incentives: FC = () => {
         </>,
         <>
           Each dot is one entire home. Dots above the dashed line earned more on Airbnb that month than the rent we
-          assumed. Homes near the line are the ones a new fee, tax or limit on nights would tip one way or the
+          assumed. Dots near the line are the ones a new fee, tax or limit on nights would tip one way or the
           other.
         </>,
         <>
@@ -188,7 +188,7 @@ const Visual: FC<{
               value={state.view}
               options={[
                 { value: 'compare', label: 'By bedrooms' },
-                { value: 'scatter', label: 'Each home' },
+                { value: 'scatter', label: 'Each dwelling' },
                 { value: 'owner', label: 'Owner lives there?' },
               ]}
               onChange={(view) => update({ view })}
@@ -206,7 +206,7 @@ const Visual: FC<{
           state.view === 'compare' ? <Compare {...props} /> : state.view === 'scatter' ? <EachHome {...props} /> : <ResidentOwners {...props} />
         }
         caption={CAPTION}
-        side={<XfSide mapColor={{ field: 'owner lives there?', type: 'categorical', scheme: 'Set2', title: 'Owner lives there?' }} columns={TABLE_COLUMNS.incentive} />}
+        side={<XfSide colorBy="owner lives there?" columns={TABLE_COLUMNS.incentive} />}
       />
     </XfProvider>
   );
@@ -237,7 +237,7 @@ const Compare: FC<PanelProps> = ({ state, rent, costShare }) => {
      GROUP BY bedroom_bin ORDER BY bedroom_bin`,
     { enabled: !!state.month },
   );
-  const data = rows.map((r) => ({ ...r, label: `${r.bin === '1' ? 'Studio or 1' : r.bin} bedroom${r.bin === '1' ? '' : 's'} (${r.homes})`, err: [r.p50 - r.p20, r.p80 - r.p50] }));
+  const data = rows.map((r) => ({ ...r, label: `${r.bin === '1' ? 'Studio or 1' : r.bin} bedroom${r.bin === '1' ? '' : 's'} (${r.homes})`, err: r.p80 > r.p20 ? [r.p50 - r.p20, r.p80 - r.p50] : null }));
   return (
     <ChartBox isLoading={isLoading} error={error}>
       <ResponsiveContainer width="100%" height="100%">

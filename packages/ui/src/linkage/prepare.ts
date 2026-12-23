@@ -1,5 +1,7 @@
 import type { DuckDbConnector } from '@sqlrooms/duckdb';
 
+import { createTable, materialize } from '../lib/keptTables';
+
 const ATTACHED_SCHEMA = 'str';
 
 /** Computed once from the attached database and kept as a table. */
@@ -11,11 +13,10 @@ const BASE = 'entity_mentions';
  * schema from its own SQL, so it reads the computed table instead of
  * recomputing every mention.
  */
-const DEPENDENT_VIEWS = [
-  'entity_mentions_resolved',
-  'entity_mention_links',
-  'listings_active_with_entities',
-  'entities',
+const ENTITY_VIEWS = ['entity_mentions_resolved', 'entity_mention_links', 'listings_active_with_entities', 'entities'];
+
+/** The same, for what a reviewer has left to link: slow to compute, and read by the linkage page alone. */
+const REVIEW_VIEWS = [
   'entity_group_holdings',
   'entity_unlinked_keys',
   'entity_link_proposals',
@@ -26,21 +27,34 @@ const DEPENDENT_VIEWS = [
 
 /**
  * Views read often or costly to compute, kept as tables after the rebinding.
- * Each is materialized before the views after it in DEPENDENT_VIEWS are
+ * Each is materialized before the views after it in its list are
  * created, so those read the table.
  */
 const MATERIALIZED = new Set(['entity_mentions_resolved', 'entities', 'entity_unlinked_keys', 'entity_link_proposals']);
 
+/** Recreates each of `views` in the main schema from its own SQL in the attached database. */
+async function rebind(connector: DuckDbConnector, views: string[]): Promise<void> {
+  for (const view of views) {
+    const result = await connector.query(
+      `SELECT sql FROM duckdb_views() WHERE database_name = '${ATTACHED_SCHEMA}' AND view_name = '${view}'`,
+    );
+    const sql = result.getChild('sql')?.get(0) as string | undefined;
+    if (!sql) throw new Error(`The database has no ${view} view; it predates the entity views.`);
+    await connector.execute(sql.replace(/^CREATE VIEW/, 'CREATE OR REPLACE VIEW')).result;
+    if (MATERIALIZED.has(view)) await materialize(connector, view);
+  }
+}
+
 /**
- * Readies the main schema for the linkage page. DuckDB-WASM runs out of
- * memory when every panel recomputes the entity views from the raw sources,
+ * Readies the entity views in the main schema. DuckDB-WASM runs out of
+ * memory when every query recomputes them from the raw sources,
  * so this computes `entity_mentions` once, rebinds the views that read it,
  * and materializes the costly ones. Every other table and view of the
  * attached database gets a main-schema view of the same name, so the rebound
  * views' unqualified names resolve; a view that no longer binds is skipped.
  */
-export async function prepareLinkage(connector: DuckDbConnector): Promise<void> {
-  const own = new Set([BASE, ...DEPENDENT_VIEWS]);
+async function prepareEntities(connector: DuckDbConnector): Promise<void> {
+  const own = new Set([BASE, ...ENTITY_VIEWS, ...REVIEW_VIEWS]);
   const missing = await connector.query(`
     SELECT table_name FROM duckdb_tables() WHERE database_name = '${ATTACHED_SCHEMA}' AND schema_name = 'main'
     UNION
@@ -57,26 +71,15 @@ export async function prepareLinkage(connector: DuckDbConnector): Promise<void> 
       // A view left from an older schema that no longer binds; nothing here reads it.
     }
   }
-  await connector.execute(`CREATE OR REPLACE TABLE ${BASE} AS SELECT * FROM ${ATTACHED_SCHEMA}.${BASE}`).result;
-  for (const view of DEPENDENT_VIEWS) {
-    const result = await connector.query(
-      `SELECT sql FROM duckdb_views() WHERE database_name = '${ATTACHED_SCHEMA}' AND view_name = '${view}'`,
-    );
-    const sql = result.getChild('sql')?.get(0) as string | undefined;
-    if (!sql) throw new Error(`The database has no ${view} view; it predates the entity views.`);
-    await connector.execute(sql.replace(/^CREATE VIEW/, 'CREATE OR REPLACE VIEW')).result;
-    if (MATERIALIZED.has(view)) {
-      await connector.execute(`CREATE OR REPLACE TABLE ${view}_table AS SELECT * FROM ${view}`).result;
-      await connector.execute(`DROP VIEW ${view}`).result;
-      await connector.execute(`ALTER TABLE ${view}_table RENAME TO ${view}`).result;
-    }
-  }
+  await createTable(connector, BASE, `CREATE OR REPLACE TABLE ${BASE} AS SELECT * FROM ${ATTACHED_SCHEMA}.${BASE}`);
+  await rebind(connector, ENTITY_VIEWS);
 }
 
-let prepared: Promise<void> | null = null;
+let entities: Promise<void> | null = null;
+let review: Promise<void> | null = null;
 
-/** `prepareLinkage`, run once per page load however many pages ask for it. */
-export function ensureLinkage(connector: DuckDbConnector): Promise<void> {
-  prepared ??= prepareLinkage(connector);
-  return prepared;
-}
+/** The entity views, readied once per page load however many callers ask. */
+export const ensureEntities = (connector: DuckDbConnector): Promise<void> => (entities ??= prepareEntities(connector));
+
+/** Those and the views of what is left to link, for the linkage page. */
+export const ensureLinkage = (connector: DuckDbConnector): Promise<void> => (review ??= ensureEntities(connector).then(() => rebind(connector, REVIEW_VIEWS)));

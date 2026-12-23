@@ -296,8 +296,8 @@ browser, from the published tables:
 - **Rent and sale prices.** The price model
   ([`packages/price-model`](../packages/price-model/README.md)) fits rent and
   sale estimates from Facebook offers, HUD's Fair Market Rents and the
-  parcels, with every filter and threshold a setting the viewer's Prices
-  page (`#prices`) can change and re-fit.
+  parcels, with every filter and threshold a setting the site's prices
+  report (`/reports/prices`) can change and re-fit.
 
 ## Limitations
 

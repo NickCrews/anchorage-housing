@@ -1,11 +1,17 @@
 import type { DuckDbConnector } from '@sqlrooms/duckdb';
-import { Vector } from 'apache-arrow';
+import { Vector, type Table } from 'apache-arrow';
 import { useEffect, useState } from 'react';
 
-import { roomStore, useRoomStore } from '../store';
+import { roomStore } from '../store';
 import { ensureRecords } from './prepare';
 
 export type Row = Record<string, unknown>;
+
+/**
+ * What a query reads: the attached database and the `est_*` tables, or the
+ * `records_*` tables too, which take longer to build.
+ */
+export type Needs = 'database' | 'records';
 
 /** A SQL string literal. */
 export const sqlString = (value: string) => `'${value.replaceAll("'", "''")}'`;
@@ -25,52 +31,67 @@ function plain(value: unknown): unknown {
   return value;
 }
 
-async function connector(): Promise<DuckDbConnector> {
-  return roomStore.getState().db.getConnector();
+async function connectorWith(needs: Needs): Promise<DuckDbConnector> {
+  const { dataInit, db } = roomStore.getState();
+  await dataInit.load();
+  const connector = await db.getConnector();
+  if (needs === 'records') await ensureRecords(connector);
+  return connector;
 }
 
-/** Run `sql` once the records tables are ready; resolves to plain rows. */
-export async function queryRows(sql: string): Promise<Row[]> {
-  const c = await connector();
-  await ensureRecords(c);
-  const result = await c.query(sql);
-  return result.toArray().map((row) => plain(row) as Row);
+/** Run `sql` once what it needs is ready; resolves to an Arrow table. */
+export async function queryTable(sql: string, needs: Needs = 'records'): Promise<Table> {
+  return (await connectorWith(needs)).query(sql) as unknown as Promise<Table>;
 }
 
-/** Whether the database is attached and the records tables are built; the error if building failed. */
-export function useRecordsReady(): { ready: boolean; error: string | null } {
-  const dataReady = useRoomStore((s) => s.dataInit.status) === 'ready';
-  const [state, setState] = useState<{ ready: boolean; error: string | null }>({ ready: false, error: null });
-  useEffect(() => {
-    if (!dataReady) return;
-    let live = true;
-    connector()
-      .then(ensureRecords)
-      .then(
-        () => live && setState({ ready: true, error: null }),
-        (err: unknown) => live && setState({ ready: false, error: err instanceof Error ? err.message : String(err) }),
-      );
-    return () => {
-      live = false;
-    };
-  }, [dataReady]);
-  return state;
+/** Run `sql` once what it needs is ready; resolves to plain rows. */
+export async function queryRows(sql: string, needs: Needs = 'records'): Promise<Row[]> {
+  return (await queryTable(sql, needs)).toArray().map((row) => plain(row) as Row);
 }
 
-/** The rows of `sql` (null skips it), rerun when `sql` changes. */
-export function useQuery(sql: string | null): { rows: Row[]; loading: boolean; error: string | null } {
-  const { ready } = useRecordsReady();
+/**
+ * Recent results by query. Every table `useQuery` reads is built once and
+ * never changed, so a query's text names its result; headers, charts and
+ * counts that ask the same thing share one, and reopening a table is instant.
+ */
+const recent = new Map<string, Promise<Row[]>>();
+const RECENT_LIMIT = 400;
+
+function recentRows(sql: string, needs: Needs): Promise<Row[]> {
+  const found = recent.get(sql);
+  if (found) {
+    recent.delete(sql);
+    recent.set(sql, found);
+    return found;
+  }
+  const rows = queryRows(sql, needs);
+  recent.set(sql, rows);
+  rows.catch(() => recent.delete(sql));
+  if (recent.size > RECENT_LIMIT) recent.delete(recent.keys().next().value!);
+  return rows;
+}
+
+/**
+ * The rows of `sql` (null skips it), rerun when `sql` changes. The last
+ * rows stay in `previous` while the next ones load, so a chart can keep
+ * drawing instead of blinking.
+ */
+export function useQuery(
+  sql: string | null,
+  needs: Needs = 'records',
+): { rows: Row[]; previous: Row[]; loading: boolean; error: string | null } {
   const [state, setState] = useState<{ sql: string | null; rows: Row[]; error: string | null }>({ sql: null, rows: [], error: null });
   useEffect(() => {
-    if (!ready || sql === null) return;
+    if (sql === null) return;
     let live = true;
-    queryRows(sql).then(
+    recentRows(sql, needs).then(
       (rows) => live && setState({ sql, rows, error: null }),
       (err: unknown) => live && setState({ sql, rows: [], error: err instanceof Error ? err.message : String(err) }),
     );
     return () => {
       live = false;
     };
-  }, [ready, sql]);
-  return { rows: state.sql === sql ? state.rows : [], loading: sql !== null && state.sql !== sql, error: state.sql === sql ? state.error : null };
+  }, [sql, needs]);
+  const current = state.sql === sql;
+  return { rows: current ? state.rows : [], previous: state.rows, loading: sql !== null && !current, error: current ? state.error : null };
 }

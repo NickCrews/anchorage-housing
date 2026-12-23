@@ -1,6 +1,6 @@
 /**
- * Badge labels: what a linked record is called, read from `records_labels`
- * in one query for every badge that mounts in the same tick.
+ * What a badge says about the record it links to, read from
+ * `records_labels` in one query for every badge that mounts in the same tick.
  */
 
 import { useEffect, useSyncExternalStore } from 'react';
@@ -8,7 +8,20 @@ import { useEffect, useSyncExternalStore } from 'react';
 import { queryRows, sqlString } from './sql';
 import type { RecordType } from './types';
 
-const labels = new Map<string, string | null>();
+export interface Label {
+  /** The record's name, as its dialog is titled. */
+  label: string;
+  /** The badge's main text: an address, a name or a registration number. */
+  badge: string;
+  /** A short fact after it: '2 bd', '4 units', '12 listings'. */
+  detail: string | null;
+  /** Whether a listing, registration or host is active; true for the types that always are. */
+  active: boolean;
+  /** An entity's kind, which picks its icon. */
+  kind: string | null;
+}
+
+const labels = new Map<string, Label | null>();
 const pending = new Set<string>();
 const listeners = new Set<() => void>();
 let version = 0;
@@ -21,10 +34,10 @@ function flush(): void {
   const keys = [...pending];
   pending.clear();
   if (keys.length === 0) return;
-  queryRows(`SELECT type || ':' || id AS key, label FROM records_labels WHERE type || ':' || id IN (${keys.map(sqlString).join(', ')})`)
+  queryRows(`SELECT type || ':' || id AS key, label, badge, detail, active, kind FROM records_labels WHERE type || ':' || id IN (${keys.map(sqlString).join(', ')})`)
     .then((rows) => {
       for (const key of keys) labels.set(key, null);
-      for (const row of rows) labels.set(row.key as string, row.label as string);
+      for (const { key, ...label } of rows) labels.set(key as string, label as unknown as Label);
     })
     .catch(() => {
       for (const key of keys) labels.set(key, null);
@@ -50,7 +63,7 @@ const subscribe = (listener: () => void) => {
 };
 
 /** The record's label; undefined while it loads or when `id` is null, null when there is no such record. */
-export function useLabel(type: RecordType, id: string | null): string | null | undefined {
+export function useLabel(type: RecordType, id: string | null): Label | null | undefined {
   const key = id === null ? null : keyOf(type, id);
   useSyncExternalStore(subscribe, () => version);
   useEffect(() => {

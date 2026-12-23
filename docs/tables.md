@@ -217,8 +217,11 @@ Stored as printed:
   anchorage-property last saw it change, the owner of record and mailing
   address (`owner_name`, `owner_address`, `owner_city`, `owner_state`,
   `owner_zip`), `exemption_types_all` (`OWNERS PRIMARY RESIDENCE`, ...),
-  `appraised_total_value`, and `community_council`, the council whose polygon
-  holds the centroid (NULL for the few parcels outside every council). No
+  `appraised_total_value`, `community_council`, the council whose polygon
+  holds the centroid (NULL for the few parcels outside every council), and
+  `geom_wkb`, the parcel's outline as WKB in EPSG:4326 (read it with the
+  spatial extension's `ST_GeomFromWKB`; every condo unit in a building has
+  the building lot's outline). Leave `geom_wkb` out of a `SELECT *`. No
   history; that stays in anchorage-property.
   Join on `parcel_id` from `licenses`, `registrations` or
   `listings_active_with_registration.registration_parcel_id`.
