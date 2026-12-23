@@ -5,7 +5,7 @@ import { Tag } from '../records/Badge';
 import { ColumnTip } from '../records/ColumnTip';
 import { useQuery } from '../records/sql';
 import type { Column } from '../records/types';
-import { isCategory, isNumeric, valueCountsSql, valueName, type Filter } from './filters';
+import { isCategory, isLinked, isNumeric, valueCountsSql, valueName, type Filter } from './filters';
 import type { ColumnLayout } from './columnLayout';
 import { ResizeHandle } from './ResizeHandle';
 import type { useColumnDrag } from './useColumnDrag';
@@ -121,6 +121,7 @@ const ColumnFilter: FC<{ view: View; column: Column }> = ({ view, column }) => {
   return (
     <>
       <ContainsFilter view={view} column={column} />
+      {column.kind === 'links' && <RangeFilter view={view} column={column} />}
       <FilledFilter view={view} column={column} />
     </>
   );
@@ -188,7 +189,7 @@ const RangeFilter: FC<{ view: View; column: Column }> = ({ view, column }) => {
   const type = column.kind === 'date' ? 'date' : 'number';
   return (
     <div>
-      <Label>Between</Label>
+      <Label>{isLinked(column) ? 'How many, between' : 'Between'}</Label>
       <div className="flex items-center gap-2">
         <Typed type={type} label="From" value={min === null ? '' : String(min)} onChange={(t) => set('min', t)} />
         <span className="text-muted-foreground text-xs">and</span>
@@ -204,7 +205,7 @@ const ContainsFilter: FC<{ view: View; column: Column }> = ({ view, column }) =>
     <div>
       <Label>Contains</Label>
       <Typed
-        label={column.kind === 'link' || column.kind === 'links' ? 'Name of a linked record' : 'Text'}
+        label={isLinked(column) ? 'Name of a linked record' : 'Text'}
         value={filter?.op === 'contains' ? filter.text : ''}
         onChange={(text) => view.setFilter(column.key, text ? { op: 'contains', text } : null)}
       />

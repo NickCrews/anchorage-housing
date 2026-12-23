@@ -33,7 +33,7 @@ const MATERIALIZED = new Set(['registration_addresses', 'listing_components', 'd
 
 /**
  * One table per record type, with `id`, `label` and the columns of `types.ts`,
- * then `records_places`, which nests them.
+ * then `records_places`, which says where each is.
  * Every id is VARCHAR. `listings` and `hosts` hold a row per version; the
  * current one has no `valid_to`.
  */
@@ -43,7 +43,7 @@ export const RECORD_TABLES: [name: string, sql: string][] = [
     `SELECT
         d.dwelling_id AS id,
         coalesce(d.address, 'Listing: ' || l.name, 'Covered by listing ' || d.covering_listing_ids[1]::VARCHAR, d.dwelling_id) AS label,
-        d.* EXCLUDE (dwelling_id, address, listing_ids, covering_listing_ids, host_ids)
+        d.* EXCLUDE (dwelling_id, listing_ids, covering_listing_ids, host_ids)
             -- The view says false when no owner is known; here that is empty, so shares leave it out.
             REPLACE (CASE WHEN d.owner_name IS NOT NULL THEN d.owner_mail_outside_alaska END AS owner_mail_outside_alaska,
                      CASE WHEN d.owner_name IS NOT NULL THEN d.has_homeowner_exemption END AS has_homeowner_exemption),
@@ -69,7 +69,11 @@ export const RECORD_TABLES: [name: string, sql: string][] = [
         l.registration_id, l.host_id::VARCHAR AS host_id, x.owner_kind, x.owner_mailing, x.owner_lives_there,
         (count(*) FILTER (WHERE l.is_active) OVER (PARTITION BY l.host_id))::INTEGER AS host_listings,
         l.first_seen_date, l.last_seen_date, l.url,
-        x.lng, x.lat, l.location_is_exact, l.guest_capacity, l.beds, l.bathrooms, l.building_type
+        x.lng, x.lat,
+        -- Airbnb moves the pin of a listing whose host hides the spot. A registered address is exact.
+        x.geocoded_lat IS NULL AND l.location_is_exact IS NOT TRUE AS location_is_approximate,
+        l.guest_capacity, l.beds, l.bathrooms, l.building_type,
+        m.room, coalesce(m.address, x.registered_address) AS address
      FROM listings l
      LEFT JOIN (SELECT l.*, ${REGISTRATION_SQL} AS registration, ${LIVES_THERE_SQL} AS owner_lives_there FROM est_listings l) x USING (listing_id)
      -- The last month that is over for every listing.
@@ -79,7 +83,9 @@ export const RECORD_TABLES: [name: string, sql: string][] = [
         SELECT source_id,
                list(dwelling_id ORDER BY dwelling_id) FILTER (WHERE relation = 'is') AS dwelling_ids,
                list(dwelling_id ORDER BY dwelling_id) FILTER (WHERE relation = 'covers') AS covers_dwelling_ids,
-               list_sort(list_distinct(flatten(list(d.owner_entity_ids)))) AS owner_entity_ids
+               list_sort(list_distinct(flatten(list(d.owner_entity_ids)))) AS owner_entity_ids,
+               any_value(room) FILTER (WHERE relation = 'is') AS room,
+               string_agg(DISTINCT d.address, '; ' ORDER BY d.address) AS address
         FROM dwelling_members JOIN records_dwellings d ON d.id = dwelling_id
         WHERE source = 'listing' GROUP BY 1
      ) m ON m.source_id = l.listing_id::VARCHAR
@@ -96,9 +102,9 @@ export const RECORD_TABLES: [name: string, sql: string][] = [
         r.parcel_id, r.business_name,
         coalesce(e.entity_ids, []) AS registrant_entity_ids,
         r.issued_date, r.expires_date, r.submitted_date, r.license_id, r.status_url,
-        r.geocoded_lng AS lng, r.geocoded_lat AS lat
+        r.geocoded_lng AS lng, r.geocoded_lat AS lat, m.room
      FROM registrations r
-     LEFT JOIN (SELECT source_id, list(dwelling_id ORDER BY dwelling_id) AS dwelling_ids FROM dwelling_members
+     LEFT JOIN (SELECT source_id, list(dwelling_id ORDER BY dwelling_id) AS dwelling_ids, any_value(room) AS room FROM dwelling_members
                 WHERE source = 'registration' AND relation = 'is' GROUP BY 1) m ON m.source_id = r.registration_id
      LEFT JOIN (SELECT registration_id, list(listing_id::VARCHAR ORDER BY listing_id) AS listing_ids FROM listings
                 WHERE registration_id IS NOT NULL AND valid_to IS NULL GROUP BY 1) l USING (registration_id)
@@ -190,29 +196,19 @@ export const RECORD_TABLES: [name: string, sql: string][] = [
      LEFT JOIN linked k USING (entity_id)
      GROUP BY ALL`,
   ],
-  // Every parcel, dwelling, listing and registration with the dwelling and parcel it is in, for `Places.tsx`.
+  // The dwelling and parcel each dwelling, listing and registration is in, for the profiles' "Also at" sections (`Linked.tsx`).
   // A listing that rents several dwellings together is in no one of them, only on their parcel.
   [
     'records_places',
-    `WITH rooms AS (SELECT source, source_id, any_value(room) AS room FROM dwelling_members WHERE relation = 'is' GROUP BY ALL)
-     SELECT 'parcel' AS type, id, label, NULL::VARCHAR AS dwelling_id, id AS parcel_id, true AS active,
-            NULL::VARCHAR AS room, NULL::VARCHAR AS host_id, []::VARCHAR[] AS entity_ids, []::VARCHAR[] AS covers
-     FROM records_parcels
+    `SELECT 'dwelling' AS type, id, id AS dwelling_id, parcel_id FROM records_dwellings
      UNION ALL
-     SELECT 'dwelling', id, label, id, parcel_id, true, NULL, NULL, [], [] FROM records_dwellings
-     UNION ALL
-     SELECT 'listing', l.id, l.label, l.dwelling_ids[1], d.parcel_id, l.is_active, m.room, l.host_id,
-            coalesce(h.host_entity_ids, []), l.covers_dwelling_ids
+     SELECT 'listing', l.id, l.dwelling_ids[1], d.parcel_id
      FROM records_listings l
      LEFT JOIN records_dwellings d ON d.id = coalesce(l.dwelling_ids[1], l.covers_dwelling_ids[1])
-     LEFT JOIN records_hosts h ON h.id = l.host_id
-     LEFT JOIN rooms m ON m.source = 'listing' AND m.source_id = l.id
      UNION ALL
-     SELECT 'registration', r.id, r.id, r.dwelling_ids[1], coalesce(d.parcel_id, r.parcel_id), r.is_active, m.room, NULL,
-            r.registrant_entity_ids, []
+     SELECT 'registration', r.id, r.dwelling_ids[1], coalesce(d.parcel_id, r.parcel_id)
      FROM records_registrations r
-     LEFT JOIN records_dwellings d ON d.id = r.dwelling_ids[1]
-     LEFT JOIN rooms m ON m.source = 'registration' AND m.source_id = r.id`,
+     LEFT JOIN records_dwellings d ON d.id = r.dwelling_ids[1]`,
   ],
 ];
 

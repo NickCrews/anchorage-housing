@@ -29,7 +29,7 @@ Following a linked record adds a dialog; Esc, or the back button, returns to
 the one under it, and the page beneath keeps its filters.
 
 `?from=host:21511476&via=listing_ids` on an explorer table shows only the
-records that field of that record links to. A dialog's "Open all" buttons go
+records that field of that record links to. A profile's "Open in table" links go
 there.
 
 ## The workspace
@@ -54,6 +54,7 @@ in `src/workspace/`:
   that is missing or zero says why, from `empty` and `zero` in `records/types.ts`.
 - `charts.tsx` charts a column as bars or a histogram, in the headers and in
   the charts panel; clicking a bar or dragging across the histogram filters.
+  A link column's header histogram counts rows by how many records each links to.
 - `palette.ts` gives each category value one color, used by its tag, its bars
   and its marks on the map. Filtering never recolors anything.
 - `hover.ts` holds the record under the pointer. The map rings it, and the grid
@@ -64,10 +65,18 @@ in `src/workspace/`:
   `Workspace` with every record type, and each dashboard is one started from
   its own `Preset`.
 
-A profile nests what a record is linked to by place (`records/Places.tsx`): a
-parcel holds dwellings, and a dwelling holds listings and registrations. A
-listing that rents several dwellings together sits beside them on their parcel.
-`records_places` holds each record's dwelling and parcel.
+A profile shows the record's own fields, then a section for each way it links to
+others (`records/Linked.tsx`), such as a listing's registration, dwelling, parcel
+and host. Each linked record is a card with its main fields (`CARDS`), and
+clicking it opens its profile. "Also at this dwelling" and "Also at this parcel"
+hold the other records there, found through `records_places`, which has each
+record's dwelling and parcel. A listing that rents several dwellings
+together is in no single dwelling, so it appears under their parcel.
+
+A column's `group` moves it out of the profile's main fields: `earnings` to a
+listing's last section, `freshness` to a closed "Data freshness" note at the foot.
+A listing with neither a registered address nor an exact pin on Airbnb is a circle
+on its map (`RecordMap.tsx`), not a dot.
 
 The record types, their columns and the `records_*` tables behind them are in
 `src/records/`. A new column there appears in the grid, the filters, the

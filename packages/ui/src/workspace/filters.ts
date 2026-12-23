@@ -4,7 +4,7 @@
  * legend set it, so a chart of a column can leave that column's own filter
  * out and keep every bar clickable.
  */
-import { int, money } from '../format';
+import { int, mediumDate, money } from '../format';
 import type { LinkedFrom } from '../records/route';
 import { RECORDS, type Column } from '../records/types';
 
@@ -13,7 +13,7 @@ export type Filter =
   | { op: 'in'; values: (string | null)[] }
   /** The text, or a linked record's label, contains this. */
   | { op: 'contains'; text: string }
-  /** From `min` to `max`, both included; null leaves an end open. Dates are `YYYY-MM-DD`. */
+  /** From `min` to `max`, both included; null leaves an end open. Dates are `YYYY-MM-DD`. For a link column, how many records it links to. */
   | { op: 'range'; min: number | string | null; max: number | string | null }
   | { op: 'filled'; filled: boolean };
 
@@ -30,6 +30,7 @@ export const ident = (name: string) => `"${name.replaceAll('"', '""')}"`;
 const literal = (value: string) => `'${value.replaceAll("'", "''")}'`;
 
 const isList = (c: Column) => c.kind === 'tags' || c.kind === 'links';
+export const isLinked = (c: Column): c is Column & { kind: 'link' | 'links' } => c.kind === 'link' || c.kind === 'links';
 export const isNumeric = (c: Column) => c.kind === 'int' || c.kind === 'money' || c.kind === 'year';
 
 /** A number of the column, short enough for an axis or legend. */
@@ -42,6 +43,10 @@ export const valueName = (c: Column, value: string | null): string =>
 
 /** A column's value as a chart, color or filter list groups it: text, null when empty. */
 export const valueSql = (c: Column) => `${ident(c.key)}::VARCHAR`;
+
+/** What a range filter or histogram of the column measures: its value, or how many records it links to. */
+export const measureSql = (c: Column) =>
+  c.kind === 'links' ? `coalesce(len(${ident(c.key)}), 0)` : c.kind === 'link' ? `(${ident(c.key)} IS NOT NULL)::INTEGER` : ident(c.key);
 
 /** Each value of a category among the rows of `from` with how many have it, most common first; for a list column, each item. */
 export const valueCountsSql = (c: Column, from: string) =>
@@ -62,7 +67,7 @@ export function filterSql(column: Column, filter: Filter): string {
     case 'contains': {
       const like = literal(`%${filter.text}%`);
       if (column.labelKey) return `${ident(column.labelKey)} ILIKE ${like}`;
-      if (column.kind === 'link' || column.kind === 'links') {
+      if (isLinked(column)) {
         const ids = `(SELECT id FROM records_labels WHERE type = ${literal(column.to)} AND label ILIKE ${like})`;
         return column.kind === 'link' ? `${col} IN ${ids}` : `list_has_any(${col}, (SELECT coalesce(list(id), []) FROM ${ids}))`;
       }
@@ -71,8 +76,8 @@ export function filterSql(column: Column, filter: Filter): string {
     case 'range': {
       const bound = (v: number | string) => (column.kind === 'date' ? `DATE ${literal(String(v))}` : String(Number(v)));
       const parts: string[] = [];
-      if (filter.min !== null) parts.push(`${col} >= ${bound(filter.min)}`);
-      if (filter.max !== null) parts.push(`${col} <= ${bound(filter.max)}`);
+      if (filter.min !== null) parts.push(`${measureSql(column)} >= ${bound(filter.min)}`);
+      if (filter.max !== null) parts.push(`${measureSql(column)} <= ${bound(filter.max)}`);
       return parts.length ? `(${parts.join(' AND ')})` : 'true';
     }
     case 'filled':
@@ -141,11 +146,12 @@ export function describeFilter(column: Column, filter: Filter): string {
     case 'contains':
       return `contains “${filter.text}”`;
     case 'range': {
-      const n = (v: number | string) => (typeof v === 'number' ? v.toLocaleString('en-US') : v);
-      if (filter.min !== null && filter.min === filter.max) return `is ${column.kind === 'year' ? filter.min : n(filter.min)}`;
-      if (filter.min !== null && filter.max !== null) return `from ${n(filter.min)} to ${n(filter.max)}`;
-      if (filter.min !== null) return `at least ${n(filter.min)}`;
-      return filter.max !== null ? `at most ${n(filter.max)}` : 'is anything';
+      const n = (v: number | string) => (typeof v === 'number' ? v.toLocaleString('en-US') : mediumDate(Date.parse(v)));
+      const of = isLinked(column) ? 'count ' : '';
+      if (filter.min !== null && filter.min === filter.max) return `${of}is ${column.kind === 'year' ? filter.min : n(filter.min)}`;
+      if (filter.min !== null && filter.max !== null) return `${of}from ${n(filter.min)} to ${n(filter.max)}`;
+      if (filter.min !== null) return `${of}at least ${n(filter.min)}`;
+      return filter.max !== null ? `${of}at most ${n(filter.max)}` : 'is anything';
     }
     case 'filled':
       return filter.filled ? 'is filled in' : 'is empty';

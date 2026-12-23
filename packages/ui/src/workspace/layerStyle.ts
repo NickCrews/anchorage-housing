@@ -22,8 +22,10 @@ export interface LayerStyle {
   /** The column that colors the points or outlines; null uses `color`. */
   colorBy: string | null;
   color: Rgb;
-  /** Point radius, px. */
+  /** Point radius, px, or meters on the ground with `inMeters`. */
   size: number;
+  /** Draws points as areas of a fixed size on the ground, for places known only roughly. */
+  inMeters?: boolean;
   /** 0 to 1. */
   opacity: number;
 }

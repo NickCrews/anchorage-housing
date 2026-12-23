@@ -4,7 +4,7 @@ import { Loading } from '../components/Loading';
 import { int, isoDate, money, monthLabel, longDate } from '../format';
 import { useQuery } from '../records/sql';
 import type { Column } from '../records/types';
-import { filterSql, ident, isCategory, isNumeric, numberLabel, valueName, valueSql } from './filters';
+import { filterSql, ident, isCategory, isLinked, isNumeric, measureSql, numberLabel, valueName, valueSql } from './filters';
 import { css, softColor, valueColor } from './palette';
 import { columnOf, type View } from './view';
 
@@ -71,12 +71,13 @@ export const CategoryBars: FC<{ view: View; column: Column }> = ({ view, column 
 
 /**
  * A column's distribution in the height of a table header, which also
- * filters: a histogram to drag across for numbers and dates, a ribbon of
- * values to click for categories, and for text and links the share filled in.
+ * filters: a histogram to drag across for numbers, dates and how many records
+ * a link column links to, a ribbon of values to click for categories, and for
+ * text the share filled in.
  */
 export const HeaderChart: FC<{ view: View; column: Column }> = ({ view, column }) => {
   if (isCategory(column)) return <ValueRibbon view={view} column={column} />;
-  if (isCharted(column)) return <Histogram view={view} column={column} bins={24} mini className="h-full w-full" />;
+  if (isCharted(column) || isLinked(column)) return <Histogram view={view} column={column} bins={24} mini className="h-full w-full" />;
   return <FilledRibbon view={view} column={column} />;
 };
 
@@ -202,22 +203,25 @@ interface HistogramProps {
 /**
  * How many rows fall in each range: every row in a pale bar, the ones the
  * filters keep over it, and a dashed line at the kept rows' median. Dragging
- * across it filters the column to a range; a click clears that.
+ * across it filters the column to a range; a click clears that. A link
+ * column's bars are how many records each row links to, one bar per count.
  */
 export const Histogram: FC<HistogramProps> = ({ view, column, cap, bins = 30, label, mini = false, className = 'h-full' }) => {
   const { table, needs } = view.source;
   const isDate = column.kind === 'date';
+  const counts = isLinked(column);
   // Days since 1970 for a date, so both kinds bin alike.
-  const x = isDate ? `(${ident(column.key)} - DATE '1970-01-01')` : `${ident(column.key)}::DOUBLE`;
+  const x = isDate ? `(${ident(column.key)} - DATE '1970-01-01')` : `${measureSql(column)}::DOUBLE`;
   const { rows: extent, error: extentError } = useQuery(
     `SELECT min(${x})::DOUBLE AS lo, max(${x})::DOUBLE AS hi, quantile_cont(${x}, 0.98)::DOUBLE AS most FROM ${table}`,
     needs,
   );
   const e = extent[0];
   const hiAll = Number(e?.hi ?? 0);
-  const hi = cap !== undefined ? Math.min(cap, hiAll) : !isDate && hiAll > 1.5 * Number(e?.most) ? Number(e?.most) : hiAll;
-  const step = niceStep((hi - Number(e?.lo ?? 0)) / bins);
-  const lo = Math.floor(Number(e?.lo ?? 0) / step) * step;
+  // Most rows link to no more than a few records, so counts are never merged but in the last bar.
+  const hi = counts ? Math.min(hiAll, bins - 1) : cap !== undefined ? Math.min(cap, hiAll) : !isDate && hiAll > 1.5 * Number(e?.most) ? Number(e?.most) : hiAll;
+  const step = counts ? 1 : niceStep((hi - Number(e?.lo ?? 0)) / bins);
+  const lo = counts ? 0 : Math.floor(Number(e?.lo ?? 0) / step) * step;
   const count = Math.max(1, Math.floor((hi - lo) / step) + 1);
   const kept = view.predicateWithout({ column: column.key });
   const own = view.predicate;
@@ -226,7 +230,7 @@ export const Histogram: FC<HistogramProps> = ({ view, column, cap, bins = 30, la
       ? `SELECT least(greatest(floor((${x} - ${lo}) / ${step}), 0), ${count - 1})::INTEGER AS bin, count(*)::INTEGER AS every,
            count(*) FILTER (WHERE ${kept})::INTEGER AS kept,
            (SELECT median(${x})::DOUBLE FROM ${table} WHERE ${own}) AS middle
-         FROM ${table} WHERE ${ident(column.key)} IS NOT NULL GROUP BY 1`
+         FROM ${table} WHERE ${x} IS NOT NULL GROUP BY 1`
       : null,
     needs,
   );
@@ -257,7 +261,8 @@ export const Histogram: FC<HistogramProps> = ({ view, column, cap, bins = 30, la
   };
 
   const filter = view.filters[column.key];
-  const range = filter?.op === 'range' ? filter : null;
+  const range =
+    filter?.op === 'range' ? filter : counts && filter?.op === 'filled' ? (filter.filled ? { min: 1, max: null } : { min: null, max: 0 }) : null;
   const position = (v: number | string) => (typeof v === 'string' ? Date.parse(v) / DAY : v);
   const inRange = (bin: number) => {
     if (drag) return bin >= Math.min(drag.from, drag.to) && bin <= Math.max(drag.from, drag.to);
@@ -292,8 +297,9 @@ export const Histogram: FC<HistogramProps> = ({ view, column, cap, bins = 30, la
   const exact = (n: number) => (isDate ? longDate(n * DAY) : column.kind === 'money' ? money(n) : numberLabel(column, n));
   const from = exact(lo + first * step);
   // A whole-number or date bar one unit wide holds a single value.
-  const to = exact(lo + (last + 1) * step - (isDate || column.kind === 'int' || column.kind === 'year' ? 1 : 0));
-  const span = last === count - 1 && hi < hiAll ? `${from} or more` : from === to ? from : `${from} to ${to}`;
+  const to = exact(lo + (last + 1) * step - (isDate || column.kind === 'int' || column.kind === 'year' || counts ? 1 : 0));
+  const values = last === count - 1 && hi < hiAll ? `${from} or more` : from === to ? from : `${from} to ${to}`;
+  const span = counts ? `${values} linked` : values;
 
   return (
     <div ref={box} className={`relative ${className}`}>
@@ -332,9 +338,11 @@ export const Histogram: FC<HistogramProps> = ({ view, column, cap, bins = 30, la
           ))}
           {rows.map((r) => {
             const bin = Number(r.bin);
-            const bar = (n: number, className: string) => (
-              <rect x={left + bin * barWidth + 0.5} y={y(n)} width={Math.max(1, barWidth - 1)} height={Math.max(0, top + plotHeight - y(n))} className={className} />
-            );
+            const bar = (n: number, className: string) => {
+              // A count few rows have stays visible beside one that nearly all have.
+              const height = Math.max(counts && n > 0 ? 2 : 0, top + plotHeight - y(n));
+              return <rect x={left + bin * barWidth + 0.5} y={top + plotHeight - height} width={Math.max(1, barWidth - 1)} height={height} className={className} />;
+            };
             return (
               <g key={bin}>
                 {!mini && bar(Number(r.every), 'fill-slate-200')}
