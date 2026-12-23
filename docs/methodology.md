@@ -62,8 +62,8 @@ in the format and validator defined in
 names and full text, so they stay in `data/private/` and are never
 published. The Facebook import parses each distinct text
 ([facebook-parser](../packages/facebook-parser/README.md)), keeps what the
-parser read and a short excerpt behind each value, replaces the author and
-text with keyed hashes, and publishes no names, photos or contact details
+parser read and a short excerpt behind each value, replaces the text
+with hashes, and publishes no authors, photos or contact details
 ([facebook-import](../packages/facebook-import/README.md#what-is-published)).
 A street address is published only on an advertisement to rent or sell,
 and is geocoded with the Muni's geocoder like a license address; an offer

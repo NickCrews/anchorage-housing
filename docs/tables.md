@@ -31,8 +31,7 @@ voter file, on these columns:
   `location_is_exact` saying whether it is exact or jittered; a
   registration's geocoded coordinate.
 - `post_occurrence_id`, `facebook_id` and `url`: a Facebook post
-  occurrence's ids and link. `author_key` links one author's posts
-  without naming them.
+  occurrence's ids and link.
 
 ## From Airbnb
 
@@ -291,10 +290,10 @@ from the text, with its confidence; nothing here is cleaned up for a model.
   seen in one group or one Marketplace search, so a post shared to three
   groups is three rows. `surface` is `group` or `marketplace`, `media_type` is
   `text`, `share`, `photo`, `video` or `link`, and `fetch_window_id` names
-  the pass it is attributed to. The author is `author_key` and the text is
-  `text_key` and `normalized_text_key`: keyed hashes that are equal for the
-  same author, the same text, and the same text up to case, spacing and
-  punctuation (a repost). `body_source` says where the text came from
+  the pass it is attributed to. The author is left out. The text is
+  `text_key` and `normalized_text_key`: hashes that are equal for the same
+  text, and for the same text up to case, digits, spacing and punctuation (a
+  repost). `body_source` says where the text came from
   (`api`, `browser` or `ocr`); when the export later recovered text the
   fetch did not return, `recovered_by` names the recovery row whose text
   was read. `housing_probability` is the parser's probability that the post

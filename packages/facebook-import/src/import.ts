@@ -8,9 +8,9 @@
  *
  * - `exports/<bundle_id>/`: bundles, as `packages/facebook-export` specifies.
  * - `parse-cache/`: parse results by parser and text key.
- * - `hash-key`: the key for the published hashes; see `anonymize.ts`.
  *
- * None of it is published. Each import rebuilds the tables from every
+ * None of it is published. With `saveDir`, the published tables are also
+ * written there as files, which `loadFacebookTables` loads elsewhere. Each import rebuilds the tables from every
  * bundle, so dropping a bundle from the archive drops its posts.
  */
 
@@ -27,10 +27,11 @@ import { report } from '@anchorage-housing/utils/checks';
 import { toSqlTimestamp, todayUtc, type IsoDate } from '@anchorage-housing/utils/dates';
 import { describeError, log } from '@anchorage-housing/utils/log';
 
-import { hasher, loadHashKey } from './anonymize.ts';
+import { hashText } from './anonymize.ts';
 import { runChecks } from './checks.ts';
 import { addressesInMuni, geocodeOfferAddresses, type GeocodeOptions } from './geocode.ts';
 import { buildRows, mergeBundles } from './rows.ts';
+import { saveTables } from './files.ts';
 import { geocodedAddresses, logRun, recordGeocodes, replaceFacebookTables, type RunRow } from './store.ts';
 
 export const DEFAULT_ARCHIVE_DIR = 'data/private/facebook';
@@ -45,6 +46,8 @@ export interface ImportFacebookOptions {
   /** Skip geocoding, e.g. offline. */
   skipGeocoding?: boolean;
   geocode?: GeocodeOptions;
+  /** Also save the published tables as files in this directory; see `files.ts`. */
+  saveDir?: string;
 }
 
 /** Bundle directories in the archive, by name. */
@@ -96,15 +99,14 @@ export async function importFacebook(options: ImportFacebookOptions): Promise<bo
     log.info(`${merged.posts.length} posts from ${bundles.length} bundles`);
 
     // ---- parse phase -------------------------------------------------------
-    const hash = hasher(loadHashKey(archiveDir));
     const texts: PostText[] = merged.posts
       .filter((p) => p.text)
-      .map((p) => ({ textKey: hash(p.text), text: p.text, postedOn: p.post.posted_at?.slice(0, 10) ?? null }));
+      .map((p) => ({ textKey: hashText(p.text), text: p.text, postedOn: p.post.posted_at?.slice(0, 10) ?? null }));
     const parse = await parseWithCache(parser, texts, join(archiveDir, 'parse-cache'), {
       ...(options.parseLimit !== undefined ? { limit: options.parseLimit } : {}),
     });
 
-    const rows = buildRows(merged, parse.parsed, hash, parserName);
+    const rows = buildRows(merged, parse.parsed, parserName);
     const checks = runChecks(rows, merged);
     if (!report(checks)) {
       const names = checks.filter((c) => !c.passed && c.severity === 'error').map((c) => c.name);
@@ -138,6 +140,10 @@ export async function importFacebook(options: ImportFacebookOptions): Promise<bo
       `facebook_post_occurrences: ${rows.postOccurrences.length}; facebook_offers: ${rows.offers.length}; ` +
         `prices: ${rows.prices.length}; geocoded ${geocodes.filter((g) => g.matchedAddress).length} of ${geocodes.length} new addresses`,
     );
+    if (options.saveDir) {
+      await saveTables(db, options.saveDir);
+      log.info(`saved the published tables in ${options.saveDir}`);
+    }
     log.info(`=== Facebook import ${importDate}: PASSED ===`);
     return true;
   } catch (err) {

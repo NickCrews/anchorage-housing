@@ -1,0 +1,57 @@
+name: Facebook load
+
+# Loads the Facebook tables in packages/facebook-import/tables/ into the published database.
+# The import that makes them reads private export bundles, so it runs on a
+# maintainer's machine and its result arrives as a commit.
+on:
+  push:
+    branches: [main]
+    paths: ["packages/facebook-import/tables/*.parquet"]
+  workflow_dispatch:
+
+# Never let two runs write to the database at once.
+# `queue: max` keeps every waiting run; by default a newer one cancels it.
+concurrency:
+  group: db-write
+  cancel-in-progress: false
+  queue: max
+
+jobs:
+  load:
+    runs-on: ubuntu-latest
+    # Reads about 2 MB of Parquet: seconds.
+    timeout-minutes: 15
+    env:
+      DB_PATH: data/anchorage_housing.duckdb
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - run: pnpm --filter "@anchorage-housing/cli..." typecheck
+
+      - name: Restore previous database
+        uses: ./.github/actions/restore-db
+        with:
+          db-path: ${{ env.DB_PATH }}
+          start-fresh: false
+          account-id: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          api-token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+
+      - name: Load the Facebook tables
+        run: node packages/cli/src/cli.ts scrape facebook --db "$DB_PATH" --load packages/facebook-import/tables --verbose
+
+      # Reached only if the load wrote.
+      - name: Publish updated database
+        uses: ./.github/actions/publish-db
+        with:
+          db-path: ${{ env.DB_PATH }}
+          account-id: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          api-token: ${{ secrets.CLOUDFLARE_API_TOKEN }}

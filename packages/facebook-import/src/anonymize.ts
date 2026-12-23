@@ -1,19 +1,15 @@
 /**
- * What the import publishes in place of personal information: keyed hashes
- * for the author and the text, and short excerpts with long numbers masked.
+ * What the import publishes in place of a post's text: hashes that link
+ * identical posts, and short excerpts with long numbers masked.
  *
- * The hash key is private. With it, anyone could test whether a given
- * author id or text is in the data; without it, a key reveals nothing. It is
- * read from `FACEBOOK_HASH_KEY`, or from `hash-key` in the private archive,
- * which the first import creates. Keep the file: a new key changes every
- * published key, so authors and reposts no longer match across releases.
+ * Only text is hashed. A hash of a Facebook user id would identify the
+ * author: ids are numbers, so anyone could hash one and look for it. A
+ * post's text can't be guessed that way.
  */
 
-import { createHmac, randomBytes } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { createHash } from 'node:crypto';
 
-/** Hex digits kept from each HMAC: 64 bits, enough that distinct values never collide in this data. */
+/** Hex digits kept from each hash: 64 bits, enough that distinct texts never collide in this data. */
 const KEY_HEX_DIGITS = 16;
 
 /** The longest excerpt published. */
@@ -22,21 +18,9 @@ export const MAX_EXCERPT_LENGTH = 40;
 /** A run of this many digits or more is masked in excerpts: phone numbers, account and ID numbers. */
 export const MASKED_DIGIT_RUN = 7;
 
-export function loadHashKey(archiveDir: string): string {
-  const fromEnv = process.env.FACEBOOK_HASH_KEY;
-  if (fromEnv) return fromEnv;
-  const path = join(archiveDir, 'hash-key');
-  if (!existsSync(path)) {
-    mkdirSync(dirname(path), { recursive: true });
-    writeFileSync(path, randomBytes(32).toString('hex') + '\n', { mode: 0o600 });
-  }
-  return readFileSync(path, 'utf8').trim();
-}
-
-export type Hasher = (value: string) => string;
-
-export function hasher(key: string): Hasher {
-  return (value) => createHmac('sha256', key).update(value).digest('hex').slice(0, KEY_HEX_DIGITS);
+/** The first 16 hex digits of the text's SHA-256. */
+export function hashText(text: string): string {
+  return createHash('sha256').update(text).digest('hex').slice(0, KEY_HEX_DIGITS);
 }
 
 /** Text with case, digits, punctuation and whitespace removed, so a repost with a new price or date matches. */

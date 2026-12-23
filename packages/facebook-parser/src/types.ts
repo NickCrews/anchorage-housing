@@ -111,7 +111,7 @@ export interface ParsedPost {
 
 /** The text of one post, as the parser sees it. */
 export interface PostText {
-  /** A stable key for the text, used for caching; the import uses an HMAC of the text. */
+  /** A stable key for the text, used for caching; the import uses a hash of the text. */
   textKey: string;
   text: string;
   /** When the post was made, for resolving relative dates. */

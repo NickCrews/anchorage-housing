@@ -54,6 +54,14 @@ describe('main', () => {
     expect(calls).toEqual([['facebook', { dbPath: db, parser: 'local', parseLimit: 10, skipGeocoding: true }]]);
   });
 
+  it('loads saved facebook tables, and takes no import option with them', async () => {
+    const { scrapers, calls } = recorders();
+    const db = await dbPath();
+    expect(await main(['scrape', 'facebook', '--db', db, '--load', 'saved'], scrapers)).toBe(0);
+    expect(await main(['scrape', 'facebook', '--db', db, '--load', 'saved', '--parser', 'rules'], scrapers)).toBe(2);
+    expect(calls).toEqual([['facebook', { dbPath: db, loadDir: 'saved' }]]);
+  });
+
   it('rejects an unknown parser', async () => {
     const { scrapers } = recorders();
     expect(await main(['scrape', 'facebook', '--db', await dbPath(), '--parser', 'gpt'], scrapers)).toBe(2);

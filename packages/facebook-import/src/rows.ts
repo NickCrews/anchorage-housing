@@ -5,10 +5,10 @@
  * What is published, and what is not:
  *
  * - Ids, URLs, surfaces, groups, timestamps and photo counts: published.
- * - The author's id: published only as a keyed hash; the name never.
+ * - The author's id and name: never.
  * - The post's title, body, price, beds, lease, location and other detail
  *   lines, its MLS number, and photo URLs: never.
- *   A keyed hash of the text links identical posts.
+ *   A hash of the text links identical posts.
  * - What the parser read: published, each value with an excerpt of at most
  *   40 characters from the text, long digit runs masked.
  * - Street addresses: only on offers to rent or sell a dwelling, which are
@@ -33,7 +33,7 @@ import type {
 } from '@anchorage-housing/db/schema';
 import { postText, type Extracted, type OfferKind, type ParsedPost } from '@anchorage-housing/facebook-parser/types';
 
-import { normalizeText, excerpt, type Hasher } from './anonymize.ts';
+import { normalizeText, excerpt, hashText } from './anonymize.ts';
 
 export type PostOccurrenceRow = typeof facebookPostOccurrences.$inferInsert;
 export type OfferRow = typeof facebookOffers.$inferInsert;
@@ -138,11 +138,11 @@ export interface Rows {
  * whose text has none (no text, or past a parse limit) gets a posts row and
  * no offer.
  */
-export function buildRows(merged: Merged, parsed: ReadonlyMap<string, ParsedPost>, hash: Hasher, parserName: string): Rows {
+export function buildRows(merged: Merged, parsed: ReadonlyMap<string, ParsedPost>, parserName: string): Rows {
   const rows: Rows = { postOccurrences: [], offers: [], prices: [], excerpts: [], classifications: [], groups: [], fetchWindows: [] };
 
   for (const { post, bundleId, text, bodySource, recoveredBy } of merged.posts) {
-    const textKey = text ? hash(text) : null;
+    const textKey = text ? hashText(text) : null;
     const result = textKey ? parsed.get(textKey) : undefined;
     const normalized = text ? normalizeText(text) : '';
     rows.postOccurrences.push({
@@ -157,9 +157,8 @@ export function buildRows(merged: Merged, parsed: ReadonlyMap<string, ParsedPost
       mediaType: post.media_type,
       postedAt: post.posted_at,
       fetchedAt: post.fetched_at,
-      authorKey: post.author_id ? hash(`author:${post.author_id}`) : null,
       textKey,
-      normalizedTextKey: normalized ? hash(`normalized:${normalized}`) : null,
+      normalizedTextKey: normalized ? hashText(normalized) : null,
       textLength: text ? text.length : null,
       bodySource,
       recoveredBy,
