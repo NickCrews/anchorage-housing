@@ -48,15 +48,15 @@ the voter list of 2026-04-08, in two passes:
 | 1 | owners, registrants, company officials, licensees, owners' households; exact first names | 574 | 2 to 3 |
 | 2 | also other voters at the owner's mailing address, officials of a licensee company, nicknames, and listings sharing a registrant name | 139 | 0 to 7 |
 
-The script holds the rules of the second pass. Another 44 hosts were decided
-by hand, from profile text, trade names and middle names. Of the mentions
+The script holds the rules of the second pass. Another 45 hosts were decided
+by hand, from profile text, trade names, middle names and company filings. Of the mentions
 behind the Municipality's active STRs:
 
 | role | mentions | linked before | linked after |
 | --- | ---: | ---: | ---: |
-| owner | 1,876 | 270 | 905 |
-| registrant | 2,789 | 266 | 620 |
-| host | 1,143 | 88 | 845 |
+| owner | 1,876 | 270 | 908 |
+| registrant | 2,789 | 266 | 649 |
+| host | 1,143 | 88 | 846 |
 
 ## How far to trust it
 
@@ -76,14 +76,16 @@ behind the Municipality's active STRs:
 
 ## What is left
 
-298 hosts of active listings:
+297 hosts of active listings:
 
 - most have nobody of their first name behind their listings: managers, and
   companies missing from the state's download
   ([#133](https://github.com/NickCrews/anchorage-housing/issues/133)). The
-  largest are Jeff (126511524, 37 listings, registered to Great North Lodging
-  and Arctic Fox Vacation Rentals) and Crystal (64323285, 28 listings,
-  registered to Kingsley's Properties);
+  largest is Crystal (64323285, 28 listings). 27 are registered to Kingsley's
+  Properties, whose only member is Phung Kim Lam. Crystal may be the name Lam
+  goes by: Lam and Kingsley Troy Llego are members of the company behind OMG
+  Nails & Spa, and a Yelp review praises "Crystal and Troy" there. No source
+  says so outright, so the host is unlinked;
 - some have two people of that name, or one behind less than half of the
   listings;
 - some are hotels and platforms, such as Evolve, which the script does not

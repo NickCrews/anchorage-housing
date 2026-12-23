@@ -352,3 +352,9 @@ decided_on,decided_by,entity_id,relation,other_entity_id,verdict,note
 2026-12-23,claude,E001714,member_of,E000575,is,Member in state entity 10229572
 2026-12-23,claude,E001730,member_of,E001731,is,Member in state entity 10163124
 2026-12-23,claude,E001735,member_of,E001736,is,Shareholder in state entity 10133363
+2026-12-23,claude,E001753,member_of,E001754,is,Member and manager in state entity 99359
+2026-12-23,claude,E001754,manages_for,E001752,is,"the profile of Airbnb host 448936594, Great North Lodging, says this company manages its reservations"
+2026-12-23,claude,E001755,member_of,E001757,is,Member and manager in state entity 10326585
+2026-12-23,claude,E001755,member_of,E001758,is,Member in state entity 10151784
+2026-12-23,claude,E001756,member_of,E001758,is,Member in state entity 10151784
+2026-12-23,claude,E001755,member_of,E001759,is,Member in the state's company filings

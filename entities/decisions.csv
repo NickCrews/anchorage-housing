@@ -3444,3 +3444,18 @@ decided_on,decided_by,name_key,address_key,verdict,entity_id,example_name,exampl
 2026-12-23,claude,CASEY DOUGLAS KNIGHT,911 MAHO CIR 99515,is,E001526,,,the voter at the mailing address of Casey Knight's parcels
 2026-12-23,claude,DARCIE K SORENSON,2421 REDWOOD ST 99508,is_not,E000339,,,"one owner, spelled Sorenson and Sorensen at one mailing address"
 2026-12-23,claude,DARCIE K SORENSON,2421 REDWOOD ST 99508,is,E000337,,,"one owner, spelled Sorenson and Sorensen at one mailing address"
+2026-12-23,claude,AIRBNB HOST 126511524,,is,E001753,Jeff,,"manager of 49th State Vacation Rentals, Lodging and Tours LLC (state entity 99359), which the profile of Airbnb host Great North Lodging names as manager of its reservations; 21 of Jeff's 37 listings are registered to Great North Lodging, and the company's business license is at 3130 Lark St, one of the buildings"
+2026-12-23,claude,HUFFMAN JEFFREY KENT,6931 GEMINI DR 99504,is,E001753,JEFFREY KENT HUFFMAN,"6931  GEMINI DR, ANCHORAGE, 99504","state entity 99359 gives the name Jeff K Huffman, with members Trinda and Madelyn Huffman; voters Jeffrey Kent, Trinda and Madelyn Huffman live at this address"
+2026-12-23,claude,49TH LLC LODGING RENTALS STATE TOURS VACATION,PO BOX 111768 99511,is,E001754,"49TH STATE VACATION RENTALS, LODGING AND TOURS LLC","PO BOX 111768, ANCHORAGE, AK 99511",company name; state entity 99359
+2026-12-23,claude,49TH LODGING RENTALS STATE TOURS VACATION,PO BOX 111768 99511,is,E001754,"49TH STATE VACATION RENTALS, LODGING AND TOURS","PO BOX 111768, ANCHORAGE, AK 99511",company name; state entity 99359
+2026-12-23,claude,49TH LODGING STATE,,is,E001754,49th State Lodging,"3130 LARK ST 11, ANCHORAGE, AK 99507","registered at 3130 Lark St, the address of the company's business license"
+2026-12-23,claude,K LAM PHUNG,3300 MAX CIR 99507,is,E001755,LAM PHUNG K,"3300 MAX CIRCLE, ANCHORAGE, AK 99507","the person the owner name lists; the parcel is registered to Kingsley's Properties, their company (state entity 10326585)"
+2026-12-23,claude,KIM KINGSLEY LAM LLEGO PHUNG TROY,545 W FIREWEED LN 99503,includes,E001755,LAM PHUNG KIM & LLEGO KINGSLEY TROY,"545 W FIREWEED LANE, ANCHORAGE, AK 99503",the people the owner name lists
+2026-12-23,claude,KIM KINGSLEY LAM LLEGO PHUNG TROY,545 W FIREWEED LN 99503,includes,E001756,LAM PHUNG KIM & LLEGO KINGSLEY TROY,"545 W FIREWEED LANE, ANCHORAGE, AK 99503",the people the owner name lists
+2026-12-23,claude,LAM PHUNG,545 W FIREWEED LN 99503,is,E001755,Phung Lam,"545 W. Fireweed Lane, Anchorage, AK 99503",business licensee at the mailing address of their companies
+2026-12-23,claude,KIM LAM PHUNG,545 W FIREWEED LN 99503,is,E001755,PHUNG KIM LAM,"545  W FIREWEED LN, ANCHORAGE, 99503","the one voter in the state of this name, at the mailing address of their companies"
+2026-12-23,claude,KINGSLEYS PROPERTIES,,is,E001757,Kingsley's Properties,"5440 E 26TH AVE, Unit:APT 1, ANCHORAGE, AK 99508",company name; state entity 10326585
+2026-12-23,claude,KINGSLEYS PROPERTIES,545 W FIREWEED LN 99503,is,E001757,Kingsley's Properties,"545 W. Fireweed Lane, Anchorage, AK 99503",company name; state entity 10326585
+2026-12-23,claude,LLC MANOR81,545 W FIREWEED LN 99503,is,E001758,MANOR81 LLC,"545 W FIREWEED LANE, ANCHORAGE, AK 99503",company name; state entity 10151784
+2026-12-23,claude,LLC TURNAGAIN81,545 W FIREWEED LN 99503,is,E001759,TURNAGAIN81 LLC,"545 W FIREWEED LANE, ANCHORAGE, AK 99503-    ",company name
+2026-12-23,claude,KINGSLEYS LLC PROPERTIES,545 W FIREWEED LN 99503,is,E001757,"Kingsley's Properties, LLC","545 W. Fireweed Lane, Anchorage, AK 99503",company name; state entity 10326585
