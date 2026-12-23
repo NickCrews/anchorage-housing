@@ -7,7 +7,7 @@
  *   publish it. It is over the 25 MiB per-file limit for static assets.
  *   Any origin may read it (CORS), so notebooks running in the browser, such
  *   as marimo's WebAssembly previews, can attach it.
- * - Everything else is the story site's static assets.
+ * - Everything else is the site's static assets.
  */
 
 import type { Env } from './env.ts';

@@ -115,7 +115,7 @@ export const About: FC = () => (
       <Section title="Where the data comes from">
         <SourceTable />
         <p>
-          Records are linked through what they share. A rental listing that shows a registration number leads to the
+          Records are linked through what they share. A listing that shows a registration id leads to the
           registration, which gives an address, which gives a parcel and its owner. A record that lacks the shared fact stays
           unlinked rather than guessed at.
         </p>

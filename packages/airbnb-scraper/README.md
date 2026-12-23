@@ -146,7 +146,7 @@ failure-rate checks judge them in aggregate.
     daily snapshot would be ~2600 listings × ~365 nights = ~950k rows/day.
   - `airbnb_listing_photos` stores a listing's gallery only when it differs from
     the previous one. A median of ~17 URLs on every daily row would dominate
-    the published file, which the viewer downloads whole.
+    the published file, which the site downloads whole.
   - Photos are not in the version key. Hosts reorder and replace photos far
     more often than a listing changes.
   - `airbnb_listing_observations` is ~2600 rows/day and compresses well, so it
@@ -168,8 +168,8 @@ failure-rate checks judge them in aggregate.
 - **Portfolio size is counts, not a classification.** `host_listing_portfolios` is
   derived from `airbnb_listing_observations.host_id` with no extra requests, as a
   time series. Where an owner ends and an operator begins is left to
-  downstream users, so no threshold is stored; the viewer's cutoff is a
-  labelled display choice. It counts only listings inside the Municipality,
+  downstream users, so no threshold is stored; the site's cutoff is a
+  labelled display choice. It counts only listings inside the Muni,
   so it is an Anchorage listing portfolio and undercounts a host who also
   lists elsewhere (issue #34).
 - **Listings are never UPDATEd.** `first_seen_date`, `last_seen_date` and

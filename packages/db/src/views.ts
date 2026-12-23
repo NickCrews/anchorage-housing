@@ -187,8 +187,8 @@ export const listingVersions = defineView(
   () => {
     const o = aliased(airbnbListingObservations, 'o');
 
-    // The listing-page fields, so a listing changing hands, converting from a
-    // whole home to a private room, changing its building type, or changing
+    // The listing-page fields, so a listing changing hands, converting from an
+    // entire home to a private room, changing its building type, or changing
     // its guest, bed, bedroom or bathroom count opens a version.
     const page = struct({
       locationIsExact: o.locationIsExact,
@@ -1365,7 +1365,7 @@ const freshness = (source: string, runs: RunLog, date: PgColumn) =>
 
 /**
  * When each upstream source was last read. One view over every source's run
- * log, so the viewer can show each source's date: a source whose workflow is
+ * log, so the site can show each source's date: a source whose workflow is
  * failing keeps its last good date while the others move on.
  *
  * One row per source, always present, over its runs that completed their

@@ -34,7 +34,7 @@ summed up to any community council, host, month or season.
    their listings?
 4. What does a night cost, and how does that vary by date, season, size and
    neighborhood?
-5. On each night, is each listing booked, closed by its owner, or open?
+5. On each night, is each listing booked, closed by its host, or open?
 
 **Who owns and runs them**
 
@@ -53,7 +53,7 @@ summed up to any community council, host, month or season.
    nights would hotels have had room for them?
 10. Muni revenue: how much room tax does each listing generate, and do a
     few listings pay most of it?
-11. Compliance: does each listing show a valid registration that matches
+11. Compliance: does each listing show an active registration that matches
     its address?
 12. Policy evaluation: when a rule changes, what changes with it? This needs
     a baseline recorded before the change.
@@ -69,10 +69,10 @@ What each question can answer today. The quoted questions are sections of the
 | 2 | Whole dwelling or room for every listing; the owner's homeowner exemption on the parcel, for registered listings | Whether the owner lives on site, seasonality and past use: the Muni asks registrants all three but does not publish the answers |
 | 3 | Estimated nightly, shown by month, per listing and per host ("How much does a short-term rental earn?", "Who runs them, and how much do they make?") | Hosts' listings outside Anchorage ([#26](https://github.com/NickCrews/anchorage-housing/issues/26)) |
 | 4 | Each listing's asking price for its earliest open stay, every day ("What does a night cost?"). Long-term asking rents and sale prices from Facebook posts, with a rent and sale estimate for any size, area or parcel (the [prices report](https://anchoragehousing.info/reports/prices)) | What guests actually paid: a booked night has no price. Signed rents and closed sales |
-| 5 | Open or closed for every listing and night; closed nights estimated as booked or owner-closed ("How often are they booked?") | Airbnb does not say why a night is closed, so booked nights are a range |
+| 5 | Open or closed for every listing and night; closed nights estimated as booked or closed by the host ("How often are they booked?") | Airbnb does not say why a night is closed, so booked nights are a range |
 | 6 | Owner kind and where their tax bill goes, for registered listings; hosts by number of listings ("Who earns the money?") | Owners of listings that show no registration |
-| 7 | One month of earnings against HUD fair market rent, per entire home ("Would owners earn more renting long-term?"). Asking rents from Facebook, and a rent estimate by bedrooms, building and area | A full year of earnings; signed Anchorage rents |
-| 8 | Entire homes by community council, and those whose owner has no homeowner exemption ("What do they take from neighborhoods?"). `dwellings` and `council_housing` count dwellings, and the share of each council's living units listed whole | Whether several registrations at one address with no unit designator are rooms or separate dwellings, until someone decides |
+| 7 | One month of earnings against HUD fair market rent, per entire-home listing ("Would owners earn more renting long-term?"). Asking rents from Facebook, and a rent estimate by bedrooms, building and area | A full year of earnings; signed Anchorage rents |
+| 8 | Entire-home listings by community council, and those whose owner has no homeowner exemption ("What do they take from neighborhoods?"). `dwellings` and `council_housing` count dwellings, and the share of each council's living units listed whole | Whether several registrations at one address with no unit designator are rooms or separate dwellings, until someone decides |
 | 9 | Guest nights and guest capacity per night ("How many visitors do they house?") | Hotel rooms and occupancy by night |
 | 10 | Estimated room tax by listing, and the share the busiest pay ("What do they pay the Muni in room tax?") | The room tax the Muni actually collected, to check the estimate |
 | 11 | Every active listing with a registration problem, at <https://anchorage-str-problems.nickcrews.workers.dev> | |
@@ -85,7 +85,7 @@ What each question can answer today. The quoted questions are sections of the
 - Reviewing `dwelling_conflicts` and recording decisions in `dwellings/`,
   starting with addresses whose registrations carry no unit designator.
 - Long-term rentals, owner-occupied and vacant dwellings, so question 1 covers
-  every home and not only short-term rentals.
+  every dwelling and not only short-term rentals.
 - Vrbo and other platforms. A registration with no Airbnb listing may be
   rented elsewhere.
 - Hosts' full portfolios, including listings outside Anchorage
@@ -129,7 +129,7 @@ What each question can answer today. The quoted questions are sections of the
   sale offers read from Facebook housing posts; and HUD's Fair Market Rents.
   Listings that show a registration id link through it to a street
   address, a parcel and an owner of record. The file records what the
-  sources publish and no estimates; the story site does the estimating
+  sources publish and no estimates; the site does the estimating
   ([methodology](docs/methodology.md#what-the-database-leaves-to-analysis)).
   Other projects can join it on the ids in
   [tables.md](docs/tables.md#join-keys).
@@ -257,13 +257,13 @@ record and mailing address. A registered listing links to all three.
 
 Each piece is already public. Airbnb shows the listing and its host. Since
 July 31, 2026 the Muni has required every listing to show its registration
-number, and the Muni's license portal turns that number into a street
+id, and the Muni's license portal turns that id into a street
 address. The Muni's parcel records name every owner. This repo joins them so
 that every figure can be traced to the listings and parcels behind it and
 checked.
 
 The Municipal Clerk took the Muni's own registration map private in October
-2026, out of concern that a map of rentals marks homes that are likely empty
+2026, out of concern that a map of rentals marks dwellings that are likely empty
 or full of visitors. That combination can already be made by hand from a
 listing's page and the license portal, and other cities publish their
 registrations in bulk, among them

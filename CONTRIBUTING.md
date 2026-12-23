@@ -34,9 +34,9 @@ The workspace packages share the compiler options in `tsconfig.base.json`:
 | `packages/licenses-client` | fetches and parses the Muni's CityView license pages, and finds the newest license id | `utils` |
 | `packages/permits-client` | lists Development Services' monthly building permit reports and parses each PDF | `utils`, `pdfjs-dist` |
 | `packages/muni-gis-client` | queries the Muni's ArcGIS services: feature layers, the address geocoder, community councils | `utils` |
-| `packages/utils` | dates, logging, check results, concurrency, request pacing and retries, `fetch`, the Municipality boundary | none |
+| `packages/utils` | dates, logging, check results, concurrency, request pacing and retries, `fetch`, the Muni's boundary | none |
 | `packages/ui` | the site at anchoragehousing.info: the map explorer, dashboards, and the reports on short-term rentals (with its estimates) and prices | `utils`, `price-model`, SQLRooms (DuckDB-WASM, deck.gl), Recharts, React |
-| `packages/worker` | the Cloudflare Worker at anchoragehousing.info: the story site, the database file, and the SQL MCP server at mcp.anchoragehousing.info | `sql-server`, MCP TypeScript SDK, Wrangler |
+| `packages/worker` | the Cloudflare Worker at anchoragehousing.info: the site, the database file, and the SQL MCP server at mcp.anchoragehousing.info | `sql-server`, MCP TypeScript SDK, Wrangler |
 | `packages/sql-server` | read-only DuckDB query service that runs in a Cloudflare Container behind the MCP server | DuckDB |
 | `packages/problems` | the registration problems site, on a Cloudflare Worker | `@duckdb/duckdb-wasm`, Leaflet, React |
 
@@ -313,7 +313,7 @@ any address does not. The linked voter's residence (`entity_voters`) is where
 the person lives.
 
 ```sh
-pnpm entities voters --evidence            # person entities, STRs first, with candidate voters
+pnpm entities voters --evidence            # person entities, those with STR mentions first, with candidate voters
 pnpm entities voters --entity E000123 --json
 ```
 
@@ -430,7 +430,7 @@ keeps one pending run and cancels the rest; a new workflow that writes the
 database must use the same three settings. The schedules are spread to keep a
 run from waiting behind another.
 
-The story site, the registration problems site and the MCP server read that
+The site, the registration problems site and the MCP server read that
 same file, so a source's data is live once its run succeeds. The Overview's
 "Last fetched" card reads the `source_freshness` view, which has each source's
 latest successful run. Two more workflows use the file:
@@ -493,7 +493,7 @@ Every run fails with `LegacySchemaError` until someone:
   This matters because the published `.duckdb` is the only copy of the
   archive. Where a scraper replaces rows or stores a value it derived (a
   geocode's community council), its README says so and why.
-- **Estimates live in the viewer, not the database.** Revenue, occupancy and
+- **Estimates live on the site, not the database.** Revenue, occupancy and
   booked-or-blocked are interpretations of the calendar and quotes, with
   tunable rules (`DEFAULT_ASSUMPTIONS`). `packages/ui/src/model/estimates.ts`
   builds them in the browser from the published tables, so changing a rule

@@ -52,7 +52,7 @@ export const WhoEarns: FC = () => {
       title="Who earns the money?"
       lede={
         <>
-          The Muni's property records name each property's owner and the address where its tax bill is sent.
+          The Muni's parcel records name each parcel's owner and the address where its tax bill is sent.
           That tells us whether the owner is a person, a family trust or a company, and roughly where they are. We
           can find the owner only for listings that show a Muni registration.
         </>
@@ -61,14 +61,14 @@ export const WhoEarns: FC = () => {
         <>
           We found the owner for <N>{int(s?.matched)}</N> of {int(s?.listings)} listings. Of those,{' '}
           <N>{pct1(s?.muniIndividual)}</N> are owned by people whose tax bill goes to an address in the
-          Municipality.
+          Muni.
         </>,
         <>
           Companies (LLCs, corporations, partnerships) own <N>{pct1(s?.company)}</N> of those listings and earned{' '}
           <N>{pct1(s?.companyRevenue)}</N> of their money in <N>{month}</N>. Click a bar to see their listings.
         </>,
         <>
-          Owners whose tax bill goes outside the Municipality hold <N>{pct1(s?.outside)}</N> of the listings and earned{' '}
+          Owners whose tax bill goes outside the Muni hold <N>{pct1(s?.outside)}</N> of the listings and earned{' '}
           <N>{pct1(s?.outsideRevenue)}</N> of the money. Much of what they earn likely leaves the local economy.
           <Caveat>
             A mailing address is where the tax bill goes, not proof of where someone lives: a local owner can use an

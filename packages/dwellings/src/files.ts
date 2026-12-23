@@ -5,12 +5,12 @@
  * (`dwelling_assignments`), and the database holds a copy of these files
  * (`anchorage-housing dwellings load`).
  *
- * - `dwellings.csv`: dwellings created by hand, for a home no rule found.
+ * - `dwellings.csv`: dwellings no rule found, created by hand.
  * - `decisions.csv`: append-only. Each row places a record in a dwelling
  *   ('is', 'covers') or takes it out ('is_not'). To undo one, append another.
  * - `corrections.csv`: append-only. A value for one of a dwelling's fields;
  *   an empty value clears the correction.
- * - `merges.csv`: append-only. A dwelling that is the same home as another.
+ * - `merges.csv`: append-only. Two dwelling ids that are one dwelling.
  *   A merge into itself undoes its earlier merge.
  */
 

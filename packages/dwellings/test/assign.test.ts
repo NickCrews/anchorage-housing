@@ -98,9 +98,9 @@ describe('assignDwellings', () => {
       { source: 'listing', source_id: '11', rule: 'unlinked@1', via: null, ended_on: '2026-12-02' },
       { source: 'listing', source_id: '11', rule: 'printed_id@1', via: null, ended_on: null },
     ]);
-    const [home] = await db.rows<{ dwelling_id: string }>("SELECT dwelling_id FROM dwellings WHERE address = '100 A ST'");
+    const [registered] = await db.rows<{ dwelling_id: string }>("SELECT dwelling_id FROM dwellings WHERE address = '100 A ST'");
     expect(await db.rows('SELECT dwelling_id, redirect_to, reason FROM dwelling_redirects')).toEqual([
-      { dwelling_id: unlinked!.dwelling_id, redirect_to: home!.dwelling_id, reason: 'emptied' },
+      { dwelling_id: unlinked!.dwelling_id, redirect_to: registered!.dwelling_id, reason: 'emptied' },
     ]);
   });
 

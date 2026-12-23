@@ -24,7 +24,7 @@ import { TABLE_COLUMNS } from '../xf/table';
 import { XfProvider } from '../xf/XfProvider';
 import { XfSide } from '../xf/XfSide';
 
-/** Bedroom bins for entire homes; studios count with one bedroom. */
+/** Bedroom bins for entire-home listings; studios count with one bedroom. */
 const BEDROOM_BINS = ['1', '2', '3', '4+'] as const;
 type BedroomBin = (typeof BEDROOM_BINS)[number];
 
@@ -59,7 +59,7 @@ const rentCase = (rent: Record<BedroomBin, number>) => `CASE
   WHEN l.bedroom_count >= 4 THEN ${rent['4+']}
 END`;
 
-const entireHomesSql = (where: string, month: string, col: string, rent: Record<BedroomBin, number>, costShare: number) => `
+const entireHomeListingsSql = (where: string, month: string, col: string, rent: Record<BedroomBin, number>, costShare: number) => `
   SELECT m.listing_id, l.name, ${BEDROOM_BIN_SQL} AS bedroom_bin,
     coalesce(m.${col}, 0) * ${1 - costShare} AS str_net,
     ${rentCase(rent)} AS rent,
@@ -76,10 +76,10 @@ export const Incentives: FC = () => {
   const [rent, setRent] = useState(DEFAULT_RENT);
   const [costShare, setCostShare] = useState(DEFAULT_COST_SHARE);
 
-  const { row: s } = useRow<{ homes: number; beatsRent: number; beatsRentHigh: number; ownerOcc: number; withParcel: number }>(
-    `WITH h AS (${entireHomesSql('true', focus, 'revenue', rent, costShare)}),
-     hi AS (${entireHomesSql('true', focus, 'revenue_high', rent, costShare)})
-     SELECT count(*)::INT AS homes,
+  const { row: s } = useRow<{ listings: number; beatsRent: number; beatsRentHigh: number; ownerOcc: number; withParcel: number }>(
+    `WITH h AS (${entireHomeListingsSql('true', focus, 'revenue', rent, costShare)}),
+     hi AS (${entireHomeListingsSql('true', focus, 'revenue_high', rent, costShare)})
+     SELECT count(*)::INT AS listings,
        count(*) FILTER (WHERE str_net > rent) / count(*) AS "beatsRent",
        (SELECT count(*) FILTER (WHERE str_net > rent) / count(*) FROM hi) AS "beatsRentHigh",
        count(*) FILTER (WHERE owner_occupied_exemption)::INT AS "ownerOcc",
@@ -134,7 +134,7 @@ export const Incentives: FC = () => {
       steps={[
         <>
           In <N>{month}</N>, after {pct1(costShare)} for running costs, <N>{pct1(s?.beatsRent)}</N> of{' '}
-          {int(s?.homes)} entire homes earned more on Airbnb than a long-term tenant would have paid. Under the high
+          {int(s?.listings)} entire-home listings earned more on Airbnb than a long-term tenant would have paid. Under the high
           estimate, <N>{pct1(s?.beatsRentHigh)}</N> did.
           <Caveat>
             {month} is a quiet month for tourism. The real comparison is a full year on Airbnb against a full year
@@ -142,12 +142,12 @@ export const Incentives: FC = () => {
           </Caveat>
         </>,
         <>
-          Each dot is one entire home. Dots above the dashed line earned more on Airbnb that month than the rent we
+          Each dot is one entire-home listing. Dots above the dashed line earned more on Airbnb that month than the rent we
           assumed. Dots near the line are the ones a new fee, tax or limit on nights would tip one way or the
           other.
         </>,
         <>
-          Some owners live on the parcel. <N>{int(s?.ownerOcc)}</N> of the {int(s?.withParcel)} entire homes we can
+          Some owners live on the parcel. <N>{int(s?.ownerOcc)}</N> of the {int(s?.withParcel)} entire-home listings we can
           match to an owner are on a parcel the owner claims as their home. They are renting part of where they
           live, which is a different choice from renting out a house nobody lives in.
           <Caveat>
@@ -229,15 +229,15 @@ const CAPTION = (
 const Compare: FC<PanelProps> = ({ state, rent, costShare }) => {
   const xf = useXf();
   const { model } = useStory();
-  const { rows, isLoading, error } = useRows<{ bin: string; homes: number; p20: number; p50: number; p80: number; rent: number; beats: number }>(
-    `SELECT bedroom_bin AS bin, count(*)::INT AS homes,
+  const { rows, isLoading, error } = useRows<{ bin: string; listings: number; p20: number; p50: number; p80: number; rent: number; beats: number }>(
+    `SELECT bedroom_bin AS bin, count(*)::INT AS listings,
        quantile_cont(str_net, 0.2) AS p20, quantile_cont(str_net, 0.5) AS p50, quantile_cont(str_net, 0.8) AS p80,
        any_value(rent) AS rent, count(*) FILTER (WHERE str_net > rent) / count(*) AS beats
-     FROM (${entireHomesSql(selectedListingsSql(xf, 'l'), state.month, revenueCol(model), rent, costShare)})
+     FROM (${entireHomeListingsSql(selectedListingsSql(xf, 'l'), state.month, revenueCol(model), rent, costShare)})
      GROUP BY bedroom_bin ORDER BY bedroom_bin`,
     { enabled: !!state.month },
   );
-  const data = rows.map((r) => ({ ...r, label: `${r.bin === '1' ? 'Studio or 1' : r.bin} bedroom${r.bin === '1' ? '' : 's'} (${r.homes})`, err: r.p80 > r.p20 ? [r.p50 - r.p20, r.p80 - r.p50] : null }));
+  const data = rows.map((r) => ({ ...r, label: `${r.bin === '1' ? 'Studio or 1' : r.bin} bedroom${r.bin === '1' ? '' : 's'} (${r.listings})`, err: r.p80 > r.p20 ? [r.p50 - r.p20, r.p80 - r.p50] : null }));
   return (
     <ChartBox isLoading={isLoading} error={error}>
       <ResponsiveContainer width="100%" height="100%">
@@ -252,10 +252,10 @@ const Compare: FC<PanelProps> = ({ state, rent, costShare }) => {
               if (!r) return null;
               return (
                 <div className="bg-popover rounded-md border p-2 text-xs shadow">
-                  <div className="font-medium">{r.bin === '1' ? 'Studio or 1' : r.bin}-bedroom entire homes</div>
+                  <div className="font-medium">{r.bin === '1' ? 'Studio or 1' : r.bin}-bedroom entire-home listings</div>
                   <div>Typical Airbnb earnings after costs {money(r.p50)} (middle 60%: {money(r.p20)} – {money(r.p80)})</div>
                   <div>Long-term rent {money(r.rent)}</div>
-                  <div>{pct1(r.beats)} of {r.homes} earned more than the rent</div>
+                  <div>{pct1(r.beats)} of {r.listings} earned more than the rent</div>
                 </div>
               );
             }}
@@ -276,7 +276,7 @@ const EachHome: FC<PanelProps> = ({ state, rent, costShare }) => {
   const { model } = useStory();
   const { rows, isLoading, error } = useRows<{ name: string; bin: string; rent: number; strNet: number }>(
     `SELECT name, bedroom_bin AS bin, rent, str_net AS "strNet"
-     FROM (${entireHomesSql(selectedListingsSql(xf, 'l'), state.month, revenueCol(model), rent, costShare)})`,
+     FROM (${entireHomeListingsSql(selectedListingsSql(xf, 'l'), state.month, revenueCol(model), rent, costShare)})`,
     { enabled: !!state.month },
   );
   const xMax = Math.max(...Object.values(rent)) * 1.25;
@@ -338,11 +338,11 @@ const EachHome: FC<PanelProps> = ({ state, rent, costShare }) => {
 const ResidentOwners: FC<PanelProps> = ({ state, rent, costShare }) => {
   const xf = useXf();
   const { model } = useStory();
-  const { rows, isLoading, error } = useRows<{ group: string; homes: number; p50: number; beats: number }>(
+  const { rows, isLoading, error } = useRows<{ group: string; listings: number; p50: number; beats: number }>(
     `SELECT CASE WHEN NOT has_parcel THEN 'Owner not known' WHEN owner_occupied_exemption THEN 'Owner lives there' ELSE 'Owner may live elsewhere' END AS "group",
-       count(*)::INT AS homes, median(str_net) AS p50, count(*) FILTER (WHERE str_net > rent) / count(*) AS beats
-     FROM (${entireHomesSql(selectedListingsSql(xf, 'l'), state.month, revenueCol(model), rent, costShare)})
-     GROUP BY ALL ORDER BY homes DESC`,
+       count(*)::INT AS listings, median(str_net) AS p50, count(*) FILTER (WHERE str_net > rent) / count(*) AS beats
+     FROM (${entireHomeListingsSql(selectedListingsSql(xf, 'l'), state.month, revenueCol(model), rent, costShare)})
+     GROUP BY ALL ORDER BY listings DESC`,
     { enabled: !!state.month },
   );
   return (
@@ -360,14 +360,14 @@ const ResidentOwners: FC<PanelProps> = ({ state, rent, costShare }) => {
               return (
                 <div className="bg-popover rounded-md border p-2 text-xs shadow">
                   <div className="font-medium">{r.group}</div>
-                  <div>{int(r.homes)} entire homes</div>
+                  <div>{int(r.listings)} entire-home listings</div>
                   <div>Typical Airbnb earnings after costs {money(r.p50)}</div>
                   <div>{pct1(r.beats)} earned more than the rent</div>
                 </div>
               );
             }}
           />
-          <Bar dataKey="homes" name="Entire homes" fill={CATEGORY[0]} isAnimationActive={false} />
+          <Bar dataKey="listings" name="Entire-home listings" fill={CATEGORY[0]} isAnimationActive={false} />
         </BarChart>
       </ResponsiveContainer>
     </ChartBox>

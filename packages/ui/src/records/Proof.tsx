@@ -96,11 +96,11 @@ const Because: FC<{ link: Link; brief: boolean }> = ({ link, brief }) => {
   const says = (): ReactNode => {
     switch (link.basis) {
       case 'shows_number':
-        return <>{a} shows the number of {b} on Airbnb.</>;
+        return <>{a} shows the id of {b} on Airbnb.</>;
       case 'names_host':
         return <>Airbnb names {b} as the host of {a}.</>;
       case 'printed_id@1':
-        return <>{a} shows the number of {badge('registration', detail.registration_id)}, which is for {b}.</>;
+        return <>{a} shows the id of {badge('registration', detail.registration_id)}, which is for {b}.</>;
       case 'unlinked@1':
         return <>{a} leads to no registration or address, so {b} stands for whatever it rents out.</>;
       case 'combo@1':
