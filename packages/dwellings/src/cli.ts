@@ -22,7 +22,7 @@ import { isIsoDate, todayUtc, type IsoDate } from '@anchorage-housing/utils/date
 import { describeError } from '@anchorage-housing/utils/log';
 
 import { assignDwellings } from './assign.ts';
-import { appendCorrections, appendDecisions, appendDwellings, appendMerges, initFiles } from './files.ts';
+import { appendCorrections, appendDecisions, appendDwellings, appendMerges, appendRegistrationMatches, initFiles } from './files.ts';
 import { newDwellingId } from './ids.ts';
 import { DwellingFilesError, loadDwellings, readAndCheck } from './load.ts';
 
@@ -52,6 +52,10 @@ commands:
   merge FROM INTO
               record that two dwellings are one; FROM resolves to INTO.
               merge FROM FROM undoes it.
+  match LISTING_ID REGISTRATION_ID
+              record that a registration covers a listing whose page does not
+              show it: it shows nothing, Exempt, or an id not on file
+                --not            it does not cover it
   new         create a dwelling no rule found and print its id
                 --street STREET  normalized: '400 TURPIN ST'
                 --unit UNIT      the unit designator: '8'
@@ -149,7 +153,7 @@ export async function dwellingsMain(argv: string[], defaults: DwellingsPaths): P
     return 0;
   }
 
-  const needsBy = ['decide', 'correct', 'merge', 'new'].includes(command);
+  const needsBy = ['decide', 'correct', 'merge', 'match', 'new'].includes(command);
   if (needsBy && !o.by) return usageError(`${command} needs --by`);
   if (!existsSync(o.db!) && command !== 'check') return usageError(`no database at ${o.db}`);
   const db = await connect(o.db!);
@@ -163,7 +167,7 @@ export async function dwellingsMain(argv: string[], defaults: DwellingsPaths): P
       case 'load': {
         const files = await loadDwellings(db, dir);
         process.stdout.write(
-          `loaded ${files.dwellings.length} dwellings, ${files.decisions.length} decisions, ${files.corrections.length} corrections, ${files.merges.length} merges\n`,
+          `loaded ${files.dwellings.length} dwellings, ${files.decisions.length} decisions, ${files.corrections.length} corrections, ${files.merges.length} merges, ${files.registrationMatches.length} registration matches\n`,
         );
         return 0;
       }
@@ -260,6 +264,20 @@ export async function dwellingsMain(argv: string[], defaults: DwellingsPaths): P
         const [from, into] = args;
         if (!from || !into) return usageError('merge needs FROM and INTO');
         await appendMerges(dir, [{ decidedOn: today, decidedBy: o.by!, dwellingId: from, mergedInto: into, note: o.note! }]);
+        break;
+      }
+      case 'match': {
+        const [listingId, registrationId] = args;
+        if (!listingId || !registrationId) return usageError('match needs LISTING_ID and REGISTRATION_ID');
+        for (const [source, id] of [['listing', listingId], ['registration', registrationId]] as const) {
+          if (!(await recordExists(db, source, id))) {
+            process.stderr.write(`no ${source} ${id} in ${o.db}; nothing recorded\n`);
+            return 1;
+          }
+        }
+        const verdict = o.not ? 'is_not' : 'is';
+        await appendRegistrationMatches(dir, [{ decidedOn: today, decidedBy: o.by!, listingId, registrationId, verdict, note: o.note! }]);
+        process.stdout.write(`listing ${listingId} ${verdict} ${registrationId}\n`);
         break;
       }
       case 'new': {

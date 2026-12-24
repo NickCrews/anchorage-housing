@@ -16,6 +16,7 @@ Each active listing gets the first problem that applies:
 
 | Problem | Test |
 | --- | --- |
+| Registered, but id not shown | the listing was matched to an active registration it does not show (`listing_registration_matches`), and is not lodging on Airbnb |
 | No id shown | the listing shows no registration id, does not claim an exemption, and is not lodging on Airbnb |
 | Doubtful exemption claim | the listing claims an exemption and is not lodging on Airbnb |
 | Id not on file | no registration has the id |

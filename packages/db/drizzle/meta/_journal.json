@@ -176,6 +176,20 @@
       "when": 1798072548035,
       "tag": "0024_view_terms",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1798073395937,
+      "tag": "0025_registration_matches",
+      "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1798073399563,
+      "tag": "0026_registration_match_views",
+      "breakpoints": true
     }
   ]
 }

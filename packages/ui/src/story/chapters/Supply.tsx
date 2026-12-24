@@ -14,13 +14,14 @@ import { XfSide } from '../xf/XfSide';
 type Top = 'trend' | 'registration' | 'mix';
 
 export const Supply: FC = () => {
-  const { row: s } = useRow<{ active: number; entire: number; registered: number; noId: number; exempt: number; registrations: number; regsNotOnAirbnb: number }>(
+  const { row: s } = useRow<{ active: number; entire: number; registered: number; noId: number; exempt: number; matched: number; registrations: number; regsNotOnAirbnb: number }>(
     `SELECT
        count(*)::INT AS active,
        count(*) FILTER (WHERE listing_kind = 'Entire home')::INT AS entire,
        count(*) FILTER (WHERE registration_is_active)::INT AS registered,
        count(*) FILTER (WHERE registration_id IS NULL AND claims_exempt IS NOT TRUE)::INT AS "noId",
        count(*) FILTER (WHERE claims_exempt)::INT AS exempt,
+       count(*) FILTER (WHERE matched_registration_is_active)::INT AS matched,
        (SELECT count(*) FROM registrations_active)::INT AS registrations,
        (SELECT count(*) FROM registrations_active WHERE airbnb_listings_active = 0)::INT AS "regsNotOnAirbnb"
      FROM est_listings l WHERE is_active`,
@@ -49,12 +50,13 @@ export const Supply: FC = () => {
         <>
           Since July 31, 2026, the Muni has required every short-term rental listing to show its registration
           id. <N>{pct1(s && s.registered / s.active)}</N> show an active registration, <N>{int(s?.exempt)}</N> say
-          they are exempt instead, and <N>{int(s?.noId)}</N> show nothing at all. Click a bar to see those listings on
+          they are exempt instead, and <N>{int(s?.noId)}</N> show nothing at all. We found registrations for <N>{int(s?.matched)}</N> listings
+          that don't show theirs. Click a bar to see those listings on
           the map.
         </>,
         <>
           The Muni has <N>{int(s?.registrations)}</N> active registrations. <N>{int(s?.regsNotOnAirbnb)}</N> of them
-          don't appear on any Airbnb listing: they may be rented on Vrbo or directly, listed without the id,
+          aren't shown on any Airbnb listing: they may be rented on Vrbo or directly, listed without the id,
           or not rented at all.
         </>,
         <>Entire-home listings are the majority in every part of town. They are the ones that can take a dwelling away from people who live here year-round.</>,
@@ -90,7 +92,7 @@ const Visual: FC<{ step: number; focusMonth: string }> = ({ step, focusMonth }) 
         chart={state.top === 'trend' ? <Trend /> : state.top === 'registration' ? <Registration /> : <Mix />}
         caption={
           state.top === 'registration'
-            ? "Click a bar to filter. 'Id not on file' can be a typo, or a registration newer than our last check of the Muni's records. 'Claims exempt' is what the listing says; no Muni record confirms it."
+            ? "Click a bar to filter. 'Id not on file' can be a typo, or a registration newer than our last check of the Muni's records. 'Claims exempt' is what the listing says; no Muni record confirms it. 'Registered, not shown' is a listing we matched to a registration it leaves out, whatever it shows instead."
             : 'Listings on Airbnb each day, as filtered below.'
         }
         side={<XfSide colorBy="registration" columns={TABLE_COLUMNS.supply} />}

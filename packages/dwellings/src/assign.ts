@@ -23,7 +23,10 @@
  *   dwelling_conflicts shows the change.
  * - printed_id@1: an active listing joins the dwelling of the registration
  *   it prints, in the registration's room.
- * - unlinked@1: an active listing that prints no placed registration and
+ * - matched_id@1: an active listing that shows no id on file joins the
+ *   dwelling of the registration a decision matched it to
+ *   (listing_registration_matches), in the registration's room.
+ * - unlinked@1: an active listing with neither and
  *   covers no other listing is a dwelling of its own.
  * - combo@2: an active listing that covers others (listing_components) is in
  *   each of their dwellings when they are in two or more. When they are all in
@@ -62,7 +65,7 @@ export interface AssignOptions {
 /** The rules recomputed on every run, and the records they are recomputed for. */
 const RECOMPUTED_SCOPE = `(
     (a.source = 'parcel')
-    OR (a.rule IN ('printed_id@1', 'unlinked@1', 'combo@1', 'combo@2')
+    OR (a.rule IN ('printed_id@1', 'matched_id@1', 'unlinked@1', 'combo@1', 'combo@2')
         AND a.source_id IN (SELECT listing_id::VARCHAR FROM listings_active))
 )`;
 
@@ -246,6 +249,14 @@ SELECT 'listing', l.listing_id::VARCHAR, r.dwelling_id, r.room, 'printed_id@1',
        json_object('registration_id', l.registration_id)::VARCHAR
 FROM listings_active l
 JOIN assign_registration_dwellings r ON r.registration_id = l.registration_id;
+
+-- matched_id@1
+INSERT INTO assign_desired
+SELECT 'listing', l.listing_id::VARCHAR, r.dwelling_id, r.room, 'matched_id@1',
+       json_object('registration_id', m.registration_id)::VARCHAR
+FROM listings_active l
+JOIN listing_registration_matches m USING (listing_id)
+JOIN assign_registration_dwellings r ON r.registration_id = m.registration_id;
 
 -- unlinked@1
 CREATE OR REPLACE TEMP TABLE assign_components AS SELECT * FROM listing_components;

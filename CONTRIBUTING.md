@@ -349,6 +349,12 @@ different places:
   - `corrections.csv`: `decided_on,decided_by,dwelling_id,field,value,note`,
     for `street`, `unit`, `parcel_id` or `bedrooms`; an empty value clears it.
   - `merges.csv`: `decided_on,decided_by,dwelling_id,merged_into,note`.
+  - `registration_matches.csv`:
+    `decided_on,decided_by,listing_id,registration_id,verdict,note`, the
+    registration that covers a listing that does not show it. `verdict` is
+    `is` or `is_not`. Add one with
+    `pnpm dwellings match LISTING_ID REGISTRATION_ID --by WHO --note WHY`. It
+    is ignored while the listing shows an id on file. The notes are public.
 
 A dwelling's id never changes: correct its address rather than making a new
 dwelling, and merge two ids rather than deleting one, so links keep working.

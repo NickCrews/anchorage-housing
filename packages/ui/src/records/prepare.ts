@@ -148,7 +148,7 @@ export const RECORD_TABLES: [name: string, sql: string][] = [
         coalesce(m.owner_entity_ids, []) AS owner_entity_ids, coalesce(m.owner_name, x.owner_name) AS owner_name,
         coalesce(m.owner_officials, []) AS owner_officials, coalesce(m.owner_official_roles, []) AS owner_official_roles,
         coalesce(m.owner_official_kinds, []) AS owner_official_kinds,
-        l.registration_id, l.host_id::VARCHAR AS host_id, x.owner_kind, x.owner_mailing, x.owner_lives_there,
+        l.registration_id, x.matched_registration_id, l.claims_exempt, l.host_id::VARCHAR AS host_id, x.owner_kind, x.owner_mailing, x.owner_lives_there,
         (count(*) FILTER (WHERE l.is_active) OVER (PARTITION BY l.host_id))::INTEGER AS host_listings,
         l.first_seen_date, l.last_seen_date, l.url,
         x.lng, x.lat,
@@ -189,8 +189,9 @@ export const RECORD_TABLES: [name: string, sql: string][] = [
      FROM registrations r
      LEFT JOIN (SELECT registration_id, list(dwelling_id ORDER BY dwelling_id) AS dwelling_ids, any_value(room) AS room FROM dwelling_registrations
                 GROUP BY 1) m USING (registration_id)
-     LEFT JOIN (SELECT registration_id, list(listing_id::VARCHAR ORDER BY listing_id) AS listing_ids FROM listings
-                WHERE registration_id IS NOT NULL AND valid_to IS NULL GROUP BY 1) l USING (registration_id)
+     LEFT JOIN (SELECT registration_id, list(listing_id::VARCHAR ORDER BY listing_id) AS listing_ids
+                FROM (SELECT registration_id, listing_id FROM listings WHERE registration_id IS NOT NULL AND valid_to IS NULL
+                      UNION ALL SELECT registration_id, listing_id FROM listing_registration_matches) GROUP BY 1) l USING (registration_id)
      LEFT JOIN (SELECT record_key, list(DISTINCT entity_id ORDER BY entity_id) AS entity_ids FROM entity_mention_links
                 WHERE source = 'registrations' AND entity_id IS NOT NULL GROUP BY 1) e ON e.record_key = r.registration_id`,
   ],
@@ -402,6 +403,9 @@ export const RECORD_TABLES: [name: string, sql: string][] = [
     `SELECT 'listing' AS a_type, l.id AS a_id, 'registration' AS b_type, l.registration_id AS b_id,
             'shows_number' AS basis, NULL::VARCHAR AS detail, NULL::VARCHAR AS note, NULL::VARCHAR AS decided_by, NULL::DATE AS decided_on
      FROM listing_records l SEMI JOIN registration_records r ON r.id = l.registration_id
+     UNION ALL
+     SELECT 'listing', listing_id::VARCHAR, 'registration', registration_id, 'matched_registration', NULL, note, decided_by, decided_on
+     FROM listing_registration_matches
      UNION ALL
      SELECT 'listing', id, 'host', host_id, 'names_host', NULL, NULL, NULL, NULL FROM listing_records WHERE host_id IS NOT NULL
      UNION ALL
