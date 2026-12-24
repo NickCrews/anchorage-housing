@@ -280,8 +280,8 @@ shows the progress in its own space with
 [`Loading`](src/components/Loading.tsx).
 
 [`usePreload`](src/components/usePreload.ts) starts the same load once any page
-is idle, so the explorer is ready when the reader gets there. The file is about
-200 MB, so a browser set to save data, or on a cellular connection, waits until
+is idle, so the explorer is ready when the reader gets there. The file is
+hundreds of megabytes, so a browser set to save data, or on a cellular connection, waits until
 a page needs it.
 
 Two things are kept in the browser's Cache Storage, so a repeat visit opens in
