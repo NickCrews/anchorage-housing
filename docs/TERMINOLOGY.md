@@ -1,7 +1,7 @@
 # Anchorage Housing
 
 One database of housing in the Municipality of Anchorage: its parcels,
-dwellings, short-term rentals, rents, and the people and companies behind them,
+dwellings, short-term rentals, and the people and companies behind them,
 linked across many public sources. See [methodology](./methodology.md).
 
 This file is the vocabulary the whole repo uses: table and column names, code

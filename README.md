@@ -2,7 +2,7 @@
 
 One free, open database of housing in the Municipality of Anchorage, from
 Girdwood to Eklutna: who owns each parcel, what is built on it, how it is
-licensed, and what it rents for.
+licensed, and how it is used.
 
 Those facts are public but spread over many websites, each with its own ids and
 its own way of writing an address. This project reads them on a schedule, links
@@ -21,7 +21,7 @@ number.
 | To | Go to |
 | --- | --- |
 | Look around | the [explorer](https://anchoragehousing.info/explore): parcels, dwellings, listings, registrations, people and companies on one map and in linked tables |
-| See one topic | the dashboards and reports on the [homepage](https://anchoragehousing.info), such as [short-term rentals](https://anchoragehousing.info/reports/short-term-rentals) and [rents and sale prices](https://anchoragehousing.info/reports/prices) |
+| See one topic | the dashboards and reports on the [homepage](https://anchoragehousing.info), such as [short-term rentals](https://anchoragehousing.info/reports/short-term-rentals) |
 | Find listings whose registration doesn't line up with the Muni's records | the [registration problems site](https://anchorage-str-problems.nickcrews.workers.dev) |
 | Ask in plain words | [an AI agent](#query-it-from-an-ai-agent) connected to the database |
 | Write SQL | [the database file](#query-it-with-sql) |
@@ -52,7 +52,7 @@ empty, while muni.org blocks the scrapes
 ([#126](https://github.com/NickCrews/anchorage-housing/issues/126)).
 
 The database holds what the sources say, not estimates of it. Whether a closed
-night was booked, what a listing earns and what a dwelling would rent for are
+night was booked and what a listing earns are
 [estimated on the site](docs/methodology.md#what-the-database-leaves-to-analysis),
 where you can change the assumptions.
 
