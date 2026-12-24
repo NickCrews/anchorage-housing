@@ -163,10 +163,10 @@ why.
 _Avoid_: unidentified, placeholder or missing dwelling
 
 **Placement**:
-A record (a parcel, a registration or a listing) in a dwelling. `is`: the
-record is the dwelling, or names one of its rooms (`room`). `covers`: a combo
-listing over the dwelling. A record may have several placements: a combo
-listing covers several dwellings.
+A record (a parcel, a registration or a listing) in a dwelling, or in one of
+its rooms (`room`). A record may have several placements: a listing that rents
+out several dwellings together has one in each, and a parcel one in each
+dwelling on it. `dwelling_listings` and `dwelling_registrations` hold them.
 
 **Rule**:
 What placed a record without a person: `parcel@2`, `address@2`,

@@ -49,7 +49,7 @@ async function sameCalendar(db: Database, listings: { id: bigint; bedrooms: numb
 
 const placed = (db: Database, listing: string) =>
   db.rows(
-    `SELECT m.relation, m.rule, d.address FROM dwelling_members m JOIN dwellings d USING (dwelling_id)
+    `SELECT m.rule, d.address FROM dwelling_members m JOIN dwellings d USING (dwelling_id)
      WHERE m.source = 'listing' AND m.source_id = '${listing}' ORDER BY d.address`,
   );
 
@@ -63,7 +63,7 @@ async function duplex(): Promise<Database> {
 }
 
 describe('a listing that follows smaller ones', () => {
-  it('covers their dwellings when they are in several', async () => {
+  it('is in each of their dwellings when they are in several', async () => {
     const db = await duplex();
     await sameCalendar(db, [
       { id: 10n, bedrooms: 5, registrationId: 'STR1' },
@@ -72,8 +72,8 @@ describe('a listing that follows smaller ones', () => {
     ]);
     await assignDwellings(db, TODAY);
     expect(await placed(db, '10')).toEqual([
-      { relation: 'covers', rule: 'combo@2', address: '1 A ST #A' },
-      { relation: 'covers', rule: 'combo@2', address: '1 A ST #B' },
+      { rule: 'combo@2', address: '1 A ST #A' },
+      { rule: 'combo@2', address: '1 A ST #B' },
     ]);
   });
 
@@ -86,7 +86,7 @@ describe('a listing that follows smaller ones', () => {
       { id: 11n, bedrooms: 1, registrationId: 'STR1' },
     ]);
     await assignDwellings(db, TODAY);
-    expect(await placed(db, '10')).toEqual([{ relation: 'is', rule: 'printed_id@1', address: '1 A ST' }]);
+    expect(await placed(db, '10')).toEqual([{ rule: 'printed_id@1', address: '1 A ST' }]);
   });
 
   it('is in the dwelling of its own registration when it follows only a neighbor', async () => {
@@ -96,7 +96,7 @@ describe('a listing that follows smaller ones', () => {
       { id: 11n, bedrooms: 2, registrationId: 'STR2' },
     ]);
     await assignDwellings(db, TODAY);
-    expect(await placed(db, '10')).toEqual([{ relation: 'is', rule: 'printed_id@1', address: '1 A ST #A' }]);
+    expect(await placed(db, '10')).toEqual([{ rule: 'printed_id@1', address: '1 A ST #A' }]);
   });
 
   it('joins their dwelling when it shows no registration', async () => {
@@ -106,12 +106,12 @@ describe('a listing that follows smaller ones', () => {
       { id: 11n, bedrooms: 2, registrationId: null },
     ]);
     await assignDwellings(db, TODAY);
-    expect(await placed(db, '10')).toEqual([{ relation: 'is', rule: 'combo@2', address: null }]);
+    expect(await placed(db, '10')).toEqual([{ rule: 'combo@2', address: null }]);
     expect(await db.rows('SELECT listing_ids FROM dwellings')).toEqual([{ listing_ids: ['10', '11'] }]);
     expect(await assignDwellings(db, '2026-12-02')).toEqual({ minted: 0, assigned: 0, ended: 0 });
   });
 
-  it('covers the dwellings decisions put them in', async () => {
+  it('is in the dwellings decisions put them in', async () => {
     const db = await duplex();
     await sameCalendar(db, [
       { id: 10n, bedrooms: 5, registrationId: 'STR1' },
@@ -124,9 +124,9 @@ describe('a listing that follows smaller ones', () => {
       { seq: 1, decidedOn: TODAY, decidedBy: 'nick', source: 'listing', sourceId: '12', verdict: 'is', dwellingId: b!.dwelling_id, room: null, note: null },
     ]);
     await assignDwellings(db, '2026-12-02');
-    expect((await placed(db, '10')).map((p) => [p.relation, p.address])).toEqual([
-      ['covers', '1 A ST #A'],
-      ['covers', '1 A ST #B'],
+    expect((await placed(db, '10')).map((p) => p.address)).toEqual([
+      '1 A ST #A',
+      '1 A ST #B',
     ]);
   });
 });
