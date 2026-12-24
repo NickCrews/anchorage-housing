@@ -209,7 +209,7 @@ export function classify(row: CaseRow): Case {
     return { ...n, reasons };
   });
   const suggested = near.filter((n) => n.reasons.length > 0);
-  // One digit apart is only telling for a single candidate: an operator who
+  // One digit apart is only telling for a single candidate: a registrant who
   // registered several dwellings at once has consecutive ids.
   const [only] = suggested;
   if (row.registration_id && suggested.length === 1 && only && oneDigitApart(only.registration_id, row.registration_id)) {

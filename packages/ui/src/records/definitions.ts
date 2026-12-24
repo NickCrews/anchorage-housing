@@ -19,8 +19,8 @@ export interface Definition {
 
 export const DEFINITIONS: Record<RecordType, Definition> = {
   parcel: {
-    about: 'One entry in the Muni’s property tax records, with its own parcel number, appraised value and owner of record. It is usually a piece of land and the buildings on it.',
-    examples: ['A house and its lot', 'An apartment building with 40 dwellings: one parcel', 'A single condo, which has its own parcel number', 'An empty lot'],
+    about: 'One entry in the Muni’s property tax records, with its own parcel id, appraised value and owner of record. It is usually a piece of land and the buildings on it.',
+    examples: ['A house and its lot', 'An apartment building with 40 dwellings: one parcel', 'A single condo, which has its own parcel id', 'An empty lot'],
     counterexamples: ['One apartment in a building. That is a dwelling; the whole building is the parcel.', 'All the land one person owns. Each piece is its own parcel.'],
     related: [
       { type: 'dwelling', text: 'stand on a parcel: none on an empty lot, one for a house, many for an apartment building.' },
@@ -48,21 +48,21 @@ export const DEFINITIONS: Record<RecordType, Definition> = {
     related: [
       { type: 'dwelling', text: 'are what listings rent out. Most rent out one dwelling or a room in it; some rent out several dwellings together.' },
       { type: 'host', text: 'run listings. Each listing has exactly one host.' },
-      { type: 'registration', text: 'are shown on listings by number. Several listings can show the same one.' },
+      { type: 'registration', text: 'are shown on listings by id. Several listings can show the same one.' },
     ],
-    caution: 'Airbnb hides the exact address, so a listing is linked to its dwelling mainly by the registration number it shows. Without one, its place on the map is only Airbnb’s pin, which is a circle where the host hides the exact spot.',
+    caution: 'Airbnb hides the exact address, so a listing is linked to its dwelling mainly by the registration id it shows. Without one, its place on the map is only Airbnb’s pin, which is a circle where the host hides the exact spot.',
   },
   registration: {
-    about: 'The Muni’s permission to run a short-term rental, meaning stays under 30 days. Each has a number, such as STR20261234, that the Airbnb listing should show.',
+    about: 'The Muni’s permission to run a short-term rental, meaning stays under 30 days. Each has an id, such as STR20261234, that the Airbnb listing should show.',
     examples: ['One registration for a house rented out whole', 'Four registrations at one address, one for each bedroom', 'One registration for an inn that lists eight rooms'],
     counterexamples: ['A dwelling. One dwelling can have several registrations.', 'Proof that a place is being rented now. Some registrations have no Airbnb listing.', 'A permit for a long-term rental. Stays of 30 days or more need no registration.'],
     related: [
-      { type: 'listing', text: 'show the registration’s number. That number is the main link between Airbnb and the Muni’s records. A few listings that leave it out have been matched to theirs by hand.' },
+      { type: 'listing', text: 'show the registration’s id. That id is the main link between Airbnb and the Muni’s records. A few listings that leave it out have been matched to theirs by hand.' },
       { type: 'dwelling', text: 'are matched to registrations by address.' },
       { type: 'parcel', text: 'are named on the registration’s license, which leads to the owner.' },
       { type: 'person', text: 'and companies file registrations. The registrant may be the owner, a manager or a company.' },
     ],
-    caution: 'Some lodging, such as hotels and hostels, need not register, and the Muni publishes no list of it. A listing without a number is not proof of a violation.',
+    caution: 'Some lodging, such as hotels and hostels, need not register, and the Muni publishes no list of it. A listing without an id is not proof of a violation.',
   },
   host: {
     about: 'One Airbnb account that runs listings in the Muni. It is whoever manages the page, who may not own the dwelling.',

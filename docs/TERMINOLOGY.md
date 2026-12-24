@@ -1,7 +1,7 @@
 # Anchorage Housing
 
 A daily record of short-term rentals in the Municipality of Anchorage, built
-from Airbnb's public pages, the Municipality's STR registrations, and the
+from Airbnb's public pages, the Muni's STR registrations, and the
 Muni's parcels. Airbnb and the Muni share no key but the registration id a
 listing prints on its page; a registration's license names its parcel. See
 [methodology](./methodology.md).
@@ -229,7 +229,7 @@ operator question wants. No threshold separating a hobbyist from a commercial
 operator is stored — that line is drawn downstream.
 
 `host_listing_portfolios` does not yet hold that number. It counts only the
-listings we scrape, which are the ones inside the Municipality, because
+listings we scrape, which are the ones inside the Muni, because
 nothing Airbnb publishes to us carries a host's total — see
 [#34](https://github.com/NickCrews/anchorage-housing/issues/34). That is a gap
 to close, not what the word means: until it closes, call what the view holds
@@ -758,14 +758,14 @@ least 90. Only the industry-standard definition, at the full 365 nights;
 anything scaled or shortened is FREHM. "Booked" is an interpretation of not
 available (above), so FREH is an estimate. A test of listings, not
 dwellings: a dwelling with two listings counts twice, and a combo listing
-counts on top of its component listings. `est_listing_frehm.is_freh` in the
-viewer, NULL until a listing has 365 past nights on record.
+counts on top of its component listings. `est_listing_frehm.is_freh` on the
+site, NULL until a listing has 365 past nights on record.
 _Avoid_: commercial STR, full-time STR, ghost hotel, lost unit
 
 **FREHM**:
 FREH modified: the FREH test over the past nights on record, up to the
 last 365, with both thresholds scaled to that many nights. No answer below
-28 nights. Equal to FREH at 365 nights. `est_listing_frehm.is_frehm` in
-the viewer, one row per listing per model, with the counts the test reads
+28 nights. Equal to FREH at 365 nights. `est_listing_frehm.is_frehm` on
+the site, one row per listing per model, with the counts the test reads
 and the reason in words (`frehm_reason`).
 _Avoid_: FREH (for this), provisional FREH, estimated FREH

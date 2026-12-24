@@ -61,7 +61,7 @@ Figures below are from 2026-12-14 to 2026-12-18.
   outside Alaska. That's why the ArcGIS layer has 14% fewer licenses: it
   keeps only Alaska addresses it can match to a DCRA community.
   `physical_city` is free text in any case (`Anchorage`, `ANCHORAGE`,
-  `anchorage`). The Municipality's communities appear under their own
+  `anchorage`). The Muni's communities appear under their own
   names: `ANCHORAGE`, `EAGLE RIVER`, `CHUGIAK`, `GIRDWOOD`, `JBER`,
   `INDIAN`, `BIRD CREEK`, and a few under `ELMENDORF AFB`, `PETERS CREEK`
   or `FORT RICHARDSON`. To select the Muni, match those case-insensitively

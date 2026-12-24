@@ -125,7 +125,7 @@ jobs:
 
       - run: pnpm typecheck
 
-      - name: Build the story site
+      - name: Build the site
         run: pnpm --filter @anchorage-housing/ui build
 
       # Builds the DuckDB container image with the runner's Docker and pushes

@@ -304,13 +304,13 @@ cannot be published as it was read, because its text names people, so
 `facebook_offers` holds what a parser read from each post in place of the
 text: every value with its confidence and the excerpt it came from, and no
 threshold applied. Which posts are housing, which readings to trust, and
-how to treat reposts are the price model's decisions. The viewer
+how to treat reposts are the price model's decisions. The site
 ([`packages/ui`](../packages/ui/README.md)) does the interpreting in the
 browser, from the published tables:
 
 - **Occupancy and revenue.** A night is available or not available; the
   calendar does not say whether a not-available night was booked or blocked
-  by the host. The viewer classifies runs of closed nights and prices them
+  by the host. The site classifies runs of closed nights and prices them
   from the quotes, with low, middle and high models
   (`packages/ui/src/model/estimates.ts`).
 - **Owner kind and residence**: company, trust or person from the owner
@@ -343,7 +343,7 @@ browser, from the published tables:
   listing says which unit some of them are; the rest are unnamed, so nothing
   here tells them apart, and which one a registration claims is arbitrary. On
   commercial and other parcels only the units a registration or listing names
-  are dwellings, so the share of dwellings that are STRs uses the parcels'
+  are dwellings, so the share of dwellings rented as STRs uses the parcels'
   living units (`council_housing`) as the denominator. Some condos and houses
   carry the count of their whole development; 3 or more on one is read as 1.
   With data to 2026-12-22 there are 111,644 dwellings, 35,850 of them unnamed.
@@ -356,10 +356,10 @@ browser, from the published tables:
     several active entire-home listings). This undercounts.
   - More dwellings than the parcel's living units (130 dwellings on 64 parcels): an
     accessory unit the parcel record does not count, rooms registered as
-    units, or a registration whose parcel is wrong.
+    dwellings, or a registration whose parcel is wrong.
   - A listing that prints no registration in the registry is a dwelling of
     its own (140), even when it duplicates a registered one, and has no
-    council: Airbnb's coordinates are approximate. This overcounts.
+    council: most of Airbnb's coordinates are jittered. This overcounts.
   - Combos are found only among active listings with calendars, by the
     rule in the [combo research](research/combo-listings/README.md): 34
     combo listings covering 66 dwellings.

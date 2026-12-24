@@ -38,7 +38,7 @@ export interface ScrapeAirbnbOptions {
   scrapeDate?: IsoDate;
   /** Default: airbnb-dlp's live client. */
   client?: Client;
-  /** Default: the Municipality's bounding box. */
+  /** Default: the Muni's bounding box. */
   searchBox?: BBox;
 }
 
@@ -78,7 +78,7 @@ export async function scrapeAndCheck(options: ScrapeAirbnbOptions): Promise<Chec
     const search = await searchMunicipality(client, options.searchBox);
     log.info(
       `search: ${search.found} distinct listings in ${search.requests} requests, dropped ` +
-        `${search.found - search.listings.length} outside the Municipality`,
+        `${search.found - search.listings.length} outside the Muni`,
     );
     const listingIds = search.listings.map((listing) => listing.id);
 
@@ -86,7 +86,7 @@ export async function scrapeAndCheck(options: ScrapeAirbnbOptions): Promise<Chec
     const pageStats = summarizePages(pagePass.attempted, pagePass.pages);
     log.info(
       `listing pages: ${pageStats.attempted} fetched, ${pageStats.failed} failed, ` +
-        `${pageStats.exactLocated} with an exact location, ${pageStats.registered} with an ` +
+        `${pageStats.exactLocated} with an exact coordinate, ${pageStats.registered} with an ` +
         `STR registration id, ${pageStats.withHostId} with a host id, ` +
         `${pageStats.withListingType} with a listing type, ${pageStats.withGuestCapacity} with a ` +
         `guest capacity, ${pageStats.withBeds} with beds, ${pageStats.withBedrooms} with ` +

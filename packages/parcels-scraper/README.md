@@ -4,7 +4,7 @@ The parcel scrape: copies the current parcels from
 [anchorage-property](https://github.com/NickCrews/anchorage-property)'s
 published DuckDB file into `property_parcels`, so `licenses` and
 `registrations` can join a license's parcel id to its parcel type and
-living units, and the viewer to its owner of record, mailing address and
+living units, and the site to its owner of record, mailing address and
 exemptions. An app like `packages/licenses-scraper`, with no client
 package: DuckDB attaches the published file and copies its rows directly.
 anchorage-property reads the Muni's parcel layer and keeps each parcel's

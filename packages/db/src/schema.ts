@@ -42,7 +42,7 @@
  * without a join. A day whose page fetch failed stores `page_fetch_ok =
  * false` and NULLs; the views carry the last successful read forward.
  *
- * The Municipality, stored as published:
+ * The Muni, stored as published:
  *
  * - `muni_str_registration_observations`: append-only, one row per
  *   (registration, registry run) from the Clerk's ArcGIS layer. The layer

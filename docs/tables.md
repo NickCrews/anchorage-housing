@@ -92,7 +92,7 @@ voter list, on these columns:
   month late.
 - `host_listing_portfolios` *(view)*: per host per scrape date, `listings_active` and
   `listings_ever_seen`: each host's Anchorage listing portfolio. Counts only
-  listings inside the Municipality, so a host with 2 here and 40 elsewhere
+  listings inside the Muni, so a host with 2 here and 40 elsewhere
   reads as 2 — their true portfolio is not in this database
   ([#34](https://github.com/NickCrews/anchorage-housing/issues/34)). No threshold marking
   where a casual host ends and a commercial one begins is stored.

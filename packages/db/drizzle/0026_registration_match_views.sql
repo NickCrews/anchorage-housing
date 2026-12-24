@@ -1675,14 +1675,14 @@ FROM "property_parcels" "p" LEFT JOIN "d" ON "d"."parcel_id" = "p"."parcel_id";
 COMMENT ON VIEW "parcel_dwellings" IS 'One row per parcel: living units, homeowner exemption, the dwellings on it by STR status, how many of them only the Muni''s count says exist (dwellings_counted_only), and how many living units have no dwelling (dwellings_unidentified).';
 --> statement-breakpoint
 CREATE OR REPLACE VIEW "council_housing" AS
-WITH "homes" AS (
+WITH "parcel_counts" AS (
 SELECT
   "p"."community_council" AS "community_council",
   sum("p"."living_units")::INTEGER AS "living_units",
   count(*) FILTER (WHERE "p"."living_units" = 1 AND "p"."has_homeowner_exemption")::INTEGER AS "owner_occupied"
 FROM "parcel_dwellings" "p" GROUP BY "p"."community_council"
 ),
-"strs" AS (
+"str_counts" AS (
 SELECT
   "d"."community_council" AS "community_council",
   count(*) FILTER (WHERE "d"."str_status" = 'listed_whole')::INTEGER AS "listed_whole",
@@ -1691,14 +1691,14 @@ SELECT
 FROM "dwellings" "d" GROUP BY "d"."community_council"
 )
 SELECT
-  coalesce("homes"."community_council", "strs"."community_council") AS "community_council",
-  coalesce("homes"."living_units", 0) AS "living_units",
-  coalesce("homes"."owner_occupied", 0) AS "owner_occupied",
-  coalesce("strs"."listed_whole", 0) AS "listed_whole",
-  coalesce("strs"."listed_rooms", 0) AS "listed_rooms",
-  coalesce("strs"."registered_only", 0) AS "registered_only",
-  round(coalesce("strs"."listed_whole", 0) / nullif("homes"."living_units", 0), 4) AS "share_listed_whole"
-FROM "homes" FULL JOIN "strs" ON "strs"."community_council" = "homes"."community_council";
+  coalesce("parcel_counts"."community_council", "str_counts"."community_council") AS "community_council",
+  coalesce("parcel_counts"."living_units", 0) AS "living_units",
+  coalesce("parcel_counts"."owner_occupied", 0) AS "owner_occupied",
+  coalesce("str_counts"."listed_whole", 0) AS "listed_whole",
+  coalesce("str_counts"."listed_rooms", 0) AS "listed_rooms",
+  coalesce("str_counts"."registered_only", 0) AS "registered_only",
+  round(coalesce("str_counts"."listed_whole", 0) / nullif("parcel_counts"."living_units", 0), 4) AS "share_listed_whole"
+FROM "parcel_counts" FULL JOIN "str_counts" ON "str_counts"."community_council" = "parcel_counts"."community_council";
 --> statement-breakpoint
 COMMENT ON VIEW "council_housing" IS 'Dwellings by community council: living units on parcels, owner-occupied single-unit parcels, and STR dwellings listed whole, by room, or registered only.';
 --> statement-breakpoint

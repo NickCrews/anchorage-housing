@@ -24,7 +24,7 @@ export interface ModelSettings {
   /** Sale prices outside this range are dropped. */
   saleRange: [number, number];
   /**
-   * Parcel types whose appraisal stands for the one dwelling offered. A home
+   * Parcel types whose appraisal stands for the one dwelling offered. A dwelling
    * in a manufactured-home park matches the whole park's parcel, so 'MH
    * PARK' is left out.
    */

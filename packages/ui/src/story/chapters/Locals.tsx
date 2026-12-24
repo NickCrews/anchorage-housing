@@ -16,7 +16,7 @@ import { XfSide } from '../xf/XfSide';
 const RESIDENCE = LIVES_THERE_SQL;
 
 /**
- * Entire homes with no residence exemption whose calendar was open or
+ * Entire-home listings with no residence exemption whose calendar was open or
  * booked for at least half the month: run as rentals, with no sign of a
  * resident owner.
  */
@@ -44,7 +44,7 @@ export const Locals: FC = () => {
     exempt: number;
     noResident: number;
     topCouncil: string;
-    topCouncilHomes: number;
+    topCouncilListings: number;
   }>(
     `WITH e AS (SELECT * FROM est_listings l WHERE is_active AND listing_kind = 'Entire home'),
      nr AS (${noResidentSql(focus)}),
@@ -54,7 +54,7 @@ export const Locals: FC = () => {
        (SELECT count(*) FROM e WHERE owner_occupied_exemption)::INT AS exempt,
        (SELECT count(*) FROM nr)::INT AS "noResident",
        (SELECT arg_max(community_council, n) FROM c) AS "topCouncil",
-       (SELECT max(n) FROM c)::INT AS "topCouncilHomes"`,
+       (SELECT max(n) FROM c)::INT AS "topCouncilListings"`,
     { enabled: !!focus },
   );
   const month = meta ? monthName(meta.focusMonth) : '…';
@@ -71,8 +71,8 @@ export const Locals: FC = () => {
       }
       steps={[
         <>
-          There are <N>{int(s?.entire)}</N> entire homes listed on Airbnb. By community council, the most are in{' '}
-          <N>{s?.topCouncil}</N>, with <N>{int(s?.topCouncilHomes)}</N>. Click a bar to see that neighborhood's
+          There are <N>{int(s?.entire)}</N> active entire-home listings on Airbnb. By community council, the most are in{' '}
+          <N>{s?.topCouncil}</N>, with <N>{int(s?.topCouncilListings)}</N>. Click a bar to see that neighborhood's
           listings.
           <Caveat>
             We place a listing in a community council using the address on its Muni registration, so listings
@@ -80,12 +80,12 @@ export const Locals: FC = () => {
           </Caveat>
         </>,
         <>
-          Of the <N>{int(s?.matched)}</N> entire homes we can match to an owner, <N>{int(s?.exempt)}</N> are on
+          Of the <N>{int(s?.matched)}</N> entire-home listings we can match to an owner, <N>{int(s?.exempt)}</N> are on
           a parcel the owner claims as their own home. The rest have no owner living there on record.
         </>,
         <>
-          A stricter count: in <N>{month}</N>, <N>{int(s?.noResident)}</N> entire homes had no owner living there and
-          were open to guests or booked for at least half the month. These are the dwellings most likely lost to
+          A stricter count: in <N>{month}</N>, <N>{int(s?.noResident)}</N> entire-home listings had no owner living there and
+          were open to guests or booked for at least half the month. Theirs are the dwellings most likely lost to
           people who would live in them year-round.
           <Caveat>
             A long-term tenant could live in a dwelling its owner does not live in, so this doesn't prove a dwelling
@@ -131,8 +131,8 @@ const Visual: FC<{ step: number; focusMonth: string }> = ({ step, focusMonth }) 
         chart={state.view === 'councils' ? <Councils /> : <NoResident month={state.month} />}
         caption={
           state.view === 'councils'
-            ? 'Entire homes on Airbnb by community council, split by whether the owner lives there. Click a bar to filter.'
-            : 'Entire homes whose owner may live elsewhere and that were open to guests or booked at least half the month.'
+            ? 'Entire-home listings on Airbnb by community council, split by whether the owner lives there. Click a bar to filter.'
+            : 'Entire-home listings whose owner may live elsewhere and that were open to guests or booked at least half the month.'
         }
         side={<XfSide colorBy="owner lives there?" columns={TABLE_COLUMNS.locals} />}
       />
@@ -185,12 +185,12 @@ const Councils: FC = () => {
 
 const NoResident: FC<{ month: string }> = ({ month }) => {
   const xf = useXf();
-  const { rows, isLoading, error } = useRows<{ council: string; homes: number; share: number }>(
+  const { rows, isLoading, error } = useRows<{ council: string; listings: number; share: number }>(
     `WITH nr AS (${noResidentSql(month, selectedListingsSql(xf, 'l'))}),
      e AS (SELECT community_council, count(*) AS n FROM est_listings l WHERE is_active AND listing_kind = 'Entire home' GROUP BY ALL)
-     SELECT coalesce(nr.community_council, 'Unknown') AS council, count(*)::INT AS homes, count(*) / any_value(e.n) AS share
+     SELECT coalesce(nr.community_council, 'Unknown') AS council, count(*)::INT AS listings, count(*) / any_value(e.n) AS share
      FROM nr LEFT JOIN e USING (community_council)
-     GROUP BY ALL ORDER BY homes DESC LIMIT 25`,
+     GROUP BY ALL ORDER BY listings DESC LIMIT 25`,
   );
   return (
     <ChartBox isLoading={isLoading} error={error}>
@@ -200,7 +200,7 @@ const NoResident: FC<{ month: string }> = ({ month }) => {
           <XAxis type="number" {...axisProps} />
           <YAxis type="category" dataKey="council" {...axisProps} width={130} interval={0} />
           <Tooltip {...tooltipProps} formatter={(v, name) => (name === 'share' ? pct1(v as number) : v)} />
-          <Bar dataKey="homes" name="Entire homes" fill={CATEGORY[1]} isAnimationActive={false} />
+          <Bar dataKey="listings" name="Entire-home listings" fill={CATEGORY[1]} isAnimationActive={false} />
         </BarChart>
       </ResponsiveContainer>
     </ChartBox>

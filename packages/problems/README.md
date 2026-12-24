@@ -3,7 +3,7 @@
 A site listing every active Airbnb listing in Anchorage with a registration
 problem, served from Cloudflare Workers static assets at
 <https://anchorage-str-problems.nickcrews.workers.dev>. It is separate from
-the story site in [`packages/ui`](../ui) and shares no code with it.
+the site in [`packages/ui`](../ui) and shares no code with it.
 
 The layout follows the report in
 [`docs/research/registration-location-mismatch`](../../docs/research/registration-location-mismatch/README.md):

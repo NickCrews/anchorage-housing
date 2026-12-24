@@ -28,7 +28,7 @@ export const DASHBOARDS: Dashboard[] = [
       charts: { listing: ['revenue', 'occupancy', 'nightly_price', 'listing_kind', 'bedrooms', 'community_council'] },
       stats: [
         { type: 'listing', label: 'Listings', sql: 'count(*)', format: int },
-        { type: 'listing', label: 'Entire homes', sql: "count(*) FILTER (WHERE listing_kind = 'Entire home')", format: int },
+        { type: 'listing', label: 'Entire-home listings', sql: "count(*) FILTER (WHERE listing_kind = 'Entire home')", format: int },
         { type: 'listing', label: 'Earned last month', sql: 'sum(revenue)', estimated: true, format: (n) => money(n, true) },
         { type: 'listing', label: 'Typical listing earned', sql: 'median(revenue)', estimated: true, format: money },
         { type: 'listing', label: 'Typical share of nights booked', sql: 'median(occupancy) / 100', estimated: true, format: pct1 },
@@ -39,7 +39,7 @@ export const DASHBOARDS: Dashboard[] = [
   {
     slug: 'registration',
     title: 'Registration compliance',
-    summary: 'Whether each listing shows a registration number, and whether that number is on file with the Muni and active.',
+    summary: 'Whether each listing shows a registration id, and whether that id is on file with the Muni and active.',
     preview: 'dashboard-registration.jpg',
     preset: {
       showCharts: true,
@@ -53,7 +53,7 @@ export const DASHBOARDS: Dashboard[] = [
         { type: 'listing', label: 'Listings', sql: 'count(*)', format: int },
         { type: 'listing', label: 'Show an active registration', sql: "avg((registration = 'Registered')::INTEGER)", format: pct1 },
         { type: 'listing', label: 'Show none', sql: 'count(*) FILTER (WHERE registration_id IS NULL AND claims_exempt IS NOT TRUE)', format: int },
-        { type: 'listing', label: 'Lapsed or not on file', sql: "count(*) FILTER (WHERE registration IN ('Lapsed', 'Number not on file') OR (matched_registration_id IS NOT NULL AND registration_id IS NOT NULL))", format: int },
+        { type: 'listing', label: 'Lapsed or not on file', sql: "count(*) FILTER (WHERE registration IN ('Lapsed', 'Id not on file') OR (matched_registration_id IS NOT NULL AND registration_id IS NOT NULL))", format: int },
         { type: 'listing', label: 'Claim an exemption', sql: 'count(*) FILTER (WHERE claims_exempt)', format: int },
         { type: 'listing', label: 'Registered, but don’t show it', sql: "count(*) FILTER (WHERE registration = 'Registered, not shown')", format: int },
         { type: 'registration', label: 'Registrations', sql: 'count(*)', format: int },

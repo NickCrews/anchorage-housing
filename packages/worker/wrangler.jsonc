@@ -1,6 +1,6 @@
 // One Worker for every anchoragehousing.info hostname:
 //
-// - anchoragehousing.info: the story site (packages/ui's Vite build) and
+// - anchoragehousing.info: the site (packages/ui's Vite build) and
 //   /anchorage_housing.duckdb, the production database, served from R2: it
 //   is over the 25 MiB per-asset limit.
 // - mcp.anchoragehousing.info: the SQL MCP server. Queries run in a
