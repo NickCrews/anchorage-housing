@@ -57,6 +57,22 @@ describe('classify', () => {
     expect(classify(row({ registration_id: 'STR20262800', registrations_near_listing })).problem).toBe('not-at-address');
   });
 
+  it('shows only the reviewed match, with its reason, for a listing that has one', () => {
+    const c = classify(
+      row({
+        base_problem: 'not-shown',
+        registration_id: null,
+        claims_exempt: true,
+        matched_registration_id: 'STR20260002',
+        match_note: 'the title is the business name',
+        registrations_near_listing: [nearby('STR20260001', 'Sunny place'), nearby('STR20260002', 'Pat Homes')],
+      }),
+    );
+    expect(c.suggested_registrations.map((n) => n.registration_id)).toEqual(['STR20260002']);
+    expect(caseText(c)).toContain('It may be registered as STR20260002');
+    expect(caseText(c)).toContain('the title is the business name');
+  });
+
   it('puts the strongest match first, then ids no listing shows', () => {
     const c = classify(
       row({

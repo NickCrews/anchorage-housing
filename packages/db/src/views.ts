@@ -49,6 +49,7 @@ import {
   airbnbListingObservations,
   airbnbListingPhotos,
   airbnbScrapeRuns,
+  curatedRegistrationMatches,
   facebookGroups,
   facebookImportRuns,
   facebookOffers,
@@ -1298,11 +1299,76 @@ export const registrationsActive = defineView('registrations_active', registrati
 );
 
 /**
+ * The registration that covers each listing whose page does not show it: the
+ * host registered, but the listing shows nothing, `Exempt`, or an id no
+ * registration has. From the decisions in dwellings/registration_matches.csv.
+ * A listing that shows an id on file is left out, since the id it shows
+ * outranks a match.
+ */
+export const listingRegistrationMatches = defineView(
+  'listing_registration_matches',
+  {
+    listingId: id('listing_id'),
+    registrationId: varchar('registration_id'),
+    decidedOn: day('decided_on'),
+    decidedBy: varchar('decided_by'),
+    note: varchar('note'),
+  },
+  () => {
+    const c = aliased(curatedRegistrationMatches, 'c');
+    const latest = cte(
+      'latest',
+      select(
+        columnsOf(c),
+        sql`FROM ${c} QUALIFY row_number() OVER (
+          PARTITION BY ${c.listingId}, ${c.registrationId} ORDER BY ${c.seq} DESC
+        ) = 1`,
+      ),
+    );
+    const l = aliased(listings, 'l');
+    const r = aliased(registrations, 'r');
+    const shown = aliased(registrations, 'shown');
+    // An aggregate, since DuckDB's TopNWindowElimination loses rows when a
+    // row_number() filter sits on a join to the registrations view.
+    const picked = cte(
+      'picked',
+      select(
+        { seq: sql`max(${latest.seq})` },
+        sql`FROM ${latest}
+          JOIN ${l} ON ${l.listingId} = ${latest.listingId} AND ${l.validTo} IS NULL
+          JOIN ${r} ON ${r.registrationId} = ${latest.registrationId}
+          LEFT JOIN ${shown} ON ${shown.registrationId} = ${l.registrationId}
+          WHERE ${latest.verdict} = 'is' AND ${shown.registrationId} IS NULL
+          GROUP BY ${latest.listingId}`,
+      ),
+    );
+    return withCtes(
+      [latest, picked],
+      select(
+        {
+          listingId: latest.listingId,
+          registrationId: latest.registrationId,
+          decidedOn: latest.decidedOn,
+          decidedBy: latest.decidedBy,
+          note: latest.note,
+        },
+        sql`FROM ${latest} JOIN ${picked} ON ${picked.seq} = ${latest.seq}`,
+      ),
+    );
+  },
+  {
+    comment:
+      'One row per listing whose page shows no id on file but whose registration a person or agent found (dwellings/registration_matches.csv), with who decided and why. A listing that comes to show an id on file leaves the view.',
+  },
+);
+
+/**
  * `listings_active` plus the registration its page cites. The registration
  * columns are NULL when the listing shows no number, `claims_exempt` ones
  * included, or no license page read shows it: a typo, a number on a license
  * whose page is hidden, or one issued since the license scrape last read new
- * license ids.
+ * license ids. `matched_registration_id` is the registration such a listing
+ * was matched to by a decision; the other columns do not describe it.
  */
 export const listingsActiveWithRegistration = defineView(
   'listings_active_with_registration',
@@ -1319,10 +1385,12 @@ export const listingsActiveWithRegistration = defineView(
     registrationExpiresDate: day('registration_expires_date'),
     registrationLicenseDescription: varchar('registration_license_description'),
     registrationAirbnbListingsActive: integer('registration_airbnb_listings_active'),
+    matchedRegistrationId: varchar('matched_registration_id'),
   },
   () => {
     const l = aliased(listingsActive, 'l');
     const r = aliased(registrations, 'r');
+    const m = aliased(listingRegistrationMatches, 'm');
     return select(
       {
         ...columnsOf(l),
@@ -1337,13 +1405,15 @@ export const listingsActiveWithRegistration = defineView(
         registrationExpiresDate: r.expiresDate,
         registrationLicenseDescription: r.licenseDescription,
         registrationAirbnbListingsActive: r.airbnbListingsActive,
+        matchedRegistrationId: m.registrationId,
       },
-      sql`FROM ${l} LEFT JOIN ${r} ON ${r.registrationId} = ${l.registrationId}`,
+      sql`FROM ${l} LEFT JOIN ${r} ON ${r.registrationId} = ${l.registrationId}
+        LEFT JOIN ${m} ON ${m.listingId} = ${l.listingId}`,
     );
   },
   {
     comment:
-      'listings_active plus the Municipal registration matching registration_id. Registration columns are NULL when there is no match.',
+      'listings_active plus the Municipal registration matching registration_id. Registration columns are NULL when there is no match. matched_registration_id is the registration a decision found for a listing that shows no id on file (listing_registration_matches).',
   },
 );
 

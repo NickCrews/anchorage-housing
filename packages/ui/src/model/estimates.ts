@@ -138,7 +138,9 @@ export const ESTIMATE_STATEMENTS: [table: string, sql: string][] = [
   ],
   [
     // Each listing seen on the latest run's version, with its host,
-    // registration, parcel and the parcel's owner.
+    // registration, parcel and the parcel's owner. The registration is the one
+    // the listing shows, or else the one it was matched to;
+    // registration_is_active is about the shown one only.
     'est_listings',
     `CREATE OR REPLACE TABLE est_listings AS
      WITH latest AS (
@@ -151,7 +153,9 @@ export const ESTIMATE_STATEMENTS: [table: string, sql: string][] = [
          l.listing_id, l.name, l.url, l.listing_type, l.bedrooms, l.guest_capacity,
          l.host_id, l.is_active, l.registration_id, l.claims_exempt, l.location_subtitle,
          l.location_lat, l.location_lng, l.location_is_exact,
-         r.is_active AS registration_is_active,
+         m.registration_id AS matched_registration_id,
+         CASE WHEN m.registration_id IS NULL THEN r.is_active END AS registration_is_active,
+         CASE WHEN m.registration_id IS NOT NULL THEN r.is_active END AS matched_registration_is_active,
          r.business_name AS registrant,
          r.registered_address,
          r.community_council,
@@ -161,7 +165,9 @@ export const ESTIMATE_STATEMENTS: [table: string, sql: string][] = [
          p.exemption_types_all, p.appraised_total_value,
          g.lodging_kind, g.lodging_name
        FROM latest l
-       LEFT JOIN registrations r USING (registration_id)
+       -- Only a listing whose own id is not on file has a match.
+       LEFT JOIN listing_registration_matches m USING (listing_id)
+       LEFT JOIN registrations r ON r.registration_id = coalesce(m.registration_id, l.registration_id)
        LEFT JOIN property_parcels p ON p.parcel_id = r.parcel_id
        LEFT JOIN listing_lodgings g ON g.listing_id = l.listing_id
      )

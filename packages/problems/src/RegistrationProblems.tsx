@@ -362,7 +362,7 @@ const LeftOutSection: FC<{ leftOut: LeftOutRow[]; lodgings: LodgingRow[] }> = ({
 };
 
 /** The order the problems are tested in. */
-const TEST_ORDER: Problem[] = ['no-id', 'doubtful-exemption', 'not-on-file', 'lapsed', 'wrong-id', 'second-place', 'not-at-address'];
+const TEST_ORDER: Problem[] = ['not-shown', 'no-id', 'doubtful-exemption', 'not-on-file', 'lapsed', 'wrong-id', 'second-place', 'not-at-address'];
 
 /** 'a, b, or c'. */
 const orList = (items: string[]) =>

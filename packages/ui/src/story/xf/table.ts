@@ -98,7 +98,7 @@ const COLUMNS: Column[] = [
   { ...listingColumn('host_id', { key: 'host_id', width: 180 }), labelKey: 'host' },
   listingColumn('host_listings', { key: "host's listings", width: 140 }),
   listingColumn('registration', { key: 'registration', width: 160 }),
-  { key: 'parcel_id', label: 'Owner', kind: 'link', to: 'parcel', labelKey: 'owner', width: 220, help: "Owner of record, linked to the owner's parcel. Known only for listings that show a registration on file." },
+  { key: 'parcel_id', label: 'Owner', kind: 'link', to: 'parcel', labelKey: 'owner', width: 220, help: "Owner of record, linked to the owner's parcel. Known only for listings with a registration on file." },
   listingColumn('owner_kind', { key: 'owner type', width: 130 }),
   listingColumn('owner_mailing', { key: "owner's mail goes to", width: 190 }),
   listingColumn('owner_lives_there', { key: 'owner lives there?', width: 180 }),

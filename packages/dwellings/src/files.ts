@@ -17,6 +17,8 @@
  * - `lodging_decisions.csv`: append-only. Each row says a listing, or every
  *   listing of a host, is or is not in a lodging. One about a listing
  *   outranks one about its host.
+ * - `registration_matches.csv`: append-only. The registration that covers a
+ *   listing whose page does not show it ('is'), or one that does not ('is_not').
  */
 
 import { appendFile, readFile, writeFile } from 'node:fs/promises';
@@ -55,6 +57,10 @@ export const FILES = {
   lodgingDecisions: {
     name: 'lodging_decisions.csv',
     header: ['decided_on', 'decided_by', 'source', 'source_id', 'verdict', 'lodging_id', 'note'],
+  },
+  registrationMatches: {
+    name: 'registration_matches.csv',
+    header: ['decided_on', 'decided_by', 'listing_id', 'registration_id', 'verdict', 'note'],
   },
 } as const;
 
@@ -123,6 +129,18 @@ export interface LodgingDecision {
   note: string;
 }
 
+/** What a row of `registration_matches.csv` says. */
+export const MATCH_VERDICTS = ['is', 'is_not'] as const;
+
+export interface RegistrationMatch {
+  decidedOn: IsoDate;
+  decidedBy: string;
+  listingId: string;
+  registrationId: string;
+  verdict: (typeof MATCH_VERDICTS)[number];
+  note: string;
+}
+
 export interface DwellingFiles {
   dwellings: CuratedDwelling[];
   decisions: Decision[];
@@ -130,6 +148,7 @@ export interface DwellingFiles {
   merges: Merge[];
   lodgings: Lodging[];
   lodgingDecisions: LodgingDecision[];
+  registrationMatches: RegistrationMatch[];
 }
 
 async function readRows(dir: string, file: FileName): Promise<CsvRow[]> {
@@ -143,13 +162,14 @@ async function readRows(dir: string, file: FileName): Promise<CsvRow[]> {
 
 /** Read the files. Throws if one is missing or malformed; `checkFiles` judges the values. */
 export async function readFiles(dir: string): Promise<DwellingFiles> {
-  const [dwellings, decisions, corrections, merges, lodgings, lodgingDecisions] = await Promise.all([
+  const [dwellings, decisions, corrections, merges, lodgings, lodgingDecisions, registrationMatches] = await Promise.all([
     readRows(dir, 'dwellings'),
     readRows(dir, 'decisions'),
     readRows(dir, 'corrections'),
     readRows(dir, 'merges'),
     readRows(dir, 'lodgings'),
     readRows(dir, 'lodgingDecisions'),
+    readRows(dir, 'registrationMatches'),
   ]);
   return {
     dwellings: dwellings.map((r) => ({
@@ -204,6 +224,14 @@ export async function readFiles(dir: string): Promise<DwellingFiles> {
       lodgingId: r.lodging_id!,
       note: r.note!,
     })),
+    registrationMatches: registrationMatches.map((r) => ({
+      decidedOn: r.decided_on!,
+      decidedBy: r.decided_by!,
+      listingId: r.listing_id!,
+      registrationId: r.registration_id!,
+      verdict: r.verdict as RegistrationMatch['verdict'],
+      note: r.note!,
+    })),
   };
 }
 
@@ -227,9 +255,12 @@ export function checkFiles(files: DwellingFiles, knownIds: ReadonlySet<string>):
   });
 
   const exists = (id: string) => created.has(id) || knownIds.has(id);
-  const common = (at: string, row: { decidedOn: string; decidedBy: string; dwellingId: string }) => {
+  const decided = (at: string, row: { decidedOn: string; decidedBy: string }) => {
     if (!isIsoDate(row.decidedOn)) problems.push(`${at}: decided_on ${JSON.stringify(row.decidedOn)} is not YYYY-MM-DD`);
     if (row.decidedBy.trim() === '') problems.push(`${at}: no decided_by`);
+  };
+  const common = (at: string, row: { decidedOn: string; decidedBy: string; dwellingId: string }) => {
+    decided(at, row);
     if (!exists(row.dwellingId)) problems.push(`${at}: dwelling_id ${row.dwellingId} is not a known dwelling`);
   };
   files.decisions.forEach((d, i) => {
@@ -252,6 +283,13 @@ export function checkFiles(files: DwellingFiles, knownIds: ReadonlySet<string>):
     const at = `${FILES.merges.name} line ${i + 2}`;
     common(at, m);
     if (!exists(m.mergedInto)) problems.push(`${at}: merged_into ${m.mergedInto} is not a known dwelling`);
+  });
+  files.registrationMatches.forEach((m, i) => {
+    const at = `${FILES.registrationMatches.name} line ${i + 2}`;
+    decided(at, m);
+    if (!/^\d+$/.test(m.listingId)) problems.push(`${at}: listing_id ${JSON.stringify(m.listingId)} is not a number`);
+    if (m.registrationId.trim() === '') problems.push(`${at}: no registration_id`);
+    if (!MATCH_VERDICTS.includes(m.verdict)) problems.push(`${at}: verdict ${JSON.stringify(m.verdict)} is not one of ${MATCH_VERDICTS.join(', ')}`);
   });
   const cycle = mergeCycle(files.merges);
   if (cycle) problems.push(`${FILES.merges.name}: the merges form a cycle: ${cycle.join(' -> ')}`);
@@ -373,6 +411,21 @@ export async function appendMerges(dir: string, merges: readonly Merge[]): Promi
     dir,
     'merges',
     merges.map((m) => ({ decided_on: m.decidedOn, decided_by: m.decidedBy, dwelling_id: m.dwellingId, merged_into: m.mergedInto, note: m.note })),
+  );
+}
+
+export async function appendRegistrationMatches(dir: string, matches: readonly RegistrationMatch[]): Promise<void> {
+  await appendRows(
+    dir,
+    'registrationMatches',
+    matches.map((m) => ({
+      decided_on: m.decidedOn,
+      decided_by: m.decidedBy,
+      listing_id: m.listingId,
+      registration_id: m.registrationId,
+      verdict: m.verdict,
+      note: m.note,
+    })),
   );
 }
 

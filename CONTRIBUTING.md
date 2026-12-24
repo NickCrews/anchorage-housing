@@ -359,6 +359,12 @@ different places:
     `listing`. `is_not` names no lodging, and undoes a wrong decision or a
     wrong Airbnb type. A listing in a lodging is not a dwelling and is not
     expected to show a registration.
+  - `registration_matches.csv`:
+    `decided_on,decided_by,listing_id,registration_id,verdict,note`, the
+    registration that covers a listing that does not show it. `verdict` is
+    `is` or `is_not`. Add one with
+    `pnpm dwellings match LISTING_ID REGISTRATION_ID --by WHO --note WHY`. It
+    is ignored while the listing shows an id on file. The notes are public.
 
 A dwelling's id never changes: correct its address rather than making a new
 dwelling, and merge two ids rather than deleting one, so links keep working.

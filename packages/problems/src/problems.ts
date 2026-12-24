@@ -5,7 +5,7 @@
 import { longDate } from './format';
 import { FAR_METERS, NEAR_METERS, PIN_OFFSET_METERS, type CaseRow, type HostListing, type ListingOnRegistration, type NearbyRegistration } from './sql';
 
-export type Problem = 'no-id' | 'doubtful-exemption' | 'not-on-file' | 'lapsed' | 'wrong-id' | 'second-place' | 'not-at-address';
+export type Problem = 'not-shown' | 'no-id' | 'doubtful-exemption' | 'not-on-file' | 'lapsed' | 'wrong-id' | 'second-place' | 'not-at-address';
 
 /** A registration near the listing, why it may be the listing's, and how strong that is (0 is none). */
 export type Suggestion = NearbyRegistration & { reasons: string[]; strength: number };
@@ -71,6 +71,16 @@ export const PROBLEMS: {
       "The registration may give an office or mailing address instead of the rental's own, the id may belong to another rental, or the map pin may be wrong.",
     detection: `${FAR_TEST} No other listing with the id is near that address, and no registration near the pin matches by name.`,
     next: 'The host or the licensing office can say whether this registration covers this rental.',
+  },
+  {
+    key: 'not-shown',
+    label: 'Likely registered, id not shown',
+    meaning: 'The listing shows no id on file, but we found an active registration that seems to be for the same place.',
+    explanations:
+      'The host may have registered and not added the id to the listing, or mistyped it. Our match can also be wrong: it rests on how near the two are and on names.',
+    detection:
+      "The listing shows no id on file. We compared it with nearby registrations that no listing shows, by place, names and titles, and recorded the one that fits.",
+    next: 'The host can say whether the registration is theirs. If it is, showing its id on the listing clears this up.',
   },
   {
     key: 'no-id',
@@ -227,6 +237,9 @@ export function classify(row: CaseRow): Case {
   const near = (plain<NearbyRegistration[] | null>(row.registrations_near_listing) ?? []).map((n) => {
     const reasons: string[] = [];
     let strength = 0;
+    if (n.registration_id === row.matched_registration_id) {
+      return { ...n, reasons: [row.match_note ?? 'matched in review'], strength: 4 };
+    }
     if (row.business_name && namesMatch(n.business_name, row.business_name)) {
       reasons.push(`same business name as ${row.registration_id}`);
       strength = 1;
@@ -256,8 +269,9 @@ export function classify(row: CaseRow): Case {
     }
     return { ...n, reasons, strength };
   });
+  // A match made in review stands in for the rest.
   const suggested = near
-    .filter((n) => n.reasons.length > 0)
+    .filter((n) => (row.base_problem === 'not-shown' ? n.registration_id === row.matched_registration_id : n.reasons.length > 0))
     .sort((a, b) => b.strength - a.strength || Number(a.listings_showing > 0) - Number(b.listings_showing > 0) || a.distance_m - b.distance_m || a.registration_id.localeCompare(b.registration_id));
   // One digit apart is only telling for a single candidate: a registrant who
   // registered several dwellings at once has consecutive ids.
@@ -394,6 +408,15 @@ export function caseText(c: Case): string {
         ` ${hostClaims(c)}` +
         suggestionText(s)
       );
+    case 'not-shown': {
+      const [match] = s;
+      return (
+        `${name} ${c.registration_id ? `shows ${c.registration_id}, which is not on file` : c.claims_exempt ? 'says “Exempt” where the id goes' : 'shows no registration id'}. ` +
+        `It may be registered as ${c.matched_registration_id}` +
+        (match ? `, ${quoted(match.business_name)} at ${street(match.address)}, ${distance(match.distance_m)} away` : '') +
+        `.${c.match_note ? ` Why we think so: ${c.match_note}.` : ''}`
+      );
+    }
     case 'no-id': {
       const near = c.registrations_near_listing.length;
       return (

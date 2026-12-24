@@ -97,10 +97,14 @@ const Because: FC<{ link: Link; brief: boolean }> = ({ link, brief }) => {
     switch (link.basis) {
       case 'shows_number':
         return <>{a} shows the id of {b} on Airbnb.</>;
+      case 'matched_registration':
+        return <>{a} does not show the id of {b}, but seems to be the place it registers. {sentence(note)}</>;
       case 'names_host':
         return <>Airbnb names {b} as the host of {a}.</>;
       case 'printed_id@1':
         return <>{a} shows the id of {badge('registration', detail.registration_id)}, which is for {b}.</>;
+      case 'matched_id@1':
+        return <>{a} was matched to {badge('registration', detail.registration_id)}, which it does not show and which is for {b}.</>;
       case 'unlinked@1':
         return <>{a} leads to no registration or address, so {b} stands for whatever it rents out.</>;
       case 'same_dwelling':

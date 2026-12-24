@@ -351,8 +351,8 @@ const More: FC = () => {
             nights. Listings of its rooms are added up.
           </li>
           <li>
-            A listing's neighborhood and owner come from the Muni registration it displays. Listings that show no registration,
-            including those that say they are exempt, have neither.
+            A listing's neighborhood and owner come from the Muni registration it displays, or one we matched it to.
+            Other listings, including most that say they are exempt, have neither.
           </li>
           <li>"Owner lives there" means the owner claims the Muni's property-tax exemption for their primary residence on that parcel.</li>
         </ul>

@@ -218,7 +218,9 @@ measured AS (
     cp.living_units = 0 AND NOT cp.home_near AND NOT starts_with(cp.land_use, 'Residential') AS not_at_a_home,
     g.listing_id IS NOT NULL AS in_lodging,
     s.min_nights,
-    t.registration_text
+    t.registration_text,
+    x.registration_id AS matched_registration_id,
+    x.note AS match_note
   FROM active_listing l
   LEFT JOIN registration_place r USING (registration_id)
   LEFT JOIN nearness w ON w.listing_id = l.listing_id
@@ -226,6 +228,12 @@ measured AS (
   LEFT JOIN listing_lodgings g ON g.listing_id = l.listing_id
   LEFT JOIN shortest_stay s ON s.listing_id = l.listing_id
   LEFT JOIN shown_text t ON t.listing_id = l.listing_id
+  LEFT JOIN (
+    SELECT m.listing_id, m.registration_id, m.note
+    FROM listing_registration_matches m
+    JOIN registration_place a USING (registration_id)
+    WHERE a.is_active
+  ) x ON x.listing_id = l.listing_id
 )
   SELECT
     m.*,
@@ -234,6 +242,7 @@ measured AS (
       WHEN registration_id IS NULL AND in_lodging THEN 'lodging'
       WHEN min_nights >= ${SHORT_TERM_NIGHTS} THEN 'long-stay'
       WHEN page_seen_date IS NULL OR page_seen_date < (SELECT scrape_date FROM latest_run) - ${STALE_PAGE_DAYS} THEN 'unread'
+      WHEN matched_registration_id IS NOT NULL THEN 'not-shown'
       WHEN registration_id IS NULL AND (building_type IS NULL OR registration_text IS NULL) THEN 'unread'
       WHEN registration_id IS NULL AND building_type IN (${MAYBE_LODGING_TYPES.map((t) => `'${t}'`).join(', ')}) THEN 'maybe-lodging'
       WHEN registration_id IS NULL AND claims_exempt AND not_at_a_home THEN 'not-a-home'
@@ -265,8 +274,8 @@ export const SETUP_SQL = [
   `CREATE OR REPLACE TEMP TABLE listing AS ${LISTING_OUTCOMES}`,
 ];
 
-export type BaseProblem = 'no-id' | 'doubtful-exemption' | 'not-on-file' | 'lapsed' | 'far';
-const BASE_PROBLEMS: BaseProblem[] = ['no-id', 'doubtful-exemption', 'not-on-file', 'lapsed', 'far'];
+export type BaseProblem = 'not-shown' | 'no-id' | 'doubtful-exemption' | 'not-on-file' | 'lapsed' | 'far';
+const BASE_PROBLEMS: BaseProblem[] = ['not-shown', 'no-id', 'doubtful-exemption', 'not-on-file', 'lapsed', 'far'];
 
 /** Why a listing that does not plainly match a registration is not a case, in the order the page lists them. */
 export type LeftOut = 'lodging' | 'maybe-lodging' | 'not-a-home' | 'pin-moved' | 'other-street' | 'hidden-page' | 'unmapped' | 'maybe-near' | 'long-stay' | 'unread';
@@ -324,6 +333,8 @@ SELECT
   round(p.meters)::INT AS distance_m,
   p.registration_id,
   p.newest_registration_id,
+  p.matched_registration_id,
+  p.match_note,
   r.status AS registration_status,
   r.business_name,
   CASE WHEN len(r.license_addresses) > 1 THEN array_to_string(r.license_addresses, '; ') ELSE r.registered_address END AS registered_address,
@@ -486,6 +497,9 @@ export type CaseRow = {
   photo_url: string | null;
   distance_m: number | null;
   registration_id: string | null;
+  /** The active registration a person or agent matched the listing to, which it does not show, and why. */
+  matched_registration_id: string | null;
+  match_note: string | null;
   newest_registration_id: string;
   registration_status: string | null;
   business_name: string | null;

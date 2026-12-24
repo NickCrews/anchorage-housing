@@ -13,6 +13,7 @@ import {
   airbnbScrapeRuns,
   curatedLodgingDecisions,
   curatedLodgings,
+  curatedRegistrationMatches,
   muniAddressGeocodes,
   muniLicensePageReads,
 } from '@anchorage-housing/db/schema';
@@ -39,7 +40,7 @@ const SEEDED = [
   'airbnb_listing_observations',
   'airbnb_scrape_runs',
   'curated_lodging_decisions',
-  'curated_lodgings',
+  'curated_lodgings', 'curated_registration_matches',
   'muni_address_geocodes',
   'muni_license_page_reads',
 ];
@@ -138,6 +139,19 @@ describe('a listing with no id', () => {
     expect(await outcome()).toBe('lodging');
     await db.appendRows(curatedLodgingDecisions, [{ ...by, seq: 2, source: 'listing', sourceId: '11', verdict: 'is_not', lodgingId: null, note: null }]);
     expect(await outcome()).toBe('doubtful-exemption');
+  });
+
+  it('is its own kind of case when matched to an active registration, unless it is in a lodging', async () => {
+    await register('STR20260100');
+    await list({ registrationText: 'Exempt' });
+    const by = { decidedOn: TODAY, decidedBy: 'nick' };
+    await db.appendRows(curatedRegistrationMatches, [{ ...by, seq: 1, listingId: 11n, registrationId: 'STR20260100', verdict: 'is', note: null }]);
+    expect(await outcome()).toBe('not-shown');
+    await db.appendRows(curatedLodgings, [
+      { ...by, lodgingId: 'lodAAAAAAAAAAAAAAAAAAAAAA', name: 'Moose Inn', lodgingKind: 'inn', parcelId: '00100100000', evidence: 'state business license' },
+    ]);
+    await db.appendRows(curatedLodgingDecisions, [{ ...by, seq: 1, source: 'listing', sourceId: '11', verdict: 'is', lodgingId: 'lodAAAAAAAAAAAAAAAAAAAAAA', note: null }]);
+    expect(await outcome()).toBe('lodging');
   });
 
   it('is left out when it takes only long stays', async () => {

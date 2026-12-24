@@ -17,6 +17,9 @@ and their tests are in `PROBLEMS` in [`src/problems.ts`](src/problems.ts), and
 the reasons in `LEFT_OUT` in
 [`src/RegistrationProblems.tsx`](src/RegistrationProblems.tsx).
 
+A listing with a matched registration (`listing_registration_matches`) is a
+case of its own kind, with the evidence recorded for the match.
+
 Hotels, hostels and other lodging come from the `listing_lodgings` view. To
 take a lodging's listings off the page, record it in `dwellings/`; see
 Dwellings in [CONTRIBUTING.md](../../CONTRIBUTING.md#dwellings).
