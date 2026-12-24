@@ -669,6 +669,11 @@ export const dwellingDecisions = defineView(
 );
 
 /**
+ * The step the views below share, over all three kinds of record: read
+ * `dwelling_listings` and `dwelling_registrations` for a dwelling's listings
+ * and registrations, and `dwellings.parcel_id` for its parcel. A parcel's rows
+ * here are only what the Muni's count of living units says.
+ *
  * Each record's place in dwellings, after decisions and merges. A record with
  * an 'is' decision is in the dwellings its decisions say and no others, except
  * a parcel, which also keeps its rules' dwellings: a parcel is each of the
@@ -766,7 +771,75 @@ export const dwellingMembers = defineView(
   },
   {
     comment:
-      'One row per record (parcel, registration, listing) and dwelling it belongs to, after decisions and merges. record_dwellings: how many dwellings the record is in, above 1 for a listing that rents out several together. rule: the rule that placed it, or decision.',
+      "A step other views share; read dwelling_listings, dwelling_registrations and dwellings.parcel_id instead. One row per record (parcel, registration, listing) and dwelling it belongs to, after decisions and merges. record_dwellings: how many dwellings the record is in. rule: the rule that placed it, or decision. A parcel's rows are what the Muni's count of living units says, before corrections.",
+  },
+);
+
+/** The dwellings each listing rents out. Several rows for a listing of several dwellings together. */
+export const dwellingListings = defineView(
+  'dwelling_listings',
+  {
+    dwellingId: varchar('dwelling_id'),
+    listingId: id('listing_id'),
+    dwellingsInListing: integer('dwellings_in_listing'),
+    room: varchar('room'),
+    rule: varchar('rule'),
+    since: day('since'),
+    decidedBy: varchar('decided_by'),
+    evidence: varchar('evidence'),
+  },
+  () => {
+    const m = aliased(dwellingMembers, 'm');
+    return select(
+      {
+        dwellingId: m.dwellingId,
+        listingId: sql`${m.sourceId}::BIGINT`,
+        dwellingsInListing: m.recordDwellings,
+        room: m.room,
+        rule: m.rule,
+        since: m.since,
+        decidedBy: m.decidedBy,
+        evidence: m.evidence,
+      },
+      sql`FROM ${m} WHERE ${m.source} = 'listing'`,
+    );
+  },
+  {
+    comment:
+      'One row per dwelling and listing that rents it out, or a room in it, active or not. dwellings_in_listing: how many dwellings the listing rents out together; 1 for a listing of this dwelling alone. room: the room, when its registration names one. rule: the rule that linked them, or decision. evidence: what the rule matched on, or the note on the decision.',
+  },
+);
+
+/** The dwelling each registration is for. */
+export const dwellingRegistrations = defineView(
+  'dwelling_registrations',
+  {
+    dwellingId: varchar('dwelling_id'),
+    registrationId: varchar('registration_id'),
+    room: varchar('room'),
+    rule: varchar('rule'),
+    since: day('since'),
+    decidedBy: varchar('decided_by'),
+    evidence: varchar('evidence'),
+  },
+  () => {
+    const m = aliased(dwellingMembers, 'm');
+    return select(
+      {
+        dwellingId: m.dwellingId,
+        registrationId: m.sourceId,
+        room: m.room,
+        rule: m.rule,
+        since: m.since,
+        decidedBy: m.decidedBy,
+        evidence: m.evidence,
+      },
+      sql`FROM ${m} WHERE ${m.source} = 'registration'`,
+    );
+  },
+  {
+    comment:
+      'One row per dwelling and registration for it, or for a room in it, active or not. room: the room its address names. rule: the rule that linked them, or decision. evidence: what the rule matched on, or the note on the decision.',
   },
 );
 

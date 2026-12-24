@@ -472,12 +472,20 @@ Views:
 - `dwelling_decisions` *(view)*: the latest decision for each record and dwelling.
 - `dwelling_merge_targets` *(view)*: each merged dwelling and where it
   resolves, through chains of merges.
-- `dwelling_members` *(view)*: one row per placement in force: open rule
-  rows, with decisions applied (a decision outranks every rule; a record with
-  an `is` decision is only in the dwellings its decisions say, though a parcel
-  keeps its rules' too) and merges followed. `record_dwellings` is how many
-  dwellings the record is in: above 1 for a listing that rents out several
-  together. `rule` is the rule, or `decision`.
+- `dwelling_listings` *(view)*: one row per dwelling and listing that rents
+  it out, or a room in it: `dwelling_id`, `listing_id`,
+  `dwellings_in_listing` (above 1 when the listing rents out several
+  together), `room`, `rule` (or `decision`), `since`, `decided_by` and
+  `evidence`.
+- `dwelling_registrations` *(view)*: one row per dwelling and registration for
+  it, with the same columns but `dwellings_in_listing`. A dwelling is on one
+  parcel, `dwellings.parcel_id`, so there is no such view for parcels.
+- `dwelling_members` *(view)*: the step those two and `dwellings` are read
+  from, over listings, registrations and parcels: one row per placement in
+  force. That is an open rule row, with decisions applied (a decision outranks
+  every rule; a record with an `is` decision is only in the dwellings its
+  decisions say, though a parcel keeps its rules' too) and merges followed.
+  Its parcel rows are what the Muni's count says, before corrections.
 - `dwellings` *(view)*: one row per dwelling not merged away and with
   members (or created by hand): `address`, `street`, `unit`, `parcel_id`
   (corrections applied), `community_council`, `lat`/`lng`, `str_status`

@@ -24,6 +24,8 @@ const DWELLING_VIEWS = [
   'dwelling_merge_targets',
   'dwelling_decisions',
   'dwelling_members',
+  'dwelling_listings',
+  'dwelling_registrations',
   'dwellings',
   'dwelling_redirects',
   'parcel_dwellings',
@@ -128,9 +130,9 @@ export const RECORD_TABLES: [name: string, sql: string][] = [
      LEFT JOIN property_parcels p USING (parcel_id)
      LEFT JOIN records_owner_officials o USING (parcel_id)
      LEFT JOIN (
-        SELECT dwelling_id, list(source_id ORDER BY record_dwellings > 1, listing_id) AS ids, (count(*) FILTER (WHERE record_dwellings = 1))::INTEGER AS alone
-        FROM dwelling_members JOIN listings_active ON listing_id::VARCHAR = source_id
-        WHERE source = 'listing' GROUP BY 1
+        SELECT dwelling_id, list(listing_id::VARCHAR ORDER BY dwellings_in_listing > 1, listing_id) AS ids, (count(*) FILTER (WHERE dwellings_in_listing = 1))::INTEGER AS alone
+        FROM dwelling_listings SEMI JOIN listings_active USING (listing_id)
+        GROUP BY 1
      ) s USING (dwelling_id)
      LEFT JOIN listings l ON s.alone > 0 AND l.listing_id::VARCHAR = s.ids[1] AND l.valid_to IS NULL
      LEFT JOIN (SELECT dwelling_id, list(DISTINCT kind ORDER BY kind) AS conflicts FROM dwelling_conflicts GROUP BY 1) c USING (dwelling_id)
@@ -157,7 +159,7 @@ export const RECORD_TABLES: [name: string, sql: string][] = [
      FROM listings l
      LEFT JOIN (SELECT l.*, ${REGISTRATION_SQL} AS registration, ${LIVES_THERE_SQL} AS owner_lives_there FROM est_listings l) x USING (listing_id)
      LEFT JOIN (
-        SELECT source_id,
+        SELECT listing_id,
                list(dwelling_id ORDER BY dwelling_id) AS dwelling_ids,
                list_sort(list_distinct(flatten(list(d.owner_entity_ids)))) AS owner_entity_ids,
                string_agg(DISTINCT d.owner_name, '; ' ORDER BY d.owner_name) AS owner_name,
@@ -167,9 +169,9 @@ export const RECORD_TABLES: [name: string, sql: string][] = [
                CASE WHEN count(DISTINCT d.owner_name) = 1 THEN any_value(d.owner_official_kinds) END AS owner_official_kinds,
                any_value(room) AS room,
                string_agg(DISTINCT d.address, '; ' ORDER BY d.address) AS address
-        FROM dwelling_members JOIN dwelling_records d ON d.id = dwelling_id
-        WHERE source = 'listing' GROUP BY 1
-     ) m ON m.source_id = l.listing_id::VARCHAR
+        FROM dwelling_listings JOIN dwelling_records d ON d.id = dwelling_id
+        GROUP BY 1
+     ) m USING (listing_id)
      WHERE l.valid_to IS NULL`,
   ],
   [
@@ -185,8 +187,8 @@ export const RECORD_TABLES: [name: string, sql: string][] = [
         r.issued_date, r.expires_date, r.submitted_date, r.license_id, r.status_url,
         r.geocoded_lng AS lng, r.geocoded_lat AS lat, m.room
      FROM registrations r
-     LEFT JOIN (SELECT source_id, list(dwelling_id ORDER BY dwelling_id) AS dwelling_ids, any_value(room) AS room FROM dwelling_members
-                WHERE source = 'registration' GROUP BY 1) m ON m.source_id = r.registration_id
+     LEFT JOIN (SELECT registration_id, list(dwelling_id ORDER BY dwelling_id) AS dwelling_ids, any_value(room) AS room FROM dwelling_registrations
+                GROUP BY 1) m USING (registration_id)
      LEFT JOIN (SELECT registration_id, list(listing_id::VARCHAR ORDER BY listing_id) AS listing_ids FROM listings
                 WHERE registration_id IS NOT NULL AND valid_to IS NULL GROUP BY 1) l USING (registration_id)
      LEFT JOIN (SELECT record_key, list(DISTINCT entity_id ORDER BY entity_id) AS entity_ids FROM entity_mention_links

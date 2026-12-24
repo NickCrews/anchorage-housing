@@ -253,6 +253,11 @@ describe('a listing of several dwellings', () => {
       { source: 'listing', sourceId: '20', dwellingId: A, rule: 'combo@2' },
       { source: 'listing', sourceId: '20', dwellingId: B, rule: 'combo@2' },
     ]);
+    expect(await db.rows('SELECT dwelling_id, listing_id, dwellings_in_listing, rule FROM dwelling_listings ORDER BY 1, 2')).toEqual([
+      { dwelling_id: A, listing_id: '11', dwellings_in_listing: 1, rule: 'printed_id@1' },
+      { dwelling_id: A, listing_id: '20', dwellings_in_listing: 2, rule: 'combo@2' },
+      { dwelling_id: B, listing_id: '20', dwellings_in_listing: 2, rule: 'combo@2' },
+    ]);
     expect(await db.rows('SELECT dwelling_id, listing_ids, entire_home_listings, bedrooms, str_status FROM dwellings ORDER BY 1')).toEqual([
       { dwelling_id: A, listing_ids: ['11', '20'], entire_home_listings: 1, bedrooms: 2, str_status: 'listed_whole' },
       { dwelling_id: B, listing_ids: ['20'], entire_home_listings: 0, bedrooms: null, str_status: 'listed_whole' },
@@ -298,6 +303,10 @@ describe('dwellings view', () => {
         room_listings: 1,
         corrected_fields: ['bedrooms'],
       },
+    ]);
+    expect(await db.rows('SELECT dwelling_id, registration_id, room, rule FROM dwelling_registrations ORDER BY 2')).toEqual([
+      { dwelling_id: A, registration_id: 'STR20262058', room: null, rule: 'address@1' },
+      { dwelling_id: A, registration_id: 'STR20262059', room: 'B', rule: 'address@1' },
     ]);
   });
 });

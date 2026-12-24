@@ -166,7 +166,7 @@ _Avoid_: unidentified, placeholder or missing dwelling
 A record (a parcel, a registration or a listing) in a dwelling, or in one of
 its rooms (`room`). A record may have several placements: a listing that rents
 out several dwellings together has one in each, and a parcel one in each
-dwelling on it. `record_dwellings` counts them.
+dwelling on it. `dwelling_listings` and `dwelling_registrations` hold them.
 
 **Rule**:
 What placed a record without a person: `parcel@2`, `address@2`,

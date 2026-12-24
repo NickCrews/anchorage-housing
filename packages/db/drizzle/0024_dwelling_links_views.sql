@@ -81,7 +81,7 @@ SELECT
   "merged"."evidence" AS "evidence"
 FROM "merged";
 --> statement-breakpoint
-COMMENT ON VIEW "dwelling_members" IS 'One row per record (parcel, registration, listing) and dwelling it belongs to, after decisions and merges. record_dwellings: how many dwellings the record is in, above 1 for a listing that rents out several together. rule: the rule that placed it, or decision.';
+COMMENT ON VIEW "dwelling_members" IS 'A step other views share; read dwelling_listings, dwelling_registrations and dwellings.parcel_id instead. One row per record (parcel, registration, listing) and dwelling it belongs to, after decisions and merges. record_dwellings: how many dwellings the record is in. rule: the rule that placed it, or decision. A parcel''s rows are what the Muni''s count of living units says, before corrections.';
 --> statement-breakpoint
 CREATE OR REPLACE VIEW "dwellings" AS
 WITH "members" AS (
@@ -535,6 +535,20 @@ FROM "events" LEFT JOIN "dwelling_merge_targets" "t" ON "t"."dwelling_id" = "eve
 --> statement-breakpoint
 COMMENT ON VIEW "dwelling_history" IS 'One row per event in a dwelling''s life: created, joined, left, decision, correction, merged, registration_address. actor is the rule, the person or agent, or muni. Events of dwellings merged into it are included; recorded_dwelling_id is the dwelling an event was recorded on.';
 --> statement-breakpoint
+CREATE OR REPLACE VIEW "dwelling_listings" AS
+SELECT
+  "m"."dwelling_id" AS "dwelling_id",
+  "m"."source_id"::BIGINT AS "listing_id",
+  "m"."record_dwellings" AS "dwellings_in_listing",
+  "m"."room" AS "room",
+  "m"."rule" AS "rule",
+  "m"."since" AS "since",
+  "m"."decided_by" AS "decided_by",
+  "m"."evidence" AS "evidence"
+FROM "dwelling_members" "m" WHERE "m"."source" = 'listing';
+--> statement-breakpoint
+COMMENT ON VIEW "dwelling_listings" IS 'One row per dwelling and listing that rents it out, or a room in it, active or not. dwellings_in_listing: how many dwellings the listing rents out together; 1 for a listing of this dwelling alone. room: the room, when its registration names one. rule: the rule that linked them, or decision. evidence: what the rule matched on, or the note on the decision.';
+--> statement-breakpoint
 CREATE OR REPLACE VIEW "dwelling_redirects" AS
 WITH "gone" AS (
 SELECT
@@ -571,3 +585,16 @@ FROM "gone"
           LEFT JOIN "now_in" ON "now_in"."dwelling_id" = "gone"."dwelling_id";
 --> statement-breakpoint
 COMMENT ON VIEW "dwelling_redirects" IS 'One row per dwelling id dwellings does not show: redirect_to is the dwelling it was merged into (reason merged) or where most of its last registrations and listings now are (emptied). A dwelling is retired when only the parcel said it existed and the Muni counts fewer living units there: no redirect_to, and parcel_id has the parcel.';
+--> statement-breakpoint
+CREATE OR REPLACE VIEW "dwelling_registrations" AS
+SELECT
+  "m"."dwelling_id" AS "dwelling_id",
+  "m"."source_id" AS "registration_id",
+  "m"."room" AS "room",
+  "m"."rule" AS "rule",
+  "m"."since" AS "since",
+  "m"."decided_by" AS "decided_by",
+  "m"."evidence" AS "evidence"
+FROM "dwelling_members" "m" WHERE "m"."source" = 'registration';
+--> statement-breakpoint
+COMMENT ON VIEW "dwelling_registrations" IS 'One row per dwelling and registration for it, or for a room in it, active or not. room: the room its address names. rule: the rule that linked them, or decision. evidence: what the rule matched on, or the note on the decision.';
