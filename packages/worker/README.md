@@ -7,7 +7,7 @@ configured in [`wrangler.jsonc`](wrangler.jsonc):
 | --- | --- |
 | `www.anchoragehousing.info/*` | a 301 to `anchoragehousing.info` |
 | `anchoragehousing.info/anchorage_housing.duckdb` | the `anchorage-housing` R2 bucket, readable from any origin (CORS) |
-| `anchoragehousing.info/*` | the story site's static assets, `packages/ui/dist`; its `index.html` for a path that is no file, since the site routes in the browser |
+| `anchoragehousing.info/*` | the site's static assets, `packages/ui/dist`; its `index.html` for a path that is no file, since the site routes in the browser |
 | `mcp.anchoragehousing.info` | the SQL MCP server, [`src/mcp.ts`](src/mcp.ts) |
 
 The R2 object is the production database: the source workflows read it, add
@@ -55,7 +55,7 @@ and each hour past that costs about $0.01.
 
 [`.github/workflows/deploy.yml`](../../.github/workflows/deploy.yml) runs on
 every push to `main`. It migrates the database in R2 if the commit has
-migrations or views it lacks, builds the story site, and runs `wrangler
+migrations or views it lacks, builds the site, and runs `wrangler
 deploy`. New data needs no deploy. `wrangler deploy` builds the container
 image from `packages/sql-server/Dockerfile` with the runner's Docker and pushes
 it to Cloudflare's registry. It also attaches the three hostnames as

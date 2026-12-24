@@ -39,7 +39,7 @@ export const Supply: FC = () => {
       }
       steps={[
         <>
-          As of our latest look, <N>{int(s?.active)}</N> listings were on Airbnb in the Municipality,{' '}
+          As of our latest look, <N>{int(s?.active)}</N> listings were on Airbnb in the Muni,{' '}
           <N>{int(s?.entire)}</N> of them entire homes rather than rooms.
           <Caveat>
             When the count dips by about a hundred for a single day and bounces back, that is most likely our
@@ -48,16 +48,16 @@ export const Supply: FC = () => {
         </>,
         <>
           Since July 31, 2026, the Muni has required every short-term rental listing to show its registration
-          number. <N>{pct1(s && s.registered / s.active)}</N> show a current registration, <N>{int(s?.exempt)}</N> say
+          id. <N>{pct1(s && s.registered / s.active)}</N> show an active registration, <N>{int(s?.exempt)}</N> say
           they are exempt instead, and <N>{int(s?.noId)}</N> show nothing at all. Click a bar to see those listings on
           the map.
         </>,
         <>
-          The Muni has <N>{int(s?.registrations)}</N> current registrations. <N>{int(s?.regsNotOnAirbnb)}</N> of them
-          don't appear on any Airbnb listing: they may be rented on Vrbo or directly, listed without the number,
+          The Muni has <N>{int(s?.registrations)}</N> active registrations. <N>{int(s?.regsNotOnAirbnb)}</N> of them
+          don't appear on any Airbnb listing: they may be rented on Vrbo or directly, listed without the id,
           or not rented at all.
         </>,
-        <>Entire homes make up most listings in every part of town. They are the listings that can take a dwelling away from people who live here year-round.</>,
+        <>Entire-home listings are the majority in every part of town. They are the ones that can take a dwelling away from people who live here year-round.</>,
       ]}
       visual={(step) => <Visual step={step} focusMonth={meta?.focusMonthSql ?? ''} />}
     />
@@ -90,7 +90,7 @@ const Visual: FC<{ step: number; focusMonth: string }> = ({ step, focusMonth }) 
         chart={state.top === 'trend' ? <Trend /> : state.top === 'registration' ? <Registration /> : <Mix />}
         caption={
           state.top === 'registration'
-            ? "Click a bar to filter. 'Number not on file' can be a typo, or a registration newer than our last check of the Muni's records. 'Claims exempt' is what the listing says; no Muni record confirms it."
+            ? "Click a bar to filter. 'Id not on file' can be a typo, or a registration newer than our last check of the Muni's records. 'Claims exempt' is what the listing says; no Muni record confirms it."
             : 'Listings on Airbnb each day, as filtered below.'
         }
         side={<XfSide colorBy="registration" columns={TABLE_COLUMNS.supply} />}
@@ -118,7 +118,7 @@ const Trend: FC = () => {
           <Tooltip {...tooltipProps} labelFormatter={(v) => shortDate(v as number)} />
           <Legend iconSize={10} wrapperStyle={{ fontSize: 11 }} />
           <Line dataKey="listings" name="Listings on Airbnb" stroke={COLOR.primary} dot={false} strokeWidth={2} isAnimationActive={false} />
-          <Line dataKey="entire" name="Entire homes" stroke={COLOR.booked} dot={false} strokeWidth={2} isAnimationActive={false} />
+          <Line dataKey="entire" name="Entire-home listings" stroke={COLOR.booked} dot={false} strokeWidth={2} isAnimationActive={false} />
         </LineChart>
       </ResponsiveContainer>
     </ChartBox>

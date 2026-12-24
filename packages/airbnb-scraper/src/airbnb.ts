@@ -85,9 +85,9 @@ function warnFailures<I>(product: string, failures: ReadonlyArray<{ input: I; er
 // search
 
 export interface SearchPass {
-  /** One per listing id, inside the Municipality or without coordinates. */
+  /** One per listing id, inside the Muni or without coordinates. */
   listings: SearchListing[];
-  /** Distinct listings search returned, inside the Municipality or not. */
+  /** Distinct listings search returned, inside the Muni or not. */
   found: number;
   /** Parts of the area search could not cover completely. */
   incomplete: number;
@@ -95,7 +95,7 @@ export interface SearchPass {
 }
 
 /**
- * Every listing in `box`, by default the bounding box of the Municipality's
+ * Every listing in `box`, by default the bounding box of the Muni's
  * boundary, which is padded by 1 km. The box also takes in Hope, Palmer and
  * Wasilla, so only listings inside the boundary itself are kept. A listing
  * with no coordinates is kept, and `coords_within_municipality` reports it.
@@ -144,7 +144,7 @@ export function buildingType(page: Listing): BuildingType | null {
 const STR_NUMBER_RE = /\bSTR[\s-]?(\d{6,})\b/i;
 
 /**
- * The Municipality's STR registration number in the host's "Registration
+ * The Muni's STR registration id in the host's "Registration
  * Details" text, as `STR` and its digits: hosts write `STR 123456`,
  * `str-123456` and so on. Null when the text names none.
  */

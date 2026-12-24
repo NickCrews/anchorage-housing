@@ -187,8 +187,8 @@ export const listingVersions = defineView(
   () => {
     const o = aliased(airbnbListingObservations, 'o');
 
-    // The listing-page fields, so a listing changing hands, converting from a
-    // whole home to a private room, changing its building type, or changing
+    // The listing-page fields, so a listing changing hands, converting from an
+    // entire home to a private room, changing its building type, or changing
     // its guest, bed, bedroom or bathroom count opens a version.
     const page = struct({
       locationIsExact: o.locationIsExact,
@@ -653,11 +653,11 @@ export const hosts = defineView(
  * Listings per host per completed run date. Counts only: no threshold
  * marking a commercial host is stored; that line is drawn downstream.
  *
- * listings_active     listings held by the host that were live on
+ * listings_active     listings held by the host that were active on
  *                     scrape_date: the `listing_activity.is_active` rule
  *                     evaluated as of that date.
  * listings_ever_seen  distinct listings observed under the host on or before
- *                     scrape_date, live or not.
+ *                     scrape_date, active or not.
  *
  * A row exists for every run date from the host's first observation on, so
  * a portfolio winding down reads as zeros rather than missing rows. A
@@ -667,7 +667,7 @@ export const hosts = defineView(
  * known host and is counted under nobody.
  *
  * An Anchorage host listing portfolio: only the host's listings inside the
- * Municipality are counted, not the ones they hold elsewhere. That is a
+ * Muni are counted, not the ones they hold elsewhere. That is a
  * limit of the data and not the question anyone is asking: a host running
  * forty dwellings from Palmer is a large operator with two listings here, but
  * nothing Airbnb publishes to us carries a host's total. See issue #34.
@@ -708,10 +708,10 @@ export const hostListingPortfolios = defineView(
       ),
     );
 
-    // Each listing live on each run date, held by whoever its latest
+    // Each listing active on each run date, held by whoever its latest
     // observation on or before that date names.
-    const live = cte(
-      'live',
+    const active = cte(
+      'active',
       select(
         { scrapeDate: runDates.scrapeDate, listingId: held.listingId, hostId: held.hostId },
         sql`FROM ${runDates}
@@ -723,11 +723,11 @@ export const hostListingPortfolios = defineView(
           ) = 1`,
       ),
     );
-    const liveCounts = cte(
-      'live_counts',
+    const activeCounts = cte(
+      'active_counts',
       select(
-        { hostId: live.hostId, scrapeDate: live.scrapeDate, listingsActive: sql`count(*)` },
-        sql`FROM ${live} WHERE ${live.hostId} IS NOT NULL GROUP BY ${live.hostId}, ${live.scrapeDate}`,
+        { hostId: active.hostId, scrapeDate: active.scrapeDate, listingsActive: sql`count(*)` },
+        sql`FROM ${active} WHERE ${active.hostId} IS NOT NULL GROUP BY ${active.hostId}, ${active.scrapeDate}`,
       ),
     );
 
@@ -762,19 +762,19 @@ export const hostListingPortfolios = defineView(
     );
 
     return withCtes(
-      [held, runDates, live, liveCounts, firstHeld, newlySeen, panel],
+      [held, runDates, active, activeCounts, firstHeld, newlySeen, panel],
       select(
         {
           hostId: panel.hostId,
           scrapeDate: panel.scrapeDate,
-          listingsActive: sql`coalesce(${liveCounts.listingsActive}, 0)::INTEGER`,
+          listingsActive: sql`coalesce(${activeCounts.listingsActive}, 0)::INTEGER`,
           listingsEverSeen: sql`sum(coalesce(${newlySeen.listingsNew}, 0)) OVER (
             PARTITION BY ${panel.hostId} ORDER BY ${panel.scrapeDate}
           )::INTEGER`,
         },
         sql`FROM ${panel}
-          LEFT JOIN ${liveCounts}
-            ON ${liveCounts.hostId} = ${panel.hostId} AND ${liveCounts.scrapeDate} = ${panel.scrapeDate}
+          LEFT JOIN ${activeCounts}
+            ON ${activeCounts.hostId} = ${panel.hostId} AND ${activeCounts.scrapeDate} = ${panel.scrapeDate}
           LEFT JOIN ${newlySeen}
             ON ${newlySeen.hostId} = ${panel.hostId} AND ${newlySeen.scrapeDate} = ${panel.scrapeDate}`,
       ),
@@ -782,10 +782,10 @@ export const hostListingPortfolios = defineView(
   },
   {
     comment:
-      "Listings per Airbnb host account per scrape date: the host's Anchorage listing portfolio. Counts only listings inside the Municipality, so a host with 2 here and 40 elsewhere reads as 2 — their true portfolio is not recoverable from this database. No threshold marking a commercial host is stored.",
+      "Listings per Airbnb host account per scrape date: the host's Anchorage listing portfolio. Counts only listings inside the Muni, so a host with 2 here and 40 elsewhere reads as 2 — their true portfolio is not recoverable from this database. No threshold marking a commercial host is stored.",
     columnComments: {
       listingsActive:
-        'Listings held by this host that were live on scrape_date (seen within the retirement grace window ending that day).',
+        'Listings held by this host that were active on scrape_date (seen within the retirement grace window ending that day).',
       listingsEverSeen: 'Distinct listings observed under this host on or before scrape_date, active or inactive.',
     },
   },
@@ -826,7 +826,7 @@ export const listingsActiveWithHost = defineView(
   },
   {
     comment:
-      "listings_active plus the host's name, tenure, and host_listing_portfolios counts as of the latest run. NULL when the host is unknown. Portfolio counts cover only listings inside the Municipality.",
+      "listings_active plus the host's name, tenure, and host_listing_portfolios counts as of the latest run. NULL when the host is unknown. Portfolio counts cover only listings inside the Muni.",
   },
 );
 
@@ -1365,7 +1365,7 @@ const freshness = (source: string, runs: RunLog, date: PgColumn) =>
 
 /**
  * When each upstream source was last read. One view over every source's run
- * log, so the viewer can show each source's date: a source whose workflow is
+ * log, so the site can show each source's date: a source whose workflow is
  * failing keeps its last good date while the others move on.
  *
  * One row per source, always present, over its runs that completed their

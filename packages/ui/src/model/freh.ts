@@ -1,7 +1,7 @@
 /**
  * Which listings are probably used mainly as short-term rentals, and so are
  * housing stock that could be converted to long-term housing: whether each
- * listing is FREH or FREHM, as an estimate table the viewer builds after the
+ * listing is FREH or FREHM, as an estimate table the site builds after the
  * database loads. `docs/TERMINOLOGY.md` defines both terms.
  */
 
@@ -118,7 +118,7 @@ export const FREHM_STATEMENT: [table: string, sql: string] = [
            || ' (needs ' || nights_booked_needed || ').'
        WHEN NOT meets_offered THEN
          'Not FREHM: open or booked only ' || nights_offered || ' of ' || nights
-           || ' nights (needs ' || nights_offered_needed || '); closed by the owner the rest.'
+           || ' nights (needs ' || nights_offered_needed || '); closed by the host the rest.'
        ELSE
          'Not FREHM: booked only ' || nights_booked || ' of ' || nights
            || ' nights (needs ' || nights_booked_needed || ').'

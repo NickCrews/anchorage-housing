@@ -6,7 +6,7 @@
  *
  * The council is found when the address is geocoded, against the council
  * polygons fetched that scrape, and stored on the geocode, so the views need no
- * spatial extension (the browser viewer's DuckDB would have to load one).
+ * spatial extension (the site's DuckDB would have to load one).
  */
 
 import type { Database } from '@anchorage-housing/db/database';

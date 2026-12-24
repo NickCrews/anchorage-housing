@@ -76,7 +76,7 @@ export const Occupancy: FC = () => {
       lede={
         <>
           Airbnb shows which nights on a listing's calendar are open and which are closed, but not why a night is
-          closed: a guest may have booked it, or the owner may have closed it to stay there themselves, take a
+          closed: a guest may have booked it, or the host may have closed it to stay there themselves, take a
           break or rent to a long-term tenant. So we estimate. Occupancy here is the share of the nights a listing
           was offered that guests booked.
         </>
@@ -86,10 +86,10 @@ export const Occupancy: FC = () => {
           Every night of every listing, colored by what its calendar showed the day before. If we saw a night
           open and later saw it close, a guest probably booked it. If it was already closed when we first looked,
           a guest probably booked it too, unless it is part of a closed stretch of more than {assumptions.blockRunNights}{' '}
-          nights, which looks more like the owner closing the calendar.
+          nights, which looks more like the host closing the calendar.
         </>,
         <>
-          In <N>{month}</N>, <N>{pct1(s?.blockedShare)}</N> of all nights on these listings were closed by owners, and{' '}
+          In <N>{month}</N>, <N>{pct1(s?.blockedShare)}</N> of all nights on these listings were closed by hosts, and{' '}
           <N>{int(s?.mostlyBlocked)}</N> listings were closed for more than half the month. Drag across the{' '}
           <em>nights closed</em> column at the top of the table to see which.
         </>,
@@ -176,7 +176,7 @@ const Visual: FC<{ step: number; focusMonth: string }> = ({ step, focusMonth }) 
           <span className="flex flex-wrap gap-3">
             <Swatch color={COLOR.booked} label="Booked (seen happen)" />
             <Swatch color={COLOR.bookedInferred} label="Booked (already closed when we looked)" />
-            <Swatch color={COLOR.blocked} label="Closed by owner" />
+            <Swatch color={COLOR.blocked} label="Closed by host" />
             <Swatch color={COLOR.available} label="Open" />
             <span>Dashed line: today. Later nights show bookings so far.</span>
           </span>

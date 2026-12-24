@@ -109,7 +109,7 @@ const Report: FC = () => {
 
       <section>
         <p>
-          Since July 31, 2026, every short-term rental in the Municipality must show its registration id on its
+          Since July 31, 2026, every short-term rental in the Muni must show its registration id on its
           listings. Each registration records the rental's street address (AMC 10.90.020).
         </p>
         <p>

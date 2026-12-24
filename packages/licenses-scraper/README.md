@@ -115,7 +115,7 @@ Its counts are logged, not stored in `muni_license_scrape_runs`; the rows'
 `geocoded_date` records which scrape wrote them.
 
 The council is stored on the geocode rather than joined in SQL from stored
-polygons, so neither the views nor the browser viewer need DuckDB's spatial
+polygons, so neither the views nor the site need DuckDB's spatial
 extension, and a council follows the coordinate it was found from.
 
 ## Checks

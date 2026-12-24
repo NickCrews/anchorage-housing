@@ -156,7 +156,7 @@ export async function runChecks(
     'coords_within_municipality',
     'warn',
     outside.length === 0,
-    `${outside.length} active listings with no coordinates or outside the Municipality` +
+    `${outside.length} active listings with no coordinates or outside the Muni` +
       (outside.length ? `; e.g. ${outside.slice(0, 5).map((row) => row.listing_id).join(', ')}` : ''),
   );
 
