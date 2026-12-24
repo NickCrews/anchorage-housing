@@ -143,7 +143,7 @@ const Report: FC = () => {
         </p>
         <p className="caution">
           <strong>Being listed here does not mean a host broke a rule.</strong> Each case is a question the public
-          records leave open. Many have innocent explanations, and our data can be wrong. Only the Municipality decides
+          records leave open. Many have innocent explanations, and our data can be wrong. Only the Muni decides
           whether a rental complies.
         </p>
         {summary && !isLoading && leftOut.length > 0 ? (
@@ -373,7 +373,7 @@ const Tag: FC<{ problem: Problem }> = ({ problem }) => (
 );
 
 /** Every row carries it, so a row copied out of the file keeps it. */
-const EXPORT_NOTE = 'A lead to check, not a finding of non-compliance. Only the Municipality decides that.';
+const EXPORT_NOTE = 'A lead to check, not a finding of non-compliance. Only the Muni decides that.';
 
 const EXPORT_COLUMNS: [string, (c: Case, i: number) => unknown][] = [
   ['Case', (_c, i) => i + 1],

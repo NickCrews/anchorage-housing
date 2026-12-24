@@ -146,7 +146,7 @@ it('passes coords_within_municipality when every active listing is inside', asyn
   expect(byName['coords_within_municipality']!.passed).toBe(true);
 });
 
-it('warns coords_within_municipality for an active listing outside the Municipality', async () => {
+it('warns coords_within_municipality for an active listing outside the Muni', async () => {
   // Palmer, in the Matanuska-Susitna Borough.
   const palmer = makeListing(99_999, 'Palmer cabin', { lat: 61.6 });
   const db = await seedMinimal([], undefined, [palmer]);

@@ -46,7 +46,7 @@ commands:
   stats       mentions by source and role: linked, conflict, unlinked
   propose     unlinked evidence keys and the entities they might belong to,
               keys behind active short-term rentals first
-                --council NAME   only keys behind STRs in this community council
+                --council NAME   only keys with STR mentions in this community council
                 --all            include keys behind no active STR
                 --limit N        keys to show (default 50)
                 --json           one JSON object per line
@@ -219,7 +219,7 @@ export async function entitiesMain(argv: string[], defaults: EntitiesPaths): Pro
             process.stdout.write(
               `\n${r.example_name}  |  ${r.example_address ?? ''}\n` +
                 `  key: --name-key '${r.name_key}' --address-key '${r.address_key}'\n` +
-                `  ${r.mentions} mentions (${r.str_mentions} behind active STRs` +
+                `  ${r.mentions} mentions (${r.str_mentions} behind active listings or registrations` +
                 `${r.str_community_councils?.length ? ` in ${r.str_community_councils.join(', ')}` : ''}); ` +
                 `${r.roles.join(', ')} in ${r.sources.join(', ')}\n`,
             );

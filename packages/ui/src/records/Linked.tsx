@@ -129,7 +129,7 @@ const NONE: Partial<Record<RecordType, Record<string, string>>> = {
 
 /** Tags whose value may need a reader's attention, by field, and those values. */
 const NOTABLE: Record<string, readonly string[]> = {
-  registration: ['Lapsed', 'Number not on file', 'Claims exempt', 'None shown'],
+  registration: ['Lapsed', 'Id not on file', 'Claims exempt', 'None shown'],
   status: ['Non-Compliant', 'Expired'],
 };
 /** Tags that only describe. */

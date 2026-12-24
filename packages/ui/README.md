@@ -1,4 +1,4 @@
-# Anchorage Housing viewer
+# Anchorage Housing site
 
 The site at <https://anchoragehousing.info>: a map explorer, dashboards and
 reports on `anchorage_housing.duckdb`, one database of housing in the Muni
@@ -248,7 +248,7 @@ database: the Worker serves it from R2, where the source workflows publish it.
 
 ## Running locally
 
-The viewer reads the repo's `data/anchorage_housing.duckdb`. From the repo root:
+The site reads the repo's `data/anchorage_housing.duckdb`. From the repo root:
 
 ```sh
 # Only without a local database: download the latest published one.

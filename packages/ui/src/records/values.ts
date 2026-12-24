@@ -19,7 +19,7 @@ export const STR_STATUS: Values = {
 export const LISTING_KIND: Values = { values: ['Entire home', 'Room', 'Hotel or hostel'], neutral: ['Unknown'] };
 export const REGISTRATION: Values = {
   values: REGISTRATION_VALUES,
-  names: { Lapsed: 'Registration lapsed', 'Number not on file': 'Registration not on file', 'Claims exempt': 'Claims to be exempt', 'None shown': 'No registration shown' },
+  names: { Lapsed: 'Registration lapsed', 'Id not on file': 'Registration not on file', 'Claims exempt': 'Claims to be exempt', 'None shown': 'No registration shown' },
 };
 export const REGISTRATION_STATUS: Values = { values: ['Active', 'Issued', 'Expired'] };
 export const OWNER_KIND: Values = { values: ['Individual', 'Company', 'Trust'], neutral: ['Unknown'] };

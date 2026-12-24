@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "The Cloudflare Worker at anchoragehousing.info: the story site, the database file, and the SQL MCP server",
+  "description": "The Cloudflare Worker at anchoragehousing.info: the site, the database file, and the SQL MCP server",
   "license": "MIT",
   "scripts": {
     "deploy": "wrangler deploy",

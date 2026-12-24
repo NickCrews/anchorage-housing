@@ -11,7 +11,7 @@ import { isEntity, type LinkTarget } from './types';
 export interface Label {
   /** The record's name, as its dialog is titled. */
   label: string;
-  /** The badge's main text: an address, a name or a registration number. */
+  /** The badge's main text: an address, a name or a registration id. */
   badge: string;
   /** A short fact after it: '2 bd', '4 units', '12 listings'. */
   detail: string | null;

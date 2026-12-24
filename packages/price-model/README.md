@@ -53,7 +53,7 @@ rest from `DEFAULT_SETTINGS`.
 | `postedSince` | `2024-01-01` | Older offers are dropped. |
 | `rentRange` | `[300, 8000]` | Monthly rents outside it are dropped. |
 | `saleRange` | `[30000, 3000000]` | Sale prices outside it are dropped. |
-| `saleParcelTypes` | `['RESIDENTIAL', 'CONDO']` | Parcel types whose appraisal stands for the one dwelling offered. A home in a manufactured-home park matches the whole park's parcel, so `MH PARK` is left out. |
+| `saleParcelTypes` | `['RESIDENTIAL', 'CONDO']` | Parcel types whose appraisal stands for the one dwelling offered. A dwelling in a manufactured-home park matches the whole park's parcel, so `MH PARK` is left out. |
 | `ridgeLambda` | 1 | Ridge penalty on the rent coefficients. |
 | `minAreaCount` | 15 | Fewest offers for an area to get its own rent coefficient, or its own sale multiple. |
 | `folds` | 5 | Cross-validation folds. |

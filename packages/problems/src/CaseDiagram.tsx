@@ -179,7 +179,7 @@ export const CaseDiagram: FC<{ c: Case; hovered: string | null; onHover: (key: s
           />
         )}
         {parcel && (
-          <Card cardRef={ref(`card:${parcel}`)} className={cardClass(parcel, 'parcel')} heading="Property record" {...hover(parcel)}>
+          <Card cardRef={ref(`card:${parcel}`)} className={cardClass(parcel, 'parcel')} heading="Parcel record" {...hover(parcel)}>
             <dl>
               <dt>Parcel</dt>
               <dd>{parcelId(c.place_parcel_id)}</dd>

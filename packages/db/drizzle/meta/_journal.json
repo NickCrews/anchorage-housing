@@ -173,8 +173,15 @@
     {
       "idx": 24,
       "version": "7",
-      "when": 1798072531277,
-      "tag": "0024_lodgings",
+      "when": 1798072548035,
+      "tag": "0024_view_terms",
+      "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1798073735852,
+      "tag": "0025_lodgings",
       "breakpoints": true
     }
   ]

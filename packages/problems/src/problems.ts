@@ -259,7 +259,7 @@ export function classify(row: CaseRow): Case {
   const suggested = near
     .filter((n) => n.reasons.length > 0)
     .sort((a, b) => b.strength - a.strength || Number(a.listings_showing > 0) - Number(b.listings_showing > 0) || a.distance_m - b.distance_m || a.registration_id.localeCompare(b.registration_id));
-  // One digit apart is only telling for a single candidate: an operator who
+  // One digit apart is only telling for a single candidate: a registrant who
   // registered several dwellings at once has consecutive ids.
   const [only] = suggested;
   if (row.registration_id && suggested.length === 1 && only && digitsApart(only.registration_id, row.registration_id) === 1) {

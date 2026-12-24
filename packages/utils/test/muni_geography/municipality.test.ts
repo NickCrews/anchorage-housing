@@ -1,8 +1,8 @@
 /**
- * Places on both sides of the Municipality's boundary. The listings outside
+ * Places on both sides of the Muni's boundary. The listings outside
  * it are the ones nearest the line in Hope, Palmer and Wasilla on
- * 2026-09-14. The two edge listings are in the Municipality, but their
- * blurred positions fall outside the community councils `municipality.sql`
+ * 2026-09-14. The two edge listings are in the Muni, but their
+ * jittered positions fall outside the community councils `municipality.sql`
  * starts from.
  */
 
@@ -21,8 +21,8 @@ describe('inMunicipality', () => {
     ['Girdwood', 60.9584, -149.1178],
     ['Indian', 60.995, -149.497],
     ['Portage', 60.8375, -148.98],
-    ['a blurred listing near Eklutna, 232 m outside the councils', 61.41, -149.14918],
-    ['a blurred listing near Glen Alps, 53 m outside the councils', 61.10909, -149.70935],
+    ['a jittered listing near Eklutna, 232 m outside the councils', 61.41, -149.14918],
+    ['a jittered listing near Glen Alps, 53 m outside the councils', 61.10909, -149.70935],
   ])('includes %s', (_, lat, lng) => {
     expect(inMunicipality(lat, lng)).toBe(true);
   });

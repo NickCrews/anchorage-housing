@@ -7,7 +7,7 @@ import { COMPANY_WORDS, TRUST_WORDS } from './nameKind';
 
 /**
  * The estimates the story is told with, as SQL run in the browser once the
- * database is attached. They are the viewer's interpretation, not facts the
+ * database is attached. They are the site's interpretation, not facts the
  * database records, so they live here and not in `packages/db`.
  *
  * Airbnb publishes one bit per night, available or not, and prices only

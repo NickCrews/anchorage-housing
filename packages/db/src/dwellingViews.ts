@@ -1297,7 +1297,7 @@ export const councilHousing = defineView(
   () => {
     const p = aliased(parcelDwellings, 'p');
     const h = cte(
-      'homes',
+      'parcel_counts',
       select(
         {
           communityCouncil: p.communityCouncil,
@@ -1309,7 +1309,7 @@ export const councilHousing = defineView(
     );
     const d = aliased(dwellings, 'd');
     const s = cte(
-      'strs',
+      'str_counts',
       select(
         { communityCouncil: d.communityCouncil, ...strStatusCounts(d.strStatus) },
         sql`FROM ${d} GROUP BY ${d.communityCouncil}`,

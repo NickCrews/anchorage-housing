@@ -117,8 +117,8 @@ ORDER BY
     bedrooms;
 
 -- ============================================================
--- Q: How many listings show an exact location vs. a jittered one?
--- A spatial match to a parcel is only meaningful for exact locations.
+-- Q: How many listings show an exact coordinate vs. a jittered one?
+-- A spatial match to a parcel is only meaningful for exact coordinates.
 -- NULL means the listing's page has never been read (page_seen_date IS NULL).
 -- ============================================================
 SELECT
@@ -201,7 +201,7 @@ ORDER BY
 
 -- ============================================================
 -- Q: Which registration ids appear on several Airbnb listings?
--- Private rooms of one home, duplicate listings, or one id shown on several
+-- Private rooms of one dwelling, duplicate listings, or one id shown on several
 -- dwellings; compare the listings' names and coordinates.
 -- ============================================================
 SELECT
@@ -292,7 +292,7 @@ LIMIT
     25;
 
 -- ============================================================
--- Q: Nearest parcel for listings with no registered id and an exact location.
+-- Q: Nearest parcel for listings with no registered id and an exact coordinate.
 -- Only for listings whose page shows no registered id, including exemption
 -- claims: the rest get their
 -- parcel from the registration. Prefilters to parcels within roughly
@@ -387,8 +387,8 @@ ORDER BY
     year_first_available;
 
 -- ============================================================
--- Q: What share of listings are whole homes, and how has it changed?
--- A whole home rented as an STR is off the long-term market; a private or
+-- Q: What share of listings are entire homes, and how has it changed?
+-- An entire home rented as an STR is off the long-term market; a private or
 -- shared room usually is not. Counts each day's observed listings at the
 -- listing type of the version covering that day. `listing_type` is one of
 -- 'entire_home', 'private_room', 'shared_room', 'hotel_room', NULL for
@@ -432,7 +432,7 @@ ORDER BY
     changed_on DESC;
 
 -- ============================================================
--- Q: What do active whole-home listings sleep, and what do they ask per night?
+-- Q: What do active entire-home listings sleep, and what do they ask per night?
 -- `bedrooms` is Airbnb's text ('2 bedrooms', 'Studio'). The nightly rate is
 -- each listing's latest quote divided by its nights: the asking price of its
 -- earliest bookable stay, so it leans toward nights that were still available.
@@ -487,7 +487,7 @@ ORDER BY
 -- Host listing portfolios. `host_listing_portfolios` stores counts only; the cutoffs below
 -- are choices, swept rather than fixed.
 -- Scope: an Anchorage listing portfolio -- only listings inside the
--- Municipality are counted. A
+-- Muni are counted. A
 -- `host_id` is an Airbnb account, so a property manager's account can list
 -- for many owners. Listings with no known host are left out.
 -- ============================================================
@@ -556,20 +556,20 @@ GROUP BY
 ORDER BY
     scrape_date;
 
--- Hosts whose live portfolio grew the most since first observed.
+-- Hosts whose active listings grew the most since first observed.
 SELECT
     host_id,
     min(scrape_date) AS first_seen,
-    arg_min(listings_active, scrape_date) AS live_at_first_sight,
-    arg_max(listings_active, scrape_date) AS live_now,
+    arg_min(listings_active, scrape_date) AS active_at_first_seen,
+    arg_max(listings_active, scrape_date) AS active_now,
     max(listings_ever_seen) AS ever_seen
 FROM
     host_listing_portfolios
 GROUP BY
     host_id
 ORDER BY
-    live_now - live_at_first_sight DESC,
-    live_now DESC
+    active_now - active_at_first_seen DESC,
+    active_now DESC
 LIMIT
     25;
 

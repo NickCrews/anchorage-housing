@@ -572,7 +572,7 @@ describe('listing type and counts', () => {
   });
 
   it.each([
-    ['a whole home converting to a rented room', { listingType: 'private_room' }],
+    ['an entire home converting to a private room', { listingType: 'private_room' }],
     ['a change of building type', { buildingType: 'HOUSE' }],
     ['a change of guest capacity', { guestCapacity: 8 }],
     ['a change of bed count', { beds: 4 }],

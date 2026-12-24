@@ -3,7 +3,7 @@
 A site listing the active Airbnb listings in Anchorage whose registration does
 not line up with the Muni's public records, served from Cloudflare Workers
 static assets at <https://anchorage-str-problems.nickcrews.workers.dev>. It is
-separate from the story site in [`packages/ui`](../ui) and shares no code with
+separate from the site in [`packages/ui`](../ui) and shares no code with
 it.
 
 A case is a lead to check, not a finding (see Registration problem in
