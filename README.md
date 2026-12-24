@@ -205,9 +205,16 @@ To report a privacy problem with a specific record, email
   it gets, and the roadmap
 - [Research](docs/research): dated investigations behind the design decisions
 
+## Questions, mistakes and ideas
+
+Found something wrong, or have a question or an idea? Email
+<nicholas.b.crews@gmail.com>, or open an
+[issue](https://github.com/NickCrews/anchorage-housing/issues) if you use
+GitHub. A link to the page you were looking at helps. For a privacy problem,
+email rather than opening an issue, since issues are public.
+
 ## Contributing
 
 To run the scrapers, change the schema, review links between records, or work on
-the site, see [CONTRIBUTING.md](CONTRIBUTING.md). Report a mistake in the data as
-an [issue](https://github.com/NickCrews/anchorage-housing/issues).
+the site, see [CONTRIBUTING.md](CONTRIBUTING.md).
 The code is under the [MIT license](LICENSE).
