@@ -29,14 +29,14 @@ describe('checkFiles', () => {
   it('reports bad ids, unknown dwellings, bad values and merge cycles', () => {
     const files = empty();
     files.dwellings.push({ dwellingId: 'dwl123', createdOn: '2026-12-19', createdBy: 'nick', street: '', unit: '', parcelId: '', note: '' });
-    files.decisions.push({ ...by, source: 'parcel', sourceId: '1', verdict: 'covers', dwellingId: B, room: '' });
+    files.decisions.push({ ...by, source: 'parcel', sourceId: '1', verdict: 'covers' as 'is', dwellingId: B, room: '' });
     files.corrections.push({ ...by, dwellingId: A, field: 'bedrooms', value: 'three' });
     files.merges.push({ ...by, dwellingId: A, mergedInto: 'dwlCCCCCCCCCCCCCCCCCCCCCC' }, { ...by, dwellingId: 'dwlCCCCCCCCCCCCCCCCCCCCCC', mergedInto: A });
     expect(checkFiles(files, new Set([A, 'dwlCCCCCCCCCCCCCCCCCCCCCC']))).toEqual([
       'dwellings.csv line 2: dwelling_id "dwl123" is not dwl and 22 base64url characters',
       'dwellings.csv line 2: no street and no parcel_id',
       `decisions.csv line 2: dwelling_id ${B} is not a known dwelling`,
-      'decisions.csv line 2: only a listing covers dwellings',
+      'decisions.csv line 2: verdict "covers" is not one of is, is_not',
       'corrections.csv line 2: bedrooms "three" is not a whole number',
       `merges.csv: the merges form a cycle: ${A} -> dwlCCCCCCCCCCCCCCCCCCCCCC -> ${A}`,
     ]);

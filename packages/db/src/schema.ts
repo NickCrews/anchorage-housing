@@ -1221,9 +1221,9 @@ export const dwellingIds = pgTable('dwelling_ids', {
 
 /**
  * One row per record a rule placed in a dwelling. A record is a parcel, a
- * registration or a listing. relation 'is': the record is this dwelling (or
- * one of its rooms). 'covers': a combo listing that covers this dwelling.
- * ended_on is set when the rule no longer places it there; the row stays.
+ * registration or a listing. A listing that rents out several dwellings
+ * together has a row for each. ended_on is set when the rule no longer places
+ * it there; the row stays.
  */
 export const dwellingAssignments = pgTable(
   'dwelling_assignments',
@@ -1234,7 +1234,6 @@ export const dwellingAssignments = pgTable(
     // parcel_id, registration_id or listing_id as text.
     sourceId: varchar('source_id').notNull(),
     dwellingId: varchar('dwelling_id').notNull(),
-    relation: varchar('relation').notNull(),
     // The room a registration's address names: 'B'.
     room: varchar('room'),
     // DWELLING_RULES: 'parcel@2', 'address@2', ..., or an earlier version.
@@ -1243,7 +1242,7 @@ export const dwellingAssignments = pgTable(
     evidence: varchar('evidence'),
     endedOn: day('ended_on'),
   },
-  (t) => [primaryKey({ columns: [t.source, t.sourceId, t.dwellingId, t.relation, t.assignedOn] })],
+  (t) => [primaryKey({ columns: [t.source, t.sourceId, t.dwellingId, t.rule, t.assignedOn] })],
 );
 
 /** One row per run of the assign step. Counts are NULL on a failed run. */
@@ -1273,7 +1272,7 @@ export const curatedDwellings = pgTable('curated_dwellings', {
 
 /**
  * `dwellings/decisions.csv`, append-only. A decision places a record in a
- * dwelling ('is', 'covers') or takes it out ('is_not'). The latest decision
+ * dwelling ('is') or takes it out ('is_not'). The latest decision
  * for a (source, source_id, dwelling_id) holds, and outranks the rules.
  */
 export const curatedDwellingDecisions = pgTable('curated_dwelling_decisions', {

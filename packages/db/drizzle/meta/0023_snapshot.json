@@ -1,5 +1,5 @@
 {
-  "id": "8579b8d6-de7b-47ce-9b7f-373dea6bf1a1",
+  "id": "6f0f6d72-c958-4ff9-b2fa-71c349fe0ff1",
   "prevId": "ccafc744-de69-4474-80cb-7f8ca099b721",
   "version": "7",
   "dialect": "postgresql",
@@ -1015,122 +1015,6 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.curated_lodging_decisions": {
-      "name": "curated_lodging_decisions",
-      "schema": "",
-      "columns": {
-        "seq": {
-          "name": "seq",
-          "type": "integer",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "decided_on": {
-          "name": "decided_on",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "decided_by": {
-          "name": "decided_by",
-          "type": "varchar",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "source": {
-          "name": "source",
-          "type": "varchar",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "source_id": {
-          "name": "source_id",
-          "type": "varchar",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "verdict": {
-          "name": "verdict",
-          "type": "varchar",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "lodging_id": {
-          "name": "lodging_id",
-          "type": "varchar",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "note": {
-          "name": "note",
-          "type": "varchar",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.curated_lodgings": {
-      "name": "curated_lodgings",
-      "schema": "",
-      "columns": {
-        "lodging_id": {
-          "name": "lodging_id",
-          "type": "varchar",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "name": {
-          "name": "name",
-          "type": "varchar",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "lodging_kind": {
-          "name": "lodging_kind",
-          "type": "varchar",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "parcel_id": {
-          "name": "parcel_id",
-          "type": "varchar",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "decided_on": {
-          "name": "decided_on",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "decided_by": {
-          "name": "decided_by",
-          "type": "varchar",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "evidence": {
-          "name": "evidence",
-          "type": "varchar",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
     "public.curated_mail_drops": {
       "name": "curated_mail_drops",
       "schema": "",
@@ -1322,12 +1206,6 @@
           "primaryKey": false,
           "notNull": true
         },
-        "relation": {
-          "name": "relation",
-          "type": "varchar",
-          "primaryKey": false,
-          "notNull": true
-        },
         "room": {
           "name": "room",
           "type": "varchar",
@@ -1356,13 +1234,13 @@
       "indexes": {},
       "foreignKeys": {},
       "compositePrimaryKeys": {
-        "dwelling_assignments_source_source_id_dwelling_id_relation_assigned_on_pk": {
-          "name": "dwelling_assignments_source_source_id_dwelling_id_relation_assigned_on_pk",
+        "dwelling_assignments_source_source_id_dwelling_id_rule_assigned_on_pk": {
+          "name": "dwelling_assignments_source_source_id_dwelling_id_rule_assigned_on_pk",
           "columns": [
             "source",
             "source_id",
             "dwelling_id",
-            "relation",
+            "rule",
             "assigned_on"
           ]
         }

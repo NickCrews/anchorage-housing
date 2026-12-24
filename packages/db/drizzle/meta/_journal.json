@@ -166,15 +166,15 @@
     {
       "idx": 23,
       "version": "7",
-      "when": 1798071449301,
-      "tag": "0023_lodgings",
+      "when": 1798071562802,
+      "tag": "0023_dwelling_links",
       "breakpoints": true
     },
     {
       "idx": 24,
       "version": "7",
-      "when": 1798071455981,
-      "tag": "0024_lodging_views",
+      "when": 1798072531277,
+      "tag": "0024_lodgings",
       "breakpoints": true
     }
   ]
