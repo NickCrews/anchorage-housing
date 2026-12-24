@@ -108,13 +108,20 @@ _Avoid_: room type, property type, rental type
 
 **Building type**:
 What a listing is in, `building_type`: Airbnb's `propertyType` enum as
-airbnb-dlp returns it. In Anchorage mostly `HOUSE`, `APARTMENT`, `TOWNHOUSE`,
+Airbnb sends it. In Anchorage mostly `HOUSE`, `APARTMENT`, `TOWNHOUSE`,
 `PRIVATE_SUITE`, `CONDOMINIUM` and `HOTEL`, with a few that are not buildings
 (`RV`, `TENT`) or name a business (`HOSTEL`, `FARMSTAY`). It says nothing
 about how much of the building the listing covers, which is its listing
 type: a `HOUSE` can be listed as a private room. No value marks a listing
 that covers a whole lot or several dwellings; see combo listing.
 _Avoid_: property type, structure, property title
+
+**Amenity**:
+A feature a listing's page shows, such as `Kitchen` or `Private entrance`, as
+the host entered it. Airbnb marks some as not included; one the page does not
+mention is unknown, not absent. It belongs to the listing: a private room's
+kitchen can be one shared with the rest of the dwelling.
+_Avoid_: feature, facility
 
 **Night**:
 One date on a listing's calendar, `night_date`. The grain of

@@ -169,6 +169,13 @@
       "when": 1798071562802,
       "tag": "0023_dwelling_links",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1798073346960,
+      "tag": "0024_listing_amenities",
+      "breakpoints": true
     }
   ]
 }

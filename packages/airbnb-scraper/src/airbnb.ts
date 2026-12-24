@@ -18,7 +18,7 @@ import {
   type ListingId,
   type RoomType,
   type Outcome,
-  type PriceQuote,
+  type Price,
   type Result,
   type SearchListing,
   type Stay,
@@ -135,7 +135,7 @@ void ROOM_TYPES_ARE_LISTING_TYPES;
 
 /** The page's building type, or null, with a warning, for one outside `BUILDING_TYPES`. */
 export function buildingType(page: Listing): BuildingType | null {
-  const value = page.propertyType;
+  const value = page.propertyTypeText;
   if (value === null || isBuildingType(value)) return value;
   log.warn(`listing ${page.id}: building type ${value} is not in BUILDING_TYPES; storing NULL`);
   return null;
@@ -256,7 +256,7 @@ export function nightsFrom(calendar: Calendar, minDate: IsoDate): CalendarNight[
 export interface StayQuote {
   stay: Stay;
   /** Null when Airbnb would not quote the stay. */
-  quote: PriceQuote | null;
+  quote: Price | null;
 }
 
 export interface QuotePass {
@@ -299,6 +299,19 @@ export async function fetchPriceQuotes(
   }
   warnFailures('price quote', failures);
   return { attempted: stays.length, quotes };
+}
+
+const DOLLARS = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
+
+/** The price's items as text, each with its amount: `2 nights x $197.60 $395.20`, `Special offer -$15.30`. */
+export function breakdownLines(price: Price): string[] {
+  return price.items.map((item) => `${item.rawText} ${DOLLARS.format(item.amount.amount)}`);
+}
+
+/** The nightly rate before discounts and fees. */
+export function nightlyRate(price: Price): number | null {
+  for (const item of price.items) if (item.type === 'nights') return item.perNight.amount;
+  return null;
 }
 
 export function stayNights(stay: Stay): number {

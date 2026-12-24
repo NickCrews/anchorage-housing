@@ -21,8 +21,8 @@ importers:
         specifier: workspace:*
         version: link:../utils
       airbnb-dlp:
-        specifier: ^2.0.3
-        version: 2.0.3
+        specifier: ^4.0.0
+        version: 4.0.0
     devDependencies:
       '@types/node':
         specifier: ^24.0.0
@@ -3623,8 +3623,8 @@ packages:
     peerDependencies:
       zod: ^3.25.76 || ^4.1.8
 
-  airbnb-dlp@2.0.3:
-    resolution: {integrity: sha512-Jz1An1ftaHJUTLAepB32AER/96bWPnXH0/rpqAKuppzdFBZoHy21en5OdJMzHf3ZA4FIvUjwztcVyjY3wXZOlw==}
+  airbnb-dlp@4.0.0:
+    resolution: {integrity: sha512-5cSTtzukJTj3UuoV+cCWL5xM6ldPHaAQISWElnanVd8YDfpikS4D3GA3VRduhZQOVSwhyNOfWJhD6RFej9Cg8Q==}
     engines: {node: '>=22'}
 
   ajv-formats@3.0.1:
@@ -9522,7 +9522,7 @@ snapshots:
       '@opentelemetry/api': 1.9.1
       zod: 4.6.2
 
-  airbnb-dlp@2.0.3:
+  airbnb-dlp@4.0.0:
     dependencies:
       impit: 0.14.9
 

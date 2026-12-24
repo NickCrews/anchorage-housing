@@ -72,16 +72,18 @@ it('stores every listing search found, with its page', async () => {
   ]);
 });
 
-it('stores the hosts, calendars, quotes and first reviews', async () => {
+it('stores the hosts, calendars, quotes, first reviews and amenities', async () => {
   const counts = await db.rows(
     `SELECT
        (SELECT count(*) FROM airbnb_host_observations WHERE profile_read_ok)::INT AS hosts,
        (SELECT count(DISTINCT listing_id) FROM airbnb_calendar_status)::INT AS calendars,
        (SELECT count(*) FROM airbnb_calendar_status WHERE night_date < valid_from)::INT AS backdated,
        (SELECT count(*) FROM airbnb_listing_observations WHERE quote_total > 0)::INT AS priced,
-       (SELECT count(*) FROM airbnb_listing_first_reviews)::INT AS first_reviews`,
+       (SELECT count(*) FROM airbnb_listing_first_reviews)::INT AS first_reviews,
+       (SELECT count(*) FROM airbnb_listing_amenities
+        WHERE list_contains(list_transform(amenities, lambda a: a.id), 'kitchen'))::INT AS kitchens`,
   );
-  expect(counts).toEqual([{ hosts: 1, calendars: 11, backdated: 0, priced: 9, first_reviews: 11 }]);
+  expect(counts).toEqual([{ hosts: 1, calendars: 11, backdated: 0, priced: 9, first_reviews: 11, kitchens: 12 }]);
 });
 
 it('passes every check except those that need the whole Municipality', () => {

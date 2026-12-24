@@ -8,17 +8,27 @@ import type { Database } from '@anchorage-housing/db/database';
 import {
   airbnbCalendarStatus,
   airbnbHostObservations,
+  airbnbListingAmenities,
   airbnbListingFirstReviews,
   airbnbListingObservations,
   airbnbListingPhotos,
   airbnbScrapeRuns,
 } from '@anchorage-housing/db/schema';
 import { RETIREMENT_GRACE_DAYS } from '@anchorage-housing/db/views';
-import { listingUrl, type Calendar, type Listing, type ListingId, type SearchListing } from 'airbnb-dlp';
+import {
+  listingUrl,
+  type Calendar,
+  type Listing,
+  type ListingAmenity,
+  type ListingId,
+  type SearchListing,
+} from 'airbnb-dlp';
 import { addDays, type IsoDate } from '@anchorage-housing/utils/dates';
 
 import {
+  breakdownLines,
   buildingType,
+  nightlyRate,
   nightsFrom,
   registrationId,
   stayNights,
@@ -83,7 +93,7 @@ export async function recordObservations(
         badges: [...listing.badges],
         ratingValue: listing.rating,
         reviewCount: listing.reviewCount,
-        priceHintPerNight: listing.price?.nightly?.amount ?? listing.price?.total?.amount ?? null,
+        priceHintPerNight: listing.price ? (nightlyRate(listing.price) ?? listing.price.total.amount) : null,
         priceNights: listing.price?.nights ?? null,
         pageFetchOk: page !== undefined,
         locationIsExact: page?.location?.exact ?? null,
@@ -100,7 +110,7 @@ export async function recordObservations(
         quoteCheckIn: quoted?.stay.checkIn ?? null,
         quoteNights: quoted ? stayNights(quoted.stay) : null,
         quoteTotal: quoted?.quote?.total.amount ?? null,
-        quoteBreakdown: quoted?.quote ? [...quoted.quote.breakdown] : null,
+        quoteBreakdown: quoted?.quote ? breakdownLines(quoted.quote) : null,
         buildingType: page ? buildingType(page) : null,
         registrationText: page ? (page.registration ?? '') : null,
       };
@@ -113,6 +123,15 @@ export async function recordObservations(
     listings.flatMap((listing) => {
       const urls = pages.get(listing.id)?.photoUrls;
       return urls?.length ? [{ listingId: BigInt(listing.id), urls }] : [];
+    }),
+  );
+
+  await recordAmenities(
+    db,
+    scrapeDate,
+    listings.flatMap((listing) => {
+      const amenities = pages.get(listing.id)?.amenities;
+      return amenities ? [{ listingId: BigInt(listing.id), amenities }] : [];
     }),
   );
 
@@ -169,6 +188,50 @@ async function recordPhotos(
 }
 
 /**
+ * Write each listing's amenities if they differ from the listing's previous
+ * set. A change of order alone writes nothing. A page that lists no amenities
+ * is an empty set; one whose amenities could not be read is not in `sets`, so
+ * the previous set stays current.
+ *
+ * Idempotent per scrape date: re-running a day replaces its rows.
+ */
+async function recordAmenities(
+  db: Database,
+  scrapeDate: IsoDate,
+  sets: ReadonlyArray<{ listingId: bigint; amenities: readonly ListingAmenity[] }>,
+): Promise<void> {
+  await db.run('DELETE FROM airbnb_listing_amenities WHERE valid_from = CAST(? AS DATE)', [scrapeDate]);
+  if (sets.length === 0) return;
+
+  await db.run('CREATE OR REPLACE TEMP TABLE stg_amenities AS FROM airbnb_listing_amenities LIMIT 0');
+  await db.appendRows(
+    airbnbListingAmenities,
+    sets.map((set) => ({
+      listingId: set.listingId,
+      validFrom: scrapeDate,
+      amenities: set.amenities.map(({ id, code, title, available }) => ({ id, code, title, available })),
+    })),
+    { into: 'stg_amenities' },
+  );
+
+  await db.run(
+    `
+    INSERT INTO airbnb_listing_amenities
+    SELECT s.*
+    FROM stg_amenities s
+    LEFT JOIN (
+        SELECT listing_id, amenities FROM airbnb_listing_amenities
+        WHERE valid_from < CAST(? AS DATE)
+        QUALIFY row_number() OVER (PARTITION BY listing_id ORDER BY valid_from DESC) = 1
+    ) prev USING (listing_id)
+    WHERE list_sort(prev.amenities) IS DISTINCT FROM list_sort(s.amenities)
+    `,
+    [scrapeDate],
+  );
+  await db.run('DROP TABLE stg_amenities');
+}
+
+/**
  * How many listings retired on this date: those last observed
  * exactly `grace + 1` days ago.
  *
@@ -203,6 +266,8 @@ export interface PageFetchStats {
   withBedrooms: number;
   withBathrooms: number;
   withPhotos: number;
+  /** Pages that listed at least one amenity. */
+  withAmenities: number;
   /** Pages that said whether their location is exact. */
   withExactFlag: number;
 }
@@ -222,6 +287,7 @@ export function summarizePages(attempted: number, pages: ReadonlyMap<ListingId, 
     withBedrooms: count((page) => page.bedrooms !== null),
     withBathrooms: count((page) => page.bathrooms !== null),
     withPhotos: count((page) => page.photoUrls.length > 0),
+    withAmenities: count((page) => page.amenities !== null && page.amenities.length > 0),
     withExactFlag: count((page) => page.location !== null && page.location.exact !== null),
   };
 }

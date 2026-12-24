@@ -40,7 +40,8 @@ voter list, on these columns:
   price (`quote_total`) for a stay of `quote_nights` nights from
   `quote_check_in`, the listing's earliest bookable stay that day, and
   `quote_breakdown` its price-detail lines, which show discounts and fees.
-  `quote_total` is the sum of the breakdown's items; the oldest rows hold the
+  Some breakdowns end with a `Price after discount` subtotal.
+  `quote_total` is the sum of the breakdown's other items; the oldest rows hold the
   displayed total, rounded to the dollar. A stay Airbnb would not quote has
   its check-in and nights with a NULL total. `price_hint_per_night` and
   `price_nights` are search's price: the nightly rate of a stay of
@@ -57,6 +58,13 @@ voter list, on these columns:
   each time the photos or the cover photo change. Reordering the other photos
   writes no row. `listing_photos_current` *(view)* has each listing's latest
   set. Photos never open a listing version.
+- `airbnb_listing_amenities`: each listing's amenities, one row each time they
+  change, never opening a listing version. `amenities` is a list of structs:
+  `id`, airbnb-dlp's name for it (`kitchen`, `stove`, `oven`, `kitchenette`),
+  NULL for the many it does not name; `code`, Airbnb's own id; `title`, the
+  page's wording (`Stainless steel gas stove`); and `available`, false when
+  the page marks it as not included. One that is not in the list is unknown,
+  not absent. A private room's `kitchen` can be one shared with others.
 - `airbnb_scrape_runs`: one row per Airbnb scrape, with counts and errors
 - `listings` *(view)*: one row per listing version, derived from the
   observations. `listings_active` filters to `is_active`. `host_id` is the

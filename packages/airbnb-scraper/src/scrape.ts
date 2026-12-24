@@ -90,7 +90,8 @@ export async function scrapeAndCheck(options: ScrapeAirbnbOptions): Promise<Chec
         `STR registration id, ${pageStats.withHostId} with a host id, ` +
         `${pageStats.withListingType} with a listing type, ${pageStats.withGuestCapacity} with a ` +
         `guest capacity, ${pageStats.withBeds} with beds, ${pageStats.withBedrooms} with ` +
-        `bedrooms, ${pageStats.withBathrooms} with bathrooms, ${pageStats.withPhotos} with photos`,
+        `bedrooms, ${pageStats.withBathrooms} with bathrooms, ${pageStats.withPhotos} with photos, ` +
+        `${pageStats.withAmenities} with amenities`,
     );
 
     // Every listing page carries its owner's card, so this collapses the

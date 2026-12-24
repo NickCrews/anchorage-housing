@@ -28,6 +28,7 @@ import {
   night,
   page,
   pageMap,
+  price,
   quote,
   quoteMap,
   type TestPage,
@@ -612,8 +613,17 @@ describe('price quotes', () => {
         quote_check_in: '2026-09-01',
         quote_nights: 2,
         quote_total: 241,
-        quote_breakdown: ['2 nights x $120.50: $241.00'],
+        quote_breakdown: ['2 nights x $120.50 $241.00'],
       },
+    ]);
+  });
+
+  it('store a discount as a negative breakdown line', async () => {
+    const { db } = await freshDb();
+    await observe(db, '2026-08-26', [makeListing(1, 'Cabin A')], [], [quote('1', { quote: price(2, 797.5, 340.2) })]);
+
+    expect(await db.rows('SELECT quote_total, quote_breakdown FROM airbnb_listing_observations')).toEqual([
+      { quote_total: 1254.8, quote_breakdown: ['2 nights x $797.50 $1,595.00', 'Special offer -$340.20'] },
     ]);
   });
 
@@ -641,10 +651,57 @@ describe('price quotes', () => {
     await observe(db, '2026-08-26', parsed, [], [quote('1')]);
 
     const stats = await observe(db, '2026-08-27', parsed, [], [
-      quote('1', { quote: { total: { amount: 999, currency: 'USD' }, breakdown: [] } }),
+      quote('1', { quote: price(2, 499.5) }),
     ]);
 
     expect(stats.changed).toBe(0);
+  });
+});
+
+describe('airbnb_listing_amenities', () => {
+  const kitchen = { id: 'kitchen', code: 'pdp_v3_kitchen_dining_8', title: 'Kitchen', available: true } as const;
+  const noKitchen = { id: 'kitchen', code: 'pdp_unavailable_8', title: 'Kitchen', available: false } as const;
+  const basics = { id: null, code: 'pdp_v3_kitchen_dining_94', title: 'Cooking basics', available: true };
+
+  const amenityRows = (db: Database) =>
+    db.rows('SELECT valid_from, amenities FROM airbnb_listing_amenities WHERE listing_id = 1 ORDER BY valid_from');
+
+  it('stores a set only when it differs from the listing’s previous one', async () => {
+    const { db } = await freshDb();
+    const parsed = [makeListing(1, 'Cabin A')];
+    await observe(db, '2026-08-26', parsed, [page('1', { amenities: [kitchen, basics] })]);
+    await observe(db, '2026-08-27', parsed, [page('1', { amenities: [basics, kitchen] })]);
+    const stats = await observe(db, '2026-08-28', parsed, [page('1', { amenities: [noKitchen, basics] })]);
+
+    expect(await amenityRows(db)).toEqual([
+      { valid_from: '2026-08-26', amenities: [kitchen, basics] },
+      { valid_from: '2026-08-28', amenities: [noKitchen, basics] },
+    ]);
+    // Never opens a listing version.
+    expect(stats.changed).toBe(0);
+  });
+
+  it('tells a page that lists none from one that was not read', async () => {
+    const { db } = await freshDb();
+    const parsed = [makeListing(1, 'Cabin A')];
+    await observe(db, '2026-08-26', parsed, [page('1', { amenities: [kitchen] })]);
+    await observe(db, '2026-08-27', parsed, [page('1', { amenities: null })]);
+    await observe(db, '2026-08-28', parsed, [page('1', { error: 'timeout' })]);
+    await observe(db, '2026-08-29', parsed, [page('1', { amenities: [] })]);
+
+    expect(await amenityRows(db)).toEqual([
+      { valid_from: '2026-08-26', amenities: [kitchen] },
+      { valid_from: '2026-08-29', amenities: [] },
+    ]);
+  });
+
+  it('is idempotent per day', async () => {
+    const { db } = await freshDb();
+    const parsed = [makeListing(1, 'Cabin A')];
+    await observe(db, '2026-08-26', parsed, [page('1', { amenities: [kitchen] })]);
+    await observe(db, '2026-08-26', parsed, [page('1', { amenities: [basics] })]);
+
+    expect(await amenityRows(db)).toEqual([{ valid_from: '2026-08-26', amenities: [basics] }]);
   });
 });
 

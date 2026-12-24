@@ -61,8 +61,8 @@ lacks or reports unreliably: whether `location_lat`/`location_lng` is the
 real position or jittered, the text under the map and whether Airbnb marks
 the location verified, the municipal STR registration id, the primary host's
 user id, listing type, building type, guest, bed, bedroom and bathroom
-counts, and photos. All but photos are stored on the same `airbnb_listing_observations`
-row as the search fields. When a page fetch fails, the `listings` view
+counts, photos, and amenities. All but photos and amenities are stored on the same
+`airbnb_listing_observations` row as the search fields. When a page fetch fails, the `listings` view
 carries the previous values forward.
 
 The registration id is Anchorage's: `registrationId` in `airbnb.ts` reads
@@ -149,6 +149,8 @@ failure-rate checks judge them in aggregate.
     the published file, which the viewer downloads whole.
   - Photos are not in the version key. Hosts reorder and replace photos far
     more often than a listing changes.
+  - `airbnb_listing_amenities` stores a listing's amenities the same way, and
+    they are not in the version key either.
   - `airbnb_listing_observations` is ~2600 rows/day and compresses well, so it
     stores every day and `listings` is a view: `listing_versions` rebuilds
     `valid_from`/`valid_to` with gaps-and-islands, and `listing_activity`

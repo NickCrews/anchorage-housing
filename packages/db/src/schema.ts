@@ -26,6 +26,8 @@
  * - `airbnb_listing_photos`: each listing's photo gallery, one row per
  *   distinct set, written only when its photos or cover photo differ from the
  *   listing's previous set.
+ * - `airbnb_listing_amenities`: each listing's amenities, one row per distinct
+ *   set, written only when they differ from the listing's previous set.
  * - `airbnb_host_observations`: append-only, one row per (host, scrape date)
  *   for every host of a listing observed that day: the host card from
  *   the listing page.
@@ -34,7 +36,7 @@
  * `airbnb_calendar_status` is stored change-only because a daily snapshot
  * would be ~950k rows/day, and `airbnb_listing_photos` because a gallery of
  * ~20 URLs on every daily row would grow the published database by hundreds
- * of MB a year. Listings are ~2600 rows/day, so they are stored daily and
+ * of MB a year, as would `airbnb_listing_amenities`' ~45 amenities. Listings are ~2600 rows/day, so they are stored daily and
  * `listings` is a view (see `views.ts`).
  *
  * Listing-page fields share the row with the search fields so that
@@ -255,6 +257,38 @@ export const airbnbListingPhotos = pgTable(
     listingId: id('listing_id').notNull(),
     validFrom: day('valid_from').notNull(),
     photoUrls: varcharList('photo_urls').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.listingId, t.validFrom] })],
+);
+
+/** One amenity a listing page shows. */
+export interface StoredAmenity {
+  /** airbnb-dlp's name for it, `kitchen`; NULL for the many it does not name. */
+  id: string | null;
+  /** Airbnb's id, `pdp_v3_kitchen_dining_8`. */
+  code: string;
+  /** Airbnb's wording, with what the host added: `Stainless steel gas stove`. */
+  title: string;
+  /** False when the page marks it as not included. */
+  available: boolean;
+}
+
+/**
+ * The amenities as the page orders them. A new row means they changed, or
+ * airbnb-dlp names another of them. A set is current from valid_from until
+ * the listing's next row. An amenity in no entry is unknown, not absent:
+ * Airbnb marks only some as not included. An empty list is a page that lists
+ * none.
+ */
+export const airbnbListingAmenities = pgTable(
+  'airbnb_listing_amenities',
+  {
+    listingId: id('listing_id').notNull(),
+    validFrom: day('valid_from').notNull(),
+    amenities: structList<StoredAmenity>(
+      'amenities',
+      'STRUCT(id VARCHAR, code VARCHAR, title VARCHAR, available BOOLEAN)[]',
+    ).notNull(),
   },
   (t) => [primaryKey({ columns: [t.listingId, t.validFrom] })],
 );

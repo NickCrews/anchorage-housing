@@ -1,9 +1,36 @@
 /** Builders for airbnb-dlp results, in the shapes `store.ts` takes. */
 
-import type { Calendar, CalendarDay, Listing, ListingId, PriceQuote, RoomType, SearchListing } from 'airbnb-dlp';
+import type {
+  Calendar,
+  CalendarDay,
+  Listing,
+  ListingAmenity,
+  ListingId,
+  Price,
+  RoomType,
+  SearchListing,
+} from 'airbnb-dlp';
 import type { IsoDate } from '@anchorage-housing/utils/dates';
 
 import type { HostCard, StayQuote } from '../src/airbnb.ts';
+
+/** The price of `nights` nights at `perNight`, less `discount`. */
+export function price(nights: number, perNight: number, discount = 0): Price {
+  const usd = (amount: number) => ({ amount, currency: 'USD' });
+  const items: Price['items'] = [
+    {
+      type: 'nights',
+      rawText: `${nights} nights x $${perNight.toFixed(2)}`,
+      amount: usd(nights * perNight),
+      nights,
+      perNight: usd(perNight),
+    },
+  ];
+  if (discount) {
+    items.push({ type: 'discount', rawText: 'Special offer', amount: usd(-discount), discountType: 'special-offer' });
+  }
+  return { total: usd(nights * perNight - discount), nights, items };
+}
 
 export interface MakeListingOptions {
   lat?: number;
@@ -22,11 +49,7 @@ export function makeListing(
     rating: 4.9,
     reviewCount: 10,
     badges: options.badges ?? [],
-    price: {
-      total: { amount: 750, currency: 'USD' },
-      nights: 5,
-      nightly: { amount: 150, currency: 'USD' },
-    },
+    price: price(5, 150),
   };
 }
 
@@ -44,13 +67,15 @@ export interface TestPage {
   /** Null: the page names its host but shows no card. */
   hostCard?: HostCard | null;
   listingType?: RoomType | null;
-  /** Airbnb's propertyType; any string, so a test can send one outside BUILDING_TYPES. */
+  /** Airbnb's propertyType as sent; any string, so a test can send one outside BUILDING_TYPES. */
   buildingType?: string | null;
   guestCapacity?: number | null;
   beds?: number | null;
   bedrooms?: string | null;
   bathrooms?: string | null;
   photoUrls?: string[];
+  /** Null: the page's amenities could not be read. */
+  amenities?: ListingAmenity[] | null;
 }
 
 export function page(listingId: string, fields: Omit<TestPage, 'listingId'> = {}): TestPage {
@@ -75,7 +100,8 @@ function toListing(p: TestPage): Listing {
     address: p.locationExactAddress ?? null,
     roomType: p.listingType ?? null,
     roomTypeText: null,
-    propertyType: p.buildingType ?? null,
+    propertyType: null,
+    propertyTypeText: p.buildingType ?? null,
     guestCapacity: p.guestCapacity ?? null,
     beds: p.beds ?? null,
     bedrooms: p.bedrooms == null ? null : { count: null, text: p.bedrooms },
@@ -94,6 +120,7 @@ function toListing(p: TestPage): Listing {
                 : null,
           },
     photoUrls: p.photoUrls ?? [],
+    amenities: p.amenities ?? null,
   };
 }
 
@@ -107,7 +134,7 @@ export interface TestQuote {
   checkIn?: IsoDate;
   checkOut?: IsoDate;
   /** Null: Airbnb would not quote the stay. */
-  quote?: PriceQuote | null;
+  quote?: Price | null;
 }
 
 export function quote(listingId: string, fields: Omit<TestQuote, 'listingId'> = {}): TestQuote {
@@ -121,9 +148,7 @@ export function quoteMap(quotes: readonly TestQuote[]): Map<ListingId, StayQuote
       {
         stay: { id: q.listingId, checkIn: q.checkIn ?? '2026-09-01', checkOut: q.checkOut ?? '2026-09-03' },
         quote:
-          q.quote === undefined
-            ? { total: { amount: 241, currency: 'USD' }, breakdown: ['2 nights x $120.50: $241.00'] }
-            : q.quote,
+          q.quote === undefined ? price(2, 120.5) : q.quote,
       },
     ]),
   );

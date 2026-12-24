@@ -29,7 +29,7 @@ bands so no query paginates
 ([why](research/airbnb/search-pagination.md)), and keeps the listings whose
 coordinate falls inside the Muni's boundary. It then reads every listing's
 page (exact-location flag, registration id or exemption claim, host and host
-card, listing type, guest, bed, bedroom and bathroom counts, photos), its
+card, listing type, guest, bed, bedroom and bathroom counts, photos, amenities), its
 twelve-month calendar, the price of its earliest bookable stay, and, once per
 listing, the date of its oldest review.
 

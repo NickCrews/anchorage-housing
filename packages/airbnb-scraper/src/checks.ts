@@ -28,8 +28,9 @@ const MAX_PAGE_FAILURE_RATE = 0.25;
 /**
  * The share of active, page-read listings with a value below which the run
  * fails, for each page field every listing has: `host_id`, `listing_type`,
- * `building_type`, `guest_capacity`, `beds`, `bathrooms`, and photos. Every
- * real page sampled (41 for the host, 34 for `building_type`, 44 for the rest)
+ * `building_type`, `guest_capacity`, `beds`, `bathrooms`, photos and
+ * amenities. Every real page sampled (41 for the host, 34 for `building_type`,
+ * 397 for amenities, 44 for the rest)
  * yielded each one, so a shortfall means the extraction broke.
  */
 export const MIN_PAGE_FIELD_SHARE = 0.95;
@@ -244,6 +245,16 @@ export async function runChecks(
       photoShare >= MIN_PAGE_FIELD_SHARE,
       `${pageStats.withPhotos}/${fetched} pages read this run had photos ` +
         `(${percent(photoShare)}, min ${percent(MIN_PAGE_FIELD_SHARE)})`,
+    );
+
+    // From this run's pages for the same reason as photos.
+    const amenityShare = pageStats.withAmenities / fetched;
+    check(
+      'amenity_coverage',
+      'error',
+      amenityShare >= MIN_PAGE_FIELD_SHARE,
+      `${pageStats.withAmenities}/${fetched} pages read this run listed amenities ` +
+        `(${percent(amenityShare)}, min ${percent(MIN_PAGE_FIELD_SHARE)})`,
     );
   }
 

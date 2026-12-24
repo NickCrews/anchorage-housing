@@ -37,6 +37,7 @@ function emptyPageStats(): PageFetchStats {
     withBedrooms: 0,
     withBathrooms: 0,
     withPhotos: 0,
+    withAmenities: 0,
     withExactFlag: 0,
   };
 }
@@ -245,6 +246,21 @@ it('fails photo_coverage when this run’s pages yield no photos', async () => {
   expect(photos.passed).toBe(false);
   expect(photos.severity).toBe('error');
   expect(photos.detail).toContain('10/100');
+});
+
+it('fails amenity_coverage when this run’s pages yield no amenities', async () => {
+  const db = await seedMinimal();
+  const pageStats = { ...emptyPageStats(), attempted: 100, withExactFlag: 100, withAmenities: 10 };
+
+  const all = await runChecks(db, DAY, {
+    pageStats,
+    quoteStats: { attempted: 0, failed: 0, priced: 0 },
+    searchIncomplete: 0,
+  });
+  const amenities = all.find((result) => result.name === 'amenity_coverage')!;
+  expect(amenities.passed).toBe(false);
+  expect(amenities.severity).toBe('error');
+  expect(amenities.detail).toContain('10/100');
 });
 
 it('passes the closed-set checks on values the scraper wrote', async () => {

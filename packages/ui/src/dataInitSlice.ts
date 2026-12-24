@@ -36,11 +36,15 @@ export const LAKE_TABLES = [
 ] as const;
 
 /**
- * Tables and views only a database built after the Facebook and HUD
- * sources were added has. Each is exposed when present; the prices page
- * (`prices/PricesPage.tsx`) says so when they are missing.
+ * Tables and views an older database can lack. Each is exposed when present;
+ * the prices page (`prices/PricesPage.tsx`) says so when its own are missing.
  */
-export const OPTIONAL_LAKE_TABLES = ['facebook_offers_located', 'facebook_offer_prices', 'hud_fair_market_rents'] as const;
+export const OPTIONAL_LAKE_TABLES = [
+  'airbnb_listing_amenities',
+  'facebook_offers_located',
+  'facebook_offer_prices',
+  'hud_fair_market_rents',
+] as const;
 
 const DB_FILE_URL = `${import.meta.env.BASE_URL}anchorage_housing.duckdb`;
 const DB_FILE_NAME = 'anchorage_housing.duckdb';
