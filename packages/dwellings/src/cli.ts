@@ -42,10 +42,10 @@ commands:
                 --limit N        rows to show (default 50)
   show ID     a dwelling, its members and its history
   decide SOURCE SOURCE_ID
-              record that a ${DWELLING_SOURCES.join(', ')} belongs to a dwelling
+              record that a ${DWELLING_SOURCES.join(', ')} belongs to a dwelling;
+              for a listing of several dwellings, run it for each
                 --dwelling ID | --new (with --street, --unit, --parcel)
                 --room ROOM      it is this room of the dwelling
-                --covers         a listing that covers the dwelling
                 --not            it does not belong to it
   correct ID FIELD VALUE
               set a dwelling's ${DWELLING_CORRECTABLE_FIELDS.join(', ')}; '' clears it
@@ -129,7 +129,6 @@ export async function dwellingsMain(argv: string[], defaults: DwellingsPaths): P
         dwelling: { type: 'string' },
         new: { type: 'boolean', default: false },
         room: { type: 'string', default: '' },
-        covers: { type: 'boolean', default: false },
         not: { type: 'boolean', default: false },
         street: { type: 'string', default: '' },
         unit: { type: 'string', default: '' },
@@ -184,7 +183,7 @@ export async function dwellingsMain(argv: string[], defaults: DwellingsPaths): P
         await loadDwellings(db, dir);
         printRows(await db.rows('SELECT str_status, count(*) AS dwellings FROM dwellings GROUP BY ALL ORDER BY ALL'), o.json);
         printRows(
-          await db.rows('SELECT source, relation, rule, count(*) AS records FROM dwelling_members GROUP BY ALL ORDER BY ALL'),
+          await db.rows('SELECT source, rule, count(*) AS records FROM dwelling_members GROUP BY ALL ORDER BY ALL'),
           o.json,
         );
         printRows(await db.rows('SELECT kind, count(DISTINCT dwelling_id) AS dwellings FROM dwelling_conflicts GROUP BY ALL ORDER BY ALL'), o.json);
@@ -228,7 +227,7 @@ export async function dwellingsMain(argv: string[], defaults: DwellingsPaths): P
         if (o.json) process.stdout.write(`${json(dwelling[0])}\n`);
         else for (const [k, v] of Object.entries(dwelling[0]!)) process.stdout.write(`${k}: ${typeof v === 'object' && v !== null ? json(v) : v}\n`);
         process.stdout.write('\n');
-        printRows(await db.rows('SELECT source, source_id, relation, room, rule, since FROM dwelling_members WHERE dwelling_id = ? ORDER BY ALL', [shown]), o.json);
+        printRows(await db.rows('SELECT source, source_id, record_dwellings, room, rule, since FROM dwelling_members WHERE dwelling_id = ? ORDER BY ALL', [shown]), o.json);
         process.stdout.write('\n');
         printRows(await db.rows('SELECT on_date, event, actor, detail, recorded_dwelling_id FROM dwelling_history WHERE dwelling_id = ? ORDER BY on_date, event', [shown]), o.json);
         return 0;
@@ -237,12 +236,11 @@ export async function dwellingsMain(argv: string[], defaults: DwellingsPaths): P
         const [source, sourceId] = args as [DwellingSource | undefined, string | undefined];
         if (!source || !DWELLING_SOURCES.includes(source) || !sourceId) return usageError(`decide needs SOURCE (${DWELLING_SOURCES.join(', ')}) and SOURCE_ID`);
         if (Boolean(o.dwelling) === o.new) return usageError('decide needs one of --dwelling and --new');
-        if (o.covers && o.not) return usageError('--covers and --not are exclusive');
         if (!(await recordExists(db, source, sourceId))) {
           process.stderr.write(`no ${source} ${sourceId} in ${o.db}; nothing recorded\n`);
           return 1;
         }
-        const verdict: DwellingVerdict = o.not ? 'is_not' : o.covers ? 'covers' : 'is';
+        const verdict: DwellingVerdict = o.not ? 'is_not' : 'is';
         let dwellingId = o.dwelling!;
         if (o.new) {
           dwellingId = newDwellingId();

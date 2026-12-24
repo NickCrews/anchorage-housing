@@ -1427,7 +1427,7 @@ SELECT
   "dwelling_members"."assigned_dwelling_id" AS "assigned_dwelling_id",
   "dwelling_members"."source" AS "source",
   "dwelling_members"."source_id" AS "source_id",
-  "dwelling_members"."relation" AS "relation",
+  "dwelling_members"."record_dwellings" AS "record_dwellings",
   "dwelling_members"."room" AS "room",
   "dwelling_members"."rule" AS "rule",
   "dwelling_members"."since" AS "since",
@@ -1468,17 +1468,17 @@ SELECT
 FROM "members"
           JOIN "registrations" "reg" ON "reg"."registration_id" = "members"."source_id"
           LEFT JOIN "registration_addresses" "a" ON "a"."registration_id" = "members"."source_id"
-          WHERE "members"."source" = 'registration' AND "members"."relation" = 'is'
+          WHERE "members"."source" = 'registration'
           GROUP BY "members"."dwelling_id"
 ),
 "lists" AS (
 SELECT
   "members"."dwelling_id" AS "dwelling_id",
-  list("listing"."listing_id" ORDER BY "listing"."listing_id") FILTER (WHERE "members"."relation" = 'is') AS "listing_ids",
-  list("listing"."listing_id" ORDER BY "listing"."listing_id") FILTER (WHERE "members"."relation" = 'covers') AS "covering_listing_ids",
-  count(*) FILTER (WHERE "members"."relation" = 'is' AND "listing"."listing_type" = 'entire_home')::INTEGER AS "entire_home_listings",
-  count(*) FILTER (WHERE "members"."relation" = 'is' AND "listing"."listing_type" <> 'entire_home')::INTEGER AS "room_listings",
-  mode(CASE WHEN "listing"."bedrooms" = 'Studio' THEN 0 ELSE try_cast(split_part("listing"."bedrooms", ' ', 1) AS INTEGER) END) FILTER (WHERE "members"."relation" = 'is' AND "listing"."listing_type" = 'entire_home') AS "bedrooms",
+  list("listing"."listing_id" ORDER BY "listing"."listing_id") AS "listing_ids",
+  count(*) FILTER (WHERE NOT ("members"."record_dwellings" = 1))::INTEGER AS "shared_listings",
+  count(*) FILTER (WHERE "members"."record_dwellings" = 1 AND "listing"."listing_type" = 'entire_home')::INTEGER AS "entire_home_listings",
+  count(*) FILTER (WHERE "members"."record_dwellings" = 1 AND "listing"."listing_type" <> 'entire_home')::INTEGER AS "room_listings",
+  mode(CASE WHEN "listing"."bedrooms" = 'Studio' THEN 0 ELSE try_cast(split_part("listing"."bedrooms", ' ', 1) AS INTEGER) END) FILTER (WHERE "members"."record_dwellings" = 1 AND "listing"."listing_type" = 'entire_home') AS "bedrooms",
   list(DISTINCT "listing"."host_id") AS "host_ids",
   arg_max("listing"."location_lat", "listing"."location_is_exact") FILTER (WHERE "listing"."location_is_exact") AS "exact_lat",
   arg_max("listing"."location_lng", "listing"."location_is_exact") FILTER (WHERE "listing"."location_is_exact") AS "exact_lng",
@@ -1515,7 +1515,7 @@ SELECT
   coalesce("regs"."active_registration_ids", []) AS "active_registration_ids",
   coalesce("regs"."room_registrations", 0) AS "room_registrations",
   coalesce("lists"."listing_ids", []) AS "listing_ids",
-  coalesce("lists"."covering_listing_ids", []) AS "covering_listing_ids",
+  coalesce("lists"."shared_listings", 0) AS "shared_listings",
   coalesce("lists"."entire_home_listings", 0) AS "entire_home_listings",
   coalesce("lists"."room_listings", 0) AS "room_listings",
   coalesce(try_cast("corrected"."bedrooms" AS INTEGER), "lists"."bedrooms") AS "bedrooms",
@@ -1600,7 +1600,7 @@ SELECT
   coalesce("core"."lat", "p"."centroid_lat", "core"."listing_lat") AS "lat",
   coalesce("core"."lng", "p"."centroid_lon", "core"."listing_lng") AS "lng",
   CASE
-            WHEN "core"."entire_home_listings" > 0 OR len("core"."covering_listing_ids") > 0 THEN 'listed_whole'
+            WHEN "core"."entire_home_listings" > 0 OR "core"."shared_listings" > 0 THEN 'listed_whole'
             WHEN "core"."room_listings" > 0 THEN 'listed_rooms'
             WHEN len("core"."active_registration_ids") > 0 THEN 'registered'
             ELSE 'none'
@@ -1610,7 +1610,6 @@ SELECT
   "core"."active_registration_ids" AS "active_registration_ids",
   "core"."room_registrations" AS "room_registrations",
   "core"."listing_ids" AS "listing_ids",
-  "core"."covering_listing_ids" AS "covering_listing_ids",
   "core"."entire_home_listings" AS "entire_home_listings",
   "core"."room_listings" AS "room_listings",
   "core"."host_ids" AS "host_ids",
@@ -1639,7 +1638,7 @@ FROM "core"
           LEFT JOIN "parcel_addresses" "pa" ON "pa"."parcel_id" = "core"."parcel_id"
           LEFT JOIN "entity_ids" ON "entity_ids"."dwelling_id" = "core"."dwelling_id";
 --> statement-breakpoint
-COMMENT ON VIEW "dwellings" IS 'One row per dwelling not merged into another, with members or created by hand: its address and parcel with corrections applied, its members, its STR status (listed_whole, listed_rooms, registered, none), bedrooms from its own entire-home listings, its parcel''s facts and owner of record, and the entities linked to its owner, registrants and hosts. counted_only: nothing but the Muni''s count of living units says it exists, so on a parcel with several, which of them it is is not known.';
+COMMENT ON VIEW "dwellings" IS 'One row per dwelling not merged into another, with members or created by hand: its address and parcel with corrections applied, its members, its STR status (listed_whole, listed_rooms, registered, none), listing_ids, every active listing that rents it out, alone or together with other dwellings, bedrooms and listing counts from the listings of it alone, its parcel''s facts and owner of record, and the entities linked to its owner, registrants and hosts. counted_only: nothing but the Muni''s count of living units says it exists, so on a parcel with several, which of them it is is not known.';
 --> statement-breakpoint
 CREATE OR REPLACE VIEW "parcel_dwellings" AS
 WITH "d" AS (
@@ -1720,7 +1719,6 @@ SELECT
   "dwellings"."active_registration_ids" AS "active_registration_ids",
   "dwellings"."room_registrations" AS "room_registrations",
   "dwellings"."listing_ids" AS "listing_ids",
-  "dwellings"."covering_listing_ids" AS "covering_listing_ids",
   "dwellings"."entire_home_listings" AS "entire_home_listings",
   "dwellings"."room_listings" AS "room_listings",
   "dwellings"."host_ids" AS "host_ids",
@@ -1761,7 +1759,7 @@ SELECT
   "d"."dwelling_id" AS "dwelling_id",
   "r"."registration_id" || ' is now at ' || coalesce("r"."registered_address", 'no address') AS "detail"
 FROM "d"
-            JOIN "dwelling_members" "m" ON "m"."dwelling_id" = "d"."dwelling_id" AND "m"."source" = 'registration' AND "m"."relation" = 'is'
+            JOIN "dwelling_members" "m" ON "m"."dwelling_id" = "d"."dwelling_id" AND "m"."source" = 'registration'
             JOIN "registrations" "r" ON "r"."registration_id" = "m"."source_id"
             JOIN "registration_addresses" "a" ON "a"."registration_id" = "m"."source_id"
             WHERE CASE
@@ -1792,7 +1790,7 @@ SELECT
   "a"."source" AS "source",
   "a"."source_id" AS "source_id"
 FROM "dwelling_assignments" "a"
-          WHERE "a"."dwelling_id" IN (SELECT "gone"."dwelling_id" FROM "gone") AND "a"."relation" = 'is' AND "a"."source" <> 'parcel'
+          WHERE "a"."dwelling_id" IN (SELECT "gone"."dwelling_id" FROM "gone") AND "a"."source" <> 'parcel'
           QUALIFY "a"."ended_on" = max("a"."ended_on") OVER (PARTITION BY "a"."dwelling_id")
 ),
 "now_in" AS (
@@ -1800,7 +1798,7 @@ SELECT
   "last_members"."dwelling_id" AS "dwelling_id",
   mode("m"."dwelling_id") AS "redirect_to"
 FROM "last_members"
-          JOIN "dwelling_members" "m" ON "m"."source" = "last_members"."source" AND "m"."source_id" = "last_members"."source_id" AND "m"."relation" = 'is'
+          JOIN "dwelling_members" "m" ON "m"."source" = "last_members"."source" AND "m"."source_id" = "last_members"."source_id" AND "m"."record_dwellings" = 1
           GROUP BY "last_members"."dwelling_id"
 )
 SELECT

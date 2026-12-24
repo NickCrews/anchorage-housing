@@ -343,8 +343,9 @@ different places:
   - `dwellings.csv`: `dwelling_id,created_on,created_by,street,unit,parcel_id,note`,
     a dwelling no rule found.
   - `decisions.csv`: `decided_on,decided_by,source,source_id,verdict,dwelling_id,room,note`.
-    `verdict` is `is`, `covers` (a combo listing) or `is_not`. The latest
-    decision for a record and dwelling holds, and outranks every rule.
+    `verdict` is `is` or `is_not`. The latest decision for a record and
+    dwelling holds. A record with an `is` decision is only where its
+    decisions put it, so a listing of several dwellings needs one for each.
   - `corrections.csv`: `decided_on,decided_by,dwelling_id,field,value,note`,
     for `street`, `unit`, `parcel_id` or `bedrooms`; an empty value clears it.
   - `merges.csv`: `decided_on,decided_by,dwelling_id,merged_into,note`.

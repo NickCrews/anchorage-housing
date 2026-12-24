@@ -1,5 +1,5 @@
 {
-  "id": "7de334fd-0ea1-4af0-9fbe-1cfbed129eac",
+  "id": "6f0f6d72-c958-4ff9-b2fa-71c349fe0ff1",
   "prevId": "ccafc744-de69-4474-80cb-7f8ca099b721",
   "version": "7",
   "dialect": "postgresql",
@@ -681,12 +681,6 @@
           "type": "integer",
           "primaryKey": false,
           "notNull": true
-        },
-        "registration_matches": {
-          "name": "registration_matches",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
         }
       },
       "indexes": {},
@@ -1058,61 +1052,6 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.curated_registration_matches": {
-      "name": "curated_registration_matches",
-      "schema": "",
-      "columns": {
-        "seq": {
-          "name": "seq",
-          "type": "integer",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "decided_on": {
-          "name": "decided_on",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "decided_by": {
-          "name": "decided_by",
-          "type": "varchar",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "listing_id": {
-          "name": "listing_id",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "registration_id": {
-          "name": "registration_id",
-          "type": "varchar",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "verdict": {
-          "name": "verdict",
-          "type": "varchar",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "note": {
-          "name": "note",
-          "type": "varchar",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
     "public.derived_address_keys": {
       "name": "derived_address_keys",
       "schema": "",
@@ -1267,12 +1206,6 @@
           "primaryKey": false,
           "notNull": true
         },
-        "relation": {
-          "name": "relation",
-          "type": "varchar",
-          "primaryKey": false,
-          "notNull": true
-        },
         "room": {
           "name": "room",
           "type": "varchar",
@@ -1301,13 +1234,13 @@
       "indexes": {},
       "foreignKeys": {},
       "compositePrimaryKeys": {
-        "dwelling_assignments_source_source_id_dwelling_id_relation_assigned_on_pk": {
-          "name": "dwelling_assignments_source_source_id_dwelling_id_relation_assigned_on_pk",
+        "dwelling_assignments_source_source_id_dwelling_id_rule_assigned_on_pk": {
+          "name": "dwelling_assignments_source_source_id_dwelling_id_rule_assigned_on_pk",
           "columns": [
             "source",
             "source_id",
             "dwelling_id",
-            "relation",
+            "rule",
             "assigned_on"
           ]
         }

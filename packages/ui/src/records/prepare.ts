@@ -24,6 +24,8 @@ const DWELLING_VIEWS = [
   'dwelling_merge_targets',
   'dwelling_decisions',
   'dwelling_members',
+  'dwelling_listings',
+  'dwelling_registrations',
   'dwellings',
   'dwelling_redirects',
   'parcel_dwellings',
@@ -102,14 +104,14 @@ export const RECORD_TABLES: [name: string, sql: string][] = [
     'dwelling_records',
     `SELECT
         d.dwelling_id AS id,
-        coalesce(d.address, l.name, 'Part of listing ' || d.covering_listing_ids[1]::VARCHAR, 'Dwelling of ' || d.registration_ids[1], 'Dwelling with no known address') AS label,
-        d.* EXCLUDE (dwelling_id, listing_ids, covering_listing_ids, host_ids, lng, lat)
+        coalesce(d.address, l.name, 'Part of listing ' || d.listing_ids[1]::VARCHAR, 'Dwelling of ' || d.registration_ids[1], 'Dwelling with no known address') AS label,
+        d.* EXCLUDE (dwelling_id, listing_ids, host_ids, lng, lat)
             -- The view says false when no owner is known; here that is empty, so shares leave it out.
             REPLACE (CASE WHEN d.owner_name IS NOT NULL THEN d.owner_mail_outside_alaska END AS owner_mail_outside_alaska,
                      CASE WHEN d.owner_name IS NOT NULL THEN d.has_homeowner_exemption END AS has_homeowner_exemption),
         -- Those of this dwelling alone first, then those that rent it with others.
-        [x::VARCHAR FOR x IN d.listing_ids || d.covering_listing_ids] AS listing_ids,
-        len(d.listing_ids) AS listings_of_it_alone,
+        coalesce(s.ids, []) AS listing_ids,
+        coalesce(s.alone, 0) AS listings_of_it_alone,
         [x::VARCHAR FOR x IN d.host_ids] AS host_ids,
         coalesce(o.officials, []) AS owner_officials, coalesce(o.roles, []) AS owner_official_roles, coalesce(o.kinds, []) AS owner_official_kinds,
         coalesce(c.conflicts, []) AS conflicts,
@@ -127,7 +129,12 @@ export const RECORD_TABLES: [name: string, sql: string][] = [
      FROM dwellings d
      LEFT JOIN property_parcels p USING (parcel_id)
      LEFT JOIN records_owner_officials o USING (parcel_id)
-     LEFT JOIN listings l ON l.listing_id = d.listing_ids[1] AND l.valid_to IS NULL
+     LEFT JOIN (
+        SELECT dwelling_id, list(listing_id::VARCHAR ORDER BY dwellings_in_listing > 1, listing_id) AS ids, (count(*) FILTER (WHERE dwellings_in_listing = 1))::INTEGER AS alone
+        FROM dwelling_listings SEMI JOIN listings_active USING (listing_id)
+        GROUP BY 1
+     ) s USING (dwelling_id)
+     LEFT JOIN listings l ON s.alone > 0 AND l.listing_id::VARCHAR = s.ids[1] AND l.valid_to IS NULL
      LEFT JOIN (SELECT dwelling_id, list(DISTINCT kind ORDER BY kind) AS conflicts FROM dwelling_conflicts GROUP BY 1) c USING (dwelling_id)
      WINDOW on_parcel AS (PARTITION BY coalesce(d.parcel_id, d.dwelling_id))`,
   ],
@@ -152,19 +159,19 @@ export const RECORD_TABLES: [name: string, sql: string][] = [
      FROM listings l
      LEFT JOIN (SELECT l.*, ${REGISTRATION_SQL} AS registration, ${LIVES_THERE_SQL} AS owner_lives_there FROM est_listings l) x USING (listing_id)
      LEFT JOIN (
-        SELECT source_id,
-               list(DISTINCT dwelling_id ORDER BY dwelling_id) AS dwelling_ids,
+        SELECT listing_id,
+               list(dwelling_id ORDER BY dwelling_id) AS dwelling_ids,
                list_sort(list_distinct(flatten(list(d.owner_entity_ids)))) AS owner_entity_ids,
                string_agg(DISTINCT d.owner_name, '; ' ORDER BY d.owner_name) AS owner_name,
                -- A listing of several dwellings can have several owners, and then the officials would be shown as one owner's.
                CASE WHEN count(DISTINCT d.owner_name) = 1 THEN any_value(d.owner_officials) END AS owner_officials,
                CASE WHEN count(DISTINCT d.owner_name) = 1 THEN any_value(d.owner_official_roles) END AS owner_official_roles,
                CASE WHEN count(DISTINCT d.owner_name) = 1 THEN any_value(d.owner_official_kinds) END AS owner_official_kinds,
-               any_value(room) FILTER (WHERE relation = 'is') AS room,
+               any_value(room) AS room,
                string_agg(DISTINCT d.address, '; ' ORDER BY d.address) AS address
-        FROM dwelling_members JOIN dwelling_records d ON d.id = dwelling_id
-        WHERE source = 'listing' GROUP BY 1
-     ) m ON m.source_id = l.listing_id::VARCHAR
+        FROM dwelling_listings JOIN dwelling_records d ON d.id = dwelling_id
+        GROUP BY 1
+     ) m USING (listing_id)
      WHERE l.valid_to IS NULL`,
   ],
   [
@@ -180,8 +187,8 @@ export const RECORD_TABLES: [name: string, sql: string][] = [
         r.issued_date, r.expires_date, r.submitted_date, r.license_id, r.status_url,
         r.geocoded_lng AS lng, r.geocoded_lat AS lat, m.room
      FROM registrations r
-     LEFT JOIN (SELECT source_id, list(dwelling_id ORDER BY dwelling_id) AS dwelling_ids, any_value(room) AS room FROM dwelling_members
-                WHERE source = 'registration' AND relation = 'is' GROUP BY 1) m ON m.source_id = r.registration_id
+     LEFT JOIN (SELECT registration_id, list(dwelling_id ORDER BY dwelling_id) AS dwelling_ids, any_value(room) AS room FROM dwelling_registrations
+                GROUP BY 1) m USING (registration_id)
      LEFT JOIN (SELECT registration_id, list(listing_id::VARCHAR ORDER BY listing_id) AS listing_ids
                 FROM (SELECT registration_id, listing_id FROM listings WHERE registration_id IS NOT NULL AND valid_to IS NULL
                       UNION ALL SELECT registration_id, listing_id FROM listing_registration_matches) GROUP BY 1) l USING (registration_id)
@@ -402,7 +409,7 @@ export const RECORD_TABLES: [name: string, sql: string][] = [
      UNION ALL
      SELECT 'listing', id, 'host', host_id, 'names_host', NULL, NULL, NULL, NULL FROM listing_records WHERE host_id IS NOT NULL
      UNION ALL
-     SELECT source, source_id, 'dwelling', dwelling_id, CASE WHEN rule = 'combo@2' AND relation = 'is' THEN 'same_dwelling' ELSE rule END, CASE WHEN rule <> 'decision' THEN evidence END,
+     SELECT source, source_id, 'dwelling', dwelling_id, CASE WHEN rule = 'combo@2' AND record_dwellings = 1 THEN 'same_dwelling' ELSE rule END, CASE WHEN rule <> 'decision' THEN evidence END,
             CASE WHEN rule = 'decision' THEN evidence END, decided_by, CASE WHEN rule = 'decision' THEN since END
      FROM dwelling_members WHERE source <> 'parcel'
      UNION ALL
