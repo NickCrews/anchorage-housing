@@ -451,10 +451,26 @@ Loaded from `curated/dwellings/` by `pnpm dwellings load`, replaced whole each t
 - `curated_dwelling_corrections`: a `field` (`street`, `unit`, `parcel_id`,
   `bedrooms`) and its `value` for a dwelling; an empty value clears it.
 - `curated_dwelling_merges`: `dwelling_id` and the `merged_into` it resolves to.
+- `curated_lodgings`: hotels, motels, inns, hostels and other lodgings a
+  reviewer identified: `lodging_id` (`lod` and a random UUID in
+  base64url), `name`, `lodging_kind`, `parcel_id`, and the `evidence` that
+  ties the name to the parcel.
+- `curated_lodging_decisions`: `seq`, `source` (`listing` or `host`),
+  `source_id`, `verdict` (`is`, `is_not`), `lodging_id`, `decided_on`,
+  `decided_by`, `note`.
+- `curated_registration_matches`: `seq`, `listing_id`, `registration_id`,
+  `verdict` (`is`, `is_not`), `decided_on`, `decided_by`, `note`: a
+  registration that covers a listing that does not show it.
 - `curated_dwelling_load_runs`: one row per load, with the git commit.
 
 Views:
 
+- `listing_lodgings` *(view)*: one row per listing in a lodging, with the
+  lodging's name, kind and parcel and `linked_by`: `listing` or `host` for a
+  decision, `airbnb_type` for a listing Airbnb types as a hotel or hostel that
+  shows no registration. The latest decision holds, and one about a listing
+  outranks one about its host. Only a registration
+  it shows or was matched to places one in a dwelling.
 - `registration_addresses` *(view)*: each registration's
   `registered_address` as `street`, `unit` (the unit designator: `APT 1`,
   `#501`, `Unit:COND 5B` give `1`, `501`, `5B`) and `room` (`ROOM 4`,
@@ -528,8 +544,13 @@ Views:
   community council, issue and expiry dates, the license description, and
   how many active listings cite it. `registration_found` is false when the
   listing shows no id, claims an exemption, or shows an id not in the
-  registry, which includes ids issued since the last license scrape. See
+  registry, which includes ids issued since the last license scrape.
+  `matched_registration_id` is the registration such a listing was matched to,
+  which the `registration_*` columns do not describe. See
   [methodology.md](methodology.md#how-a-listing-gets-an-address-a-parcel-and-an-owner).
+- `listing_registration_matches` *(view)*: one row per listing that shows no
+  id on file and was matched to a registration: `listing_id`,
+  `registration_id`, `decided_on`, `decided_by`, `note`.
 - `source_freshness` *(view)*: one row per upstream source (`airbnb`, `facebook`, `hud`,
   `muni_licenses`, `muni_permits`, `property_parcels`, `state_business`, `state_voters`)
   with the date and finish time of its latest successful run. Each source runs on its own schedule, so the dates

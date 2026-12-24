@@ -16,10 +16,10 @@ export const STR_STATUS: Values = {
   neutral: ['none'],
   names: { listed_whole: 'Listed whole', listed_rooms: 'Listed by the room', registered: 'Registered, not on Airbnb', none: 'No short-term rental found' },
 };
-export const LISTING_KIND: Values = { values: ['Entire home', 'Room', 'Hotel room'], neutral: ['Unknown'] };
+export const LISTING_KIND: Values = { values: ['Entire home', 'Room', 'Hotel or hostel'], neutral: ['Unknown'] };
 export const REGISTRATION: Values = {
   values: REGISTRATION_VALUES,
-  names: { Lapsed: 'Registration lapsed', 'Id not on file': 'Registration not on file', 'Claims exempt': 'Claims to be exempt', 'None shown': 'No registration shown' },
+  names: { Lapsed: 'Registration lapsed', 'Id not on file': 'Registration not on file', 'Claims exempt': 'Claims to be exempt', 'None shown': 'No registration shown', 'Registered, not shown': 'Registered, but not shown' },
 };
 export const REGISTRATION_STATUS: Values = { values: ['Active', 'Issued', 'Expired'] };
 export const OWNER_KIND: Values = { values: ['Individual', 'Company', 'Trust'], neutral: ['Unknown'] };

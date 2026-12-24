@@ -23,8 +23,11 @@
  *   dwelling_conflicts shows the change.
  * - printed_id@1: an active listing joins the dwelling of the registration
  *   it prints, in the registration's room.
- * - unlinked@1: an active listing that prints no placed registration and
- *   covers no other listing is a dwelling of its own.
+ * - matched_id@1: an active listing that shows no id on file joins the
+ *   dwelling of the registration a decision matched it to
+ *   (listing_registration_matches), in the registration's room.
+ * - unlinked@1: an active listing with neither that covers no other listing is a
+ *   dwelling of its own, unless it is in a lodging (listing_lodgings).
  * - combo@2: an active listing that covers others (listing_components) is in
  *   each of their dwellings when they are in two or more. When they are all in
  *   one, such as the rooms of a house, it is in one dwelling too: the one its
@@ -62,7 +65,7 @@ export interface AssignOptions {
 /** The rules recomputed on every run, and the records they are recomputed for. */
 const RECOMPUTED_SCOPE = `(
     (a.source = 'parcel')
-    OR (a.rule IN ('printed_id@1', 'unlinked@1', 'combo@1', 'combo@2')
+    OR (a.rule IN ('printed_id@1', 'matched_id@1', 'unlinked@1', 'combo@1', 'combo@2')
         AND a.source_id IN (SELECT listing_id::VARCHAR FROM listings_active))
 )`;
 
@@ -247,6 +250,14 @@ SELECT 'listing', l.listing_id::VARCHAR, r.dwelling_id, r.room, 'printed_id@1',
 FROM listings_active l
 JOIN assign_registration_dwellings r ON r.registration_id = l.registration_id;
 
+-- matched_id@1
+INSERT INTO assign_desired
+SELECT 'listing', l.listing_id::VARCHAR, r.dwelling_id, r.room, 'matched_id@1',
+       json_object('registration_id', m.registration_id)::VARCHAR
+FROM listings_active l
+JOIN listing_registration_matches m USING (listing_id)
+JOIN assign_registration_dwellings r ON r.registration_id = m.registration_id;
+
 -- unlinked@1
 CREATE OR REPLACE TEMP TABLE assign_components AS SELECT * FROM listing_components;
 
@@ -259,7 +270,8 @@ SELECT
        AND a.rule = 'unlinked@1' AND a.ended_on IS NULL) AS dwelling_id
 FROM listings_active l
 WHERE l.listing_id::VARCHAR NOT IN (SELECT source_id FROM assign_desired WHERE source = 'listing')
-  AND l.listing_id NOT IN (SELECT combo_listing_id FROM assign_components);
+  AND l.listing_id NOT IN (SELECT combo_listing_id FROM assign_components)
+  AND l.listing_id NOT IN (SELECT listing_id FROM listing_lodgings);
 
 UPDATE assign_unlinked SET dwelling_id = ${NEW_DWELLING_ID_SQL} WHERE dwelling_id IS NULL;
 

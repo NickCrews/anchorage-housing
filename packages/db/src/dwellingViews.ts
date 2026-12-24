@@ -54,7 +54,7 @@ import { calendarCurrent, latestScrapeDate, listingsActive, livingUnits, registr
  * runs them. It runs the latest version of each; the placements an earlier
  * version made stay in force.
  */
-export const DWELLING_RULES = ['parcel@1', 'parcel@2', 'address@1', 'address@2', 'printed_id@1', 'unlinked@1', 'combo@1', 'combo@2'] as const;
+export const DWELLING_RULES = ['parcel@1', 'parcel@2', 'address@1', 'address@2', 'printed_id@1', 'matched_id@1', 'unlinked@1', 'combo@1', 'combo@2'] as const;
 export type DwellingRule = (typeof DWELLING_RULES)[number];
 
 /** The rules that place a listing from the listings it combines, as SQL literals. */

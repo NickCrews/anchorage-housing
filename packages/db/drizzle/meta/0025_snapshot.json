@@ -1,5 +1,5 @@
 {
-  "id": "795266bf-56db-4fc8-a29d-3a3808fa996f",
+  "id": "58666a19-4e3d-48b5-8864-2da49d48fab4",
   "prevId": "3888b2ba-92d9-49ea-b763-ec9694152a3f",
   "version": "7",
   "dialect": "postgresql",
@@ -681,6 +681,12 @@
           "type": "integer",
           "primaryKey": false,
           "notNull": true
+        },
+        "registration_matches": {
+          "name": "registration_matches",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {},
@@ -1033,6 +1039,61 @@
         },
         "decided_by": {
           "name": "decided_by",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "note": {
+          "name": "note",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.curated_registration_matches": {
+      "name": "curated_registration_matches",
+      "schema": "",
+      "columns": {
+        "seq": {
+          "name": "seq",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "decided_on": {
+          "name": "decided_on",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "decided_by": {
+          "name": "decided_by",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "listing_id": {
+          "name": "listing_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "registration_id": {
+          "name": "registration_id",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "verdict": {
+          "name": "verdict",
           "type": "varchar",
           "primaryKey": false,
           "notNull": true
@@ -3547,10 +3608,10 @@
   },
   "enums": {},
   "schemas": {},
-  "views": {},
   "sequences": {},
   "roles": {},
   "policies": {},
+  "views": {},
   "_meta": {
     "columns": {},
     "schemas": {},

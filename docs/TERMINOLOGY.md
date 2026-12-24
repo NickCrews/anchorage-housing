@@ -170,7 +170,7 @@ dwelling on it. `dwelling_listings` and `dwelling_registrations` hold them.
 
 **Rule**:
 What placed a record without a person: `parcel@2`, `address@2`,
-`printed_id@1`, `unlinked@1`, `combo@2`. The suffix is the rule's version; a
+`printed_id@1`, `matched_id@1`, `unlinked@1`, `combo@2`. The suffix is the rule's version; a
 changed rule gets a new name, so placements say which version made them. The
 rules run in the assign step and write `dwelling_assignments`.
 
@@ -338,8 +338,8 @@ _Avoid_: the city, Anchorage, MOA, the municipality
 **Registration**:
 One STR Certificate number on a Short-Term Rentals license page, identified
 by `registration_id`. Required to operate a short-term rental; a listing
-prints its id on the listing page, which is the only link between the two
-sources, or an **exemption claim** in its place. Registrations the archived
+prints its id on the listing page, which is the only link the two sources
+give, or an **exemption claim** in its place. Registrations the archived
 registration layer holds and no license page shows are registrations too,
 and are not active.
 _Avoid_: permit, certificate, license, registration number, STR number
@@ -432,10 +432,23 @@ Licenses and their registrations have one, and a listing has its
 registration's (`registration_community_council`).
 _Avoid_: neighborhood, district, area
 
+**Matched registration**:
+The registration that covers a listing whose page does not show it: the host
+registered, but the listing shows nothing, `Exempt`, or an id no registration
+has. A person or an agent finds it by comparing places, names and titles, and
+records it in `curated/dwellings/registration_matches.csv`. The view
+`listing_registration_matches` has the ones in force. It is an inference, so
+it never fills `registration_id`, which stays what the host typed, and it
+gives way as soon as the listing shows an id on file.
+_Avoid_: hidden registration, missing registration, inferred id
+
 **Registration problem**:
-What an active listing shows that falls short of the Muni's rule that every
-listing show its registration id: no id, an id no registration has, a
-lapsed registration's id, or the id of a registration more than 500 m away.
+An active listing whose registration does not line up with the Muni's public
+records, with nothing in the data to explain it: a matched registration it
+does not show, no id, an exemption claim at a home outside any lodging, an id far past the newest on file for its year,
+a registration whose status is not current, or a registration more than 500 m
+from everywhere the listing's pin has been. An id missing from the published
+pages but within their number range is not one: the Muni hides some pages.
 A lead to check, not a finding: only the Muni decides whether a rental breaks
 the rules, and a listing can be right in ways this data cannot see.
 _Avoid_: violation, offense, illegal listing
@@ -512,6 +525,16 @@ count operators.
 **`registration_id`**:
 `STR20260309`. On a registration it is the Clerk's; on a listing it is what
 the listing page prints, which may match no registration.
+
+**Lodging**:
+A hotel, motel, inn, hostel, extended-stay lodging, roominghouse or vacation
+camp: a business that rents to visitors, on one parcel, and is not a dwelling.
+A reviewer records one with its parcel and evidence (`lodging_id`,
+`lodging_kind`) and decides which listings or hosts are in it;
+`listing_lodgings` holds the result, plus listings Airbnb itself types as a
+hotel or hostel that show no registration id. Naming a lodging says what the
+business is, not that the Muni has ruled it exempt; see Exempt lodging.
+_Avoid_: hotel (for all kinds), accommodation, property
 
 **Exemption claim**:
 A listing whose "Registration Details" reads `Exempt` in place of a number,

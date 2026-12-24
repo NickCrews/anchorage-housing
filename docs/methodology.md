@@ -89,8 +89,10 @@ Host 1 ── * Listing * ── 0..1 Registration 1 ── 1 License * ── 0
 ```
 
 1. **Listing → registration**, on `registration_id`. The host types the id;
-   it is the only link between Airbnb and the Muni. A host can type
-   `Exempt` instead (`claims_exempt`), which links to nothing.
+   it is the only link the sources give between Airbnb and the Muni. A host
+   can type `Exempt` instead (`claims_exempt`), which links to nothing. A
+   listing that shows no id on file may have a
+   [matched registration](#registrations-a-listing-does-not-show).
 2. **Registration → license** is one-to-one: they are the same record.
    The license supplies the registered address, its geocoded coordinate and
    community council, the registrant's business name and description.
@@ -149,10 +151,31 @@ A registration id on a listing is what the host typed, not a verified
 match. The address, parcel and owner it brings belong to the registration,
 and are the listing's only if the host cited the right id. On 2026-09-14, 30
 listings cited an id registered 1 km to 45 km away
-([research](research/registration-location-mismatch/README.md)). Inference
+([research](research/registration-location-mismatch/README.md)). Automatic
 rules for a missing or wrong id are researched in
 [registration-inference](research/registration-inference/README.md) and not
 applied.
+
+### Registrations a listing does not show
+
+Some hosts register and leave the id off the listing, or type `Exempt` or a
+wrong id. `curated/dwellings/registration_matches.csv` records the registration found
+for such a listing, with who decided and why, and
+`listing_registration_matches` has the matches in force. The candidates are
+active registrations that no listing cites, near the listing's coordinate. A
+match needs more than nearness: the owner's or registrant's name fits the
+host's, the business name fits the title, or the host's other listings account
+for the neighboring registrations.
+
+On 2,069 listings whose registration is known, picking the nearby registration
+whose owner has the host's first name chose one for 740 and was right for 692
+(93.5%). It says nothing about a listing whose host never registered: with the
+true registration taken away, it still chose another for 133. So each match is
+reviewed by hand, and one with several equal candidates is not recorded.
+
+A match gives the listing its address, parcel, owner and dwelling
+(`matched_id@1`). It never changes `registration_id`, and counts of listings
+that show an active registration leave it out.
 
 ### Cardinalities
 
