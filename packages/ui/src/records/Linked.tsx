@@ -551,8 +551,26 @@ const FromListings: FC<{ dwelling: Row; hosts: Column[] }> = ({ dwelling, hosts 
   );
 };
 
-/** A linked record: its name, where or what it is, its categories, who is behind it, then its figures. Clicking it opens its profile. */
-const RecordCard: FC<{ type: RecordType; row: Row; self: OpenRecord; hosts: string[]; says: ReactNode; roles: string[] }> = ({ type, row, self, hosts, says, roles }) => {
+interface RecordCardProps {
+  type: RecordType;
+  row: Row;
+  /** The record whose profile the card is in; none on a map. */
+  self?: OpenRecord;
+  /** The hosts matched to `self`. */
+  hosts?: string[];
+  says?: ReactNode;
+  roles?: string[];
+}
+
+/** A linked record's card. Clicking it opens its profile. */
+const RecordCard: FC<RecordCardProps> = (props) => (
+  <li onClick={() => openRecord(props.type, String(props.row.id))} className="hover:border-primary/60 hover:bg-muted/40 min-w-0 cursor-pointer rounded-md border p-3">
+    <CardContent {...props} />
+  </li>
+);
+
+/** What a record's card says: its name, where or what it is, its categories, who is behind it, then its figures. */
+export const CardContent: FC<RecordCardProps> = ({ type, row, self, hosts = [], says, roles = [] }) => {
   const id = String(row.id);
   const name = type === 'registration' ? id : recordName(type, String(row.label));
   const notes = [...roles, ...(row.room ? [`Room ${String(row.room)}`] : []), ...(row.is_active === false ? ['Not active now'] : [])];
@@ -569,7 +587,7 @@ const RecordCard: FC<{ type: RecordType; row: Row; self: OpenRecord; hosts: stri
       const column = columnOf(type, key);
       if (!column || !(column.appliesTo?.(row) ?? true)) return [];
       // A link back to the profile's own record says nothing new.
-      const known = !('to' in column) ? [] : typesOf(column.to).includes(self.type) ? [self.id] : column.to === 'host' ? hosts : [];
+      const known = !('to' in column) ? [] : self && typesOf(column.to).includes(self.type) ? [self.id] : column.to === 'host' ? hosts : [];
       const values = list(row[key]);
       if (values.length > 0 && values.every((x) => known.includes(x))) return [];
       const same = SAME_AS[key];
@@ -578,9 +596,8 @@ const RecordCard: FC<{ type: RecordType; row: Row; self: OpenRecord; hosts: stri
   const about = shown(card.about).filter((c) => list(row[c.key]).length > 0 || (c.unlinked && row[c.unlinked.name]) || NONE[type]?.[c.key]);
   // A person with no dwelling of their own may still own a company that has some, which the card names.
   const stats = shown(card.stats).filter((c) => !isEntity(type) || Number(row[c.key]) > 0);
-  const open = () => openRecord(type, id);
   return (
-    <li onClick={open} className="hover:border-primary/60 hover:bg-muted/40 min-w-0 cursor-pointer rounded-md border p-3">
+    <>
       <div className="flex items-start gap-2">
         <span className="flex h-5 shrink-0 items-center gap-1.5">
           <TypeIcon type={type} kind={isEntity(type) ? String(row.kind) : null} className="h-4 w-4" />
@@ -590,7 +607,7 @@ const RecordCard: FC<{ type: RecordType; row: Row; self: OpenRecord; hosts: stri
             type="button"
             onClick={(e) => {
               e.stopPropagation();
-              open();
+              openRecord(type, id);
             }}
             className="block max-w-full text-left leading-5 font-semibold break-words hover:underline"
           >
@@ -600,7 +617,7 @@ const RecordCard: FC<{ type: RecordType; row: Row; self: OpenRecord; hosts: stri
         </div>
         <span className="text-muted-foreground flex shrink-0 items-center gap-1 text-xs leading-5">
           {notes.join(' · ')}
-          <Proof from={self} to={{ type, id }} name={name} />
+          {self && <Proof from={self} to={{ type, id }} name={name} />}
         </span>
       </div>
       {(tags.length > 0 || says) && (
@@ -638,7 +655,7 @@ const RecordCard: FC<{ type: RecordType; row: Row; self: OpenRecord; hosts: stri
           ))}
         </dl>
       )}
-    </li>
+    </>
   );
 };
 

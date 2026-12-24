@@ -43,8 +43,10 @@ in `src/workspace/`:
   header menu, its chart and the map legend all set. A chart counts rows under
   every filter but its own column's, so its other bars stay clickable.
 - `LayerMap` draws views as layers: outlines (parcels only) or points colored
-  by a column, a heat map, or a total per community council. Clicking a mark
-  opens its record. A parcel without a shape in the database is a point.
+  by a column, a heat map, or a total per community council. Pointing at
+  a mark shows its record's card, the one profiles use (`MapCard.tsx`), and clicking
+  it opens the record. A source without a record type lists its card's columns in
+  `card`. A parcel without a shape in the database is a point.
   Dwellings, registrations and listings at one spot are set out around it in
   rings, 5 meters apart, so they come apart up close (`records_spots`).
 - `Grid` shows categories as filled tags and linked records as bordered badges

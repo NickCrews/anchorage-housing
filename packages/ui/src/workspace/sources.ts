@@ -4,19 +4,6 @@ import type { LayerStyle } from './layerStyle';
 import { TYPE_COLOR } from './palette';
 import type { Source } from './view';
 
-/** What the map's tooltip lists for each record type; hosts, people, companies, filings and voter records have no place on the map. */
-const TOOLTIP: Record<RecordType, string[]> = {
-  dwelling: ['dwelling_type', 'owner_lives_there', 'str_status', 'community_council', 'bedrooms', 'owner_name'],
-  listing: ['listing_kind', 'bedrooms', 'registration', 'revenue', 'occupancy'],
-  registration: ['id', 'status', 'community_council'],
-  parcel: ['parcel_type', 'living_units', 'owner_name', 'appraised_total_value'],
-  host: [],
-  person: [],
-  company: [],
-  voter: [],
-  filing: [],
-};
-
 /** Each record type as a workspace source. */
 export const RECORD_SOURCES = Object.fromEntries(
   Object.values(RECORDS).map((info): [RecordType, Source] => [
@@ -30,7 +17,6 @@ export const RECORD_SOURCES = Object.fromEntries(
       labelKey: 'label',
       columns: info.columns,
       mapped: !['host', 'person', 'company', 'filing', 'voter'].includes(info.type),
-      tooltip: TOOLTIP[info.type],
       defaultSort: info.defaultSort,
     },
   ]),
