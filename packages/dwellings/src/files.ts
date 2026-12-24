@@ -7,7 +7,7 @@
  *
  * - `dwellings.csv`: dwellings no rule found, created by hand.
  * - `decisions.csv`: append-only. Each row places a record in a dwelling
- *   ('is', 'covers') or takes it out ('is_not'). To undo one, append another.
+ *   ('is') or takes it out ('is_not'). To undo one, append another.
  * - `corrections.csv`: append-only. A value for one of a dwelling's fields;
  *   an empty value clears the correction.
  * - `merges.csv`: append-only. Two dwelling ids that are one dwelling.
@@ -175,7 +175,6 @@ export function checkFiles(files: DwellingFiles, knownIds: ReadonlySet<string>):
     if (!DWELLING_SOURCES.includes(d.source)) problems.push(`${at}: source ${JSON.stringify(d.source)} is not one of ${DWELLING_SOURCES.join(', ')}`);
     if (!DWELLING_VERDICTS.includes(d.verdict)) problems.push(`${at}: verdict ${JSON.stringify(d.verdict)} is not one of ${DWELLING_VERDICTS.join(', ')}`);
     if (d.sourceId.trim() === '') problems.push(`${at}: no source_id`);
-    if (d.verdict === 'covers' && d.source !== 'listing') problems.push(`${at}: only a listing covers dwellings`);
     if (d.room !== '' && d.verdict !== 'is') problems.push(`${at}: a room goes with verdict is`);
   });
   files.corrections.forEach((c, i) => {

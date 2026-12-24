@@ -57,16 +57,16 @@ import { calendarCurrent, latestScrapeDate, listingsActive, livingUnits, registr
 export const DWELLING_RULES = ['parcel@1', 'parcel@2', 'address@1', 'address@2', 'printed_id@1', 'unlinked@1', 'combo@1', 'combo@2'] as const;
 export type DwellingRule = (typeof DWELLING_RULES)[number];
 
+/** The rules that place a listing from the listings it combines, as SQL literals. */
+const COMBO_RULES = sql.raw((['combo@1', 'combo@2'] satisfies DwellingRule[]).map((rule) => `'${rule}'`).join(', '));
+const UNLINKED_RULE = 'unlinked@1' satisfies DwellingRule;
+
 /** The kinds of record a dwelling has as members. */
 export const DWELLING_SOURCES = ['parcel', 'registration', 'listing'] as const;
 export type DwellingSource = (typeof DWELLING_SOURCES)[number];
 
-/** 'is': the record is this dwelling or one of its rooms. 'covers': a combo listing over it. */
-export const DWELLING_RELATIONS = ['is', 'covers'] as const;
-export type DwellingRelation = (typeof DWELLING_RELATIONS)[number];
-
 /** What a decision in `dwellings/decisions.csv` says. */
-export const DWELLING_VERDICTS = ['is', 'covers', 'is_not'] as const;
+export const DWELLING_VERDICTS = ['is', 'is_not'] as const;
 export type DwellingVerdict = (typeof DWELLING_VERDICTS)[number];
 
 /** The fields `dwellings/corrections.csv` may set. */
@@ -669,13 +669,21 @@ export const dwellingDecisions = defineView(
 );
 
 /**
- * Each record's place in dwellings, after decisions and merges. A decision
- * about a record and a dwelling replaces the rules' placement there; an 'is'
- * decision replaces every 'is' placement a rule made for that record, except
- * a parcel's: a parcel is each of the dwellings on it. A record placed by
- * unlinked@1 and by another rule keeps the other. A listing
- * that covers dwellings is not itself one of them, unless a decision says so.
- * dwelling_id is after merges; assigned_dwelling_id before.
+ * The step the views below share, over all three kinds of record: read
+ * `dwelling_listings` and `dwelling_registrations` for a dwelling's listings
+ * and registrations, and `dwellings.parcel_id` for its parcel. A parcel's rows
+ * here are only what the Muni's count of living units says.
+ *
+ * Each record's place in dwellings, after decisions and merges. A record with
+ * an 'is' decision is in the dwellings its decisions say and no others, except
+ * a parcel, which also keeps its rules' dwellings: a parcel is each of the
+ * dwellings on it. Any other record is where its rules put it, less any
+ * dwelling an 'is_not' decision takes it out of. Of the rules, the one that
+ * finds a listing's dwellings from its components (combo) holds over the
+ * registration it prints, and either over a dwelling of its own (unlinked).
+ * dwelling_id is after merges; assigned_dwelling_id before. record_dwellings
+ * is how many dwellings the record is in: above 1 for a listing that rents
+ * out several together, and then what the listing says is no one dwelling's.
  */
 export const dwellingMembers = defineView(
   'dwelling_members',
@@ -684,7 +692,7 @@ export const dwellingMembers = defineView(
     assignedDwellingId: varchar('assigned_dwelling_id'),
     source: varchar('source'),
     sourceId: varchar('source_id'),
-    relation: varchar('relation'),
+    recordDwellings: integer('record_dwellings'),
     room: varchar('room'),
     rule: varchar('rule'),
     since: day('since'),
@@ -694,92 +702,144 @@ export const dwellingMembers = defineView(
   () => {
     const d = cte('decided', select(columnsOf(dwellingDecisions), sql`FROM ${dwellingDecisions}`));
     const a = aliased(dwellingAssignments, 'a');
+    const rank = sql`CASE WHEN ${a.rule} IN (${COMBO_RULES}) THEN 1 WHEN ${a.rule} = ${UNLINKED_RULE} THEN 3 ELSE 2 END`;
     const r = cte(
       'rule_rows',
       select(
         columnsOf(a),
         sql`FROM ${a} WHERE ${a.endedOn} IS NULL AND NOT EXISTS (
           SELECT 1 FROM ${d}
-          WHERE ${d.source} = ${a.source} AND ${d.sourceId} = ${a.sourceId} AND ${d.dwellingId} = ${a.dwellingId}
-        )`,
+          WHERE ${d.source} = ${a.source} AND ${d.sourceId} = ${a.sourceId}
+            AND (${d.dwellingId} = ${a.dwellingId} OR (${d.verdict} = 'is' AND ${a.source} <> 'parcel'))
+        )
+        QUALIFY ${rank} = min(${rank}) OVER (PARTITION BY ${a.source}, ${a.sourceId})`,
       ),
     );
-    const unlinked = 'unlinked@1' satisfies DwellingRule;
-    const ruleIs = cte(
-      'rule_is',
-      select(
-        columnsOf(r),
-        sql`FROM ${r} WHERE ${r.relation} = 'is' AND NOT EXISTS (
-            SELECT 1 FROM ${d}
-            WHERE ${d.source} = ${r.source} AND ${d.sourceId} = ${r.sourceId} AND ${d.verdict} = 'is' AND ${r.source} <> 'parcel'
-          )
-          QUALIFY ${r.rule} <> ${unlinked}
-            OR count(*) FILTER (WHERE ${r.rule} <> ${unlinked}) OVER (PARTITION BY ${r.source}, ${r.sourceId}) = 0`,
-      ),
-    );
-    const placedByRule = (from: typeof r) => ({
-      source: from.source,
-      sourceId: from.sourceId,
-      dwellingId: from.dwellingId,
-      relation: from.relation,
-      room: from.room,
-      rule: from.rule,
-      since: from.assignedOn,
-      decidedBy: sql`NULL::VARCHAR`,
-      evidence: from.evidence,
-    });
     const p = cte(
       'placed',
       unionAll(
-        select(placedByRule(ruleIs), sql`FROM ${ruleIs}`),
-        select(placedByRule(r), sql`FROM ${r} WHERE ${r.relation} = 'covers'`),
+        select(
+          {
+            source: r.source,
+            sourceId: r.sourceId,
+            dwellingId: r.dwellingId,
+            room: r.room,
+            rule: r.rule,
+            since: r.assignedOn,
+            decidedBy: sql`NULL::VARCHAR`,
+            evidence: r.evidence,
+          },
+          sql`FROM ${r}`,
+        ),
         select(
           {
             source: d.source,
             sourceId: d.sourceId,
             dwellingId: d.dwellingId,
-            relation: d.verdict,
             room: d.room,
             rule: sql`'decision'`,
             since: d.decidedOn,
             decidedBy: d.decidedBy,
             evidence: d.note,
           },
-          sql`FROM ${d} WHERE ${d.verdict} IN ('is', 'covers')`,
+          sql`FROM ${d} WHERE ${d.verdict} = 'is'`,
         ),
       ),
     );
-    const covering = aliased(p, 'covering');
-    const k = cte(
-      'kept',
+    const m = aliased(dwellingMergeTargets, 'm');
+    const dwellingId = sql`coalesce(${m.mergedInto}, ${p.dwellingId})`;
+    const merged = cte(
+      'merged',
       select(
-        columnsOf(p),
-        sql`FROM ${p} WHERE NOT (
-          ${p.relation} = 'is' AND ${p.rule} <> 'decision'
-          AND EXISTS (
-            SELECT 1 FROM ${covering}
-            WHERE ${covering.source} = ${p.source} AND ${covering.sourceId} = ${p.sourceId}
-              AND ${covering.relation} = 'covers'
-          )
-        )`,
+        { ...columnsOf(p), dwellingId, assignedDwellingId: p.dwellingId },
+        sql`FROM ${p} LEFT JOIN ${m} ON ${m.dwellingId} = ${p.dwellingId}
+          QUALIFY row_number() OVER (
+            PARTITION BY ${dwellingId}, ${p.source}, ${p.sourceId} ORDER BY ${p.since} DESC
+          ) = 1`,
       ),
     );
-    const m = aliased(dwellingMergeTargets, 'm');
-    const dwellingId = sql`coalesce(${m.mergedInto}, ${k.dwellingId})`;
     return withCtes(
-      [d, r, ruleIs, p, k],
+      [d, r, p, merged],
       select(
-        { ...columnsOf(k), dwellingId, assignedDwellingId: k.dwellingId },
-        sql`FROM ${k} LEFT JOIN ${m} ON ${m.dwellingId} = ${k.dwellingId}
-          QUALIFY row_number() OVER (
-            PARTITION BY ${dwellingId}, ${k.source}, ${k.sourceId}, ${k.relation} ORDER BY ${k.since} DESC
-          ) = 1`,
+        {
+          ...columnsOf(merged),
+          recordDwellings: sql`(count(*) OVER (PARTITION BY ${merged.source}, ${merged.sourceId}))::INTEGER`,
+        },
+        sql`FROM ${merged}`,
       ),
     );
   },
   {
     comment:
-      'One row per record (parcel, registration, listing) and dwelling it belongs to, after decisions and merges. relation: is (the record is the dwelling, or room is one of its rooms) or covers (a combo listing over it). rule: the rule that placed it, or decision.',
+      "A step other views share; read dwelling_listings, dwelling_registrations and dwellings.parcel_id instead. One row per record (parcel, registration, listing) and dwelling it belongs to, after decisions and merges. record_dwellings: how many dwellings the record is in. rule: the rule that placed it, or decision. A parcel's rows are what the Muni's count of living units says, before corrections.",
+  },
+);
+
+/** The dwellings each listing rents out. Several rows for a listing of several dwellings together. */
+export const dwellingListings = defineView(
+  'dwelling_listings',
+  {
+    dwellingId: varchar('dwelling_id'),
+    listingId: id('listing_id'),
+    dwellingsInListing: integer('dwellings_in_listing'),
+    room: varchar('room'),
+    rule: varchar('rule'),
+    since: day('since'),
+    decidedBy: varchar('decided_by'),
+    evidence: varchar('evidence'),
+  },
+  () => {
+    const m = aliased(dwellingMembers, 'm');
+    return select(
+      {
+        dwellingId: m.dwellingId,
+        listingId: sql`${m.sourceId}::BIGINT`,
+        dwellingsInListing: m.recordDwellings,
+        room: m.room,
+        rule: m.rule,
+        since: m.since,
+        decidedBy: m.decidedBy,
+        evidence: m.evidence,
+      },
+      sql`FROM ${m} WHERE ${m.source} = 'listing'`,
+    );
+  },
+  {
+    comment:
+      'One row per dwelling and listing that rents it out, or a room in it, active or not. dwellings_in_listing: how many dwellings the listing rents out together; 1 for a listing of this dwelling alone. room: the room, when its registration names one. rule: the rule that linked them, or decision. evidence: what the rule matched on, or the note on the decision.',
+  },
+);
+
+/** The dwelling each registration is for. */
+export const dwellingRegistrations = defineView(
+  'dwelling_registrations',
+  {
+    dwellingId: varchar('dwelling_id'),
+    registrationId: varchar('registration_id'),
+    room: varchar('room'),
+    rule: varchar('rule'),
+    since: day('since'),
+    decidedBy: varchar('decided_by'),
+    evidence: varchar('evidence'),
+  },
+  () => {
+    const m = aliased(dwellingMembers, 'm');
+    return select(
+      {
+        dwellingId: m.dwellingId,
+        registrationId: m.sourceId,
+        room: m.room,
+        rule: m.rule,
+        since: m.since,
+        decidedBy: m.decidedBy,
+        evidence: m.evidence,
+      },
+      sql`FROM ${m} WHERE ${m.source} = 'registration'`,
+    );
+  },
+  {
+    comment:
+      'One row per dwelling and registration for it, or for a room in it, active or not. room: the room its address names. rule: the rule that linked them, or decision. evidence: what the rule matched on, or the note on the decision.',
   },
 );
 
@@ -790,6 +850,8 @@ export const dwellingMembers = defineView(
  * One row per dwelling that is not merged into another and has members or
  * was created by hand: its identity, with corrections applied, and what its
  * members say. Owners belong to the parcel, which may hold other dwellings.
+ * listing_ids has every active listing that rents it out; bedrooms and the
+ * counts of listings are from those of it alone.
  * counted_only: nothing but the Muni's count of living units says it exists,
  * so on a parcel with several, which of them it is is not known.
  */
@@ -810,7 +872,6 @@ export const dwellings = defineView(
     activeRegistrationIds: varcharList('active_registration_ids'),
     roomRegistrations: integer('room_registrations'),
     listingIds: idList('listing_ids'),
-    coveringListingIds: idList('covering_listing_ids'),
     entireHomeListings: integer('entire_home_listings'),
     roomListings: integer('room_listings'),
     hostIds: idList('host_ids'),
@@ -883,14 +944,16 @@ export const dwellings = defineView(
         sql`FROM ${m}
           JOIN ${reg} ON ${reg.registrationId} = ${m.sourceId}
           LEFT JOIN ${a} ON ${a.registrationId} = ${m.sourceId}
-          WHERE ${m.source} = 'registration' AND ${m.relation} = 'is'
+          WHERE ${m.source} = 'registration'
           GROUP BY ${m.dwellingId}`,
       ),
     );
 
     const listing = aliased(listingsActive, 'listing');
     const listingIds = sql`list(${listing.listingId} ORDER BY ${listing.listingId})`;
-    const isEntireHome = sql`${m.relation} = 'is' AND ${listing.listingType} = 'entire_home'`;
+    // What a listing of several dwellings says is no one dwelling's.
+    const isAlone = sql`${m.recordDwellings} = 1`;
+    const isEntireHome = sql`${isAlone} AND ${listing.listingType} = 'entire_home'`;
     const whereExact = (value: SQLWrapper) =>
       sql`arg_max(${value}, ${listing.locationIsExact}) FILTER (WHERE ${listing.locationIsExact})`;
     const l = cte(
@@ -898,10 +961,10 @@ export const dwellings = defineView(
       select(
         {
           dwellingId: m.dwellingId,
-          listingIds: sql`${listingIds} FILTER (WHERE ${m.relation} = 'is')`,
-          coveringListingIds: sql`${listingIds} FILTER (WHERE ${m.relation} = 'covers')`,
+          listingIds,
+          sharedListings: countWhere(sql`NOT (${isAlone})`),
           entireHomeListings: countWhere(isEntireHome),
-          roomListings: countWhere(sql`${m.relation} = 'is' AND ${listing.listingType} <> 'entire_home'`),
+          roomListings: countWhere(sql`${isAlone} AND ${listing.listingType} <> 'entire_home'`),
           bedrooms: sql`mode(${bedroomsNumber(listing.bedrooms)}) FILTER (WHERE ${isEntireHome})`,
           hostIds: sql`list(DISTINCT ${listing.hostId})`,
           exactLat: whereExact(listing.locationLat),
@@ -951,7 +1014,7 @@ export const dwellings = defineView(
           activeRegistrationIds: orEmpty(r.activeRegistrationIds),
           roomRegistrations: orZero(r.roomRegistrations),
           listingIds: orEmpty(l.listingIds),
-          coveringListingIds: orEmpty(l.coveringListingIds),
+          sharedListings: orZero(l.sharedListings),
           entireHomeListings: orZero(l.entireHomeListings),
           roomListings: orZero(l.roomListings),
           bedrooms: sql`coalesce(try_cast(${c.bedrooms} AS INTEGER), ${l.bedrooms})`,
@@ -1024,14 +1087,14 @@ export const dwellings = defineView(
       [m, corrections, c, r, l, pm, known, core, links, e],
       select(
         {
-          ...omit(columnsOf(core), 'registrationCommunityCouncil', 'listingLat', 'listingLng'),
+          ...omit(columnsOf(core), 'registrationCommunityCouncil', 'sharedListings', 'listingLat', 'listingLng'),
           street,
           address: sql`${street} || coalesce(' #' || ${core.unit}, '')`,
           communityCouncil: sql`coalesce(${p.communityCouncil}, ${core.registrationCommunityCouncil})`,
           lat: sql`coalesce(${core.lat}, ${p.centroidLat}, ${core.listingLat})`,
           lng: sql`coalesce(${core.lng}, ${p.centroidLon}, ${core.listingLng})`,
           strStatus: sql`CASE
-            WHEN ${core.entireHomeListings} > 0 OR len(${core.coveringListingIds}) > 0 THEN 'listed_whole'
+            WHEN ${core.entireHomeListings} > 0 OR ${core.sharedListings} > 0 THEN 'listed_whole'
             WHEN ${core.roomListings} > 0 THEN 'listed_rooms'
             WHEN len(${core.activeRegistrationIds}) > 0 THEN 'registered'
             ELSE 'none'
@@ -1060,7 +1123,7 @@ export const dwellings = defineView(
   },
   {
     comment:
-      "One row per dwelling not merged into another, with members or created by hand: its address and parcel with corrections applied, its members, its STR status (listed_whole, listed_rooms, registered, none), bedrooms from its own entire-home listings, its parcel's facts and owner of record, and the entities linked to its owner, registrants and hosts. counted_only: nothing but the Muni's count of living units says it exists, so on a parcel with several, which of them it is is not known.",
+      "One row per dwelling not merged into another, with members or created by hand: its address and parcel with corrections applied, its members, its STR status (listed_whole, listed_rooms, registered, none), listing_ids, every active listing that rents it out, alone or together with other dwellings, bedrooms and listing counts from the listings of it alone, its parcel's facts and owner of record, and the entities linked to its owner, registrants and hosts. counted_only: nothing but the Muni's count of living units says it exists, so on a parcel with several, which of them it is is not known.",
   },
 );
 
@@ -1095,7 +1158,7 @@ export const dwellingRedirects = defineView(
       select(
         { dwellingId: a.dwellingId, source: a.source, sourceId: a.sourceId },
         sql`FROM ${a}
-          WHERE ${a.dwellingId} IN (SELECT ${g.dwellingId} FROM ${g}) AND ${a.relation} = 'is' AND ${a.source} <> 'parcel'
+          WHERE ${a.dwellingId} IN (SELECT ${g.dwellingId} FROM ${g}) AND ${a.source} <> 'parcel'
           QUALIFY ${a.endedOn} = max(${a.endedOn}) OVER (PARTITION BY ${a.dwellingId})`,
       ),
     );
@@ -1105,7 +1168,7 @@ export const dwellingRedirects = defineView(
       select(
         { dwellingId: l.dwellingId, redirectTo: sql`mode(${m.dwellingId})` },
         sql`FROM ${l}
-          JOIN ${m} ON ${m.source} = ${l.source} AND ${m.sourceId} = ${l.sourceId} AND ${m.relation} = 'is'
+          JOIN ${m} ON ${m.source} = ${l.source} AND ${m.sourceId} = ${l.sourceId} AND ${m.recordDwellings} = 1
           GROUP BY ${l.dwellingId}`,
       ),
     );
@@ -1325,7 +1388,7 @@ export const dwellingConflicts = defineView(
             detail: sql`${r.registrationId} || ' is now at ' || coalesce(${r.registeredAddress}, 'no address')`,
           },
           sql`FROM ${d}
-            JOIN ${m} ON ${m.dwellingId} = ${d.dwellingId} AND ${m.source} = 'registration' AND ${m.relation} = 'is'
+            JOIN ${m} ON ${m.dwellingId} = ${d.dwellingId} AND ${m.source} = 'registration'
             JOIN ${r} ON ${r.registrationId} = ${m.sourceId}
             JOIN ${a} ON ${a.registrationId} = ${m.sourceId}
             WHERE CASE
@@ -1375,8 +1438,7 @@ export const dwellingHistory = defineView(
     const correction = aliased(curatedDwellingCorrections, 'correction');
     const merge = aliased(curatedDwellingMerges, 'merge');
     const withNote = (detail: SQL, note: SQLWrapper) => sql`${detail} || coalesce(': ' || ${note}, '')`;
-    const assigned = (covers: string) =>
-      sql`${a.source} || ' ' || ${a.sourceId} || CASE ${a.relation} WHEN 'covers' THEN ${covers} ELSE '' END`;
+    const assigned = sql`${a.source} || ' ' || ${a.sourceId}`;
 
     // Every address the Muni has published for a registration, with when.
     const p = aliased(muniLicensePageReads, 'p');
@@ -1437,7 +1499,7 @@ export const dwellingHistory = defineView(
             onDate: a.assignedOn,
             event: sql`'joined'`,
             actor: a.rule,
-            detail: assigned(' covers it'),
+            detail: assigned,
           },
           sql`FROM ${a}`,
         ),
@@ -1447,7 +1509,7 @@ export const dwellingHistory = defineView(
             onDate: a.endedOn,
             event: sql`'left'`,
             actor: a.rule,
-            detail: assigned(' no longer covers it'),
+            detail: assigned,
           },
           sql`FROM ${a} WHERE ${a.endedOn} IS NOT NULL`,
         ),

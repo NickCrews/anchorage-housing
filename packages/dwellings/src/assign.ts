@@ -25,10 +25,10 @@
  *   it prints, in the registration's room.
  * - unlinked@1: an active listing that prints no placed registration and
  *   covers no other listing is a dwelling of its own.
- * - combo@2: an active listing that covers others (listing_components)
- *   covers each of their dwellings when they are in two or more. When they are
- *   all in one, such as the rooms of a house, it is a listing of that dwelling:
- *   the one its registration gives it, else theirs.
+ * - combo@2: an active listing that covers others (listing_components) is in
+ *   each of their dwellings when they are in two or more. When they are all in
+ *   one, such as the rooms of a house, it is in one dwelling too: the one its
+ *   registration gives it, else theirs.
  *
  * The listing rules are recomputed for active listings on every run: a
  * placement they no longer make is ended. A listing that is no longer
@@ -144,7 +144,7 @@ WITH placed AS (
     WHERE a.source = 'parcel'
     GROUP BY ALL
 )
-SELECT 'parcel' AS source, parcel_id AS source_id, dwelling_id, 'is' AS relation,
+SELECT 'parcel' AS source, parcel_id AS source_id, dwelling_id,
        NULL::VARCHAR AS room, rule, NULL::VARCHAR AS evidence
 FROM placed p
 LEFT JOIN dwelling_merge_targets t USING (dwelling_id)
@@ -154,7 +154,7 @@ WHERE is_open AND coalesce(t.merged_into, dwelling_id) IN (
     SELECT dwelling_id FROM assign_kept
 )
 UNION
-SELECT 'parcel', k.parcel_id, k.dwelling_id, 'is', NULL, coalesce(p.rule, 'parcel@2'), NULL
+SELECT 'parcel', k.parcel_id, k.dwelling_id, NULL, coalesce(p.rule, 'parcel@2'), NULL
 FROM assign_kept k
 LEFT JOIN placed p ON p.dwelling_id = k.dwelling_id AND p.parcel_id = k.parcel_id;
 
@@ -224,7 +224,7 @@ FROM assign_new_keys k
 WHERE r.via = 'new' AND k.key = r.key;
 
 INSERT INTO assign_desired
-SELECT 'registration', registration_id, dwelling_id, 'is', room, 'address@2',
+SELECT 'registration', registration_id, dwelling_id, room, 'address@2',
        json_object('via', via, 'street', street, 'unit', unit)::VARCHAR
 FROM assign_registrations;
 
@@ -235,14 +235,14 @@ SELECT
     min(m.dwelling_id) AS dwelling_id,
     arg_min(m.room, m.dwelling_id) AS room
 FROM (
-    SELECT source_id, dwelling_id, room FROM dwelling_members WHERE source = 'registration' AND relation = 'is'
+    SELECT source_id, dwelling_id, room FROM dwelling_members WHERE source = 'registration'
     UNION ALL
     SELECT source_id, dwelling_id, room FROM assign_desired WHERE source = 'registration'
 ) m
 GROUP BY m.source_id;
 
 INSERT INTO assign_desired
-SELECT 'listing', l.listing_id::VARCHAR, r.dwelling_id, 'is', r.room, 'printed_id@1',
+SELECT 'listing', l.listing_id::VARCHAR, r.dwelling_id, r.room, 'printed_id@1',
        json_object('registration_id', l.registration_id)::VARCHAR
 FROM listings_active l
 JOIN assign_registration_dwellings r ON r.registration_id = l.registration_id;
@@ -270,7 +270,7 @@ WHERE dwelling_id NOT IN (SELECT dwelling_id FROM dwelling_ids)
 RETURNING dwelling_id;
 
 INSERT INTO assign_desired
-SELECT 'listing', source_id, dwelling_id, 'is', NULL, 'unlinked@1',
+SELECT 'listing', source_id, dwelling_id, NULL, 'unlinked@1',
        json_object('registration_id', registration_id)::VARCHAR
 FROM assign_unlinked;
 
@@ -283,7 +283,7 @@ component_dwellings AS (
     SELECT source_id, dwelling_id FROM decided
     UNION
     SELECT source_id, dwelling_id FROM assign_desired
-    WHERE source = 'listing' AND relation = 'is' AND source_id NOT IN (SELECT source_id FROM decided)
+    WHERE source = 'listing' AND source_id NOT IN (SELECT source_id FROM decided)
 ),
 covered AS (
     SELECT c.combo_listing_id::VARCHAR AS source_id, coalesce(t.merged_into, d.dwelling_id) AS dwelling_id,
@@ -296,7 +296,7 @@ covered AS (
 SELECT *, count(*) OVER (PARTITION BY source_id) AS dwellings FROM covered;
 
 INSERT INTO assign_desired
-SELECT 'listing', source_id, dwelling_id, CASE WHEN dwellings > 1 THEN 'covers' ELSE 'is' END, NULL, 'combo@2', evidence
+SELECT 'listing', source_id, dwelling_id, NULL, 'combo@2', evidence
 FROM assign_covered
 WHERE dwellings > 1 OR source_id NOT IN (SELECT source_id FROM assign_desired WHERE source = 'listing');
 `;
@@ -311,7 +311,7 @@ function statements(steps: string): { sql: string; mints: boolean }[] {
 
 const matches = (a: string, d: string) =>
   `${d}.source = ${a}.source AND ${d}.source_id = ${a}.source_id AND ${d}.dwelling_id = ${a}.dwelling_id
-   AND ${d}.relation = ${a}.relation AND ${d}.rule = ${a}.rule`;
+   AND ${d}.rule = ${a}.rule`;
 
 /** Throws if the parcels' counts change more dwellings than a run may. */
 async function checkParcelChange(db: Database): Promise<void> {
@@ -365,7 +365,7 @@ export async function assignDwellings(db: Database, on: IsoDate, { allowLargeCha
       );
       const inserted = await db.rows(
         `INSERT INTO dwelling_assignments
-         SELECT DATE '${on}', d.source, d.source_id, d.dwelling_id, d.relation, d.room, d.rule, d.evidence, NULL
+         SELECT DATE '${on}', d.source, d.source_id, d.dwelling_id, d.room, d.rule, d.evidence, NULL
          FROM assign_desired d
          WHERE NOT EXISTS (SELECT 1 FROM dwelling_assignments a WHERE a.ended_on IS NULL AND ${matches('a', 'd')})
          RETURNING dwelling_id`,

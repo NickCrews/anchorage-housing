@@ -1,5 +1,5 @@
 {
-  "id": "5e4b0354-20cf-40c7-9605-3ab6c8b41d5e",
+  "id": "6f0f6d72-c958-4ff9-b2fa-71c349fe0ff1",
   "prevId": "ccafc744-de69-4474-80cb-7f8ca099b721",
   "version": "7",
   "dialect": "postgresql",
@@ -1206,12 +1206,6 @@
           "primaryKey": false,
           "notNull": true
         },
-        "relation": {
-          "name": "relation",
-          "type": "varchar",
-          "primaryKey": false,
-          "notNull": true
-        },
         "room": {
           "name": "room",
           "type": "varchar",
@@ -1240,13 +1234,13 @@
       "indexes": {},
       "foreignKeys": {},
       "compositePrimaryKeys": {
-        "dwelling_assignments_source_source_id_dwelling_id_relation_assigned_on_pk": {
-          "name": "dwelling_assignments_source_source_id_dwelling_id_relation_assigned_on_pk",
+        "dwelling_assignments_source_source_id_dwelling_id_rule_assigned_on_pk": {
+          "name": "dwelling_assignments_source_source_id_dwelling_id_rule_assigned_on_pk",
           "columns": [
             "source",
             "source_id",
             "dwelling_id",
-            "relation",
+            "rule",
             "assigned_on"
           ]
         }
@@ -3553,10 +3547,10 @@
   },
   "enums": {},
   "schemas": {},
-  "views": {},
   "sequences": {},
   "roles": {},
   "policies": {},
+  "views": {},
   "_meta": {
     "columns": {},
     "schemas": {},
