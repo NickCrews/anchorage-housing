@@ -52,9 +52,10 @@ export const DASHBOARDS: Dashboard[] = [
       stats: [
         { type: 'listing', label: 'Listings', sql: 'count(*)', format: int },
         { type: 'listing', label: 'Show an active registration', sql: "avg((registration = 'Registered')::INTEGER)", format: pct1 },
-        { type: 'listing', label: 'Show none', sql: "count(*) FILTER (WHERE registration = 'None shown')", format: int },
-        { type: 'listing', label: 'Lapsed or not on file', sql: "count(*) FILTER (WHERE registration IN ('Lapsed', 'Number not on file'))", format: int },
-        { type: 'listing', label: 'Claim an exemption', sql: "count(*) FILTER (WHERE registration = 'Claims exempt')", format: int },
+        { type: 'listing', label: 'Show none', sql: 'count(*) FILTER (WHERE registration_id IS NULL AND claims_exempt IS NOT TRUE)', format: int },
+        { type: 'listing', label: 'Lapsed or not on file', sql: "count(*) FILTER (WHERE registration IN ('Lapsed', 'Number not on file') OR (matched_registration_id IS NOT NULL AND registration_id IS NOT NULL))", format: int },
+        { type: 'listing', label: 'Claim an exemption', sql: 'count(*) FILTER (WHERE claims_exempt)', format: int },
+        { type: 'listing', label: 'Registered, but don’t show it', sql: "count(*) FILTER (WHERE registration = 'Registered, not shown')", format: int },
         { type: 'registration', label: 'Registrations', sql: 'count(*)', format: int },
         { type: 'registration', label: 'With no Airbnb listing', sql: 'count(*) FILTER (WHERE len(listing_ids) = 0)', format: int },
       ],

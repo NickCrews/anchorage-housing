@@ -451,6 +451,9 @@ Loaded from `dwellings/` by `pnpm dwellings load`, replaced whole each time:
 - `curated_dwelling_corrections`: a `field` (`street`, `unit`, `parcel_id`,
   `bedrooms`) and its `value` for a dwelling; an empty value clears it.
 - `curated_dwelling_merges`: `dwelling_id` and the `merged_into` it resolves to.
+- `curated_registration_matches`: `seq`, `listing_id`, `registration_id`,
+  `verdict` (`is`, `is_not`), `decided_on`, `decided_by`, `note`: a
+  registration that covers a listing that does not show it.
 - `curated_dwelling_load_runs`: one row per load, with the git commit.
 
 Views:
@@ -517,8 +520,13 @@ Views:
   community council, issue and expiry dates, the license description, and
   how many active listings cite it. `registration_found` is false when the
   listing shows no id, claims an exemption, or shows an id not in the
-  registry, which includes ids issued since the last license scrape. See
+  registry, which includes ids issued since the last license scrape.
+  `matched_registration_id` is the registration such a listing was matched to,
+  which the `registration_*` columns do not describe. See
   [methodology.md](methodology.md#how-a-listing-gets-an-address-a-parcel-and-an-owner).
+- `listing_registration_matches` *(view)*: one row per listing that shows no
+  id on file and was matched to a registration: `listing_id`,
+  `registration_id`, `decided_on`, `decided_by`, `note`.
 - `source_freshness` *(view)*: one row per upstream source (`airbnb`, `facebook`, `hud`,
   `muni_licenses`, `muni_permits`, `property_parcels`, `state_business`, `state_voters`)
   with the date and finish time of its latest successful run. Each source runs on its own schedule, so the dates

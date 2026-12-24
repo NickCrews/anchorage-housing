@@ -84,8 +84,9 @@ const IS_LODGING = `(listing_type IS NOT DISTINCT FROM 'hotel_room' OR building_
 /**
  * Every active listing whose id is missing, not on file or lapsed, whose
  * exemption claim is doubtful, or whose registration is more than `FAR_METERS`
- * away. `base_problem` is `no-id`, `doubtful-exemption`, `not-on-file`,
- * `lapsed` or `far`. A listing with no id, whether or not it claims an
+ * away. `base_problem` is `not-shown`, `no-id`, `doubtful-exemption`, `not-on-file`,
+ * `lapsed` or `far`. `not-shown` is a listing matched to an active
+ * registration it does not show. A listing with no id, whether or not it claims an
  * exemption, is a case only when Airbnb's type for it is known and is not
  * lodging. Airbnb listing and host ids exceed 2^53, so they are text.
  */
@@ -96,11 +97,16 @@ listing AS (
     l.listing_id, l.name, l.url, l.listing_type, l.bedrooms, l.guest_capacity,
     l.location_lat AS lat, l.location_lng AS lng, l.location_is_exact AS pin_is_exact,
     l.host_id, l.host_name, l.page_seen_date, l.registration_id, l.claims_exempt, l.building_type,
+    m.registration_id AS matched_registration_id, m.note AS match_note,
     r.registration_id IS NOT NULL AS on_file,
     r.is_active AS registration_is_active,
     ${metersSql('l.location_lat', 'l.location_lng', 'r.place_lat', 'r.place_lng')} AS meters
   FROM listings_active_with_host l
   LEFT JOIN registration_place r USING (registration_id)
+  LEFT JOIN (
+    SELECT listing_id, registration_id, note
+    FROM listing_registration_matches SEMI JOIN registrations_active USING (registration_id)
+  ) m USING (listing_id)
 ),
 newest AS (
   SELECT max(registration_id) AS newest_registration_id FROM registrations
@@ -109,6 +115,7 @@ problem AS (
   SELECT
     *,
     CASE
+      WHEN matched_registration_id IS NOT NULL AND NOT ${IS_LODGING} THEN 'not-shown'
       WHEN registration_id IS NULL AND NOT ${IS_LODGING} AND claims_exempt THEN 'doubtful-exemption'
       WHEN registration_id IS NULL AND NOT ${IS_LODGING} THEN 'no-id'
       WHEN registration_id IS NULL THEN NULL
@@ -158,6 +165,8 @@ SELECT
   ph.photo_urls[1] AS photo_url,
   round(p.meters)::INT AS distance_m,
   p.registration_id,
+  p.matched_registration_id,
+  p.match_note,
   p.registration_id > n.newest_registration_id AS newer_than_newest,
   r.status AS registration_status,
   r.business_name,
@@ -233,7 +242,7 @@ SELECT
 FROM linked
 `;
 
-export type BaseProblem = 'no-id' | 'doubtful-exemption' | 'not-on-file' | 'lapsed' | 'far';
+export type BaseProblem = 'not-shown' | 'no-id' | 'doubtful-exemption' | 'not-on-file' | 'lapsed' | 'far';
 
 export type ListingOnRegistration = {
   listing_id: string;
@@ -289,6 +298,9 @@ export type CaseRow = {
   photo_url: string | null;
   distance_m: number | null;
   registration_id: string | null;
+  /** The active registration a person or agent matched the listing to, which it does not show, and why. */
+  matched_registration_id: string | null;
+  match_note: string | null;
   newer_than_newest: boolean | null;
   registration_status: string | null;
   business_name: string | null;

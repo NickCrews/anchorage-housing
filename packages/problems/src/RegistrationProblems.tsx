@@ -49,7 +49,7 @@ const Report: FC = () => {
   const has = (...kinds: Problem[]) => kinds.some((k) => present.has(k));
   const shownKinds = PROBLEMS.filter((p) => present.has(p.key));
   const hasFar = has('wrong-id', 'second-place', 'not-at-address');
-  const hasNoIdKind = has('no-id', 'doubtful-exemption');
+  const hasNoIdKind = has('not-shown', 'no-id', 'doubtful-exemption');
   const suggestsFor = [
     ...(has('no-id') ? ['no id'] : []),
     ...(has('doubtful-exemption') ? ['a doubtful exemption claim'] : []),
@@ -118,6 +118,7 @@ const Report: FC = () => {
             : `On ${date(summary.listing_date)}, ${int(cases.length)} of ${int(summary.active)} active Airbnb listings had a problem` +
               (cases.length > 0
                 ? `: ${orList([
+                    ...(has('not-shown') ? ['a registration it does not show'] : []),
                     ...(has('no-id') ? ['no id'] : []),
                     ...(has('doubtful-exemption') ? ['a doubtful exemption claim'] : []),
                     ...(has('not-on-file') ? ['an id not on file'] : []),
@@ -226,7 +227,7 @@ const Report: FC = () => {
 };
 
 /** The order the problems are tested in. */
-const TEST_ORDER: Problem[] = ['no-id', 'doubtful-exemption', 'not-on-file', 'lapsed', 'wrong-id', 'second-place', 'not-at-address'];
+const TEST_ORDER: Problem[] = ['not-shown', 'no-id', 'doubtful-exemption', 'not-on-file', 'lapsed', 'wrong-id', 'second-place', 'not-at-address'];
 
 /** 'a, b, or c'. */
 const orList = (items: string[]) =>

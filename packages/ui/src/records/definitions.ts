@@ -57,7 +57,7 @@ export const DEFINITIONS: Record<RecordType, Definition> = {
     examples: ['One registration for a house rented out whole', 'Four registrations at one address, one for each bedroom', 'One registration for an inn that lists eight rooms'],
     counterexamples: ['A dwelling. One dwelling can have several registrations.', 'Proof that a place is being rented now. Some registrations have no Airbnb listing.', 'A permit for a long-term rental. Stays of 30 days or more need no registration.'],
     related: [
-      { type: 'listing', text: 'show the registration’s number. That number is the only link between Airbnb and the Muni’s records.' },
+      { type: 'listing', text: 'show the registration’s number. That number is the main link between Airbnb and the Muni’s records. A few listings that leave it out have been matched to theirs by hand.' },
       { type: 'dwelling', text: 'are matched to registrations by address.' },
       { type: 'parcel', text: 'are named on the registration’s license, which leads to the owner.' },
       { type: 'person', text: 'and companies file registrations. The registrant may be the owner, a manager or a company.' },

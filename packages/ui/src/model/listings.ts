@@ -1,10 +1,15 @@
 /** What a listing's records say about it, as SQL over `est_listings l`. */
 
 /** Registration values, in the order charts list them. */
-export const REGISTRATION_VALUES = ['Registered', 'Lapsed', 'Number not on file', 'Claims exempt', 'None shown'] as const;
+export const REGISTRATION_VALUES = ['Registered', 'Lapsed', 'Number not on file', 'Claims exempt', 'None shown', 'Registered, not shown'] as const;
 
-/** What the registration number a listing shows turns out to be. */
+/**
+ * What the registration number a listing shows turns out to be. 'Registered,
+ * not shown' is a listing matched to an active registration it does not show,
+ * whatever it shows instead.
+ */
 export const REGISTRATION_SQL = `CASE
+  WHEN l.matched_registration_is_active THEN 'Registered, not shown'
   WHEN l.claims_exempt THEN 'Claims exempt'
   WHEN l.registration_id IS NULL THEN 'None shown'
   WHEN l.registration_is_active IS NULL THEN 'Number not on file'

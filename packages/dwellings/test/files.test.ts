@@ -4,7 +4,7 @@ import { join } from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { appendDecisions, appendMerges, checkFiles, initFiles, readFiles, type DwellingFiles } from '../src/files.ts';
+import { appendDecisions, appendMerges, appendRegistrationMatches, checkFiles, initFiles, readFiles, type DwellingFiles } from '../src/files.ts';
 
 const A = 'dwlAAAAAAAAAAAAAAAAAAAAAA';
 const B = 'dwlBBBBBBBBBBBBBBBBBBBBBB';
@@ -14,7 +14,7 @@ afterEach(async () => {
   for (const dir of temporary.splice(0)) await rm(dir, { recursive: true, force: true });
 });
 
-const empty = (): DwellingFiles => ({ dwellings: [], decisions: [], corrections: [], merges: [] });
+const empty = (): DwellingFiles => ({ dwellings: [], decisions: [], corrections: [], merges: [], registrationMatches: [] });
 const by = { decidedOn: '2026-12-19', decidedBy: 'nick', note: '' };
 
 describe('checkFiles', () => {
@@ -43,6 +43,21 @@ describe('checkFiles', () => {
   });
 });
 
+describe('registration matches', () => {
+  it('need a listing number, a registration and a verdict of is or is_not', () => {
+    const files = empty();
+    files.registrationMatches.push(
+      { ...by, listingId: '11', registrationId: 'STR1', verdict: 'is' },
+      { ...by, listingId: 'eleven', registrationId: '', verdict: 'covers' as 'is' },
+    );
+    expect(checkFiles(files, new Set())).toEqual([
+      'registration_matches.csv line 3: listing_id "eleven" is not a number',
+      'registration_matches.csv line 3: no registration_id',
+      'registration_matches.csv line 3: verdict "covers" is not one of is, is_not',
+    ]);
+  });
+});
+
 describe('appending', () => {
   it('writes rows that read back', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'anchorage-housing-dwelling-files-'));
@@ -50,7 +65,9 @@ describe('appending', () => {
     await initFiles(dir);
     await appendDecisions(dir, [{ ...by, source: 'registration', sourceId: 'STR1', verdict: 'is_not', dwellingId: A, room: '', note: 'a, quoted "note"' }]);
     await appendMerges(dir, [{ ...by, dwellingId: A, mergedInto: B }]);
+    await appendRegistrationMatches(dir, [{ ...by, listingId: '1813571234432908431', registrationId: 'STR1', verdict: 'is' }]);
     const files = await readFiles(dir);
+    expect(files.registrationMatches).toEqual([{ ...by, listingId: '1813571234432908431', registrationId: 'STR1', verdict: 'is' }]);
     expect(files.decisions[0]!.note).toBe('a, quoted "note"');
     expect(files.merges).toEqual([{ ...by, dwellingId: A, mergedInto: B }]);
     expect(await readFile(join(dir, 'merges.csv'), 'utf8')).toBe(`decided_on,decided_by,dwelling_id,merged_into,note\n2026-12-19,nick,${A},${B},\n`);

@@ -5,7 +5,7 @@
 import { longDate } from './format';
 import { FAR_METERS, NEAR_METERS, type CaseRow, type HostListing, type ListingOnRegistration, type NearbyRegistration } from './sql';
 
-export type Problem = 'no-id' | 'doubtful-exemption' | 'not-on-file' | 'lapsed' | 'wrong-id' | 'second-place' | 'not-at-address';
+export type Problem = 'not-shown' | 'no-id' | 'doubtful-exemption' | 'not-on-file' | 'lapsed' | 'wrong-id' | 'second-place' | 'not-at-address';
 
 export type Suggestion = NearbyRegistration & { reasons: string[] };
 
@@ -60,6 +60,14 @@ export const PROBLEMS: {
       `The listing is more than ${distance(FAR_METERS)} from its id's registered address. No other listing with the id is near that address, and no registration near the listing matches it.`,
     fix: 'Ask the registrant where the rental is. Correct the registered address if it is wrong. If the listing is a different rental, it needs its own registration.',
     example: 'STR20260610',
+  },
+  {
+    key: 'not-shown',
+    label: "Registered, but id not shown",
+    story: 'The host registered the rental, but the listing leaves out the id, says “Exempt” or mistypes the id.',
+    detection:
+      'The listing shows no id on file. We compared it with the registrations no listing shows, by place, names and titles, and recorded the one that matches.',
+    fix: "Confirm the match with the host, and ask them to show the registration's id on the listing.",
   },
   {
     key: 'no-id',
@@ -183,6 +191,7 @@ export function classify(row: CaseRow): Case {
   const listings = plain<ListingOnRegistration[] | null>(row.listings_on_registration) ?? [];
   const near = (plain<NearbyRegistration[] | null>(row.registrations_near_listing) ?? []).map((n) => {
     const reasons: string[] = [];
+    if (n.registration_id === row.matched_registration_id) reasons.push(row.match_note ?? 'matched in review');
     if (row.business_name && namesMatch(n.business_name, row.business_name)) {
       reasons.push(`same business name as ${row.registration_id}`);
     }
@@ -331,6 +340,12 @@ export function caseText(c: Case): string {
         `${name} says it is exempt, but its host lists it as ${withArticle(buildingLabel(c.building_type ?? 'dwelling'))}.` +
         ` ${hostClaims(c)}` +
         suggestionText(s)
+      );
+    case 'not-shown':
+      return (
+        `${name} ${c.registration_id ? `shows ${c.registration_id}, which is not on file` : c.claims_exempt ? 'says it is exempt' : 'shows no registration id'},` +
+        ` but it seems to be registered as ${c.matched_registration_id}` +
+        `${c.match_note ? `: ${c.match_note}` : ''}.`
       );
     case 'no-id': {
       const near = c.registrations_near_listing.length;

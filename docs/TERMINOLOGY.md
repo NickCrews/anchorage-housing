@@ -170,7 +170,7 @@ listing covers several dwellings.
 
 **Rule**:
 What placed a record without a person: `parcel@2`, `address@2`,
-`printed_id@1`, `unlinked@1`, `combo@2`. The suffix is the rule's version; a
+`printed_id@1`, `matched_id@1`, `unlinked@1`, `combo@2`. The suffix is the rule's version; a
 changed rule gets a new name, so placements say which version made them. The
 rules run in the assign step and write `dwelling_assignments`.
 
@@ -338,8 +338,8 @@ _Avoid_: the city, Anchorage, MOA, the municipality
 **Registration**:
 One STR Certificate number on a Short-Term Rentals license page, identified
 by `registration_id`. Required to operate a short-term rental; a listing
-prints its id on the listing page, which is the only link between the two
-sources, or an **exemption claim** in its place. Registrations the archived
+prints its id on the listing page, which is the only link the two sources
+give, or an **exemption claim** in its place. Registrations the archived
 registration layer holds and no license page shows are registrations too,
 and are not active.
 _Avoid_: permit, certificate, license, registration number, STR number
@@ -432,9 +432,19 @@ Licenses and their registrations have one, and a listing has its
 registration's (`registration_community_council`).
 _Avoid_: neighborhood, district, area
 
+**Matched registration**:
+The registration that covers a listing whose page does not show it: the host
+registered, but the listing shows nothing, `Exempt`, or an id no registration
+has. A person or an agent finds it by comparing places, names and titles, and
+records it in `dwellings/registration_matches.csv`. The view
+`listing_registration_matches` has the ones in force. It is an inference, so
+it never fills `registration_id`, which stays what the host typed, and it
+gives way as soon as the listing shows an id on file.
+_Avoid_: hidden registration, missing registration, inferred id
+
 **Registration problem**:
 What an active listing shows that falls short of the Muni's rule that every
-listing show its registration id: no id, an id no registration has, a
+listing show its registration id: a matched registration it does not show, no id, an id no registration has, a
 lapsed registration's id, or the id of a registration more than 500 m away.
 A lead to check, not a finding: only the Muni decides whether a rental breaks
 the rules, and a listing can be right in ways this data cannot see.

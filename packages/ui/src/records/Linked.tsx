@@ -129,7 +129,7 @@ const NONE: Partial<Record<RecordType, Record<string, string>>> = {
 
 /** Tags whose value may need a reader's attention, by field, and those values. */
 const NOTABLE: Record<string, readonly string[]> = {
-  registration: ['Lapsed', 'Number not on file', 'Claims exempt', 'None shown'],
+  registration: ['Lapsed', 'Number not on file', 'Claims exempt', 'None shown', 'Registered, not shown'],
   status: ['Non-Compliant', 'Expired'],
 };
 /** Tags that only describe. */
@@ -298,13 +298,16 @@ function sectionsOf(type: RecordType, id: string, row: Row): Section[] {
     case 'listing': {
       const dwellings = list(row.dwelling_ids);
       const registration = list(row.registration_id);
+      const match = list(row.matched_registration_id);
+      const registrations = [...registration, ...match];
       // A decision can place a listing somewhere other than its registration, so that is only a fallback.
-      const parcels = `SELECT parcel_id FROM records_places WHERE ${dwellings.length ? `type = 'dwelling' AND ${isIn('id', dwellings)}` : `type = 'registration' AND ${isIn('id', registration)}`}`;
+      const parcels = `SELECT parcel_id FROM records_places WHERE ${dwellings.length ? `type = 'dwelling' AND ${isIn('id', dwellings)}` : `type = 'registration' AND ${isIn('id', registrations)}`}`;
       return [
         {
           ...field('registration_id'),
           empty: registration.length ? `The listing shows ${registration[0]}, which is not on file with the Muni. It may be a typo or a new registration.` : emptyField(type, 'registration_id', row),
         },
+        ...(match.length ? [field('matched_registration_id')] : []),
         field('dwelling_ids'),
         {
           title: 'Parcel',
@@ -313,7 +316,7 @@ function sectionsOf(type: RecordType, id: string, row: Row): Section[] {
           empty: 'The parcel comes from the dwelling or the registration, and neither leads to one.',
         },
         field('host_id'),
-        ...neighbors(dwellings, parcels, { dwelling: dwellings, registration }),
+        ...neighbors(dwellings, parcels, { dwelling: dwellings, registration: registrations }),
       ];
     }
     case 'registration': {

@@ -37,6 +37,7 @@ body { margin: 0; }
 .report .f-wrong-id { background: #dafbe1; color: #116329; }
 .report .f-second-place { background: #fff1d6; color: #7d4e00; }
 .report .f-not-at-address { background: #ffe2e0; color: #a0111f; }
+.report .f-not-shown { background: #dafbe1; color: #116329; }
 .report .f-no-id { background: #fbefff; color: #6639ba; }
 .report .f-not-on-file { background: #ddf4ff; color: #0a3069; }
 .report .f-lapsed { background: #eaeef2; color: #424a53; }
@@ -50,6 +51,7 @@ body { margin: 0; }
 .report .kind.f-wrong-id { border-top-color: var(--match); }
 .report .kind.f-second-place { border-top-color: var(--amber); }
 .report .kind.f-not-at-address { border-top-color: var(--registered); }
+.report .kind.f-not-shown { border-top-color: var(--match); }
 .report .kind.f-no-id { border-top-color: var(--violet); }
 .report .kind.f-not-on-file { border-top-color: var(--listing); }
 .report .kind.f-lapsed { border-top-color: var(--other); }
@@ -106,6 +108,7 @@ body { margin: 0; }
 .report .finding.f-wrong-id { border-color: var(--match); }
 .report .finding.f-second-place { border-color: var(--amber); }
 .report .finding.f-not-at-address { border-color: var(--registered); }
+.report .finding.f-not-shown { border-color: var(--match); }
 .report .finding.f-no-id { border-color: var(--violet); }
 .report .finding.f-not-on-file { border-color: var(--listing); }
 .report .finding.f-lapsed { border-color: var(--other); }

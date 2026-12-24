@@ -1313,6 +1313,21 @@ export const curatedDwellingMerges = pgTable('curated_dwelling_merges', {
   note: varchar('note'),
 });
 
+/**
+ * `dwellings/registration_matches.csv`, append-only: a registration a person
+ * or agent found to cover a listing that shows no id on file ('is'), or not to
+ * ('is_not'). The latest for a (listing_id, registration_id) holds.
+ */
+export const curatedRegistrationMatches = pgTable('curated_registration_matches', {
+  seq: integer('seq').primaryKey(),
+  decidedOn: day('decided_on').notNull(),
+  decidedBy: varchar('decided_by').notNull(),
+  listingId: id('listing_id').notNull(),
+  registrationId: varchar('registration_id').notNull(),
+  verdict: varchar('verdict').notNull(),
+  note: varchar('note'),
+});
+
 /** One row per load of the dwellings files. */
 export const curatedDwellingLoadRuns = pgTable('curated_dwelling_load_runs', {
   loadedAt: naiveTimestamp('loaded_at').notNull(),
@@ -1321,4 +1336,6 @@ export const curatedDwellingLoadRuns = pgTable('curated_dwelling_load_runs', {
   decisions: integer('decisions').notNull(),
   corrections: integer('corrections').notNull(),
   merges: integer('merges').notNull(),
+  // NULL on a load from before the file existed.
+  registrationMatches: integer('registration_matches'),
 });
