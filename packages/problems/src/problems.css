@@ -10,7 +10,7 @@ body { margin: 0; }
   --line: #d0d7de;
   --soft: #f6f8fa;
   --paper: #ffffff;
-  --registered: #c62828;
+  --registered: #5b4b8a;
   --listing: #1f5fbf;
   --match: #1a7f37;
   --amber: #bf8700;
@@ -33,36 +33,32 @@ body { margin: 0; }
 .report .dateline { color: var(--muted); margin-bottom: 24px; }
 .report .muted { color: var(--muted); }
 
-.report .finding-tag { display: inline-block; font-size: 0.78rem; font-weight: 600; padding: 1px 8px; border-radius: 10px; white-space: nowrap; }
-.report .f-wrong-id { background: #dafbe1; color: #116329; }
-.report .f-second-place { background: #fff1d6; color: #7d4e00; }
-.report .f-not-at-address { background: #ffe2e0; color: #a0111f; }
-.report .f-not-shown { background: #dafbe1; color: #116329; }
-.report .f-no-id { background: #fbefff; color: #6639ba; }
-.report .f-not-on-file { background: #ddf4ff; color: #0a3069; }
-.report .f-lapsed { background: #eaeef2; color: #424a53; }
-.report .f-doubtful-exemption { background: #fff8c5; color: #6b4b00; }
+.report .finding-tag { display: inline-block; font-size: 0.78rem; font-weight: 600; padding: 1px 8px; border-radius: 10px; white-space: nowrap; background: #eaeef2; color: var(--ink); }
 
 .report .kinds { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
-.report .kind { border: 1px solid var(--line); border-top: 5px solid var(--ink); border-radius: 8px; padding: 14px 16px; background: var(--paper); color: var(--ink); display: flex; flex-direction: column; text-align: left; font: inherit; }
+.report .kind { border: 1px solid var(--line); border-top: 5px solid var(--other); border-radius: 8px; padding: 14px 16px; background: var(--paper); color: var(--ink); display: flex; flex-direction: column; text-align: left; font: inherit; }
 .report button.kind { cursor: pointer; }
 .report button.kind:hover { background: var(--soft); }
 .report .kind.picked { box-shadow: 0 0 0 2px var(--listing); }
-.report .kind.f-wrong-id { border-top-color: var(--match); }
-.report .kind.f-second-place { border-top-color: var(--amber); }
-.report .kind.f-not-at-address { border-top-color: var(--registered); }
-.report .kind.f-not-shown { border-top-color: var(--match); }
-.report .kind.f-no-id { border-top-color: var(--violet); }
-.report .kind.f-not-on-file { border-top-color: var(--listing); }
-.report .kind.f-lapsed { border-top-color: var(--other); }
-.report .kind.f-doubtful-exemption { border-top-color: var(--amber); }
 .report .kind h3 { margin: 4px 0 8px; font-size: 1.1rem; }
 .report .kind p { font-size: 0.93rem; }
 .report .kind-count { color: var(--muted); font-size: 0.9rem; }
 .report .kind-count b { color: var(--ink); font-size: 1.6rem; margin-right: 4px; }
-.report .kind .example { background: var(--soft); border-radius: 6px; padding: 10px 12px; margin: auto 0 0; }
+.report .kind .example { background: var(--soft); border-radius: 6px; padding: 10px 12px; margin: 0; }
 .report .kind .fix { margin: 10px 0 0; }
-.report .kind h4 { margin: 4px 0; font-size: 0.85rem; color: var(--muted); }
+
+.report .caution { background: #fff8c5; border-left: 4px solid var(--amber); padding: 10px 14px; border-radius: 4px; }
+.report .tally { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin: 18px 0; max-width: 900px; }
+.report .tally > div { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; color: var(--muted); font-size: 0.88rem; }
+.report .tally b { display: block; color: var(--ink); font-size: 1.5rem; line-height: 1.2; }
+.report .tally .tally-cases { border-color: var(--ink); color: var(--ink); }
+.report details { margin: 8px 0; }
+.report summary { cursor: pointer; color: var(--listing); font-size: 0.93rem; }
+.report .kind details p { margin: 6px 0 0; color: var(--muted); }
+.report .left-out { margin: 0 0 12px; padding-left: 20px; list-style: disc; }
+.report .left-out li { margin-bottom: 6px; max-width: 75ch; }
+.report .lodgings tbody tr { cursor: default; }
+.report td.rented { white-space: nowrap; }
 
 .report .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0 12px; }
 .report button,
@@ -93,7 +89,6 @@ body { margin: 0; }
 .report .finding { margin: 14px 0; padding: 12px 14px; border-left: 4px solid var(--ink); background: var(--soft); max-width: none; }
 .report .finding p { max-width: none; }
 .report .finding p:last-child { margin-bottom: 0; }
-.report td.fix-cell { min-width: 16rem; }
 
 /* Placeholders while the database loads: a light band sweeps across a gray bar. */
 .report .skeleton {
@@ -105,14 +100,6 @@ body { margin: 0; }
 .report .skeleton-lines .skeleton { display: block; }
 @keyframes shimmer { from { background-position: 100% 0; } to { background-position: 0 0; } }
 @media (prefers-reduced-motion: reduce) { .report .skeleton { animation: none; } }
-.report .finding.f-wrong-id { border-color: var(--match); }
-.report .finding.f-second-place { border-color: var(--amber); }
-.report .finding.f-not-at-address { border-color: var(--registered); }
-.report .finding.f-not-shown { border-color: var(--match); }
-.report .finding.f-no-id { border-color: var(--violet); }
-.report .finding.f-not-on-file { border-color: var(--listing); }
-.report .finding.f-lapsed { border-color: var(--other); }
-.report .finding.f-doubtful-exemption { border-color: var(--amber); }
 .report .case-grid { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 16px; align-items: start; }
 .report .small { font-size: 0.82rem; }
 
@@ -193,10 +180,22 @@ body { margin: 0; }
   .report .map-wrap { position: static; order: -1; }
   .report .map { height: 380px; }
 }
+.report button.see { margin-top: 4px; padding: 2px 8px; font-size: 0.8rem; }
+
 @media (max-width: 560px) {
+  /* Each row of the case table becomes a card. */
+  .report .table-wrap:has(.cases) { max-height: none; border: 0; overflow: visible; }
+  .report .cases thead { display: none; }
+  .report .cases, .report .cases tbody, .report .cases tr, .report .cases td { display: block; width: auto; }
+  .report .cases tr { border: 1px solid var(--line); border-radius: 8px; margin-bottom: 12px; padding: 6px 0; }
+  .report .cases td { border: 0; padding: 4px 12px; text-align: left; }
+  .report .cases td[data-label]::before { content: attr(data-label) ': '; color: var(--muted); }
+  .report .cases td.rented br { display: none; }
+  .report svg.links { display: none; }
+  .report .diagram { padding-right: 0; }
   .report .viewer { padding: 10px; }
   .report .diagram { grid-template-columns: minmax(0, 1fr); row-gap: 14px; }
-  .report .case-select { flex: 1 1 100%; }
+  .report .case-select { flex: 1 1 100%; order: 1; }
 }
 @media print {
   .report .toolbar, .report .viewer-section { display: none; }

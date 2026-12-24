@@ -23,7 +23,7 @@ import { describeError } from '@anchorage-housing/utils/log';
 
 import { assignDwellings } from './assign.ts';
 import { appendCorrections, appendDecisions, appendDwellings, appendMerges, appendRegistrationMatches, initFiles } from './files.ts';
-import { newDwellingId } from './ids.ts';
+import { newDwellingId, newLodgingId } from './ids.ts';
 import { DwellingFilesError, loadDwellings, readAndCheck } from './load.ts';
 
 export const DWELLINGS_USAGE = `usage: anchorage-housing dwellings <command> [options]
@@ -52,6 +52,7 @@ commands:
   merge FROM INTO
               record that two dwellings are one; FROM resolves to INTO.
               merge FROM FROM undoes it.
+  lodging-id  print a new id for a line in lodgings.csv
   match LISTING_ID REGISTRATION_ID
               record that a registration covers a listing whose page does not
               show it: it shows nothing, Exempt, or an id not on file
@@ -153,6 +154,10 @@ export async function dwellingsMain(argv: string[], defaults: DwellingsPaths): P
     return 0;
   }
 
+  if (command === 'lodging-id') {
+    process.stdout.write(`${newLodgingId()}\n`);
+    return 0;
+  }
   const needsBy = ['decide', 'correct', 'merge', 'match', 'new'].includes(command);
   if (needsBy && !o.by) return usageError(`${command} needs --by`);
   if (!existsSync(o.db!) && command !== 'check') return usageError(`no database at ${o.db}`);

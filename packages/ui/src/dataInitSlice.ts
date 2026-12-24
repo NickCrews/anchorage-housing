@@ -34,6 +34,7 @@ export const LAKE_TABLES = [
   'listings_active_with_registration',
   'listing_registration_matches',
   'property_parcels',
+  'listing_lodgings',
 ] as const;
 
 /**

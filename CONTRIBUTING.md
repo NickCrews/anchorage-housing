@@ -349,6 +349,16 @@ different places:
   - `corrections.csv`: `decided_on,decided_by,dwelling_id,field,value,note`,
     for `street`, `unit`, `parcel_id` or `bedrooms`; an empty value clears it.
   - `merges.csv`: `decided_on,decided_by,dwelling_id,merged_into,note`.
+  - `lodgings.csv`: `lodging_id,name,lodging_kind,parcel_id,decided_on,decided_by,evidence`,
+    a hotel, motel, inn, hostel or other lodging on its parcel. Its evidence
+    must be independent of the Airbnb title: a state business license at the
+    address, the owner of record, the parcel's land use.
+    `pnpm dwellings lodging-id` prints a new id.
+  - `lodging_decisions.csv`: `decided_on,decided_by,source,source_id,verdict,lodging_id,note`.
+    `source` is `host` when every listing of the host is in the lodging, else
+    `listing`. `is_not` names no lodging, and undoes a wrong decision or a
+    wrong Airbnb type. A listing in a lodging is not a dwelling and is not
+    expected to show a registration.
   - `registration_matches.csv`:
     `decided_on,decided_by,listing_id,registration_id,verdict,note`, the
     registration that covers a listing that does not show it. `verdict` is
