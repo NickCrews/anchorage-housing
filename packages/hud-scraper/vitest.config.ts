@@ -13,6 +13,8 @@ export default defineConfig({
   test: {
     include: ['test/**/*.test.ts'],
     pool: 'forks',
+    // Creating a database applies every migration, which takes seconds on CI.
+    testTimeout: 30_000,
     tags,
   },
 });
