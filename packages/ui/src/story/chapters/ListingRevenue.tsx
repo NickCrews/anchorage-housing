@@ -2,6 +2,7 @@ import type { FC } from 'react';
 import { int, money, monthName, pct1 } from '../../format';
 import { useRow } from '../../lib/query';
 import { Estimated } from '../../estimates/Estimated';
+import { NO_GUESTS_SQL } from '../../model/estimates';
 import { Chapter, ChapterGrid, useStepState } from '../Chapter';
 import { useStory } from '../context';
 import { useStartedMonths } from '../hooks';
@@ -33,7 +34,7 @@ export const ListingRevenue: FC = () => {
        quantile_cont(revenue, 0.2) AS p20,
        quantile_cont(revenue, 0.5) AS p50,
        quantile_cont(revenue, 0.8) AS p80,
-       count(*) FILTER (WHERE nights_booked = 0)::INT AS zero,
+       count(*) FILTER (WHERE ${NO_GUESTS_SQL})::INT AS zero,
        sum(revenue) FILTER (WHERE decile = 1) / sum(revenue) AS "topShare",
        quantile_cont(revenue_low, 0.5) AS "p50Low",
        quantile_cont(revenue_high, 0.5) AS "p50High"
@@ -57,7 +58,7 @@ export const ListingRevenue: FC = () => {
         <>
           In <N>{month}</N>, the typical Anchorage listing earned about <N>{money(s?.p50)}</N>. Most earned
           between <N>{money(s?.p20)}</N> and <N>{money(s?.p80)}</N>, out of {int(s?.listings)} listings.
-          <Caveat>{int(s?.zero)} listings had no guests at all that month.</Caveat>
+          <Caveat>{int(s?.zero)} listings probably had no guests that month.</Caveat>
         </>,
         <>
           A few listings earn most of the money. The top tenth took in <N>{pct1(s?.topShare)}</N> of all the

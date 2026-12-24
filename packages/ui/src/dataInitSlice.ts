@@ -4,7 +4,7 @@ import type { StateCreator } from 'zustand';
 import { forgetDatabaseFile, hasDatabaseFile, openDatabaseFile } from './lib/databaseFile';
 import { createTable, createView, startTables } from './lib/keptTables';
 import { DEFAULT_ASSUMPTIONS } from './model/assumptions';
-import { assumedStatements, ESTIMATE_STATEMENTS, nightsView } from './model/estimates';
+import { assumedStatements, ESTIMATE_STATEMENTS, type Statement } from './model/estimates';
 
 /**
  * Tables and views from the attached database that are exposed in the main
@@ -169,18 +169,17 @@ export function createDataInitSlice(): StateCreator<
         ).result;
 
         report({ message: 'Estimating bookings and earnings' });
-        const create = async (statements: [table: string, sql: string][]) => {
-          for (const [table, sql] of statements) {
+        const create = async (statements: Statement[]) => {
+          for (const { name, sql, view } of statements) {
             try {
-              await createTable(connector, table, sql);
+              await (view ? createView(connector, sql) : createTable(connector, name, sql));
             } catch (err) {
               const message = err instanceof Error ? err.message : String(err);
-              throw new Error(`Could not build ${table}: ${message}`);
+              throw new Error(`Could not build ${name}: ${message}`);
             }
           }
         };
-        await create(ESTIMATE_STATEMENTS);
-        await createView(connector, nightsView(DEFAULT_ASSUMPTIONS));
+        await create(ESTIMATE_STATEMENTS.map(([name, sql]) => ({ name, sql })));
         await create(assumedStatements(DEFAULT_ASSUMPTIONS));
 
         await get().db.refreshTableSchemas();

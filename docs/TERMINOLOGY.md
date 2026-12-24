@@ -730,6 +730,32 @@ figure derived from it.
 _Avoid_: for available — open, free, vacant, unbooked; for booked — reserved,
 occupied, sold
 
+**Closing**:
+Consecutive nights of a listing that went from available to not available
+between the same two runs, so probably for one reason. Nights not available when
+first read are one closing for each unbroken stretch. The site's estimates
+decide booked or blocked for a closing, not for a night.
+_Avoid_: run (an execution of a scrape), block (a host's closing only), stretch
+(nights in a row that are not available, whenever they closed)
+
+**Unsold**:
+Of a night: offered to guests and, as far as the estimates tell, not booked. It
+includes nights that closed in a closing shorter than the listing's minimum stay
+or at its cutoff for late bookings. Probably empty, unless booked another way.
+_Avoid_: vacant, empty
+
+**Listing status**:
+What a listing's last 90 nights show: `Has guests`, `Open, no bookings` or
+`Closed by host`. Separate from **active**, which is about being in Airbnb's search.
+_Avoid_: dormant, dead
+
+**Nights with guests, unsold, closed**:
+The split of all of a dwelling's past nights on record, over every listing that
+rents the whole of it, each night counted once. Occupancy is of a listing and
+leaves out closed nights; this is of a dwelling and keeps them. On a closed
+night the owner, a tenant or nobody may have slept there.
+_Avoid_: vacancy rate, dwelling occupancy
+
 **Report**:
 A page of the site covering one topic, such as short-term
 rentals, as evidence for weighing policy options or as background. Listed in
@@ -780,5 +806,7 @@ FREH modified: the FREH test over the past nights on record, up to the
 last 365, with both thresholds scaled to that many nights. No answer below
 28 nights. Equal to FREH at 365 nights. `est_listing_frehm.is_frehm` on
 the site, one row per listing per model, with the counts the test reads
-and the reason in words (`frehm_reason`).
+and the reason in words (`frehm_reason`). A dwelling has its own answer
+(`dwelling_frehm`): the same test on its nights with guests, unsold and closed, so one
+listed twice counts once.
 _Avoid_: FREH (for this), provisional FREH, estimated FREH

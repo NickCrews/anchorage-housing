@@ -61,9 +61,10 @@ export const buildXfTableSql = (table: string, month: string, model: Model) => {
     round(m.${c.revenue}) AS "revenue",
     round(100 * m.${c.occupancy}) AS "occupancy %",
     round(m.nightly_rate) AS "nightly price",
-    m.${c.booked} AS "nights booked",
-    m.nights_available AS "nights open",
-    m.nights - m.nights_available - m.${c.booked} AS "nights closed",
+    round(m.${c.booked}) AS "nights booked",
+    round(m.${c.offered} - m.${c.booked}) AS "nights unsold",
+    m.nights - m.${c.offered} AS "nights closed",
+    coalesce(u.status, 'Too new to say') AS "status",
     ${FREHM_SQL} AS "FREHM?",
     f.frehm_reason AS "FREHM reason",
     l.host_id::VARCHAR AS host_id,
@@ -75,6 +76,7 @@ export const buildXfTableSql = (table: string, month: string, model: Model) => {
   FROM est_listing_months m
   JOIN est_listings l USING (listing_id)
   JOIN est_listing_frehm f ON f.listing_id = l.listing_id AND f.model = '${model}'
+  LEFT JOIN est_listing_use u ON u.listing_id = l.listing_id
   LEFT JOIN host_names h USING (host_id)
   WHERE m.month = DATE '${month}'
 `;
@@ -106,8 +108,9 @@ const COLUMNS: Column[] = [
   { estimated: true, key: 'occupancy %', label: 'Occupancy %', kind: 'int', width: 140, help: 'Estimated share of the nights offered in the month that were booked.' },
   { key: 'nightly price', label: 'Nightly price', kind: 'money', width: 135, help: 'Average asking price in the month, before cleaning fees and taxes.' },
   { estimated: true, key: 'nights booked', label: 'Nights booked', kind: 'int', width: 140, help: 'Estimated. Airbnb shows that a night is closed, not whether a guest booked it.' },
-  { key: 'nights open', label: 'Nights open', kind: 'int', width: 130, help: 'Nights a guest could still have booked.' },
-  { estimated: true, key: 'nights closed', label: 'Nights closed', kind: 'int', width: 135, help: 'Nights estimated to have been closed by the host rather than booked.' },
+  { estimated: true, key: 'nights unsold', label: 'Nights unsold', kind: 'int', width: 140, help: 'Nights on offer that no guest seems to have booked. Probably nobody slept there.' },
+  { estimated: true, key: 'nights closed', label: 'Nights closed', kind: 'int', width: 135, help: 'Nights estimated to have been closed by the host rather than booked. The owner, a tenant or nobody may have slept there.' },
+  { ...listingColumn('status', { key: 'status', width: 150 }) },
   { estimated: true, key: 'FREHM?', label: 'FREHM?', kind: 'tag', width: 120, ...FREHM, help: 'Whether an entire home is probably used mainly as a short-term rental, from how many nights it was open and booked. Unknown with under 28 nights on record.' },
   { key: 'FREHM reason', label: 'FREHM reason', kind: 'text', width: 320, help: 'The counts behind the FREHM answer.' },
 ];
@@ -138,7 +141,7 @@ export const TABLE_COLUMNS = {
   revenue: ['listing', 'type', 'area', 'bedrooms', 'revenue', 'nights booked', 'nightly price', 'host_id', 'FREHM?'],
   host: ['listing', 'host_id', "host's listings", 'type', 'area', 'revenue', 'nights booked', 'FREHM?'],
   rate: ['listing', 'type', 'area', 'bedrooms', 'nightly price', 'sleeps', 'revenue', 'FREHM?'],
-  occupancy: ['listing', 'type', 'area', 'occupancy %', 'nights booked', 'nights closed', 'nights open', 'FREHM?', 'FREHM reason'],
+  occupancy: ['listing', 'type', 'area', 'occupancy %', 'status', 'nights booked', 'nights unsold', 'nights closed', 'FREHM?', 'FREHM reason'],
   supply: ['listing', 'type', 'area', 'registration', 'bedrooms', 'host_id', 'FREHM?'],
   incentive: ['listing', 'type', 'bedrooms', 'owner lives there?', 'revenue', 'area', 'FREHM?'],
   tourism: ['listing', 'type', 'area', 'sleeps', 'nights booked', 'revenue', 'FREHM?'],

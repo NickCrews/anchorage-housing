@@ -1,5 +1,6 @@
 /** The values of category columns, in the order they take colors (`workspace/palette.ts`), and what readers see for them. */
 import { REGISTRATION_VALUES } from '../model/listings';
+import { LISTING_STATUS as STATUSES } from '../model/use';
 
 /** How a category column's values are colored: spread into a `Column`. */
 interface Values {
@@ -16,6 +17,8 @@ export const STR_STATUS: Values = {
   neutral: ['none'],
   names: { listed_whole: 'Listed whole', listed_rooms: 'Listed by the room', registered: 'Registered, not on Airbnb', none: 'No short-term rental found' },
 };
+/** Whether a listing has guests, from its past nights. */
+export const LISTING_STATUS: Values = { values: STATUSES.slice(0, 3), neutral: STATUSES.slice(3) };
 export const LISTING_KIND: Values = { values: ['Entire home', 'Room', 'Hotel or hostel'], neutral: ['Unknown'] };
 export const REGISTRATION: Values = {
   values: REGISTRATION_VALUES,

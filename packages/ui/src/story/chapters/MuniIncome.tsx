@@ -14,7 +14,7 @@ import {
 } from 'recharts';
 import { int, money, monthLabel, monthName, pct1 } from '../../format';
 import { useRow, useRows } from '../../lib/query';
-import { ROOM_TAX_RATE } from '../../model/estimates';
+import { NO_GUESTS_SQL, ROOM_TAX_RATE } from '../../model/estimates';
 import { Chapter, ChapterGrid, useStepState } from '../Chapter';
 import { useStory } from '../context';
 import { useStartedMonths } from '../hooks';
@@ -42,7 +42,7 @@ export const MuniIncome: FC = () => {
        ${ROOM_TAX_RATE} * sum(revenue) AS tax, ${ROOM_TAX_RATE} * sum(revenue_low) AS "taxLow", ${ROOM_TAX_RATE} * sum(revenue_high) AS "taxHigh",
        sum(revenue) FILTER (WHERE pctile <= 20) / sum(revenue) AS top20,
        sum(revenue) FILTER (WHERE pctile > 50) / sum(revenue) AS bottom50,
-       count(*) FILTER (WHERE nights_booked = 0)::INT AS zero
+       count(*) FILTER (WHERE ${NO_GUESTS_SQL})::INT AS zero
      FROM r`,
     { enabled: !!focus },
   );
@@ -64,7 +64,7 @@ export const MuniIncome: FC = () => {
           paid that share of the room tax. The quieter half earned just <N>{pct1(s?.bottom50)}</N>.
         </>,
         <>
-          <N>{int(s?.zero)}</N> of {int(s?.listings)} listings had no guests that month and paid no room tax. Each
+          <N>{int(s?.zero)}</N> of {int(s?.listings)} listings probably had no guests that month, so paid no room tax. Each
           row of the table above holds a tenth of the listings, from the busiest to the quietest.
         </>,
         <>

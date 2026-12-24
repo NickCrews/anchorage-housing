@@ -21,6 +21,8 @@ import { Estimated } from '../../estimates/Estimated';
 import { Chapter, ChapterGrid, useStepState } from '../Chapter';
 import { useStory } from '../context';
 import { useStartedMonths } from '../hooks';
+import { ESTIMATES_PAGE } from '../../reports/paths';
+import { Link } from '@tanstack/react-router';
 import { listingMonthsSql } from '../sql';
 import { MODEL_COLUMNS } from '../../model/assumptions';
 import { axisProps, Caveat, ChartBox, COLOR, N, Segmented, Select, Swatch, tooltipProps } from '../ui';
@@ -69,6 +71,11 @@ export const Occupancy: FC = () => {
      WHERE l.is_active AND f.is_entire_home`,
   );
 
+  const { row: z } = useRow<{ closed: number; open: number }>(
+    `SELECT count(*) FILTER (WHERE u.status = 'Closed by host')::INT AS closed, count(*) FILTER (WHERE u.status = 'Open, no bookings')::INT AS open
+     FROM est_listing_use u JOIN est_listings l USING (listing_id) WHERE l.is_active`,
+  );
+
   return (
     <Chapter
       id="q4"
@@ -83,10 +90,10 @@ export const Occupancy: FC = () => {
       }
       steps={[
         <>
-          Every night of every listing, colored by what its calendar showed the day before. If we saw a night
-          open and later saw it close, a guest probably booked it. If it was already closed when we first looked,
-          a guest probably booked it too, unless it is part of a closed stretch of more than {assumptions.blockRunNights}{' '}
-          nights, which looks more like the host closing the calendar.
+          Every night of every listing, colored by what its calendar showed the last time we looked before it. Nights
+          that close together are one event. If there are {assumptions.stayNights} or fewer, and enough for the listing's
+          minimum stay, a guest probably booked them. More than that looks like the host closing the calendar.{' '}
+          <Link to={ESTIMATES_PAGE} className="text-foreground underline">How we know</Link>.
         </>,
         <>
           In <N>{month}</N>, <N>{pct1(s?.blockedShare)}</N> of all nights on these listings were closed by hosts, and{' '}
@@ -95,10 +102,12 @@ export const Occupancy: FC = () => {
         </>,
         <>
           Of the nights they offered in {month}, the typical listing was booked <N>{pct1(s?.p50)}</N> of the time.
-          Most were booked between <N>{pct1(s?.p20)}</N> and <N>{pct1(s?.p80)}</N> of the time.
+          Many listings with no bookings that month had some in other months, so a zero rarely means a listing is
+          abandoned. The <em>status</em> column looks at the last 90 nights instead: <N>{int(z?.closed)}</N> active listings
+          were mostly closed by their host, and <N>{int(z?.open)}</N> were open but nobody came. Most were booked between <N>{pct1(s?.p20)}</N> and <N>{pct1(s?.p80)}</N> of the time.
           <Caveat>
             Counting only bookings we saw happen, the typical listing was booked {pct1(s?.p50Low)} of the time;
-            counting every closed night as booked, {pct1(s?.p50High)}. <Estimated>See how to choose</Estimated>.
+            counting closings up to twice as long as bookings, {pct1(s?.p50High)}. <Estimated>See how to choose</Estimated>.
           </Caveat>
         </>,
         <>
@@ -177,6 +186,7 @@ const Visual: FC<{ step: number; focusMonth: string }> = ({ step, focusMonth }) 
             <Swatch color={COLOR.booked} label="Booked (seen happen)" />
             <Swatch color={COLOR.bookedInferred} label="Booked (already closed when we looked)" />
             <Swatch color={COLOR.blocked} label="Closed by host" />
+            <Swatch color={COLOR.unsold} label="Closed too briefly for a stay" />
             <Swatch color={COLOR.available} label="Open" />
             <span>Dashed line: today. Later nights show bookings so far.</span>
           </span>
@@ -202,11 +212,12 @@ const Visual: FC<{ step: number; focusMonth: string }> = ({ step, focusMonth }) 
 const Nights: FC = () => {
   const xf = useXf();
   const { meta } = useStory();
-  const { rows, isLoading, error } = useRows<{ night: number; booked: number; inferred: number; blocked: number; available: number }>(
+  const { rows, isLoading, error } = useRows<{ night: number; booked: number; inferred: number; blocked: number; unsold: number; available: number }>(
     `SELECT n.night_date AS night,
        count(*) FILTER (WHERE state = 'booked_observed')::INT AS booked,
        count(*) FILTER (WHERE state = 'booked_inferred')::INT AS inferred,
-       count(*) FILTER (WHERE state = 'blocked')::INT AS blocked,
+       count(*) FILTER (WHERE state IN ('blocked', 'long_closing'))::INT AS blocked,
+       count(*) FILTER (WHERE state = 'unsold')::INT AS unsold,
        count(*) FILTER (WHERE state = 'available')::INT AS available
      FROM est_nights n
      WHERE n.night_date < (SELECT latest_run_date + INTERVAL 120 DAY FROM est_run_dates) AND ${selectedListingsSql(xf, 'n')}
@@ -224,6 +235,7 @@ const Nights: FC = () => {
           <Area dataKey="booked" name="Booked, observed" stackId="a" fill={COLOR.booked} stroke="none" fillOpacity={0.9} isAnimationActive={false} />
           <Area dataKey="inferred" name="Booked, inferred" stackId="a" fill={COLOR.bookedInferred} stroke="none" fillOpacity={0.9} isAnimationActive={false} />
           <Area dataKey="blocked" name="Blocked" stackId="a" fill={COLOR.blocked} stroke="none" fillOpacity={0.8} isAnimationActive={false} />
+          <Area dataKey="unsold" name="Closed, but too briefly for a stay" stackId="a" fill={COLOR.unsold} stroke="none" fillOpacity={0.8} isAnimationActive={false} />
           <Area dataKey="available" name="Open" stackId="a" fill={COLOR.available} stroke="none" fillOpacity={0.6} isAnimationActive={false} />
         </AreaChart>
       </ResponsiveContainer>

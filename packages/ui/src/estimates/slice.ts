@@ -5,7 +5,7 @@ import type { StateCreator } from 'zustand';
 import type { DataInitSliceState } from '../dataInitSlice';
 import { replacing } from '../lib/keptTables';
 import { DEFAULT_ASSUMPTIONS, type Assumptions } from '../model/assumptions';
-import { assumedStatements, nightsView } from '../model/estimates';
+import { assumedStatements } from '../model/estimates';
 import { rebuildRecordEstimates } from '../records/prepare';
 
 export type EstimatesSliceState = {
@@ -27,9 +27,8 @@ export type EstimatesSliceState = {
 };
 
 async function rebuild(connector: DuckDbConnector, assumptions: Assumptions): Promise<void> {
-  await connector.execute(nightsView(assumptions)).result;
-  for (const [table, sql] of assumedStatements(assumptions)) {
-    replacing(table);
+  for (const { name, sql, view } of assumedStatements(assumptions)) {
+    if (!view) replacing(name);
     await connector.execute(sql).result;
   }
   await rebuildRecordEstimates(connector, assumptions);

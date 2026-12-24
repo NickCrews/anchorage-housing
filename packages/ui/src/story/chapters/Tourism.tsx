@@ -4,7 +4,7 @@ import { int, monthName, shortDate } from '../../format';
 import { useRow, useRows } from '../../lib/query';
 import { Chapter, ChapterGrid, useStepState } from '../Chapter';
 import { useStory } from '../context';
-import { bookedNightSql } from '../../model/assumptions';
+import { bookedNightCol } from '../../model/assumptions';
 import { axisProps, Caveat, ChartBox, COLOR, N, Segmented, tooltipProps } from '../ui';
 import { selectedListingsSql, useXf } from '../xf/context';
 import { TABLE_COLUMNS } from '../xf/table';
@@ -18,13 +18,13 @@ export const Tourism: FC = () => {
   const focus = meta?.focusMonthSql ?? '';
   const { row: s } = useRow<{ listingNights: number; guestCapacityNights: number; peakNight: number; peakListings: number }>(
     `WITH n AS (
-       SELECT n.night_date, l.guest_capacity
+       SELECT n.night_date, l.guest_capacity, n.booked
        FROM est_nights n JOIN est_listings l USING (listing_id)
-       WHERE n.month = DATE '${focus}' AND n.state LIKE 'booked%'
+       WHERE n.month = DATE '${focus}' AND n.booked > 0
      ),
-     per_night AS (SELECT night_date, count(*) AS listings FROM n GROUP BY night_date)
-     SELECT (SELECT count(*) FROM n)::INT AS "listingNights",
-       (SELECT sum(guest_capacity) FROM n)::INT AS "guestCapacityNights",
+     per_night AS (SELECT night_date, sum(booked) AS listings FROM n GROUP BY night_date)
+     SELECT (SELECT sum(booked) FROM n)::INT AS "listingNights",
+       (SELECT sum(guest_capacity * booked) FROM n)::INT AS "guestCapacityNights",
        arg_max(night_date, listings) AS "peakNight", max(listings)::INT AS "peakListings"
      FROM per_night`,
     { enabled: !!focus },
@@ -103,9 +103,9 @@ const Guests: FC = () => {
   const xf = useXf();
   const { model } = useStory();
   const { rows, isLoading, error } = useRows<{ night: number; listings: number; capacity: number }>(
-    `SELECT n.night_date AS night, count(*)::INT AS listings, sum(l.guest_capacity)::INT AS capacity
+    `SELECT n.night_date AS night, sum(n.${bookedNightCol(model)})::INT AS listings, sum(l.guest_capacity * n.${bookedNightCol(model)})::INT AS capacity
      FROM est_nights n JOIN est_listings l USING (listing_id)
-     WHERE ${bookedNightSql(model)} AND ${selectedListingsSql(xf, 'n')}
+     WHERE n.${bookedNightCol(model)} > 0 AND ${selectedListingsSql(xf, 'n')}
        AND n.night_date < (SELECT latest_run_date + INTERVAL 90 DAY FROM est_run_dates)
      GROUP BY ALL ORDER BY night`,
   );

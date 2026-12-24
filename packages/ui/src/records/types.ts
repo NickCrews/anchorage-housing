@@ -4,7 +4,7 @@
  * `id` and a `label` (what the record is called) and the columns below.
  */
 import { STATE_SEARCH } from './stateSearch';
-import { BEDROOMS, COUNCIL, ENTITY_KIND, FILING_STATUS, DWELLING_TYPE, LISTING_KIND, LIVES_HERE, LIVES_IN, LIVES_THERE, OWNER_KIND, OWNER_MAILING, PARCEL_TYPE, REGISTRATION, REGISTRATION_STATUS, STR_STATUS } from './values';
+import { BEDROOMS, COUNCIL, ENTITY_KIND, FILING_STATUS, DWELLING_TYPE, FREHM, LISTING_KIND, LISTING_STATUS, LIVES_HERE, LIVES_IN, LIVES_THERE, OWNER_KIND, OWNER_MAILING, PARCEL_TYPE, REGISTRATION, REGISTRATION_STATUS, STR_STATUS } from './values';
 
 /** In the order the tables' tabs list them. */
 export const RECORD_TYPES = ['parcel', 'dwelling', 'person', 'company', 'listing', 'registration', 'host', 'filing', 'voter'] as const;
@@ -170,6 +170,15 @@ const DWELLING_EARNINGS: Column[] = EARNINGS.map((c) => {
   return { ...c, help: c.help + OF_DWELLING, appliesTo: hasListing, empty: (row) => (!hasListing(row) ? noListing(row) : typeof empty === 'function' ? empty({ ...row, is_active: true }) : (empty ?? '')) };
 });
 
+/** What a dwelling listed whole was used for, on all of its nights. */
+const notListedWhole = 'No active Airbnb listing rents out the whole of it.';
+const DWELLING_USE: Column[] = [
+  { group: 'earnings', estimated: true, key: 'guest_share', label: 'Nights with guests', kind: 'int', suffix: '%', width: 150, appliesTo: (row) => row.use_nights != null, help: 'Estimated share of all its past nights on record, up to a year, that Airbnb guests booked through any listing of the whole dwelling. Unlike occupancy, nights the host closed count too.', empty: notListedWhole, zero: 'No night on record looked booked.' },
+  { group: 'earnings', estimated: true, key: 'unsold_share', label: 'Nights unsold', kind: 'int', suffix: '%', width: 140, appliesTo: (row) => row.use_nights != null, help: 'Estimated share of all its past nights on record that were on offer on Airbnb with no booking. Probably nobody slept there, unless guests booked another way.', empty: notListedWhole, zero: 'Every night it offered looked booked, or it offered none.' },
+  { group: 'earnings', estimated: true, key: 'closed_share', label: 'Nights closed', kind: 'int', suffix: '%', width: 140, appliesTo: (row) => row.use_nights != null, help: 'Estimated share of all its past nights on record that the host closed on every listing. The owner, a long-term tenant, guests from another site or nobody may have slept there; Airbnb does not say.', empty: notListedWhole, zero: 'The host closed no night on record.' },
+  { group: 'earnings', estimated: true, key: 'dwelling_frehm', label: 'Mainly a short-term rental (FREHM)', kind: 'tag', width: 180, ...FREHM, appliesTo: (row) => row.use_nights != null, help: 'Yes if, over its past nights on record, it had guests on about a quarter of them and was open to guests or booked on at least half. This is the FREH test researchers use for listings, applied to the dwelling, so one listed twice counts once.', empty: notListedWhole },
+];
+
 const COARSE = 'Shown as the community council in Anchorage and as the city elsewhere or for a post office box, never as an address.';
 
 /** What people and companies are to each other: for a company or trust, who is behind it, then for anyone, what they are behind. */
@@ -263,7 +272,7 @@ export const RECORDS: Record<RecordType, RecordTypeInfo> = {
       { key: 'listing_ids', label: 'Listings', kind: 'links', to: 'listing', width: 230, help: 'Active Airbnb listings of this dwelling, of rooms in it, or of it together with others, such as a whole triplex. One dwelling can have several, for example from two managers.', empty: (row) => (row.str_status === 'registered' ? 'It is registered as a short-term rental, but no active Airbnb listing shows its id. It may be listed on another site, or not rented now.' : 'No active Airbnb listing was traced to it.') },
       { key: 'registration_ids', label: 'Registrations', kind: 'links', to: 'registration', width: 200, help: 'Short-term rental registrations at this dwelling, active or not.', empty: 'No short-term rental registration was found at its address.' },
       { key: 'host_ids', label: 'Hosts', kind: 'links', to: 'host', width: 180, help: 'The Airbnb accounts its listings run from. Often a property manager rather than the owner.', empty: 'It has no active Airbnb listing, so no host.' },
-      ...DWELLING_EARNINGS,
+      ...DWELLING_EARNINGS, ...DWELLING_USE,
       council,
       { key: 'host_entity_ids', label: 'Hosted by', kind: 'links', to: 'entity', width: 320, help: 'The person, company or trust a reviewer matched the Airbnb host to.', empty: (row) => (Array.isArray(row.host_ids) && row.host_ids.length ? 'No reviewer has matched its Airbnb host to a person, company or trust yet.' : 'It has no active Airbnb listing, so no host.') },
       { key: 'registrant_entity_ids', label: 'Registrant', kind: 'links', to: 'entity', width: 200, help: 'The person, company or trust a reviewer matched the name on the registration to.', empty: (row) => (Array.isArray(row.registration_ids) && row.registration_ids.length ? 'No reviewer has matched the name on its registration to a person, company or trust yet.' : 'It has no registration, so no registrant.') },
@@ -289,6 +298,7 @@ export const RECORDS: Record<RecordType, RecordTypeInfo> = {
       { key: 'host_id', label: 'Host', kind: 'link', to: 'host', width: 190, help: 'The Airbnb account the listing runs from. Often a property manager rather than the owner. Co-hosts are not recorded.', empty: 'Airbnb did not show the host when the listing was read.' },
       { key: 'dwelling_ids', label: 'Dwellings', kind: 'links', to: 'dwelling', width: 220, help: 'What the listing rents out: usually one dwelling or a room in it, or several dwellings together, such as a whole triplex. Found mainly through its registration id.', empty: (row) => (row.registration === 'Hotel or hostel' ? 'The listing is in a hotel, hostel or similar lodging, which is not a dwelling.' : row.is_active ? 'It could not be traced to a dwelling.' : 'Only active listings are traced to a dwelling.') },
       owner,
+      { estimated: true, key: 'status', label: 'Status', kind: 'tag', width: 150, ...LISTING_STATUS, help: 'What its last 90 nights show: guests, open nights nobody booked, or mostly nights its host closed. A listing closed by its host may be seasonal, lived in or rented long-term. One that is abandoned drops out of Airbnb search, and so is not active here.', empty: 'It is no longer on Airbnb.' },
       ...EARNINGS,
       { key: 'listing_kind', label: 'Type', kind: 'tag', width: 130, ...LISTING_KIND, help: 'What the guest gets: an entire home or a room in one, as the host chose on Airbnb, or a place in a hotel, inn, hostel or similar lodging.' },
       { key: 'bedrooms', label: 'Bedrooms', kind: 'tag', width: 130, ...BEDROOMS, help: 'As the host states on Airbnb.', empty: 'The listing does not say, which is common for a single room.' },
