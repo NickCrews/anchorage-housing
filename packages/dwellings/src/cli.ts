@@ -1,6 +1,6 @@
 /**
  * `anchorage-housing dwellings <command>`: run the rules, review what they
- * found, and record decisions under dwellings/.
+ * found, and record decisions under curated/dwellings/.
  *
  * Every command that reads the database first loads the files into it, so
  * what it shows follows the files as they are now.
@@ -58,7 +58,7 @@ commands:
                 --parcel ID      its parcel
 
 options:
-  --dir PATH   the dwellings files (default: the repo's dwellings/)
+  --dir PATH   the dwellings files (default: the repo's curated/dwellings/)
   --db PATH    the database (default: the repo's data/anchorage_housing.duckdb)
   --by WHO     who decides: a handle, or 'claude' for an agent
   --note TEXT  why

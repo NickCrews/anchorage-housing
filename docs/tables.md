@@ -6,7 +6,7 @@ CityView license pages), `muni_address_` (the Muni's geocoder),
 `muni_permit_` (Development Services' monthly permit reports),
 `property_` (anchorage-property's parcels), `facebook_` (Facebook housing
 posts), `hud_` (HUD's Fair Market Rents), `state_` (the State of
-Alaska), `curated_` (files a reviewer maintains in `entities/`) or
+Alaska), `curated_` (files maintained by hand in `curated/`) or
 `derived_` (caches computed from the others). Views have no prefix.
 
 For how the sources fit together, see [methodology.md](methodology.md).
@@ -335,7 +335,7 @@ from the text, with its confidence; nothing here is cleaned up for a model.
 
 ## Curated
 
-Loaded from `entities/` by `pnpm entities load`, replaced whole each time.
+Loaded from `curated/entities/` by `pnpm entities load`, replaced whole each time.
 The files are the record; see [CONTRIBUTING.md](../CONTRIBUTING.md#entities).
 
 - `curated_entities`: `entity_id`, `kind` (`person`, `company`, `trust`,
@@ -348,7 +348,7 @@ The files are the record; see [CONTRIBUTING.md](../CONTRIBUTING.md#entities).
 - `curated_entity_relations`: `entity_id` `relation` `other_entity_id`, with
   `verdict`, `decided_on`, `decided_by`, `note`.
 - `curated_mail_drops`: address keys that do not tie names together.
-- `curated_load_runs`: one row per load, with the git commit of `entities/`.
+- `curated_load_runs`: one row per load, with the git commit of `curated/entities/`.
 - `derived_name_keys`, `derived_address_keys`: the keys of every name and
   address in the sources, refreshed on each connection. The views compute
   any key missing from them, so a stale cache is slower, not wrong.
@@ -425,7 +425,7 @@ The files are the record; see [CONTRIBUTING.md](../CONTRIBUTING.md#entities).
 ## Dwellings
 
 A dwelling's id is minted once and kept. The rules place records in
-dwellings and write the database; people and agents write `dwellings/`. See
+dwellings and write the database; people and agents write `curated/dwellings/`. See
 [TERMINOLOGY.md](TERMINOLOGY.md#dwellings) and
 [CONTRIBUTING.md](../CONTRIBUTING.md#dwellings).
 
@@ -442,7 +442,7 @@ Written by the assign step (`pnpm dwellings assign`), never by hand:
 - `dwelling_assign_runs`: one row per assign run: dwellings minted,
   placements made and ended, or `error_summary`.
 
-Loaded from `dwellings/` by `pnpm dwellings load`, replaced whole each time:
+Loaded from `curated/dwellings/` by `pnpm dwellings load`, replaced whole each time:
 
 - `curated_dwellings`: dwellings a person or agent created.
 - `curated_dwelling_decisions`: `seq`, `source`, `source_id`, `verdict`

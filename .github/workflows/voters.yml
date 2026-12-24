@@ -1,12 +1,12 @@
 name: Voter list load
 
-# Loads the newest voter list in voter_lists/ into state_voters. The
-# Division of Elections provides the list on request, so a new list arrives
-# as a commit that replaces the file.
+# Loads the newest list in packages/voters-scraper/voter_lists/ into
+# state_voters. The Division of Elections provides the list on request, so a
+# new list arrives as a commit that replaces the file.
 on:
   push:
     branches: [main]
-    paths: ["voter_lists/*.csv.gz"]
+    paths: ["packages/voters-scraper/voter_lists/*.csv.gz"]
   workflow_dispatch:
 
 # Never let two runs write to the database at once.
@@ -47,7 +47,7 @@ jobs:
 
       - name: Load the voter list + quality gate
         run: |
-          file=$(ls voter_lists/voterlist*.csv.gz | sort | tail -n 1)
+          file=$(ls packages/voters-scraper/voter_lists/voterlist*.csv.gz | sort | tail -n 1)
           node packages/cli/src/cli.ts scrape voters --db "$DB_PATH" --source "$file" --verbose
 
       # Reached only if the file passed its checks and the load wrote.

@@ -176,6 +176,13 @@
       "when": 1798072548035,
       "tag": "0024_view_terms",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1798073509015,
+      "tag": "0025_curated_comments",
+      "breakpoints": true
     }
   ]
 }

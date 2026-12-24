@@ -1,11 +1,11 @@
 name: Load entities
 
-# Copies the hand-maintained files under entities/ into the published
+# Copies the hand-maintained files under curated/entities/ into the published
 # database, so the views and the site follow the decisions on main.
 on:
   push:
     branches: [main]
-    paths: ["entities/**"]
+    paths: ["curated/entities/**"]
   workflow_dispatch:
 
 # Never let two runs write to the database at once.

@@ -1,14 +1,14 @@
 # `@anchorage-housing/dwellings`
 
 Dwellings: the assign step that places parcels, registrations and listings in
-dwellings, and the decision files under `dwellings/`. See "Dwellings" in
+dwellings, and the decision files under `curated/dwellings/`. See "Dwellings" in
 [CONTRIBUTING.md](../../CONTRIBUTING.md#dwellings) and
 [docs/tables.md](../../docs/tables.md#dwellings).
 
 - `assign.ts`: the rules (`parcel@2`, `address@2`, `printed_id@1`,
   `unlinked@1`, `combo@2`): mint ids, record placements, close those a rule
   no longer makes, and stop when the parcels' living units jump
-- `files.ts`: reading, checking and appending `dwellings/`
+- `files.ts`: reading, checking and appending `curated/dwellings/`
 - `load.ts`: loading the files into the `curated_dwelling` tables
 - `ids.ts`: dwelling ids, `dwl` and a random UUID in base64url
 - `cli.ts`: `anchorage-housing dwellings <command>`

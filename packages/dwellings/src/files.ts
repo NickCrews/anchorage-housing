@@ -1,5 +1,5 @@
 /**
- * The hand-maintained files under `dwellings/`: reading, checking and
+ * The hand-maintained files under `curated/dwellings/`: reading, checking and
  * appending. They hold every decision a person or agent made about
  * dwellings; the rules' placements live in the database
  * (`dwelling_assignments`), and the database holds a copy of these files

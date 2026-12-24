@@ -199,7 +199,7 @@ const Command: FC<{ text: string }> = ({ text }) => (
 );
 
 const LoadRuns: FC = () => (
-  <Section title="Curated files" note="The last load of entities/ into the database.">
+  <Section title="Curated files" note="The last load of curated/entities/ into the database.">
     <Table
       query={`SELECT loaded_at::VARCHAR AS loaded_at, git_commit, entities, decisions, relations, mail_drops
               FROM curated_load_runs ORDER BY loaded_at DESC LIMIT 1`}
@@ -211,7 +211,7 @@ const LoadRuns: FC = () => (
         { key: 'relations', label: 'Relations', numeric: true },
         { key: 'mail_drops', label: 'Mail drops', numeric: true },
       ]}
-      empty="entities/ has not been loaded into this database."
+      empty="curated/entities/ has not been loaded into this database."
     />
   </Section>
 );

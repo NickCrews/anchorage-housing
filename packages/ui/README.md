@@ -109,7 +109,7 @@ known: in the magnifying glass at the top right of its card (`Proof.tsx`), and
 for a person or company also in a list at the end of the profile
 (`Evidence.tsx`). `Proof.tsx` reads `records_links`, which has each pair of
 records linked directly and what the link rests on, and follows it through the
-records between two that are not. The words come from the notes in `entities/*.csv`
+records between two that are not. The words come from the notes in `curated/entities/*.csv`
 through `notes.ts`, which rewrites the review scripts' stock phrases, links the
 State filings they cite and takes out street addresses. The site says where a
 person lives or gets mail only by community council or city, from the view

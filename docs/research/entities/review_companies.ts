@@ -4,7 +4,7 @@
  * An agent's review, recorded with decided_by 'claude'. Run after
  * `pnpm entities load`, from the repo root:
  *
- *     node docs/research/entities/review_companies.ts DB entities [--write]
+ *     node docs/research/entities/review_companies.ts DB curated/entities [--write]
  *
  * Without --write it prints what it would decide and changes nothing.
  *

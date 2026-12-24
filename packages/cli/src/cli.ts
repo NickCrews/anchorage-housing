@@ -33,11 +33,11 @@ const DEFAULT_DB_PATH = fileURLToPath(
   new URL('../../../data/anchorage_housing.duckdb', import.meta.url),
 );
 
-/** The repo's `entities/`, the hand-maintained entities files. */
-const DEFAULT_ENTITIES_DIR = fileURLToPath(new URL('../../../entities', import.meta.url));
+/** The repo's `curated/entities/`, the hand-maintained entities files. */
+const DEFAULT_ENTITIES_DIR = fileURLToPath(new URL('../../../curated/entities', import.meta.url));
 
-/** The repo's `dwellings/`, the hand-maintained dwelling decisions. */
-const DEFAULT_DWELLINGS_DIR = fileURLToPath(new URL('../../../dwellings', import.meta.url));
+/** The repo's `curated/dwellings/`, the hand-maintained dwelling decisions. */
+const DEFAULT_DWELLINGS_DIR = fileURLToPath(new URL('../../../curated/dwellings', import.meta.url));
 
 export const SOURCES = ['airbnb', 'licenses', 'parcels', 'state-business', 'permits', 'voters', 'facebook', 'hud'] as const;
 export type Source = (typeof SOURCES)[number];

@@ -5,7 +5,7 @@
  * the rules below make clear and leaves the rest unlinked, for the backlog.
  * Run after `pnpm entities load`, from the repo root:
  *
- *     node docs/research/entities/review_hosts.ts DB entities [--write]
+ *     node docs/research/entities/review_hosts.ts DB curated/entities [--write]
  *
  * Without --write it prints what it would decide and changes nothing.
  *

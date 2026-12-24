@@ -11,7 +11,7 @@
  * yesterday) is linked without anyone deciding again.
  *
  * Linking is never automatic. `entity_link_proposals` proposes; a person or
- * agent decides, by appending to `entities/decisions.csv`.
+ * agent decides, by appending to `curated/entities/decisions.csv`.
  *
  * Changing `nameKeySql` or `addressKeySql` changes keys that decisions were
  * made about. Re-key the decisions file in the same change: each decision
@@ -621,7 +621,7 @@ export const entityMentionsResolved = defineView(
   },
   {
     comment:
-      'entity_mentions with the entities the decisions in entities/decisions.csv link its evidence key to (entity_ids), and status: linked, conflict, not_an_entity or unlinked.',
+      'entity_mentions with the entities the decisions in curated_entity_decisions link its evidence key to (entity_ids), and status: linked, conflict, not_an_entity or unlinked.',
   },
 );
 
@@ -1329,7 +1329,7 @@ export const entities = defineView(
   },
   {
     comment:
-      'One row per entity in entities/entities.csv, with what its linked mentions hold: parcels, living units, homeowner-exempt addresses, listings hosted, owner entities hosted for, registrations, mailing places.',
+      'One row per entity in curated_entities, with what its linked mentions hold: parcels, living units, homeowner-exempt addresses, listings hosted, owner entities hosted for, registrations, mailing places.',
   },
 );
 
@@ -1750,7 +1750,7 @@ export const entityLinkProposals = defineView(
   },
   {
     comment:
-      'For each unlinked evidence key, candidate entities and the rule that proposed each, or rule new. Proposals only: nothing is linked until a decision is appended to entities/decisions.csv.',
+      'For each unlinked evidence key, candidate entities and the rule that proposed each, or rule new. Proposals only: nothing is linked until a decision is recorded in curated_entity_decisions.',
   },
 );
 

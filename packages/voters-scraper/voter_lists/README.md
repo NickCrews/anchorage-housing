@@ -11,8 +11,8 @@ loads the newest file into `state_voters` in the published database. Keep
 one file: git history keeps the earlier lists.
 
 ```sh
-gzip -9 -c voterlist20260408.csv > voter_lists/voterlist20260408.csv.gz
+gzip -9 -c voterlist20260408.csv > packages/voters-scraper/voter_lists/voterlist20260408.csv.gz
 ```
 
 The columns are in
-[`packages/voters-scraper/README.md`](../packages/voters-scraper/README.md).
+[the package README](../README.md).
