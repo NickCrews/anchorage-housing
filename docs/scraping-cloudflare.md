@@ -24,9 +24,11 @@ each has its own cause:
   both challenged on every HTML page tried (Development Services' permit
   activity reports page, the home page, CityView). PDFs under `/Documents/`
   answered 200.
-- GitHub's runners read CityView through 2026-12-17. On 2026-12-18 they were
-  challenged on the License Locator on every attempt, so the license scrape
-  failed before reading a page
-  ([run](https://github.com/NickCrews/anchorage-housing/actions/runs/50333831291)).
+- GitHub's runners read CityView through 2026-12-17. Since 2026-12-18 every
+  one has been challenged, whatever its operating system, region or client, so
+  the license scrape fails before reading a page. Cloudflare WARP and Tor are
+  challenged too. The permit scrape, first run on 2026-12-18, has never
+  succeeded there. Tests and options are in
+  [#126](https://github.com/NickCrews/anchorage-housing/issues/126).
 - CityView answers 429 to GitHub's runners above about one request a second
   (see [`packages/licenses-client`](../packages/licenses-client/README.md#pacing)).

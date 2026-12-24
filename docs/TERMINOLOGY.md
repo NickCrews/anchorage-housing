@@ -1,10 +1,8 @@
 # Anchorage Housing
 
-A daily record of short-term rentals in the Municipality of Anchorage, built
-from Airbnb's public pages, the Muni's STR registrations, and the
-Muni's parcels. Airbnb and the Muni share no key but the registration id a
-listing prints on its page; a registration's license names its parcel. See
-[methodology](./methodology.md).
+One database of housing in the Municipality of Anchorage: its parcels,
+dwellings, short-term rentals, rents, and the people and companies behind them,
+linked across many public sources. See [methodology](./methodology.md).
 
 This file is the vocabulary the whole repo uses: table and column names, code
 identifiers, comments, docs and UI copy. When a word here has an `_Avoid_`
@@ -30,7 +28,8 @@ Short for dwelling unit: a house, apartment, cabin or accessory unit that
 could be rented long-term — Title 21's "separate residence for one household"
 with its own sleeping, eating, cooking and sanitation. What it is used for is
 a separate question: a dwelling may be a short-term rental, a long-term
-rental, or owner-occupied, and nothing here sees the ones that are not STRs.
+rental, owner-occupied or empty, and only its STR use is recorded
+(`str_status`).
 The cross-source concept: a dwelling may have listings on several platforms,
 a registration, both, or neither. Every dwelling the project knows of has a
 **dwelling id**, `dwl` and 22 characters (`dwlq2Zk7W1nT0yb3Xv8rJp4m9A`),
@@ -49,10 +48,10 @@ _Avoid_: unit, bedroom (except quoting a source), space
 **STR**:
 Short-term rental: a dwelling or room rented out for stays shorter than 30
 days, which is what the Muni requires a registration for — the ordinance's
-"separate and distinct living unit", which explicitly includes a bedroom. As
-with dwellings above, this database cannot give an accurate picture of these;
-estimate from listings and registrations, which are what it holds. An
-adjective, not a countable thing: an "STR registration", never "2,600 STRs".
+"separate and distinct living unit", which explicitly includes a bedroom. This
+database cannot count these exactly; estimate from listings and
+registrations, which are what it holds. An adjective, not a
+countable thing: an "STR registration", never "2,600 STRs".
 _Avoid_: using it to mean a listing, a dwelling or a room
 
 **Listing**:
@@ -182,7 +181,7 @@ recorded in `curated/dwellings/`. A decision outranks every rule.
 Two dwelling ids found to be one dwelling. The merged id keeps resolving to the
 one it was merged into, so links to it still work.
 
-
+### Who is involved
 
 **Host**:
 The Airbnb account a listing is run from, identified by `host_id` and stable
@@ -230,9 +229,8 @@ operator is stored — that line is drawn downstream.
 
 `host_listing_portfolios` does not yet hold that number. It counts only the
 listings we scrape, which are the ones inside the Muni, because
-nothing Airbnb publishes to us carries a host's total — see
-[#34](https://github.com/NickCrews/anchorage-housing/issues/34). That is a gap
-to close, not what the word means: until it closes, call what the view holds
+no page we read carries a host's total. That is a gap in the
+data, not what the word means: call what the view holds
 an **Anchorage host listing portfolio** and never a portfolio unqualified.
 _Avoid_: empire, holdings, inventory, tycoon
 
@@ -632,8 +630,8 @@ _Avoid_: active, running, in business, live
 **Active**:
 Of a listing: still appearing in search, within `RETIREMENT_GRACE_DAYS` of
 the latest completed run (`is_active`, `listings_active`). Of a registration:
-its STR Certificate's status is `Active` on the latest read of its license
-page. Of a license (`licenses.is_active`): its most recent issuance's status
+its STR Certificate's status is `Active` or `Issued` on the latest read of its
+license page. Of a license (`licenses.is_active`): its most recent issuance's status
 is `Active` or `Issued`.
 The word for "still out there" in schema and UI alike, at the grain of one
 record: a listing was active from June 2025, a dwelling is operating. Licenses
@@ -649,7 +647,7 @@ _Avoid_: dead, gone, removed, delisted, expired
 
 **Lapsed**:
 Of a registration: not active. Its STR Certificate's status is something
-other than `Active`, or no license page shows its number and only the
+other than `Active` or `Issued`, or no license page shows its number and only the
 archived registration layer holds it. The Airbnb equivalent is inactive. Not
 the same as expired, which is a date test on the license term rather than
 the Muni's status.

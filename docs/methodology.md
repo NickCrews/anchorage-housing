@@ -1,8 +1,9 @@
 # Methodology
 
-How the database is built: what each source contributes, how the sources
-link a listing to an address, a parcel and an owner of record, how history
-is kept, and what the data cannot tell you. The words used here are
+How the database is built: what each source contributes, how records from
+different sources are linked to one another and to dwellings, people and
+companies, how history is kept, and what the data cannot tell you. The words
+used here are
 defined in [TERMINOLOGY.md](./TERMINOLOGY.md); every table and column is in
 [tables.md](tables.md).
 
@@ -16,11 +17,12 @@ the relationships do not.
 | **Airbnb** | listings, their hosts, nightly availability, one price quote per listing | `pnpm scrape airbnb`, daily | `airbnb_*` |
 | **The Muni's CityView license portal** | every business license, including each Short-Term Rentals license and its STR Certificate (the registration): registrant, address, parcel id, description, issuances | `pnpm scrape licenses`, daily | `muni_license_*` |
 | **The Muni's geocoder** | a coordinate and community council for each license address | the license scrape's geocoding pass | `muni_address_geocodes` |
+| **The Muni's permit reports** | every building permit Development Services has processed since January 2019: work type, contractor or owner, address, parcel, declared valuation | `pnpm scrape permits`, daily; a new report is posted monthly | `muni_permit*` |
 | **anchorage-property** | every Muni parcel's current record: parcel type, living units, land use, zoning, owner of record, mailing address, exemptions, appraised value | `pnpm scrape parcels`, daily | `property_*` |
 | **The State of Alaska's Division of Corporations** | every active Alaska business license (owner, trade name, physical and mailing address); every registered corporation, LLC and partnership; their members, officers and registered agents | `pnpm scrape state-business`, weekly | `state_*` |
 | **The State of Alaska's voter list** | every registered voter: name, residence and mailing address, party, registration dates, voting history | a CSV the Division of Elections provides on request, loaded by `pnpm scrape voters` | `state_voters` |
 | **HUD** | Fair Market Rents by bedroom count, every fiscal year since FY2017, for every borough and census area in Alaska | `pnpm scrape hud`, monthly, with a HUD User API token | `hud_*` |
-| **Reviewers** | entities, and decisions linking the names in the sources to them | `curated/entities/`, loaded by `pnpm entities load` | `curated_*` |
+| **Reviewers** | entities, and decisions linking the names in the sources to them; corrections to which dwelling a record belongs to; lodgings; registrations matched to listings that do not show them | `curated/`, loaded by `pnpm entities load` and `pnpm dwellings load` | `curated_*` |
 | **The Clerk's registration layer** (archive) | registrations as the Municipal Clerk's ArcGIS layer published them, until it went private | nothing reads it now | `muni_str_*` |
 | **Facebook** | posts offering or asking for housing in Anchorage-area groups and Marketplace: kind of offer, building, bedrooms, bathrooms, size, asking prices, and the address of an advertisement | `pnpm scrape facebook`, from private export bundles, whenever a new bundle arrives | `facebook_*` |
 
@@ -266,17 +268,35 @@ What an entity can tell you:
   an office, a manager or a mailbox store.
 
 Coverage is what reviewers have done; `entity_linkage_stats` shows it. An
-unlinked mention is not an entity of its own: it has not been reviewed. The
-state business license layer names a licensee but not an LLC's members, so
-linking a company to the people behind it needs a shared mailing address or
-another source.
+unlinked mention is not an entity of its own: it has not been reviewed.
+
+The State's filings name a company's members, managers and officers
+(`state_entity_officials`), and `parcel_owner_officials` follows them from each
+company that owns a parcel, with no decision needed. The State's download leaves
+out dissolved companies
+([#133](https://github.com/NickCrews/anchorage-housing/issues/133)), so linking
+one to the people behind it needs a shared mailing address or another source.
+
+## Dwellings
+
+A listing, a registration and a parcel are records; a **dwelling** is the place
+they are about. Rules place each record: every living unit the Muni counts on a
+residential parcel is a dwelling, a registration joins the dwelling at its
+address, and a listing joins the dwelling of the registration it shows or was
+matched to. A listing with neither gets a dwelling of its own, unless it is in a
+hotel, hostel or other lodging, which is not a dwelling. Where a rule is wrong, a
+reviewer records a decision in `curated/dwellings/`, which outranks every rule. A dwelling keeps
+its id when its address is corrected, and a merged dwelling's id leads to the
+one it was merged into. The tables are in [tables.md](tables.md#dwellings), and the ways the rules go wrong are
+under [Limitations](#limitations).
 
 ## How history is kept
 
-Every source's run appends rows stamped with its `scrape_date` and never
-updates them; the views derive everything else. A bug in a derivation is
-fixed by editing a view, and the published file is the only copy of the
-archive. A run writes a whole day or nothing.
+Airbnb and license runs append rows and keep the earlier ones; the views derive
+everything else, so a bug in a derivation is fixed by editing a view. The
+published file is the only copy of that archive. A permit run adds the new
+months, and a report the Muni uploads again replaces its month. The other
+sources are replaced by each run and hold only what their source says now.
 
 - **Listings and hosts** are versioned: `listings` and `hosts` have one row
   per run of unchanged attributes (`valid_from`/`valid_to`). A listing is
@@ -287,10 +307,11 @@ archive. A run writes a whole day or nothing.
   night's latest value, without the frozen future nights of listings that
   went inactive.
 - **Registrations** are current as of each license's latest page read; a
-  registration is active when its STR Certificate's status is `Active`.
-- **Parcels** are the current snapshot only. A listing from September
-  joined to `property_parcels` gets today's owner of record; ask
-  anchorage-property for a parcel's history.
+  registration is active when its STR Certificate's status is `Active` or `Issued`.
+- **Parcels, State records, the voter list and Facebook offers** are the
+  current snapshot only, and HUD's rents are the current figures for each
+  fiscal year. An old listing joined to `property_parcels` gets today's owner
+  of record; ask anchorage-property for a parcel's history.
 - **Freshness**: each source has its own schedule and can fail on its own.
   `source_freshness` gives each one's latest successful run.
 
@@ -298,8 +319,9 @@ Nothing is backfilled. History starts with the first scrape in the file.
 
 ## What the database leaves to analysis
 
-The database records what the sources publish and nothing more: no
-estimates, classifications or thresholds. Facebook is the one source that
+The database records what the sources publish, and which records are about the
+same dwelling, person or company. It holds no estimates of occupancy, earnings
+or price. Facebook is the one source that
 cannot be published as it was read, because its text names people, so
 `facebook_offers` holds what a parser read from each post in place of the
 text: every value with its confidence and the excerpt it came from, and no
@@ -324,7 +346,15 @@ browser, from the published tables:
 
 ## Limitations
 
-- **Airbnb only.** Vrbo and direct bookings are not scraped. A registration
+- **Most of the detail is about short-term rentals.** Nothing here says
+  whether another dwelling is rented long-term, lived in or empty, beyond its
+  owner's homeowner exemption.
+- **A source can be out of date.** Check `source_freshness`. muni.org
+  [blocks](scraping-cloudflare.md) the license and permit scrapes at times, and
+  a registration issued since the last license scrape looks like an id not in
+  the registry.
+- **Airbnb is the only rental platform.** Vrbo and direct bookings
+  are not scraped. A registration
   with no Airbnb listing is not evidence it is not operating.
 - **Not available is not booked.** See above. Any occupancy figure is an
   estimate with a range.
@@ -364,8 +394,7 @@ browser, from the published tables:
     rule in the [combo research](research/combo-listings/README.md): 34
     combo listings covering 66 dwellings.
 - **Host portfolios count Anchorage only.** A host with 2 listings here and
-  40 elsewhere reads as 2
-  ([#34](https://github.com/NickCrews/anchorage-housing/issues/34)).
+  40 elsewhere reads as 2.
 - **Relisting is not detected.** A host who deletes a listing and relists it
   gets a new `listing_id`.
 - **`first_available_date_est` can only be late.** It is the earlier of the

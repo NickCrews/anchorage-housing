@@ -6,15 +6,16 @@ CityView license pages), `muni_address_` (the Muni's geocoder),
 `muni_permit_` (Development Services' monthly permit reports),
 `property_` (anchorage-property's parcels), `facebook_` (Facebook housing
 posts), `hud_` (HUD's Fair Market Rents), `state_` (the State of
-Alaska), `curated_` (files maintained by hand in `curated/`) or
-`derived_` (caches computed from the others). Views have no prefix.
+Alaska), `curated_` (files maintained by hand in `curated/`), `dwelling_`
+(what the dwelling rules wrote) or `derived_` (caches computed from the
+others). Views have no source prefix.
 
 For how the sources fit together, see [methodology.md](methodology.md).
 
 ## Join keys
 
-Other projects can join these tables against their own sources, such as a
-voter list, on these columns:
+Other projects can join these tables against their own sources on these
+columns:
 
 - `listing_id`: the id in the listing's Airbnb URL, stable for the life of
   the listing.
@@ -30,6 +31,11 @@ voter list, on these columns:
 - A coordinate: a listing's `location_lat`/`location_lng`, with
   `location_is_exact` saying whether it is exact or jittered; a
   registration's geocoded coordinate.
+- `dwelling_id`: a dwelling, on `dwellings` and the `dwelling_` views. It
+  never changes; `dwelling_redirects` says where a merged or emptied one went.
+- `entity_id`: a person or organization, on `entities` and the `entity_` views.
+- `voter_id`: the Division of Elections' number for a voter, on `state_voters`.
+- `entity_number`: a company's State filing, on `state_entities`.
 - `post_occurrence_id`, `facebook_id` and `url`: a Facebook post
   occurrence's ids and link.
 
@@ -93,8 +99,7 @@ voter list, on these columns:
 - `host_listing_portfolios` *(view)*: per host per scrape date, `listings_active` and
   `listings_ever_seen`: each host's Anchorage listing portfolio. Counts only
   listings inside the Muni, so a host with 2 here and 40 elsewhere
-  reads as 2 — their true portfolio is not in this database
-  ([#34](https://github.com/NickCrews/anchorage-housing/issues/34)). No threshold marking
+  reads as 2 — their true portfolio is not in this database. No threshold marking
   where a casual host ends and a commercial one begins is stored.
 - `listings_active_with_host` *(view)*: `listings_active` plus the host's
   name, years hosting, and portfolio counts as of the latest run
@@ -102,6 +107,11 @@ voter list, on these columns:
   instead of `airbnb_calendar_status` for "how many listings had calendar
   data that night, and how many of those were available"; it drops the frozen
   future nights of inactive listings
+- `latest_scrape_date` *(view)*: the date of the latest completed Airbnb
+  scrape, which `is_active` is measured from
+- `listing_versions`, `listing_activity`, `host_versions`, `host_activity`
+  *(views)*: the steps `listings` and `hosts` are built from; query those
+  instead
 
 ## From the Muni
 
@@ -140,6 +150,8 @@ stored as published:
   and a placeholder coordinate; both are stored as published and cleaned in
   `registrations`.
 - `muni_str_registry_runs`: one row per registry run, an archive
+- `latest_registry_date` *(view)*: the date of the latest completed license
+  scrape
 - `licenses` *(view)*: one row per license with a visible page, of every
   type: its latest page read, `first_read_date`, `last_read_date`, and
   `is_active` (its most recent issuance is Active or Issued). `address` is
@@ -185,7 +197,8 @@ each month listing every building permit it processed, from January 2019.
 Its header says "Issued:", but a permit is listed in the month it was
 processed and is often issued weeks later. The
 Muni's page lacks February and April 2020 and October to December 2023.
-Stored as printed:
+The tables are empty until a permit scrape gets past muni.org's
+[Cloudflare challenge](scraping-cloudflare.md). Stored as printed:
 
 - `muni_permits`: one row per line of a month's report: `period_start`
   (the month), `permit_id`, `application` (the section:
@@ -372,7 +385,7 @@ The files are the record; see [CONTRIBUTING.md](../CONTRIBUTING.md#entities).
   the key of.
 - `entity_relations` *(view)*: the relations in force: `member_of`,
   `trustee_of`, `manages_for`, `agent_for` or `associated_with`, defined in
-  [TERMINOLOGY.md](TERMINOLOGY.md#entities), with what each rests on in `note`.
+  [TERMINOLOGY.md](TERMINOLOGY.md#who-is-involved), with what each rests on in `note`.
 - `entity_groups` *(view)*: each entity's `group_id`, the lowest entity id it
   reaches through `member_of` and `trustee_of`.
 - `entities` *(view)*: one row per entity: kind, name, group, mention counts,

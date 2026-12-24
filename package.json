@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "packageManager": "pnpm@10.33.0",
-  "description": "Daily Anchorage, AK short-term rental database builder with historical listings and availability",
+  "description": "An open database of housing in Anchorage, Alaska, linked from many public sources, and the site that shows it",
   "license": "MIT",
   "scripts": {
     "build": "pnpm -r build",
