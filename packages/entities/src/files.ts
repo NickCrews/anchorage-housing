@@ -1,5 +1,5 @@
 /**
- * The hand-maintained files under `entities/`: reading, checking and
+ * The hand-maintained files under `curated/entities/`: reading, checking and
  * appending. They are the record of every linking decision; the database
  * holds a copy (`anchorage-housing entities load`).
  *

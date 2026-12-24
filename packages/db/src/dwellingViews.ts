@@ -4,7 +4,7 @@
  *
  * Identity comes from two places. `dwelling_ids` holds the ids the rules
  * minted (`anchorage-housing dwellings assign`), and `curated_dwellings` the
- * ones a person or agent created in `dwellings/dwellings.csv`. A record
+ * ones a person or agent created in `curated/dwellings/dwellings.csv`. A record
  * (a parcel, a registration or a listing) is placed in a dwelling by a rule
  * (`dwelling_assignments`) or by a decision (`curated_dwelling_decisions`);
  * a decision outranks a rule. Corrections and merges come from the files
@@ -65,11 +65,11 @@ const UNLINKED_RULE = 'unlinked@1' satisfies DwellingRule;
 export const DWELLING_SOURCES = ['parcel', 'registration', 'listing'] as const;
 export type DwellingSource = (typeof DWELLING_SOURCES)[number];
 
-/** What a decision in `dwellings/decisions.csv` says. */
+/** What a decision in `curated/dwellings/decisions.csv` says. */
 export const DWELLING_VERDICTS = ['is', 'is_not'] as const;
 export type DwellingVerdict = (typeof DWELLING_VERDICTS)[number];
 
-/** The fields `dwellings/corrections.csv` may set. */
+/** The fields `curated/dwellings/corrections.csv` may set. */
 export const DWELLING_CORRECTABLE_FIELDS = ['street', 'unit', 'parcel_id', 'bedrooms'] as const;
 export type DwellingCorrectableField = (typeof DWELLING_CORRECTABLE_FIELDS)[number];
 
@@ -558,7 +558,7 @@ export const listingComponents = defineView(
 // --------------------------------------------------------------------------
 // Identity and members
 
-/** Every dwelling id, minted by a rule or created in dwellings/dwellings.csv, with its identity when it was made. */
+/** Every dwelling id, minted by a rule or created in curated/dwellings/dwellings.csv, with its identity when it was made. */
 export const dwellingIdentities = defineView(
   'dwelling_identities',
   {
@@ -593,7 +593,7 @@ export const dwellingIdentities = defineView(
   },
   {
     comment:
-      'Every dwelling id: minted by a rule (dwelling_ids) or created in dwellings/dwellings.csv (curated_dwellings), with its street, unit and parcel when made.',
+      'Every dwelling id: minted by a rule (dwelling_ids) or created by hand (curated_dwellings), with its street, unit and parcel when made.',
   },
 );
 
@@ -665,7 +665,7 @@ export const dwellingDecisions = defineView(
       ) = 1`,
     );
   },
-  { comment: 'The latest decision in dwellings/decisions.csv for each record and dwelling.' },
+  { comment: 'The latest decision in curated_dwelling_decisions for each record and dwelling.' },
 );
 
 /**

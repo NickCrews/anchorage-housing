@@ -87,7 +87,7 @@ decide and apply check each key against --db when it exists: a key no
 mention or voter has is an error, and nothing is recorded.
 
 options:
-  --dir PATH   the entities files (default: the repo's entities/)
+  --dir PATH   the entities files (default: the repo's curated/entities/)
   --db PATH    the database (default: the repo's data/anchorage_housing.duckdb)
   --by WHO     who decides: a handle, or 'claude' for an agent (decide,
                apply, mail-drop, relate, merge)

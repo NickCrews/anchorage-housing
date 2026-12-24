@@ -20,7 +20,7 @@ the relationships do not.
 | **The State of Alaska's Division of Corporations** | every active Alaska business license (owner, trade name, physical and mailing address); every registered corporation, LLC and partnership; their members, officers and registered agents | `pnpm scrape state-business`, weekly | `state_*` |
 | **The State of Alaska's voter list** | every registered voter: name, residence and mailing address, party, registration dates, voting history | a CSV the Division of Elections provides on request, loaded by `pnpm scrape voters` | `state_voters` |
 | **HUD** | Fair Market Rents by bedroom count, every fiscal year since FY2017, for every borough and census area in Alaska | `pnpm scrape hud`, monthly, with a HUD User API token | `hud_*` |
-| **Reviewers** | entities, and decisions linking the names in the sources to them | `entities/`, loaded by `pnpm entities load` | `curated_*` |
+| **Reviewers** | entities, and decisions linking the names in the sources to them | `curated/entities/`, loaded by `pnpm entities load` | `curated_*` |
 | **The Clerk's registration layer** (archive) | registrations as the Municipal Clerk's ArcGIS layer published them, until it went private | nothing reads it now | `muni_str_*` |
 | **Facebook** | posts offering or asking for housing in Anchorage-area groups and Marketplace: kind of offer, building, bedrooms, bathrooms, size, asking prices, and the address of an advertisement | `pnpm scrape facebook`, from private export bundles, whenever a new bundle arrives | `facebook_*` |
 
@@ -159,7 +159,7 @@ applied.
 ### Registrations a listing does not show
 
 Some hosts register and leave the id off the listing, or type `Exempt` or a
-wrong id. `dwellings/registration_matches.csv` records the registration found
+wrong id. `curated/dwellings/registration_matches.csv` records the registration found
 for such a listing, with who decided and why, and
 `listing_registration_matches` has the matches in force. The candidates are
 active registrations that no listing cites, near the listing's coordinate. A
@@ -238,7 +238,7 @@ Three different parties, and none is an identity across sources:
 ### Entities
 
 An **entity** is a person or organization behind those names, recorded by a
-reviewer in `entities/`. Matching is not automatic. Each source's names are
+reviewer in `curated/entities/`. Matching is not automatic. Each source's names are
 reduced to an evidence key: the name with word order, punctuation and
 company-suffix spelling removed, and the mailing address with street
 abbreviations and unit words normalized. A reviewer, a person or an agent,

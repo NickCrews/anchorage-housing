@@ -107,7 +107,7 @@
  *   year is scraped again.
  * - `hud_scrape_runs`: one row per HUD scrape.
  *
- * This repo's own hand-maintained files under `entities/`, loaded whole by
+ * This repo's own hand-maintained files under `curated/entities/`, loaded whole by
  * `anchorage-housing entities load` (see `entity_` views and CONTRIBUTING):
  *
  * - `curated_entities`: one row per entity, a person or organization.
@@ -1099,9 +1099,9 @@ export const hudScrapeRuns = pgTable('hud_scrape_runs', {
 });
 
 // --------------------------------------------------------------------------
-// Curated: this repo's hand-maintained files under entities/
+// Curated: this repo's hand-maintained files under curated/entities/
 
-/** `entities/entities.csv`. */
+/** `curated/entities/entities.csv`. */
 export const curatedEntities = pgTable('curated_entities', {
   // 'E000123', assigned when the entity is created and never reused.
   entityId: varchar('entity_id').primaryKey(),
@@ -1113,7 +1113,7 @@ export const curatedEntities = pgTable('curated_entities', {
 });
 
 /**
- * `entities/decisions.csv`, the append-only log. A decision says whether an
+ * `curated/entities/decisions.csv`, the append-only log. A decision says whether an
  * evidence key names an entity. Every mention with that key, in any source
  * and from any later scrape, follows it. The latest decision for a
  * (name_key, address_key, entity_id) is the one that holds.
@@ -1140,7 +1140,7 @@ export const curatedEntityDecisions = pgTable('curated_entity_decisions', {
   note: varchar('note'),
 });
 
-/** `entities/relations.csv`: one entity's relation to another, ENTITY_RELATIONS. */
+/** `curated/entities/relations.csv`: one entity's relation to another, ENTITY_RELATIONS. */
 export const curatedEntityRelations = pgTable('curated_entity_relations', {
   seq: integer('seq').primaryKey(),
   decidedOn: day('decided_on').notNull(),
@@ -1154,7 +1154,7 @@ export const curatedEntityRelations = pgTable('curated_entity_relations', {
 });
 
 /**
- * `entities/mail_drops.csv`: address keys that unrelated entities share, such
+ * `curated/entities/mail_drops.csv`: address keys that unrelated entities share, such
  * as a mailbox store. A shared one is not evidence of the same entity.
  */
 export const curatedMailDrops = pgTable('curated_mail_drops', {
@@ -1257,9 +1257,9 @@ export const dwellingAssignRuns = pgTable('dwelling_assign_runs', {
 });
 
 // --------------------------------------------------------------------------
-// Curated: this repo's hand-maintained files under dwellings/
+// Curated: this repo's hand-maintained files under curated/dwellings/
 
-/** `dwellings/dwellings.csv`: dwellings a person or agent created. */
+/** `curated/dwellings/dwellings.csv`: dwellings a person or agent created. */
 export const curatedDwellings = pgTable('curated_dwellings', {
   dwellingId: varchar('dwelling_id').primaryKey(),
   createdOn: day('created_on').notNull(),
@@ -1271,7 +1271,7 @@ export const curatedDwellings = pgTable('curated_dwellings', {
 });
 
 /**
- * `dwellings/decisions.csv`, append-only. A decision places a record in a
+ * `curated/dwellings/decisions.csv`, append-only. A decision places a record in a
  * dwelling ('is') or takes it out ('is_not'). The latest decision
  * for a (source, source_id, dwelling_id) holds, and outranks the rules.
  */
@@ -1288,7 +1288,7 @@ export const curatedDwellingDecisions = pgTable('curated_dwelling_decisions', {
 });
 
 /**
- * `dwellings/corrections.csv`, append-only: a value for one of a dwelling's
+ * `curated/dwellings/corrections.csv`, append-only: a value for one of a dwelling's
  * DWELLING_CORRECTABLE_FIELDS. The latest for a (dwelling_id, field) holds;
  * an empty value clears it.
  */
@@ -1302,7 +1302,7 @@ export const curatedDwellingCorrections = pgTable('curated_dwelling_corrections'
   note: varchar('note'),
 });
 
-/** `dwellings/merges.csv`: a dwelling that is the same as another. Its id keeps resolving to merged_into. */
+/** `curated/dwellings/merges.csv`: a dwelling that is the same as another. Its id keeps resolving to merged_into. */
 export const curatedDwellingMerges = pgTable('curated_dwelling_merges', {
   seq: integer('seq').primaryKey(),
   decidedOn: day('decided_on').notNull(),
@@ -1313,7 +1313,7 @@ export const curatedDwellingMerges = pgTable('curated_dwelling_merges', {
 });
 
 /**
- * `dwellings/lodgings.csv`: each hotel, motel, inn, hostel or other lodging a
+ * `curated/dwellings/lodgings.csv`: each hotel, motel, inn, hostel or other lodging a
  * reviewer has identified, on its parcel. `evidence` says what ties the name
  * to the parcel.
  */
@@ -1330,7 +1330,7 @@ export const curatedLodgings = pgTable('curated_lodgings', {
 });
 
 /**
- * `dwellings/lodging_decisions.csv`, append-only: a listing, or every listing
+ * `curated/dwellings/lodging_decisions.csv`, append-only: a listing, or every listing
  * of a host, is ('is') or is not ('is_not') in a lodging. The latest decision
  * for a (source, source_id) holds, and one about a listing outranks one about
  * its host. `is_not` names no lodging.
@@ -1349,7 +1349,7 @@ export const curatedLodgingDecisions = pgTable('curated_lodging_decisions', {
 });
 
 /**
- * `dwellings/registration_matches.csv`, append-only: a registration a person
+ * `curated/dwellings/registration_matches.csv`, append-only: a registration a person
  * or agent found to cover a listing that shows no id on file ('is'), or not to
  * ('is_not'). The latest for a (listing_id, registration_id) holds.
  */

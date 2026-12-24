@@ -1,6 +1,6 @@
 /**
  * Which listings are in a hotel, motel, inn, hostel or other lodging, from
- * the decisions in `dwellings/lodging_decisions.csv` and Airbnb's own types.
+ * the decisions in `curated/dwellings/lodging_decisions.csv` and Airbnb's own types.
  * A lodging is not a dwelling, so its listings are not placed in one.
  */
 
@@ -104,6 +104,6 @@ export const listingLodgings = defineView(
   },
   {
     comment:
-      "One row per listing, active or not, in a hotel, motel, inn, hostel or other lodging. linked_by says why: a decision in dwellings/lodging_decisions.csv about the listing or its host, or airbnb_type, Airbnb's own type for a listing that shows no registration. Only a decision gives the lodging's name, parcel and evidence. A decision that a listing is not in a lodging leaves it out.",
+      "One row per listing, active or not, in a hotel, motel, inn, hostel or other lodging. linked_by says why: a decision in curated_lodging_decisions about the listing or its host, or airbnb_type, Airbnb's own type for a listing that shows no registration. Only a decision gives the lodging's name, parcel and evidence. A decision that a listing is not in a lodging leaves it out.",
   },
 );

@@ -176,7 +176,7 @@ rules run in the assign step and write `dwelling_assignments`.
 
 **Dwelling decision**:
 A placement, removal (`is_not`), correction or merge a person or an agent
-recorded in `dwellings/`. A decision outranks every rule.
+recorded in `curated/dwellings/`. A decision outranks every rule.
 
 **Merge**:
 Two dwelling ids found to be one dwelling. The merged id keeps resolving to the
@@ -238,7 +238,7 @@ _Avoid_: empire, holdings, inventory, tycoon
 
 **Entity**:
 One person or one organization (company, trust, government, nonprofit) that
-a reviewer has recorded in `entities/entities.csv`, with an id such as
+a reviewer has recorded in `curated/entities/entities.csv`, with an id such as
 `E000123`. The only identity in this database: owner, registrant, licensee
 and host are names in a source, and an entity is what a reviewer decided
 those names refer to. A couple is two entities. `E000000` means "not an
@@ -262,7 +262,7 @@ address is the rental's and a host has none.
 
 **Decision**:
 A reviewer's verdict on an evidence key and an entity, appended to
-`entities/decisions.csv` with who made it and when: the key names the entity
+`curated/entities/decisions.csv` with who made it and when: the key names the entity
 alone (`is`), names it among others (`includes`, as `SMITH JOHN & JANE`
 names two people), or does not name it (`is_not`). It is about the evidence,
 not about records: every mention with that key, including ones a later
@@ -285,7 +285,7 @@ on its own: a reviewer turns it into a decision or ignores it.
 
 **Mail drop**:
 An address many unrelated names use: a mailbox store, an office, an apartment
-building without unit numbers. Listed in `entities/mail_drops.csv`, so a
+building without unit numbers. Listed in `curated/entities/mail_drops.csv`, so a
 shared mail drop is not proposed as evidence that two names are one entity.
 
 **Voter**, **residence**:
@@ -436,7 +436,7 @@ _Avoid_: neighborhood, district, area
 The registration that covers a listing whose page does not show it: the host
 registered, but the listing shows nothing, `Exempt`, or an id no registration
 has. A person or an agent finds it by comparing places, names and titles, and
-records it in `dwellings/registration_matches.csv`. The view
+records it in `curated/dwellings/registration_matches.csv`. The view
 `listing_registration_matches` has the ones in force. It is an inference, so
 it never fills `registration_id`, which stays what the host typed, and it
 gives way as soon as the listing shows an id on file.

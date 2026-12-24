@@ -22,8 +22,8 @@ The workspace packages share the compiler options in `tsconfig.base.json`:
 | `packages/state-business-scraper` | the State of Alaska scrape from the Division of Corporations' database downloads: downloads them, checks them, replaces `state_business_licenses`, `state_entities` and `state_entity_officials` | `db`, `utils` |
 | `packages/hud-scraper` | the HUD scrape: Fair Market Rents for every Alaska borough and census area from the HUD User API, checked, replacing the years read in `hud_fair_market_rents` | `db`, `utils` |
 | `packages/voters-scraper` | the State of Alaska voter list load from the Division of Elections' CSV: reads it, checks it, replaces `state_voters` | `db`, `utils` |
-| `packages/entities` | the review files in `entities/`: reads, checks and appends them, loads them into the `curated_` tables, and lists proposals | `db`, `utils` |
-| `packages/dwellings` | the assign step that places records in dwellings, and the decision files in `dwellings/`: reads, checks, appends and loads them | `db`, `entities`, `utils` |
+| `packages/entities` | the review files in `curated/entities/`: reads, checks and appends them, loads them into the `curated_` tables, and lists proposals | `db`, `utils` |
+| `packages/dwellings` | the assign step that places records in dwellings, and the decision files in `curated/dwellings/`: reads, checks, appends and loads them | `db`, `entities`, `utils` |
 | `packages/parcels-scraper` | the parcel scrape from anchorage-property's published database: reads it, checks it, gives each parcel its community council, replaces `property_parcels` | `db`, `muni-gis-client`, `utils` |
 | `packages/permits-scraper` | the permit scrape: chooses which monthly permit reports to read, checks each against its totals, writes | `db`, `permits-client`, `utils` |
 | `packages/facebook-export` | the Facebook export bundle format and its DuckDB SQL validator, the contract with the separate Facebook scraper | `utils`, `@duckdb/node-api` |
@@ -69,7 +69,7 @@ pnpm scrape parcels        # anchorage-property's current parcels, same database
 pnpm scrape parcels --verbose --db /tmp/scratch.duckdb
 pnpm scrape state-business # Alaska business licenses, corporations and their officials, same database
 pnpm scrape permits        # the Muni's monthly building permit reports, same database
-pnpm scrape voters --source voter_lists/voterlist20260408.csv.gz  # the statewide voter list
+pnpm scrape voters --source packages/voters-scraper/voter_lists/voterlist20260408.csv.gz  # the statewide voter list
 pnpm scrape hud            # HUD's Fair Market Rents for Alaska; needs HUD_API_TOKEN in .env
 pnpm scrape facebook       # every export bundle in data/private/facebook/exports/
 pnpm scrape facebook --parser local --db /tmp/scratch.duckdb
@@ -238,7 +238,7 @@ in [tables.md](docs/tables.md#entities).
 
 ### The files
 
-`entities/` holds the record, edited only by appending, except that an entity's
+`curated/entities/` holds the record, edited only by appending, except that an entity's
 wrong `name` or `kind` is corrected in its row:
 
 - `entities.csv`: `entity_id,kind,name,note`. `E000000` is "not an entity".
@@ -336,10 +336,10 @@ different places:
   the database: it mints ids into `dwelling_ids` and records placements in
   `dwelling_assignments`, closing those a rule no longer makes. It runs after
   the airbnb, licenses and parcels scrapes, and in `dwellings.yml` after a
-  push to `dwellings/`. The rules are in `packages/dwellings/src/assign.ts`.
+  push to `curated/dwellings/`. The rules are in `packages/dwellings/src/assign.ts`.
   A changed rule gets a new name (`address@2`), so the placements say which
   version made them. Those an earlier version made stay in force.
-- **Decisions** go in `dwellings/`, edited only by appending:
+- **Decisions** go in `curated/dwellings/`, edited only by appending:
   - `dwellings.csv`: `dwelling_id,created_on,created_by,street,unit,parcel_id,note`,
     a dwelling no rule found.
   - `decisions.csv`: `decided_on,decided_by,source,source_id,verdict,dwelling_id,room,note`.
@@ -430,9 +430,9 @@ broken source stops only its own updates:
 | [`parcels.yml`](.github/workflows/parcels.yml) | anchorage-property's current parcels (`pnpm scrape parcels`) | 16:00 | Parcel scrape is failing |
 | [`state-business.yml`](.github/workflows/state-business.yml) | Alaska business licenses and entities (`pnpm scrape state-business`) | 20:00 Mondays | State business scrape is failing |
 | [`permits.yml`](.github/workflows/permits.yml) | Development Services' monthly permit reports (`pnpm scrape permits`) | 17:00 | Permit scrape is failing |
-| [`entities.yml`](.github/workflows/entities.yml) | `entities/` (`pnpm entities load`) | on a push to `main` that changes `entities/` | Loading entities is failing |
+| [`entities.yml`](.github/workflows/entities.yml) | `curated/entities/` (`pnpm entities load`) | on a push to `main` that changes `curated/entities/` | Loading entities is failing |
 | [`hud.yml`](.github/workflows/hud.yml) | HUD's Fair Market Rents (`pnpm scrape hud`), with the `HUD_API_TOKEN` secret | 21:00 on the 3rd of each month | HUD scrape is failing |
-| [`voters.yml`](.github/workflows/voters.yml) | the statewide voter list (`pnpm scrape voters`) | on a push to `main` that changes `voter_lists/`, or by hand | none: whoever runs it sees the result |
+| [`voters.yml`](.github/workflows/voters.yml) | the statewide voter list (`pnpm scrape voters`) | on a push to `main` that changes `packages/voters-scraper/voter_lists/`, or by hand | none: whoever runs it sees the result |
 | [`facebook.yml`](.github/workflows/facebook.yml) | `packages/facebook-import/tables/` (`pnpm scrape facebook --load`) | on a push to `main` that changes `packages/facebook-import/tables/`, or by hand | none: whoever runs it sees the result |
 
 Each first runs `pnpm typecheck` on `packages/cli` and the packages it

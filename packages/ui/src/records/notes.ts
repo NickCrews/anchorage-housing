@@ -1,5 +1,5 @@
 /**
- * The notes in the entity record (`entities/*.csv`), which say what each link
+ * The notes in the entity record (`curated/entities/*.csv`), which say what each link
  * rests on, in words for the site's readers.
  */
 

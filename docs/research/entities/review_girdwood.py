@@ -4,9 +4,9 @@ An agent's review, recorded with decided_by 'claude'. It decides only what
 the rules below make clear and leaves the rest unlinked, for the backlog.
 Run after `pnpm entities load`, from the repo root:
 
-    python -I docs/research/entities/review_girdwood.py data/anchorage_housing.duckdb entities
+    python -I docs/research/entities/review_girdwood.py data/anchorage_housing.duckdb curated/entities
 
-It appends to entities/entities.csv, decisions.csv and relations.csv.
+It appends to curated/entities/entities.csv, decisions.csv and relations.csv.
 
 Rules:
 

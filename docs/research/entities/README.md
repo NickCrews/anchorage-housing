@@ -4,7 +4,7 @@
 entities behind Girdwood's short-term rentals, by an agent (`decided_by`
 `claude`). Its docstring gives the rules. It was run on 2026-12-14 against the
 latest-data database, with that day's state business license scrape, starting
-from an `entities/` that held only `E000000` and the mail drops.
+from a `curated/entities/` that held only `E000000` and the mail drops.
 
 It added 617 entities, 1,317 decisions and 210 relations. Of the mentions
 behind Girdwood's active STRs:
@@ -117,7 +117,7 @@ trust. As of 2026-12-23, of 279 active listings, 277 have a known host and all
 have a parcel; all 230 parcels have a known owner, and 228 lead to a person.
 
 Condo listings often register the building, so 19 corrections in
-`dwellings/corrections.csv` place them on their unit's parcel, from the unit
+`curated/dwellings/corrections.csv` place them on their unit's parcel, from the unit
 number in the listing's text or its registration.
 
 Not known:

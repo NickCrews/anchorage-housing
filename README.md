@@ -82,7 +82,7 @@ What each question can answer today. The quoted questions are sections of the
 
 **Work in this repo**
 
-- Reviewing `dwelling_conflicts` and recording decisions in `dwellings/`,
+- Reviewing `dwelling_conflicts` and recording decisions in `curated/dwellings/`,
   starting with addresses whose registrations carry no unit designator.
 - Long-term rentals, owner-occupied and vacant dwellings, so question 1 covers
   every dwelling and not only short-term rentals.

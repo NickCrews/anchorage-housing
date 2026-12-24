@@ -1,7 +1,7 @@
 # `@anchorage-housing/entities`
 
 The review of who is behind the names in the sources. The files under
-`entities/` are the record: the entities (one person or one organization
+`curated/entities/` are the record: the entities (one person or one organization
 each), the decisions linking evidence keys to them, the relations between
 them and the mail drops. This package reads, checks and appends those
 files, loads them into the `curated_` tables, and lists the proposals the

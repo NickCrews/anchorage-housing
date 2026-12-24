@@ -1301,7 +1301,7 @@ export const registrationsActive = defineView('registrations_active', registrati
 /**
  * The registration that covers each listing whose page does not show it: the
  * host registered, but the listing shows nothing, `Exempt`, or an id no
- * registration has. From the decisions in dwellings/registration_matches.csv.
+ * registration has. From the decisions in curated/dwellings/registration_matches.csv.
  * A listing that shows an id on file is left out, since the id it shows
  * outranks a match.
  */
@@ -1358,7 +1358,7 @@ export const listingRegistrationMatches = defineView(
   },
   {
     comment:
-      'One row per listing whose page shows no id on file but whose registration a person or agent found (dwellings/registration_matches.csv), with who decided and why. A listing that comes to show an id on file leaves the view.',
+      'One row per listing whose page shows no id on file but whose registration a person or agent found (curated_registration_matches), with who decided and why. A listing that comes to show an id on file leaves the view.',
   },
 );
 

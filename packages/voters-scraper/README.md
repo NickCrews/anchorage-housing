@@ -11,7 +11,7 @@ current state: each load replaces the table.
 - `checks.ts`: the checks the file must pass before the table is replaced
 
 ```sh
-pnpm scrape voters --source voter_lists/voterlist20260408.csv.gz
+pnpm scrape voters --source packages/voters-scraper/voter_lists/voterlist20260408.csv.gz
 pnpm scrape voters --source ~/voters.csv --list-date 2026-04-08 --db /tmp/scratch.duckdb
 ```
 
@@ -19,7 +19,7 @@ pnpm scrape voters --source ~/voters.csv --list-date 2026-04-08 --db /tmp/scratc
 
 The Division of Elections provides the list as a CSV on request, for a $20
 fee. There is no URL to fetch on a schedule: the list is committed, gzipped,
-to [`voter_lists/`](../../voter_lists/README.md). The file name carries the date
+to [`voter_lists/`](voter_lists/README.md). The file name carries the date
 the Division produced it (`voterlist20260408.csv`); `--list-date` gives it
 when the name does not. The 2026-04-08 list has 593,241 voters.
 
