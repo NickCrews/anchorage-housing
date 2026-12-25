@@ -20,7 +20,10 @@ import { addDays, type IsoDate } from '@anchorage-housing/utils/dates';
 import {
   buildingType,
   nightsFrom,
+  priceAmount,
+  priceLine,
   registrationId,
+  searchPrice,
   stayNights,
   type FirstReview,
   type HostCard,
@@ -73,6 +76,7 @@ export async function recordObservations(
     listings.map((listing) => {
       const page = pages.get(listing.id);
       const quoted = quotes.get(listing.id);
+      const priced = searchPrice(listing.price);
       return {
         listingId: BigInt(listing.id),
         scrapeDate,
@@ -82,9 +86,9 @@ export async function recordObservations(
         url: listingUrl(listing.id),
         badges: [...listing.badges],
         ratingValue: listing.rating,
-        reviewCount: listing.reviewCount,
-        priceHintPerNight: listing.price?.nightly?.amount ?? listing.price?.total?.amount ?? null,
-        priceNights: listing.price?.nights ?? null,
+        reviewCount: null,
+        priceHintPerNight: priced?.nightly ?? null,
+        priceNights: priced?.nights ?? null,
         pageFetchOk: page !== undefined,
         locationIsExact: page?.location?.exact ?? null,
         locationExactAddress: page?.address ?? null,
@@ -99,8 +103,8 @@ export async function recordObservations(
         bathrooms: page?.bathrooms?.text ?? null,
         quoteCheckIn: quoted?.stay.checkIn ?? null,
         quoteNights: quoted ? stayNights(quoted.stay) : null,
-        quoteTotal: quoted?.quote?.total.amount ?? null,
-        quoteBreakdown: quoted?.quote ? [...quoted.quote.breakdown] : null,
+        quoteTotal: quoted?.quote ? priceAmount(quoted.quote) : null,
+        quoteBreakdown: quoted?.quote ? quoted.quote.items.map(priceLine) : null,
         buildingType: page ? buildingType(page) : null,
         registrationText: page ? (page.registration ?? '') : null,
       };

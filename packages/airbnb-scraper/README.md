@@ -221,7 +221,8 @@ failure-rate checks judge them in aggregate.
   (`sqlLiteral('entire_home' satisfies ListingType)`, with `utils/src/sql.ts`), and the `listing_type_known` and
   `building_type_known` checks fail a run that stored anything else.
   `airbnb.ts` fails to compile if airbnb-dlp's room types and
-  `LISTING_TYPES` differ. A building type outside the set is stored as NULL
+  `LISTING_TYPES` differ, or if airbnb-dlp knows a property type
+  `BUILDING_TYPES` lacks. A building type outside the set is stored as NULL
   with a warning; add it to `BUILDING_TYPES` to keep it.
 
 ## Adding Vrbo

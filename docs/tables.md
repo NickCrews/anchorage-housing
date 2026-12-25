@@ -47,7 +47,9 @@ columns:
   `quote_check_in`, the listing's earliest bookable stay that day, and
   `quote_breakdown` its price-detail lines, which show discounts and fees.
   `quote_total` is the sum of the breakdown's items; the oldest rows hold the
-  displayed total, rounded to the dollar. A stay Airbnb would not quote has
+  displayed total, rounded to the dollar. Airbnb prices stays of about a month
+  or more by the month: when the breakdown has an "Average monthly price",
+  `quote_total` is for a month, not for `quote_nights`. A stay Airbnb would not quote has
   its check-in and nights with a NULL total. `price_hint_per_night` and
   `price_nights` are search's price: the nightly rate of a stay of
   `price_nights` nights that Airbnb picks. `registration_text` is the
