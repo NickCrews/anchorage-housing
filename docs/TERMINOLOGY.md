@@ -126,6 +126,13 @@ nights"), not per night, so the price data is a **quote**: `quote_total` for
 `quote_nights` nights from `quote_check_in`.
 _Avoid_: booking, reservation, trip
 
+**Stay length**:
+How long a guest stayed, in Airbnb's four labels, on some of its reviews:
+`one-night`, `few-nights`, `about-a-week`, `over-a-week`. `stay_length` on
+`airbnb_reviews`. The number of nights in a stay is its nights, not its
+length.
+_Avoid_: highlight (Airbnb's own word, which also covers kinds of trip)
+
 **Fair Market Rent**:
 HUD's estimate of the 40th-percentile gross rent (rent plus utilities) of a
 standard-quality dwelling with a given number of bedrooms (0, an

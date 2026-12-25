@@ -79,9 +79,11 @@ it('stores the hosts, calendars, quotes and first reviews', async () => {
        (SELECT count(DISTINCT listing_id) FROM airbnb_calendar_status)::INT AS calendars,
        (SELECT count(*) FROM airbnb_calendar_status WHERE night_date < valid_from)::INT AS backdated,
        (SELECT count(*) FROM airbnb_listing_observations WHERE quote_total > 0)::INT AS priced,
-       (SELECT count(*) FROM airbnb_listing_first_reviews)::INT AS first_reviews`,
+       (SELECT count(*) FROM airbnb_listing_first_reviews)::INT AS first_reviews,
+       (SELECT count(*) FROM airbnb_review_reads)::INT AS review_reads,
+       (SELECT sum(review_count) FROM airbnb_review_reads)::INT - (SELECT count(*) FROM airbnb_reviews)::INT AS unread_reviews`,
   );
-  expect(counts).toEqual([{ hosts: 1, calendars: 11, backdated: 0, priced: 9, first_reviews: 11 }]);
+  expect(counts).toEqual([{ hosts: 1, calendars: 11, backdated: 0, priced: 9, first_reviews: 11, review_reads: 11, unread_reviews: 0 }]);
 });
 
 it('passes every check except those that need the whole Municipality', () => {

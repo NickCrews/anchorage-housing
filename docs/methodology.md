@@ -32,8 +32,9 @@ bands so no query paginates
 coordinate falls inside the Muni's boundary. It then reads every listing's
 page (exact-location flag, registration id or exemption claim, host and host
 card, listing type, guest, bed, bedroom and bathroom counts, photos), its
-twelve-month calendar, the price of its earliest bookable stay, and, once per
-listing, the date of its oldest review.
+twelve-month calendar, the price of its earliest bookable stay, and, about
+weekly, when its newest reviews were posted and how long those guests stayed.
+Reviews' text, ratings and authors are not collected.
 
 **Licenses.** CityView numbers every license of every type from one
 counter, and most ids are hidden. The license scrape reads new ids each

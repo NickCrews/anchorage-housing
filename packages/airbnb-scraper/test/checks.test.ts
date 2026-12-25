@@ -57,6 +57,7 @@ async function seedMinimal(
   pages: readonly TestPage[] = [],
   firstReviews: { attempted: number; failed: number } = { attempted: 0, failed: 0 },
   extra: readonly SearchListing[] = [],
+  newestReviews: { attempted: number; failed: number } = { attempted: 0, failed: 0 },
 ): Promise<Database> {
   const dir = await mkdtemp(join(tmpdir(), 'anchorage-housing-'));
   temporary.push(dir);
@@ -82,6 +83,8 @@ async function seedMinimal(
     pageFetchFailed: null,
     firstReviewFetchAttempted: firstReviews.attempted,
     firstReviewFetchFailed: firstReviews.failed,
+    reviewFetchAttempted: newestReviews.attempted,
+    reviewFetchFailed: newestReviews.failed,
     quoteFetchAttempted: null,
     quoteFetchFailed: null,
     hostProfileAttempted: hostStats.attempted,
@@ -320,6 +323,15 @@ it('skips first_review_failure_rate on a run with nothing to resolve', async () 
 
   const { byName } = await check(db);
   expect(byName['first_review_failure_rate']).toBeUndefined();
+});
+
+it('warns without failing the run when many reads of the newest reviews failed', async () => {
+  const db = await seedMinimal([], undefined, undefined, { attempted: 100, failed: 90 });
+
+  const { byName, all } = await check(db);
+  expect(byName['review_failure_rate']!.passed).toBe(false);
+  expect(byName['review_failure_rate']!.detail).toContain('90/100');
+  expect(report(all)).toBe(true);
 });
 
 /** Every seeded listing's page read, each under its own host, `withCard` of them with a card. */
