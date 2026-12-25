@@ -13,8 +13,7 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
-    "@anchorage-housing/db": "workspace:*",
-    "@anchorage-housing/utils": "workspace:*"
+    "@anchorage-housing/db": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",
