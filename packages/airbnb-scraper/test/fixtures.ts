@@ -1,9 +1,19 @@
 /** Builders for airbnb-dlp results, in the shapes `store.ts` takes. */
 
-import type { Calendar, CalendarDay, Listing, ListingId, PriceQuote, RoomType, SearchListing } from 'airbnb-dlp';
+import type { Calendar, CalendarDay, LineItem, Listing, ListingId, Price, RoomType, SearchListing } from 'airbnb-dlp';
 import type { IsoDate } from '@anchorage-housing/utils/dates';
 
 import type { HostCard, StayQuote } from '../src/airbnb.ts';
+
+export function nightsLine(nights: number, perNight: number): LineItem {
+  return {
+    type: 'nights',
+    rawText: `${nights} nights x $${perNight.toFixed(2)}`,
+    amount: { amount: nights * perNight, currency: 'USD' },
+    nights,
+    perNight: { amount: perNight, currency: 'USD' },
+  };
+}
 
 export interface MakeListingOptions {
   lat?: number;
@@ -20,12 +30,12 @@ export function makeListing(
     name,
     location: { lat: options.lat ?? 60.95, lng: -149.1 },
     rating: 4.9,
-    reviewCount: 10,
     badges: options.badges ?? [],
     price: {
+      per: 'stay',
       total: { amount: 750, currency: 'USD' },
       nights: 5,
-      nightly: { amount: 150, currency: 'USD' },
+      items: [nightsLine(5, 150)],
     },
   };
 }
@@ -75,7 +85,8 @@ function toListing(p: TestPage): Listing {
     address: p.locationExactAddress ?? null,
     roomType: p.listingType ?? null,
     roomTypeText: null,
-    propertyType: p.buildingType ?? null,
+    propertyType: null,
+    propertyTypeText: p.buildingType ?? null,
     guestCapacity: p.guestCapacity ?? null,
     beds: p.beds ?? null,
     bedrooms: p.bedrooms == null ? null : { count: null, text: p.bedrooms },
@@ -94,6 +105,7 @@ function toListing(p: TestPage): Listing {
                 : null,
           },
     photoUrls: p.photoUrls ?? [],
+    amenities: null,
   };
 }
 
@@ -107,7 +119,7 @@ export interface TestQuote {
   checkIn?: IsoDate;
   checkOut?: IsoDate;
   /** Null: Airbnb would not quote the stay. */
-  quote?: PriceQuote | null;
+  quote?: Price | null;
 }
 
 export function quote(listingId: string, fields: Omit<TestQuote, 'listingId'> = {}): TestQuote {
@@ -122,7 +134,7 @@ export function quoteMap(quotes: readonly TestQuote[]): Map<ListingId, StayQuote
         stay: { id: q.listingId, checkIn: q.checkIn ?? '2026-09-01', checkOut: q.checkOut ?? '2026-09-03' },
         quote:
           q.quote === undefined
-            ? { total: { amount: 241, currency: 'USD' }, breakdown: ['2 nights x $120.50: $241.00'] }
+            ? { per: 'stay', total: { amount: 241, currency: 'USD' }, nights: 2, items: [nightsLine(2, 120.5)] }
             : q.quote,
       },
     ]),

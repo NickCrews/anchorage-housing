@@ -14,12 +14,14 @@ import {
   type BBox,
   type Calendar,
   type Client,
+  type LineItem,
   type Listing,
   type ListingId,
-  type RoomType,
   type Outcome,
-  type PriceQuote,
+  type Price,
+  type PropertyType,
   type Result,
+  type RoomType,
   type SearchListing,
   type Stay,
 } from 'airbnb-dlp';
@@ -133,9 +135,13 @@ type SameSet<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
 const ROOM_TYPES_ARE_LISTING_TYPES: SameSet<RoomType, ListingType> = true;
 void ROOM_TYPES_ARE_LISTING_TYPES;
 
+/** Fails to compile when airbnb-dlp knows a property type `BUILDING_TYPES` lacks. */
+const PROPERTY_TYPES_ARE_BUILDING_TYPES: Uppercase<PropertyType> extends BuildingType ? true : false = true;
+void PROPERTY_TYPES_ARE_BUILDING_TYPES;
+
 /** The page's building type, or null, with a warning, for one outside `BUILDING_TYPES`. */
 export function buildingType(page: Listing): BuildingType | null {
-  const value = page.propertyType;
+  const value = page.propertyTypeText;
   if (value === null || isBuildingType(value)) return value;
   log.warn(`listing ${page.id}: building type ${value} is not in BUILDING_TYPES; storing NULL`);
   return null;
@@ -256,7 +262,25 @@ export function nightsFrom(calendar: Calendar, minDate: IsoDate): CalendarNight[
 export interface StayQuote {
   stay: Stay;
   /** Null when Airbnb would not quote the stay. */
-  quote: PriceQuote | null;
+  quote: Price | null;
+}
+
+/** What `price` charges: for the stay, or for a month when Airbnb prices a long stay by the month. */
+export function priceAmount(price: Price): number {
+  return price.per === 'month' ? price.perMonth.amount : price.total.amount;
+}
+
+/** A price line as stored: "5 nights x $120.00 $600.00", "Special offer -$59.54". */
+export function priceLine({ rawText, amount: { amount } }: LineItem): string {
+  const dollars = Math.abs(amount).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return `${rawText} ${amount < 0 ? '-' : ''}$${dollars}`;
+}
+
+/** The nightly rate and nights of the stay search priced. Null for a price by the month, which has neither. */
+export function searchPrice(price: Price | null): { nightly: number; nights: number } | null {
+  if (price?.per !== 'stay') return null;
+  const line = price.items.find((item) => item.type === 'nights');
+  return { nightly: line?.perNight.amount ?? price.total.amount / price.nights, nights: price.nights };
 }
 
 export interface QuotePass {

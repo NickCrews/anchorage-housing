@@ -181,6 +181,7 @@ export const airbnbListingObservations = pgTable(
 
     // These change most days, so they are not part of the version key.
     ratingValue: doublePrecision('rating_value'),
+    // From search. NULL on rows from after search stopped giving it.
     reviewCount: integer('review_count'),
     // The nightly rate of the stay search priced, else its total; and that
     // stay's nights, usually 5 when the search has no dates.
@@ -212,9 +213,10 @@ export const airbnbListingObservations = pgTable(
     // from quote_check_in, and quote_breakdown its price-detail lines, which
     // show discounts and fees. All four are NULL when the calendar had no
     // bookable stay or the quote failed; the total and breakdown alone are
-    // NULL when Airbnb would not quote the stay. quote_total is the sum of the breakdown's
-    // items, in dollars and cents; the oldest rows hold the displayed total,
-    // rounded to the dollar.
+    // NULL when Airbnb would not quote the stay. quote_total is the sum of
+    // the breakdown's items, in dollars and cents: for a month, not the stay,
+    // when Airbnb prices a long stay by the month ("Average monthly price").
+    // The oldest rows hold the displayed total, rounded to the dollar.
     quoteCheckIn: day('quote_check_in'),
     quoteNights: integer('quote_nights'),
     quoteTotal: doublePrecision('quote_total'),
