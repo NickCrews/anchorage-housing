@@ -2,7 +2,7 @@ import type { FC } from 'react';
 import { int, money, monthName, pct1 } from '../../format';
 import { useRow } from '../../lib/query';
 import { Estimated } from '../../estimates/Estimated';
-import { NO_GUESTS_SQL } from '../../model/estimates';
+import { NO_GUESTS_SQL } from '@anchorage-housing/booking-model/estimates';
 import { Chapter, ChapterGrid, useStepState } from '../Chapter';
 import { useStory } from '../context';
 import { useStartedMonths } from '../hooks';

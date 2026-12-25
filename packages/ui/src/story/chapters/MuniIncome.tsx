@@ -14,12 +14,12 @@ import {
 } from 'recharts';
 import { int, money, monthLabel, monthName, pct1 } from '../../format';
 import { useRow, useRows } from '../../lib/query';
-import { NO_GUESTS_SQL, ROOM_TAX_RATE } from '../../model/estimates';
+import { NO_GUESTS_SQL, ROOM_TAX_RATE } from '@anchorage-housing/booking-model/estimates';
 import { Chapter, ChapterGrid, useStepState } from '../Chapter';
 import { useStory } from '../context';
 import { useStartedMonths } from '../hooks';
 import { listingMonthsSql } from '../sql';
-import { revenueCol } from '../../model/assumptions';
+import { revenueCol } from '@anchorage-housing/booking-model/assumptions';
 import { axisProps, Caveat, ChartBox, COLOR, N, Segmented, Select, tooltipProps } from '../ui';
 import { selectedListingsSql, useXf } from '../xf/context';
 import { TABLE_COLUMNS } from '../xf/table';

@@ -16,7 +16,7 @@ import {
 } from 'recharts';
 import { int, monthLabel, monthName, pct1, shortDate } from '../../format';
 import { useRow, useRows } from '../../lib/query';
-import { FREH_BOOKED_NIGHTS, FREH_OFFERED_NIGHTS, FREH_WINDOW_NIGHTS, FREHM_MIN_NIGHTS } from '../../model/freh';
+import { FREH_BOOKED_NIGHTS, FREH_OFFERED_NIGHTS, FREH_WINDOW_NIGHTS, FREHM_MIN_NIGHTS } from '@anchorage-housing/booking-model/freh';
 import { Estimated } from '../../estimates/Estimated';
 import { Chapter, ChapterGrid, useStepState } from '../Chapter';
 import { useStory } from '../context';
@@ -24,7 +24,7 @@ import { useStartedMonths } from '../hooks';
 import { ESTIMATES_PAGE } from '../../reports/paths';
 import { Link } from '@tanstack/react-router';
 import { listingMonthsSql } from '../sql';
-import { MODEL_COLUMNS } from '../../model/assumptions';
+import { MODEL_COLUMNS } from '@anchorage-housing/booking-model/assumptions';
 import { axisProps, Caveat, ChartBox, COLOR, N, Segmented, Select, Swatch, tooltipProps } from '../ui';
 import { selectedListingsSql, useXf } from '../xf/context';
 import { FREHM_VALUES, TABLE_COLUMNS, valueFill } from '../xf/table';

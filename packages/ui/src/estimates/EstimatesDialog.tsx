@@ -2,9 +2,9 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle, Spinner } from '
 import { useEffect, useId, useState, type FC, type ReactNode } from 'react';
 
 import { int, longDate, money, monthName, pct1 } from '../format';
-import { DEFAULT_ASSUMPTIONS, isDefault, MODEL_COLUMNS, modelLabel, MODELS, type Assumptions } from '../model/assumptions';
-import { LAST_MONTH_SQL, ROOM_TAX_RATE } from '../model/estimates';
-import { FREH_BOOKED_NIGHTS, FREH_OFFERED_NIGHTS, FREH_WINDOW_NIGHTS, FREHM_MIN_NIGHTS } from '../model/freh';
+import { DEFAULT_ASSUMPTIONS, isDefault, MODEL_COLUMNS, modelLabel, MODELS, type Assumptions } from '@anchorage-housing/booking-model/assumptions';
+import { LAST_MONTH_SQL, ROOM_TAX_RATE } from '@anchorage-housing/booking-model/estimates';
+import { FREH_BOOKED_NIGHTS, FREH_OFFERED_NIGHTS, FREH_WINDOW_NIGHTS, FREHM_MIN_NIGHTS } from '@anchorage-housing/booking-model/freh';
 import { sqlString, useQuery } from '../records/sql';
 import { ESTIMATES_PAGE } from '../reports/paths';
 import { REPO_URL } from '../site/links';

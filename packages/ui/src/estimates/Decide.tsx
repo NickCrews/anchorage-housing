@@ -1,6 +1,6 @@
 import { useId, useState, type FC } from 'react';
 
-import { DEFAULT_ASSUMPTIONS } from '../model/assumptions';
+import { DEFAULT_ASSUMPTIONS } from '@anchorage-housing/booking-model/assumptions';
 import { COLOR } from '../story/ui';
 import { FIRST_READ, SEEN, UNDER_MIN, type Closing } from './evidence';
 

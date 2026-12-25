@@ -1,5 +1,5 @@
 /**
- * What `docs/research/occupancy-backtest/backtest.py` found, for the page that
+ * What `packages/booking-model/backtest/backtest.py` found, for the page that
  * explains the estimates. The site cannot run it: the reviews it reads are not
  * in every run, and hiding runs means estimating again for each test.
  */

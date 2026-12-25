@@ -4,8 +4,8 @@ import type { StateCreator } from 'zustand';
 
 import type { DataInitSliceState } from '../dataInitSlice';
 import { replacing } from '../lib/keptTables';
-import { DEFAULT_ASSUMPTIONS, type Assumptions } from '../model/assumptions';
-import { assumedStatements } from '../model/estimates';
+import { DEFAULT_ASSUMPTIONS, type Assumptions } from '@anchorage-housing/booking-model/assumptions';
+import { assumedStatements } from '@anchorage-housing/booking-model/estimates';
 import { rebuildRecordEstimates } from '../records/prepare';
 
 export type EstimatesSliceState = {

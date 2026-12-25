@@ -1,8 +1,8 @@
 import {DuckDBInstance, type DuckDBConnection} from '@duckdb/node-api';
 import {afterEach, beforeEach, expect, test} from 'vitest';
 
-import {DEFAULT_ASSUMPTIONS, type Assumptions} from '../src/model/assumptions.ts';
-import {LATE_STATEMENTS, NIGHT_STATEMENTS, nightsView, statesView} from '../src/model/nights.ts';
+import {DEFAULT_ASSUMPTIONS, type Assumptions} from '../src/assumptions.ts';
+import {LATE_STATEMENTS, NIGHT_STATEMENTS, nightsView, statesView} from '../src/nights.ts';
 
 const DAY = 86_400_000;
 const START = Date.UTC(2026, 0, 1);

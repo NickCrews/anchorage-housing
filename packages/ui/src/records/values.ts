@@ -1,6 +1,6 @@
 /** The values of category columns, in the order they take colors (`workspace/palette.ts`), and what readers see for them. */
-import { REGISTRATION_VALUES } from '../model/listings';
-import { LISTING_STATUS as STATUSES } from '../model/use';
+import { REGISTRATION_VALUES } from '@anchorage-housing/booking-model/listings';
+import { LISTING_STATUS as STATUSES } from '@anchorage-housing/booking-model/use';
 
 /** How a category column's values are colored: spread into a `Column`. */
 interface Values {

@@ -3,8 +3,8 @@ import type { RoomShellSliceState } from '@sqlrooms/room-shell';
 import type { StateCreator } from 'zustand';
 import { forgetDatabaseFile, hasDatabaseFile, openDatabaseFile } from './lib/databaseFile';
 import { createTable, createView, startTables } from './lib/keptTables';
-import { DEFAULT_ASSUMPTIONS } from './model/assumptions';
-import { assumedStatements, ESTIMATE_STATEMENTS, type Statement } from './model/estimates';
+import { DEFAULT_ASSUMPTIONS } from '@anchorage-housing/booking-model/assumptions';
+import { assumedStatements, ESTIMATE_STATEMENTS, type Statement } from '@anchorage-housing/booking-model/estimates';
 
 /**
  * Tables and views from the attached database that are exposed in the main

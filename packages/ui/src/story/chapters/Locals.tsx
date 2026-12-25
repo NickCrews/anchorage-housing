@@ -7,7 +7,7 @@ import { useStory } from '../context';
 import { useStartedMonths } from '../hooks';
 import { axisProps, Caveat, CATEGORY, ChartBox, N, Segmented, Select, tooltipProps } from '../ui';
 import { selectedListingsSql, useXf } from '../xf/context';
-import { LIVES_THERE_SQL } from '../../model/listings';
+import { LIVES_THERE_SQL } from '@anchorage-housing/booking-model/listings';
 import { TABLE_COLUMNS, valueFill } from '../xf/table';
 import { XfProvider } from '../xf/XfProvider';
 import { XfSide } from '../xf/XfSide';

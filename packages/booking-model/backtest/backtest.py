@@ -1,7 +1,7 @@
 """Tests the site's estimates of bookings against evidence they do not use.
 
     pip install duckdb numpy pandas
-    python3 docs/research/occupancy-backtest/backtest.py [path/to/anchorage_housing.duckdb]
+    python3 packages/booking-model/backtest/backtest.py [path/to/anchorage_housing.duckdb]
 
 1. Reviews: guests leave them within 14 days of checking out, and a host closing
    the calendar leaves none. How many reviews follow each kind of closing?
@@ -183,4 +183,5 @@ def main():
         SELECT dwelling_frehm AS frehm, count(*) AS dwellings, round(avg(guest_share)) AS guests, round(avg(unsold_share)) AS unsold, round(avg(closed_share)) AS closed FROM dwelling_use GROUP BY 1 ORDER BY 1""").df())
 
 
-main()
+if __name__ == "__main__":
+    main()

@@ -1,12 +1,12 @@
 # Which closed nights did guests book? A backtest
 
 Measured on the runs of 2026-09-24 to 2026-12-23, on the published database.
-The figures come from [backtest.py](backtest.py), which runs the site's own SQL.
+The figures come from [backtest.py](../../../packages/booking-model/backtest/backtest.py), which runs the site's own SQL.
 Those marked † came from one-off queries on the same data.
 
 ```sh
 pip install duckdb numpy pandas
-python3 docs/research/occupancy-backtest/backtest.py
+python3 packages/booking-model/backtest/backtest.py
 ```
 
 **Goal:** test the site's estimates of bookings, occupancy and earnings
@@ -118,6 +118,35 @@ thresholds on that split:
 | mainly short-term rentals (FREHM) | 686 | 47% | 41% | 11% |
 | not | 1,089 | 9% | 49% | 43% |
 
+## Follow-up, 2026-12-25: review dates
+
+Airbnb's reviews response gives each review's exact time. For 200 random active
+listings, reviews spike on the day a closing ends, which ties a review to one stay.
+"Usual" is the average of days 2 to 6 before and after †.
+
+| State | Closings | On checkout day | Usual | Extra (± 2 SE) |
+| --- | --- | --- | --- | --- |
+| booked, seen to close | 564 | 0.35 | 0.10 | 0.25 ± 0.04 |
+| booked, already closed | 141 | 0.28 | 0.07 | 0.21 ± 0.08 |
+| too long for one stay (`long_closing`) | 58 | 0.28 | 0.03 | 0.24 ± 0.12 |
+| closed by the host | 37 | 0.16 | 0.01 | 0.15 ± 0.12 |
+| unsold | 227 | 0.03 | 0.03 | 0.00 ± 0.02 |
+
+**This contradicts the 7-night limit.** Closings beyond it bring as many
+checkout-day reviews as bookings do. Test 1 is coarser: it spreads a review over the
+two weeks after a checkout. The errors here ignore that a listing's closings are
+alike, and the sample is small, so the limit needs settling on every listing.
+
+Most reviews (68%) also carry Airbnb's own label for the length of the stay. Reviews
+that came the day a closing seen to close ended †:
+
+| Label | Reviews | Closing of 1 night | 2–3 | 4–6 | 7–8 | 9–14 | 15+ |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Stayed one night | 40 | 39 | 1 | | | | |
+| Stayed a few nights | 107 | 11 | 62 | 33 | | 1 | |
+| Stayed about a week | 16 | | | 1 | 10 | 5 | |
+| Stayed over a week | 7 | | 1 | 2 | | 3 | 1 |
+
 ## What is not settled
 
 - **Summer.** All of this is fall and early winter. Longer stays may be more
@@ -126,6 +155,8 @@ thresholds on that split:
 - **The 7-night limit.** It matters most: at 14 nights, November's earnings go from
   $3.4M to $4.2M †. The high estimate covers that.
 - **`review_count` is NULL from the run of 2026-11-30 on**, so test 1 stops there.
+  Airbnb's search no longer sends it: airbnb-dlp 1.0.1, 2.0.3 and 4.0.0 all got ratings and no
+  counts on 2026-12-25. Reviews by date replace it and reach back before the gap.
 - **Double counting.** Entire-home listings show 35,040 booked nights, their
   dwellings 33,796: 3.7% more, from combos and homes listed twice. Totals by
   listing are not corrected.

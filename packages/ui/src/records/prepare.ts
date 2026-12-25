@@ -1,10 +1,10 @@
 import type { DuckDbConnector } from '@sqlrooms/duckdb';
 
-import { bookedNightCol, MODEL_COLUMNS, type Assumptions } from '../model/assumptions';
-import { LAST_MONTH_SQL } from '../model/estimates';
-import { LIVES_THERE_SQL, REGISTRATION_SQL } from '../model/listings';
-import { COMPANY_WORDS } from '../model/nameKind';
-import { dwellingUseStatement } from '../model/use';
+import { bookedNightCol, MODEL_COLUMNS, type Assumptions } from '@anchorage-housing/booking-model/assumptions';
+import { LAST_MONTH_SQL } from '@anchorage-housing/booking-model/estimates';
+import { LIVES_THERE_SQL, REGISTRATION_SQL } from '@anchorage-housing/booking-model/listings';
+import { COMPANY_WORDS } from '@anchorage-housing/booking-model/nameKind';
+import { dwellingUseStatement } from '@anchorage-housing/booking-model/use';
 import { createTable, materialize } from '../lib/keptTables';
 import { ensureEntities } from '../linkage/prepare';
 import type { LinkTarget } from './types';

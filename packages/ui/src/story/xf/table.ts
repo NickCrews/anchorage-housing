@@ -8,8 +8,8 @@ import { RECORDS, type Column } from '../../records/types';
 import { BEDROOMS_SHORT, FREHM } from '../../records/values';
 import { css, valueColor } from '../../workspace/palette';
 import type { Source } from '../../workspace/view';
-import { LIVES_THERE_SQL, REGISTRATION_SQL } from '../../model/listings';
-import { MODEL_COLUMNS, type Model } from '../../model/assumptions';
+import { LIVES_THERE_SQL, REGISTRATION_SQL } from '@anchorage-housing/booking-model/listings';
+import { MODEL_COLUMNS, type Model } from '@anchorage-housing/booking-model/assumptions';
 
 /** Histograms count larger values in their last bar, so a long right tail does not flatten them. */
 export const REVENUE_CAP = 8000;

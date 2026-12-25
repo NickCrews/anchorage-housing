@@ -2,7 +2,7 @@ import { useState, type FC } from 'react';
 
 import { Loading } from '../components/Loading';
 import { mediumDate, shortDate } from '../format';
-import type { NightState } from '../model/nights';
+import type { NightState } from '@anchorage-housing/booking-model/nights';
 import { RecordBadge } from '../records/Badge';
 import { useQuery } from '../records/sql';
 import { COLOR, Swatch } from '../story/ui';

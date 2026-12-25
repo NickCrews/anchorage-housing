@@ -2,7 +2,7 @@ import { Link } from '@tanstack/react-router';
 import { useEffect, useRef, useState, type FC, type ReactNode } from 'react';
 
 import { int, money, pct1 } from '../format';
-import { LISTING_STATUS } from '../model/use';
+import { LISTING_STATUS } from '@anchorage-housing/booking-model/use';
 import { sqlString, useQuery } from '../records/sql';
 import { REPO_URL } from '../site/links';
 import { SiteHeader } from '../site/SiteHeader';
