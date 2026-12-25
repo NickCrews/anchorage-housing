@@ -1,46 +1,51 @@
 import { useId, useState, type FC } from 'react';
 
-import { DEFAULT_ASSUMPTIONS } from '@anchorage-housing/booking-model/assumptions';
+import { LONG_NIGHTS, LONGEST_NIGHTS, SHORT_NIGHTS, STAY_CHANCE } from '@anchorage-housing/booking-model/nights';
 import { COLOR } from '../story/ui';
-import { FIRST_READ, SEEN, UNDER_MIN, type Closing } from './evidence';
+import { REVIEWED, type ClosingKind } from './evidence';
 
-/** A closing the reader makes up, what the middle estimate says of it, and the reviews that followed ones like it. */
+const VERDICTS: Record<Exclude<ClosingKind, 'cutoff'>, { chance: number; title: string; why: string }> = {
+  gap: { chance: STAY_CHANCE.gap, title: 'Almost surely not a stay', why: "Too short for the listing's minimum stay. It is a gap nobody could book, unless the host made an exception." },
+  dayBefore: { chance: STAY_CHANCE.dayBefore, title: 'Probably a guest', why: 'Someone may have booked late, or the host gave up on selling the night.' },
+  short: { chance: STAY_CHANCE.short, title: 'A guest', why: 'The nights closed together, as they do when one guest books them. These are the closings most often reviewed, so we take all of them to be stays.' },
+  long: { chance: STAY_CHANCE.long, title: 'More likely a guest than not', why: 'Some guests stay this long. Some hosts take a break.' },
+  longest: { chance: STAY_CHANCE.longest, title: 'Could be either', why: "A long stay, or the host's own use, a season off or a long-term tenant." },
+  tooLong: { chance: 0, title: 'The host', why: 'Closings this long hardly ever end with a review.' },
+};
+
+/** A closing the reader makes up, the chance the middle estimate gives it, and how often ones like it were reviewed. */
 export const Decide: FC = () => {
   const [nights, setNights] = useState(3);
   const [min, setMin] = useState(2);
-  const [seen, setSeen] = useState(true);
-  const stay = DEFAULT_ASSUMPTIONS.stayNights;
-  const limit = seen ? stay : 2 * stay;
-  const verdict =
-    nights < min
-      ? { color: COLOR.unsold, title: 'Not a stay', why: `Guests here must book at least ${min} nights, so ${nights === 1 ? 'one night' : `${nights} nights`} closing alone cannot be a booking. It is a gap nobody could book, or the host's cutoff for late bookings. The night counts as offered, but unsold.` }
-      : nights <= limit
-        ? { color: seen ? COLOR.booked : COLOR.bookedInferred, title: 'Booked', why: seen ? 'The nights were open, then closed together, as they do when one guest books them.' : `We never saw these nights open, so they may be several stays in a row. We allow up to ${limit} nights.` }
-        : { color: COLOR.blocked, title: 'Closed by the host', why: `Longer than ${limit} nights. Some long stays are missed, but most closings this long are a season off, the owner's own use or a long-term tenant.` };
-  const like: Closing | undefined = nights < min ? UNDER_MIN : (seen ? SEEN : FIRST_READ).find((c) => nights >= c.nights[0] && nights <= c.nights[1]);
+  const [late, setLate] = useState(false);
+  const kind =
+    nights < min ? 'gap' : nights > LONGEST_NIGHTS ? 'tooLong' : nights > LONG_NIGHTS ? 'longest' : nights > SHORT_NIGHTS ? 'long' : late ? 'dayBefore' : 'short';
+  const { chance, title, why } = VERDICTS[kind];
+  const { thatDay } = REVIEWED[kind];
   return (
     <div className="grid gap-6 rounded-lg border p-4 sm:grid-cols-2 sm:p-5">
       <div className="space-y-4 text-sm">
-        <Slider label="Nights that closed together" value={nights} max={28} onChange={setNights} />
+        <Slider label="Nights that closed together" value={nights} max={70} onChange={setNights} />
         <Slider label="The listing's minimum stay" value={min} max={7} onChange={setMin} />
         <label className="flex cursor-pointer items-center gap-2">
-          <input type="checkbox" checked={seen} onChange={(e) => setSeen(e.target.checked)} />
-          We saw them open first
+          <input type="checkbox" checked={late} onChange={(e) => setLate(e.target.checked)} />
+          They closed the day before the first night
         </label>
       </div>
       <div aria-live="polite">
-        <div className="mb-3 flex flex-wrap gap-0.5" aria-hidden>
-          {Array.from({ length: nights }, (_, i) => (
-            <span key={i} className="h-5 w-3.5 rounded-sm" style={{ background: verdict.color }} />
-          ))}
+        <p className="text-lg font-semibold">{title}</p>
+        <div className="mt-2 flex h-5 gap-0.5" aria-hidden>
+          {chance > 0 && <span className="rounded-sm transition-all duration-200 motion-reduce:transition-none" style={{ background: COLOR.booked, flexGrow: chance, flexBasis: 0 }} />}
+          {chance < 1 && <span className="rounded-sm transition-all duration-200 motion-reduce:transition-none" style={{ background: kind === 'gap' || kind === 'dayBefore' ? COLOR.unsold : COLOR.blocked, flexGrow: 1 - chance, flexBasis: 0 }} />}
         </div>
-        <p className="text-lg font-semibold">{verdict.title}</p>
-        <p className="text-muted-foreground mt-1 text-sm">{verdict.why}</p>
-        {like && (
-          <p className="mt-3 border-t pt-3 text-sm">
-            Every 100 closings like this were followed by <b className="font-semibold tabular-nums">{Math.max(0, Math.round(100 * like.reviews))}</b> guest reviews.
-          </p>
-        )}
+        <p className="mt-2 text-sm">
+          Chance of a guest: <b className="font-semibold tabular-nums">{Math.round(100 * chance)}%</b>, so {nights === 1 ? 'the night counts' : `the ${nights} nights count`} as{' '}
+          <b className="font-semibold tabular-nums">{Number((nights * chance).toFixed(1))}</b> booked.
+        </p>
+        <p className="text-muted-foreground mt-1 text-sm">{why}</p>
+        <p className="mt-3 border-t pt-3 text-sm">
+          Of every 100 closings like this, <b className="font-semibold tabular-nums">{Math.round(100 * thatDay)}</b> were reviewed on the day they ended.
+        </p>
       </div>
     </div>
   );

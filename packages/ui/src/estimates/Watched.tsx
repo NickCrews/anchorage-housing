@@ -13,14 +13,14 @@ const BEFORE = 45;
 const AFTER = 15;
 
 export const STATE_LOOK: Record<NightState, { color: string; label: string }> = {
-  booked_observed: { color: COLOR.booked, label: 'Booked' },
-  booked_inferred: { color: COLOR.bookedInferred, label: 'Booked before we first looked' },
+  booked_observed: { color: COLOR.booked, label: 'Likely booked' },
+  booked_inferred: { color: COLOR.bookedInferred, label: 'Likely booked before we first looked' },
   unsold: { color: COLOR.unsold, label: 'Closed too briefly for a stay' },
-  long_closing: { color: COLOR.blocked, label: 'Closed by the host' },
-  blocked: { color: COLOR.blocked, label: 'Closed by the host' },
+  long_closing: { color: COLOR.accent, label: 'Over a week: a long stay, or the host' },
+  blocked: { color: COLOR.blocked, label: 'Over 60 nights: the host' },
   available: { color: COLOR.available, label: 'Open' },
 };
-const LEGEND: NightState[] = ['booked_observed', 'booked_inferred', 'unsold', 'blocked', 'available'];
+const LEGEND: NightState[] = ['booked_observed', 'booked_inferred', 'long_closing', 'blocked', 'unsold', 'available'];
 
 /** Listings whose recent nights show the most kinds of state, in an order that is the same on every visit. */
 const LISTINGS_SQL = `

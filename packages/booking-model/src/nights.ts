@@ -9,13 +9,43 @@
  *   runs. One booking closes its nights together, so back-to-back stays are
  *   separate closings however long the calendar stays closed. Nights already
  *   closed when first read are one closing for each unbroken stretch.
- * - A closing shorter than the listing's own minimum stay cannot be a stay. It
- *   is a gap nobody can book, or the host's notice cutoff passing.
- * - A closing longer than `stayNights` is the host's.
- * - Every other closing is a booking.
+ * - Each closing has a chance of being a stay, `STAY_CHANCE`, from its length
+ *   and how it closed. A night counts as that much of a booked night.
  *
- * The evidence for each rule is in docs/research/occupancy-backtest.
+ * The evidence is in docs/research/occupancy-backtest.
  */
+
+/**
+ * The chance that a closing was a stay, by kind of closing, fitted to the
+ * reviews guests left on the day it ended (`backtest/evaluate.py`). `short` is taken
+ * to be 1 and the others are relative to it, so all of them may be a little high.
+ */
+export const STAY_CHANCE = {
+  /** Shorter than the listing's minimum stay: a gap, or a stay the host allowed anyway. */
+  gap: 0.1,
+  /** Up to `SHORT_NIGHTS`, seen to close on the day before it began: a late booking, or the host giving up on the night. */
+  dayBefore: 0.75,
+  /** Any other up to `SHORT_NIGHTS`. */
+  short: 1,
+  /** Up to `LONG_NIGHTS`. */
+  long: 0.7,
+  /** Up to `LONGEST_NIGHTS`. */
+  longest: 0.5,
+} as const;
+export const SHORT_NIGHTS = 7;
+export const LONG_NIGHTS = 14;
+/** A closing longer than this is the host's. */
+export const LONGEST_NIGHTS = 60;
+
+/**
+ * What a night of a long stay costs, as a share of a night of a short one: most
+ * hosts give weekly and monthly discounts. Measured on quotes for the same
+ * listings and first night.
+ */
+export const LONG_STAY_PRICES = [
+  { nights: 28, share: 0.72 },
+  { nights: 7, share: 0.84 },
+] as const;
 
 /** How many days ahead a notice cutoff is looked for. */
 const MAX_NOTICE_DAYS = 7;
@@ -82,6 +112,7 @@ export const NIGHT_STATEMENTS: [table: string, sql: string][] = [
        CASE WHEN NOT available THEN closing_nights END AS closing_nights,
        CASE WHEN NOT available THEN closing_nights < closing_min_nights END AS under_min_stay,
        CASE WHEN NOT available THEN closing_end - closed_on END AS closing_end_lead,
+       CASE WHEN NOT available THEN closing_min_nights END AS closing_min_nights,
        CAST(night_date - read_on AS INTEGER) AS days_unread
      FROM closings JOIN runs USING (night_date)`,
   ],
@@ -111,36 +142,44 @@ export const NIGHT_STATEMENTS: [table: string, sql: string][] = [
  * What a night can be:
  *
  * - `available`: open when last read
- * - `unsold`: closed, but not by a stay: nobody came, though it had been on offer
- * - `booked_observed`: booked, and seen to close
- * - `booked_inferred`: already closed when first read, in a stretch short enough to be guests
- * - `long_closing`: longer than a usual stay, though a long stay could explain it. Only the high estimate counts it as booked
- * - `blocked`: closed by the host
+ * - `unsold`: closed in a gap too short to book, or at the listing's cutoff: nobody came, though it had been on offer
+ * - `booked_observed`: in a short closing, and seen to close
+ * - `booked_inferred`: in a short closing, already closed when first read
+ * - `long_closing`: in a closing of more than `SHORT_NIGHTS`: a long stay, or the host's
+ * - `blocked`: in a closing too long for a stay
  */
 export type NightState = 'available' | 'unsold' | 'booked_observed' | 'booked_inferred' | 'long_closing' | 'blocked';
 
-/**
- * How much longer than one stay a stretch already closed when first read may
- * be, and how much longer the high estimate lets every closing be. A first
- * reading cannot tell back-to-back stays apart.
- */
-const SLACK = 2;
-
-/** Each night with its state. */
-export const statesView = (stayNights: number): string =>
-  `CREATE OR REPLACE VIEW est_night_states AS
-   SELECT h.listing_id, h.night_date, h.month, h.is_past, h.closed_on, h.seen_open, h.days_unread,
-     CASE
-       WHEN h.available THEN 'available'
-       WHEN h.under_min_stay THEN 'unsold'
-       WHEN h.seen_open AND h.closing_end_lead <= n.notice_days THEN 'unsold'
-       WHEN h.seen_open AND h.closing_nights <= ${stayNights} THEN 'booked_observed'
-       WHEN NOT h.seen_open AND h.closing_nights <= ${stayNights * SLACK} THEN 'booked_inferred'
-       WHEN h.closing_nights <= ${stayNights * SLACK} * CASE WHEN h.seen_open THEN 1 ELSE ${SLACK} END THEN 'long_closing'
-       ELSE 'blocked'
-     END AS state
-   FROM est_night_history h
-   LEFT JOIN est_listing_notice n USING (listing_id)`;
+/** Each night with its state, and the chance that a closing it is part of was a stay. */
+export const STATES_VIEW = `CREATE OR REPLACE VIEW est_night_states AS
+   WITH states AS (
+     SELECT h.listing_id, h.night_date, h.month, h.is_past, h.closed_on, h.seen_open, h.days_unread, h.closing_nights, h.closing_min_nights, h.under_min_stay,
+       h.seen_open AND h.closing_end_lead = h.closing_nights AS closed_day_before,
+       CASE
+         WHEN h.available THEN 'available'
+         WHEN h.under_min_stay OR (h.seen_open AND h.closing_end_lead <= n.notice_days) THEN 'unsold'
+         WHEN h.closing_nights > ${LONGEST_NIGHTS} THEN 'blocked'
+         WHEN h.closing_nights > ${SHORT_NIGHTS} THEN 'long_closing'
+         WHEN h.seen_open THEN 'booked_observed'
+         ELSE 'booked_inferred'
+       END AS state
+     FROM est_night_history h
+     LEFT JOIN est_listing_notice n USING (listing_id)
+   )
+   SELECT *,
+     (CASE
+       WHEN state = 'unsold' AND under_min_stay THEN ${STAY_CHANCE.gap}
+       WHEN state IN ('available', 'unsold', 'blocked') THEN 0
+       WHEN state = 'long_closing' THEN CASE WHEN closing_nights <= ${LONG_NIGHTS} THEN ${STAY_CHANCE.long} ELSE ${STAY_CHANCE.longest} END
+       WHEN closed_day_before THEN ${STAY_CHANCE.dayBefore}
+       ELSE ${STAY_CHANCE.short}
+     END)::DOUBLE AS stay_chance,
+     -- A listing that takes only long stays is quoted for them, discount included.
+     (CASE
+       ${LONG_STAY_PRICES.map(({ nights, share }) => `WHEN closing_nights >= ${nights} THEN CASE WHEN closing_min_nights >= ${nights} THEN 1 ELSE ${share} END`).join(' ')}
+       ELSE 1
+     END)::DOUBLE AS price_share
+   FROM states`;
 
 /** The longest gap between runs that the late bookings are measured over. */
 const MAX_UNREAD_DAYS = 10;
@@ -157,7 +196,7 @@ export const LATE_STATEMENTS: [table: string, sql: string][] = [
     'est_listing_demand',
     `CREATE OR REPLACE TABLE est_listing_demand AS
      SELECT listing_id,
-       count(*) FILTER (WHERE state LIKE 'booked%') / count(*) AS booked_share
+       avg(stay_chance) AS booked_share
      FROM est_night_states
      WHERE is_past AND days_unread = 1 AND state NOT IN ('blocked', 'long_closing')
      GROUP BY listing_id`,
@@ -168,7 +207,7 @@ export const LATE_STATEMENTS: [table: string, sql: string][] = [
      WITH runs AS (SELECT DISTINCT scrape_date FROM airbnb_scrape_runs),
      days AS (SELECT CAST(unnest(range(2, ${MAX_UNREAD_DAYS + 1})) AS INTEGER) AS days_unread)
      SELECT d.days_unread, count(*) AS nights,
-       count(*) FILTER (WHERE s.state LIKE 'booked%') / nullif(sum(booked_share), 0) AS booked_per_share
+       sum(s.stay_chance) / nullif(sum(booked_share), 0) AS booked_per_share
      FROM est_night_states s
      JOIN est_listing_demand USING (listing_id)
      CROSS JOIN days d
@@ -179,17 +218,24 @@ export const LATE_STATEMENTS: [table: string, sql: string][] = [
 ];
 
 /**
- * `est_nights`: each night with its state and how much of a booked night each
- * estimate counts it as. That is 0 or 1, but for a past night last read open
- * days before, which the middle and high estimates count as its chance of a
- * late booking.
+ * `est_nights`: each night with its state, how much of a booked night each
+ * estimate counts it as, and how much of a night on offer.
+ *
+ * - `booked`, the middle estimate, is the chance that a guest booked it: its
+ *   closing's, or that of a late booking for a past night last read open days before.
+ * - `booked_low` counts only short closings we saw happen.
+ * - `booked_high` counts every closing that could be a stay as one.
+ * - `price_share` is what the night earns if booked, as a share of the listing's usual price.
+ * - A night in a long closing was on offer if a guest took it, and otherwise the
+ *   host's, so `offered` is the same chance.
  */
-export const nightsView = (): string =>
-  `CREATE OR REPLACE VIEW est_nights AS
-   SELECT s.listing_id, s.night_date, s.month, s.is_past, s.state,
-     CASE WHEN s.state = 'booked_observed' THEN 1.0 ELSE 0.0 END::DOUBLE AS booked_low,
-     (CASE WHEN s.state LIKE 'booked%' THEN 1.0 ELSE s.late END)::DOUBLE AS booked,
-     (CASE WHEN s.state LIKE 'booked%' OR s.state = 'long_closing' THEN 1.0 ELSE s.late END)::DOUBLE AS booked_high
+export const NIGHTS_VIEW = `CREATE OR REPLACE VIEW est_nights AS
+   SELECT s.listing_id, s.night_date, s.month, s.is_past, s.state, s.price_share,
+     CASE WHEN s.state = 'booked_observed' THEN s.stay_chance ELSE 0 END::DOUBLE AS booked_low,
+     (s.stay_chance + s.late)::DOUBLE AS booked,
+     (CASE WHEN s.state LIKE 'booked%' OR s.state = 'long_closing' THEN 1 ELSE s.stay_chance + s.late END)::DOUBLE AS booked_high,
+     (CASE s.state WHEN 'blocked' THEN 0 WHEN 'long_closing' THEN s.stay_chance ELSE 1 END)::DOUBLE AS offered,
+     (CASE s.state WHEN 'blocked' THEN 0 ELSE 1 END)::DOUBLE AS offered_high
    FROM (
      SELECT n.*,
        CASE WHEN n.is_past AND n.state = 'available' THEN least(coalesce(b.booked_per_share * d.booked_share, 0), 1) ELSE 0 END AS late

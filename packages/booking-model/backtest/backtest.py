@@ -3,12 +3,14 @@
     pip install duckdb numpy pandas
     python3 packages/booking-model/backtest/backtest.py [path/to/anchorage_housing.duckdb]
 
-1. Reviews: guests leave them within 14 days of checking out, and a host closing
+1. Review counts: guests leave them within 14 days of checking out, and a host closing
    the calendar leaves none. How many reviews follow each kind of closing?
 2. Hidden runs: hide real scrape runs, estimate again, and compare with the
    estimate that saw everything.
 3. Prices: quotes seen just before a night was booked, against the listing's usual one.
 4. Double counting: nights several listings of one dwelling all show as booked.
+
+`evaluate.py` compares rules by the dates of reviews, a sharper test than counts.
 """
 
 import json
@@ -32,9 +34,8 @@ SELECT listing_id, night_date, month, is_past, days_unread, NOT available AND co
 FROM g"""
 
 
-def statements(stay_nights=None):
-    args = ["node", str(HERE / "statements.ts")] + (["--stay-nights", str(stay_nights)] if stay_nights else [])
-    return json.loads(subprocess.run(args, check=True, capture_output=True, text=True).stdout)
+def statements():
+    return json.loads(subprocess.run(["node", str(HERE / "statements.ts")], check=True, capture_output=True, text=True).stdout)
 
 
 def build(hidden=()):
@@ -150,8 +151,9 @@ def main():
         part = build(hidden)
         nights = f"night_date BETWEEN DATE '{first}' + 1 AND DATE '{last}' + 1"
         per = lambda cn, sql: cn.execute(sql).df().set_index("listing_id")
-        full = per(con, f"SELECT listing_id, sum(booked) b, sum((state LIKE 'booked%')::INT) s FROM est_nights WHERE {nights} GROUP BY 1")
-        now = per(part, f"SELECT listing_id, sum(booked) b, sum((state LIKE 'booked%')::INT) s FROM est_nights WHERE {nights} GROUP BY 1").reindex(full.index).fillna(0)
+        estimate = f"SELECT listing_id, sum(booked) b, sum(stay_chance) s FROM est_nights JOIN est_night_states USING (listing_id, night_date) WHERE {nights} GROUP BY 1"
+        full = per(con, estimate)
+        now = per(part, estimate).reindex(full.index).fillna(0)
         was, was_full = (per(cn, f"SELECT listing_id, sum(booked::INT) b FROM former WHERE {nights} GROUP BY 1").reindex(full.index).fillna(0) for cn in (part, con))
         pct = lambda a, b: f"{100 * (a.sum() / b.sum() - 1):+.0f}%"
         out.append({"hidden": name, "nights booked": int(full.s.sum()), "former rule": pct(was.b, was_full.b), "without late bookings": pct(now.s, full.s), "as the site does": pct(now.b, full.s),
@@ -167,9 +169,10 @@ def main():
         JOIN est_quotes m ON m.listing_id = q.listing_id AND m.month = date_trunc('month', q.quote_check_in) AND m.quotes >= 5""").df())
 
     show("Double counting: past nights booked, by listing and by dwelling (entire homes)", con.execute("""
-        WITH n AS (SELECT dl.dwelling_id, n.listing_id, n.night_date, dl.dwellings_in_listing AS d FROM est_nights n JOIN est_listings l USING (listing_id) JOIN dwelling_listings dl USING (listing_id)
-                   WHERE is_past AND state LIKE 'booked%' AND l.is_active AND l.listing_kind = 'Entire home' AND dl.room IS NULL)
-        SELECT count(DISTINCT (listing_id, night_date)) AS listing_nights, count(DISTINCT (dwelling_id, night_date)) AS dwelling_nights FROM n""").df())
+        WITH n AS (SELECT dl.dwelling_id, n.listing_id, n.night_date, n.booked FROM est_nights n JOIN est_listings l USING (listing_id) JOIN dwelling_listings dl USING (listing_id)
+                   WHERE is_past AND booked > 0 AND l.is_active AND l.listing_kind = 'Entire home' AND dl.room IS NULL)
+        SELECT (SELECT round(sum(booked)) FROM (SELECT any_value(booked) AS booked FROM n GROUP BY listing_id, night_date)) AS listing_nights,
+               (SELECT round(sum(booked)) FROM (SELECT max(booked) AS booked FROM n GROUP BY dwelling_id, night_date)) AS dwelling_nights""").df())
 
     show("Months", con.execute("""
         SELECT strftime(month, '%Y-%m') AS month, round(sum(revenue_low) / 1e6, 2) AS low, round(sum(revenue) / 1e6, 2) AS middle, round(sum(revenue_high) / 1e6, 2) AS high,

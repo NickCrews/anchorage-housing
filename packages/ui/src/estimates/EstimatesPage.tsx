@@ -2,6 +2,7 @@ import { Link } from '@tanstack/react-router';
 import { useEffect, useRef, useState, type FC, type ReactNode } from 'react';
 
 import { int, money, pct1 } from '../format';
+import { LONG_STAY_PRICES } from '@anchorage-housing/booking-model/nights';
 import { LISTING_STATUS } from '@anchorage-housing/booking-model/use';
 import { sqlString, useQuery } from '../records/sql';
 import { REPO_URL } from '../site/links';
@@ -9,8 +10,8 @@ import { SiteHeader } from '../site/SiteHeader';
 import { useRoomStore } from '../store';
 import { COLOR, Segmented, Swatch } from '../story/ui';
 import { Decide, Slider } from './Decide';
-import { DOUBLE_COUNTED, EVIDENCE_DATES, REVIEWS_PER_STAY } from './evidence';
-import { HiddenTest, ReviewTest } from './Tests';
+import { DOUBLE_COUNTED, EVIDENCE_DATES, LONG_STAY_LABELS } from './evidence';
+import { HiddenTest, ReviewTest, RuleTest } from './Tests';
 import { Watched } from './Watched';
 
 /** How bookings and earnings are estimated, shown step by step, and how the method was tested. */
@@ -41,25 +42,36 @@ export const EstimatesPage: FC = () => {
         </Part>
 
         <Part n={3} title="Guest or host?">
-          <p>Two questions settle most closings: is it long enough for the listing's minimum stay, and short enough to be a stay? Try some.</p>
+          <p>Nobody can be sure of one closing. But its length, the listing's minimum stay and when it closed say how likely a guest is. Try some.</p>
           <Figure>
             <Decide />
           </Figure>
-          <p>Some listings also shut each night a day or more ahead, booked or not. Where we see that habit, those closings don't count.</p>
+          <p>
+            We count each night by that chance. Ten nights with a 70% chance count as 7 booked nights: wrong for that listing either
+            way, but right on average over many. Some listings also shut each night a day or more ahead, booked or not. Where we see
+            that habit, those closings count as no one.
+          </p>
         </Part>
 
         <Part n={4} title="How we know: guests leave reviews, hosts don't">
           <p>
-            The estimates never read reviews, so reviews can test them. Guests have 14 days to review a stay, and a host closing the
-            calendar leaves no review. So closings that are really bookings should be followed by reviews, and the rest should not.
+            Airbnb dates its reviews, and many guests write theirs on the day they check out. A host closing the calendar leaves none. So if
+            a closing was a guest, a review is much likelier on the day it ends than on the days around it.
           </p>
           <Figure>
             <ReviewTest />
           </Figure>
           <p>
-            They are. We set the 7-night limit where the reviews drop off, and it held in each half of the listings when we split them in
-            two. In all, about {Math.round(100 * REVIEWS_PER_STAY)} reviews arrived for every 100 stays we counted, which is
-            believable, as many guests leave none.
+            That is where the chances come from. Closings of up to a week are reviewed most, so we take them all to be guests. One of 15 to
+            60 nights is reviewed about half as often beyond the usual, so about half were guests. Those really were long stays: Airbnb
+            labels some reviews with how long the guest stayed, and {LONG_STAY_LABELS.overAWeek} of {LONG_STAY_LABELS.labelled} said over a week.
+          </p>
+          <p>We then scored our rule and simpler ones on listings they had not seen, by how well they predict which closings get a review:</p>
+          <Figure>
+            <RuleTest />
+          </Figure>
+          <p>
+            A more complex model that also weighs weekdays, how far ahead nights closed and more did no better on later weeks, so we kept the simple one.
           </p>
         </Part>
 
@@ -82,7 +94,8 @@ export const EstimatesPage: FC = () => {
           <Arithmetic />
           <p>
             The price is the middle one Airbnb asked for that month's stays, before cleaning fees and taxes. Prices asked just before
-            a night was booked match it, so we make no adjustment.
+            a night was booked match it. Long stays cost less: Airbnb asks about {pct1(1 - LONG_STAY_PRICES[1].share)} less a night for
+            10 nights than for 3, and {pct1(1 - LONG_STAY_PRICES[0].share)} less for 30, so we take that off.
           </p>
         </Part>
 
@@ -118,12 +131,16 @@ export const EstimatesPage: FC = () => {
         <Part n={8} title="What could still be wrong">
           <ul className="list-disc space-y-2 pl-5">
             <li>
-              <B>Long stays read low.</B> About a quarter of 8 to 14 night closings seem to be guests, and we count none. That matters
-              more in summer, when we have not yet tested the rules.
+              <B>All of it may read a little high.</B> We take every ordinary closing of up to a week to be a guest, and the other chances are
+              measured against those. If some were the host, everything is too high by the same share.
             </li>
             <li>
-              <B>Short host closures read high.</B> An owner who takes a weekend looks like a guest. So does a booking on Vrbo that
-              closes the Airbnb calendar, though there someone did stay.
+              <B>Long closings are the least certain.</B> If long-staying guests review less often than others, we count too few of them. And we
+              have not tested the chances in summer.
+            </li>
+            <li>
+              <B>A guest may come from another site.</B> A booking on Vrbo closes the Airbnb calendar too. Hotels sell most rooms elsewhere, and
+              their closings are reviewed half as often as we expect, so their Airbnb earnings read high.
             </li>
             <li>
               <B>Totals count some stays twice.</B> A home listed twice, or alone and as part of a larger listing, closes on both.
@@ -131,7 +148,7 @@ export const EstimatesPage: FC = () => {
               this problem.
             </li>
             <li>
-              <B>Earnings leave out cleaning fees</B> and take off no costs. A discount for a long stay may be missed.
+              <B>Earnings leave out cleaning fees</B> and take off no costs.
             </li>
             <li>
               <B>No outside figure confirms the totals.</B> No one publishes each listing's bookings, and the Muni's room tax covers
@@ -139,8 +156,8 @@ export const EstimatesPage: FC = () => {
             </li>
           </ul>
           <p>
-            The low estimate counts only bookings we watched happen. The high one lets closings be twice as long. The truth is most
-            likely between them, nearer the middle.
+            The low estimate counts only short bookings we watched happen. The high one counts every closing of up to 60 nights as a guest. The
+            truth is most likely between them, nearer the middle.
           </p>
         </Part>
 
@@ -229,8 +246,8 @@ const Reveal: FC = () => {
         </div>
       </Figure>
       <p>
-        Nights 5 to 19 look like one 15-night closure. They were four stays and a gap. Counting closed nights in a row would call
-        this busy listing closed by its host.
+        Nights 5 to 19 look like one 15-night closure. They were four stays and a gap. Counting closed nights in a row would
+        take them for one long closing.
       </p>
     </>
   );

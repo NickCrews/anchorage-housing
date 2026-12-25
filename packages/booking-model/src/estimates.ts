@@ -4,7 +4,7 @@ import { sqlList, sqlLiteral } from '@anchorage-housing/utils/sql';
 import type { Assumptions } from './assumptions.ts';
 import { FREHM_STATEMENT } from './freh.ts';
 import { COMPANY_WORDS, TRUST_WORDS } from './nameKind.ts';
-import { LATE_STATEMENTS, NIGHT_STATEMENTS, nightsView, statesView } from './nights.ts';
+import { LATE_STATEMENTS, NIGHT_STATEMENTS, NIGHTS_VIEW, STATES_VIEW } from './nights.ts';
 import { LISTING_USE_STATEMENT } from './use.ts';
 
 /**
@@ -16,13 +16,14 @@ import { LISTING_USE_STATEMENT } from './use.ts';
  * stays that are still open. Revenue and occupancy therefore have to be
  * estimated:
  *
- * - `nights.ts` works out which closed nights guests booked.
+ * - `nights.ts` works out how likely it is that guests booked each closed night.
  * - Each listing-month is priced at the median of the listing's quotes
  *   whose check-in falls in that month, else of all its quotes. A quote seen
  *   just before its night was booked is no higher or lower than that median.
+ *   Nights of long stays are discounted, as Airbnb quotes them.
  *
- * Every figure has a band. Low counts only closings that were seen and look like
- * a stay. High also counts closings up to twice as long.
+ * Every figure has a band. Low counts only short closings that were seen. High
+ * counts every closing that could be a stay as one.
  */
 
 /** Anchorage's room tax on stays under 30 days (AMC 12.20). */
@@ -49,8 +50,8 @@ const COUNCIL_AREA = `CASE
 END`;
 
 /**
- * Whether a listing-month had no guests. A late booking that could not be seen
- * counts as its chance, so a few hundredths of a night is still none.
+ * Whether a listing-month had no guests. A night counts as its chance of being
+ * booked, so a few hundredths of a night is still none.
  */
 export const NO_GUESTS_SQL = 'nights_booked < 0.5';
 
@@ -164,10 +165,10 @@ export type Statement = { name: string; sql: string; view?: true };
 const tables = (statements: [table: string, sql: string][]): Statement[] => statements.map(([name, sql]) => ({ name, sql }));
 
 /** Statements that create the tables and views that follow the assumptions, in order. */
-export const assumedStatements = ({ stayNights, pricePercent }: Assumptions): Statement[] => [
-  { name: 'est_night_states', sql: statesView(stayNights), view: true },
+export const assumedStatements = ({ pricePercent }: Assumptions): Statement[] => [
+  { name: 'est_night_states', sql: STATES_VIEW, view: true },
   ...tables(LATE_STATEMENTS),
-  { name: 'est_nights', sql: nightsView(), view: true },
+  { name: 'est_nights', sql: NIGHTS_VIEW, view: true },
   ...tables([
     [
       // One row per listing per month with calendar data.
@@ -181,12 +182,16 @@ export const assumedStatements = ({ stayNights, pricePercent }: Assumptions): St
          count(*) AS nights,
          count(*) FILTER (WHERE state = 'available') AS nights_available,
          count(*) FILTER (WHERE state = 'unsold') AS nights_unsold,
-         count(*) FILTER (WHERE state IN ('blocked', 'long_closing')) AS nights_blocked,
-         count(*) FILTER (WHERE state NOT IN ('blocked', 'long_closing')) AS nights_offered,
-         count(*) FILTER (WHERE state <> 'blocked') AS nights_offered_high,
+         count(*) - sum(offered) AS nights_blocked,
+         sum(offered) AS nights_offered,
+         sum(offered_high) AS nights_offered_high,
          sum(booked_low) AS nights_booked_low,
          sum(booked) AS nights_booked,
-         sum(booked_high) AS nights_booked_high
+         sum(booked_high) AS nights_booked_high,
+         -- The same, with nights of long stays counted at their share of the price.
+         sum(booked_low * price_share) AS nights_paid_low,
+         sum(booked * price_share) AS nights_paid,
+         sum(booked_high * price_share) AS nights_paid_high
        FROM est_nights
        GROUP BY ALL
      )
@@ -194,13 +199,13 @@ export const assumedStatements = ({ stayNights, pricePercent }: Assumptions): St
        c.*,
        coalesce(q.quoted_nightly, r.quoted_nightly) AS nightly_rate,
        q.quoted_nightly IS NOT NULL AS rate_from_month,
-       -- Booked nights over nights offered: those open, booked or unsold.
+       -- Booked nights over nights offered: those open, unsold or booked.
        nights_booked_low / nullif(nights_offered, 0) AS occupancy_low,
        nights_booked / nullif(nights_offered, 0) AS occupancy,
        nights_booked_high / nullif(nights_offered_high, 0) AS occupancy_high,
-       nights_booked_low * coalesce(q.quoted_nightly, r.quoted_nightly) * ${pricePercent / 100} AS revenue_low,
-       nights_booked * coalesce(q.quoted_nightly, r.quoted_nightly) * ${pricePercent / 100} AS revenue,
-       nights_booked_high * coalesce(q.quoted_nightly, r.quoted_nightly) * ${pricePercent / 100} AS revenue_high
+       nights_paid_low * coalesce(q.quoted_nightly, r.quoted_nightly) * ${pricePercent / 100} AS revenue_low,
+       nights_paid * coalesce(q.quoted_nightly, r.quoted_nightly) * ${pricePercent / 100} AS revenue,
+       nights_paid_high * coalesce(q.quoted_nightly, r.quoted_nightly) * ${pricePercent / 100} AS revenue_high
      FROM counts c
      LEFT JOIN est_quotes q USING (listing_id, month)
      LEFT JOIN est_listing_rate r USING (listing_id)`,

@@ -85,8 +85,10 @@ const Sums: FC<{ listing: string | null }> = ({ listing }) => {
   const [nights, open, taken, price] = [n('nights') ?? 0, n('open') ?? 0, n('booked') ?? 0, n('price')];
   const offered = n('offered') ?? 0;
   const share = n('occupancy');
-  // A late booking we could not have seen is counted as its chance, so a listing can have part of a night.
+  // Nights count by their chance of being booked, so a listing can have part of a night.
   const count = (x: number) => (Number.isInteger(x) ? int(x) : x.toFixed(1));
+  const earned = n('revenue');
+  const discounted = price !== null && earned !== null && earned < taken * price * (assumptions.pricePercent / 100) - 1;
   const percent = assumptions.pricePercent === 100 ? '' : ` × ${assumptions.pricePercent}%`;
   return (
     <Section title="The arithmetic">
@@ -107,15 +109,15 @@ const Sums: FC<{ listing: string | null }> = ({ listing }) => {
         <div className="rounded-md border px-3 py-2">
           <p>
             <b className="text-foreground font-medium">{String(row.name ?? 'This listing')}</b> in {monthName(Number(row.month))}: of{' '}
-            {int(nights)} nights, {int(open)} were open and {int(nights - open)} closed. We count {count(taken)} as booked and {int(nights - offered)} as
+            {int(nights)} nights, {int(open)} were open and {int(nights - open)} closed. We count {count(taken)} as booked and {count(nights - offered)} as
             closed by the host.
           </p>
           <ul className="text-foreground mt-1.5 space-y-0.5 tabular-nums">
             <li>
-              Occupancy: {count(taken)} ÷ {int(offered)} = {share === null ? 'none, since it offered no nights' : pct1(share)}
+              Occupancy: {count(taken)} ÷ {count(offered)} = {share === null ? 'none, since it offered no nights' : pct1(share)}
             </li>
             <li>
-              Earnings: {price === null ? 'unknown, since no asking price was recorded' : `${count(taken)} × ${money(price)}${percent} = ${money(n('revenue'))}`}
+              Earnings: {price === null ? 'unknown, since no asking price was recorded' : `${count(taken)} × ${money(price)}${percent}${discounted ? ', less discounts for long stays,' : ''} = ${money(earned)}`}
             </li>
           </ul>
           {price !== null && row.rate_from_month === false && <p className="mt-1.5">No price was recorded for that month, so this one is from all the months we have.</p>}
@@ -131,7 +133,7 @@ const Choices: FC = () => {
   return (
     <Section title="What to assume">
       <fieldset className="space-y-2">
-        <legend className="text-foreground mb-1.5 font-medium">Which closed nights were booked?</legend>
+        <legend className="text-foreground mb-1.5 font-medium">How should closed nights count?</legend>
         {MODELS.map((m) => (
           <label
             key={m.value}
@@ -148,12 +150,8 @@ const Choices: FC = () => {
           </label>
         ))}
       </fieldset>
-      <Range name="stayNights" label="How many nights closed together can be one stay?" unit={(n) => `${n} nights`} min={3} max={30} step={1}>
-        More than this is taken to be the host closing the calendar: a season off, a stay of their own, or a long-term tenant. A
-        stretch already closed when we first looked can be twice as long, since it may be several stays in a row.
-      </Range>
       <Range name="pricePercent" label="What do guests pay, compared with the asking price?" unit={(n) => `${n}%`} min={50} max={150} step={5}>
-        We never see what a guest paid. Prices asked just before a night was booked match the listing's usual price, so we use that.
+        We never see what a guest paid. Prices asked just before a night was booked match the listing's usual price, so we use that. Long stays already have Airbnb's usual discount taken off.
       </Range>
     </Section>
   );
@@ -306,7 +304,7 @@ const More: FC = () => {
         <p>
           Charts, maps, tables and cards show the {modelLabel(model).toLowerCase()}, as chosen above. Where one shows a range, it
           runs from the low estimate to the high one. The text of the short-term rentals report always quotes the middle estimate.
-          Everything uses the length of a stay and the price chosen above. Your choices last until you reload the page.
+          Everything uses the price chosen above. Your choices last until you reload the page.
         </p>
       </Fold>
       <Fold title="Frequently rented entire homes (FREHM)">

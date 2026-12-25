@@ -17,10 +17,10 @@ the browser, and the backtest runs the same SQL in Node and Python.
 - `est_night_history`: each listing-night's state on the last run before it, and
   the closing it is part of: the nights that closed with it
 - `est_listing_notice`: how many days ahead a listing stops taking bookings
-- `est_night_states`, `est_nights` *(views)*: each night as open, booked (seen to
-  close, or already closed when first read), unsold, or closed by the host, and how
-  much of a booked night each estimate counts it as. The rules are in
-  [`src/nights.ts`](src/nights.ts)
+- `est_night_states`, `est_nights` *(views)*: what each night looks like (open, unsold,
+  in a short closing, in a long one, or closed by the host), the chance that a
+  guest booked it, and how much of a booked night each estimate counts it as. The rules
+  and chances are in [`src/nights.ts`](src/nights.ts)
 - `est_late_bookings`, `est_listing_demand`: the chance that a night last read open
   days before was booked after
 - `est_quotes`, `est_listing_rate`: median quoted nightly price per listing
@@ -42,10 +42,14 @@ the browser, and the backtest runs the same SQL in Node and Python.
 
 - `test/` checks each rule on made-up calendars.
 - `backtest/` measures the rules on the real database, against evidence they do not
-  read. Run it after changing one:
+  read. Run it after changing one. `evaluate.py` scores the chances and other rules
+  on listings and weeks they were not fitted to, by whether a closing's listing
+  was reviewed on the day it ended (`airbnb_reviews`). It prints the chances to copy
+  into `STAY_CHANCE`. `backtest.py` tests the rest: missed runs, prices, double counting.
 
   ```sh
-  pip install duckdb numpy pandas
+  pip install duckdb numpy pandas scipy
+  python3 packages/booking-model/backtest/evaluate.py [path/to/anchorage_housing.duckdb]
   python3 packages/booking-model/backtest/backtest.py [path/to/anchorage_housing.duckdb]
   ```
 

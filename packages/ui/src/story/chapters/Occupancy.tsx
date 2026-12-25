@@ -39,7 +39,7 @@ interface VisualState {
 }
 
 export const Occupancy: FC = () => {
-  const { meta, assumptions } = useStory();
+  const { meta } = useStory();
   const focus = meta?.focusMonthSql ?? '';
   const { row: s } = useRow<{
     listings: number;
@@ -91,8 +91,8 @@ export const Occupancy: FC = () => {
       steps={[
         <>
           Every night of every listing, colored by what its calendar showed the last time we looked before it. Nights
-          that close together are one event. If there are {assumptions.stayNights} or fewer, and enough for the listing's
-          minimum stay, a guest probably booked them. More than that looks like the host closing the calendar.{' '}
+          that close together are one event: a guest, or the host closing the calendar. The longer it is, the less likely a
+          guest, so each night counts by its chance of being booked.{' '}
           <Link to={ESTIMATES_PAGE} className="text-foreground underline">How we know</Link>.
         </>,
         <>
@@ -106,8 +106,8 @@ export const Occupancy: FC = () => {
           abandoned. The <em>status</em> column looks at the last 90 nights instead: <N>{int(z?.closed)}</N> active listings
           were mostly closed by their host, and <N>{int(z?.open)}</N> were open but nobody came. Most were booked between <N>{pct1(s?.p20)}</N> and <N>{pct1(s?.p80)}</N> of the time.
           <Caveat>
-            Counting only bookings we saw happen, the typical listing was booked {pct1(s?.p50Low)} of the time;
-            counting closings up to twice as long as bookings, {pct1(s?.p50High)}. <Estimated>See how to choose</Estimated>.
+            Counting only short bookings we saw happen, the typical listing was booked {pct1(s?.p50Low)} of the time;
+            counting every closing of up to 60 nights as a guest, {pct1(s?.p50High)}. <Estimated>See how to choose</Estimated>.
           </Caveat>
         </>,
         <>
@@ -184,7 +184,7 @@ const Visual: FC<{ step: number; focusMonth: string }> = ({ step, focusMonth }) 
         state.top === 'nights' ? (
           <span className="flex flex-wrap gap-3">
             <Swatch color={COLOR.booked} label="Booked (seen happen)" />
-            <Swatch color={COLOR.bookedInferred} label="Booked (already closed when we looked)" />
+            <Swatch color={COLOR.bookedInferred} label="Probably booked (long, or closed when we first looked)" />
             <Swatch color={COLOR.blocked} label="Closed by host" />
             <Swatch color={COLOR.unsold} label="Closed too briefly for a stay" />
             <Swatch color={COLOR.available} label="Open" />
@@ -214,11 +214,11 @@ const Nights: FC = () => {
   const { meta } = useStory();
   const { rows, isLoading, error } = useRows<{ night: number; booked: number; inferred: number; blocked: number; unsold: number; available: number }>(
     `SELECT n.night_date AS night,
-       count(*) FILTER (WHERE state = 'booked_observed')::INT AS booked,
-       count(*) FILTER (WHERE state = 'booked_inferred')::INT AS inferred,
-       count(*) FILTER (WHERE state IN ('blocked', 'long_closing'))::INT AS blocked,
-       count(*) FILTER (WHERE state = 'unsold')::INT AS unsold,
-       count(*) FILTER (WHERE state = 'available')::INT AS available
+       round(sum(booked_low))::INT AS booked,
+       round(sum(booked - booked_low))::INT AS inferred,
+       round(sum(1 - offered))::INT AS blocked,
+       round(coalesce(sum(offered - booked) FILTER (WHERE state <> 'available'), 0))::INT AS unsold,
+       round(coalesce(sum(offered - booked) FILTER (WHERE state = 'available'), 0))::INT AS available
      FROM est_nights n
      WHERE n.night_date < (SELECT latest_run_date + INTERVAL 120 DAY FROM est_run_dates) AND ${selectedListingsSql(xf, 'n')}
      GROUP BY ALL ORDER BY night`,

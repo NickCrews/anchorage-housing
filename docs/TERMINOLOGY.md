@@ -739,9 +739,14 @@ occupied, sold
 Consecutive nights of a listing that went from available to not available
 between the same two runs, so probably for one reason. Nights not available when
 first read are one closing for each unbroken stretch. The site's estimates
-decide booked or blocked for a closing, not for a night.
+judge a closing, not a night.
 _Avoid_: run (an execution of a scrape), block (a host's closing only), stretch
 (nights in a row that are not available, whenever they closed)
+
+**Stay chance**:
+The estimated chance that a closing was a stay, not the host's. Each of its
+nights counts as that much of a booked night, `stay_chance` on `est_night_states`.
+_Avoid_: probability (in UI copy), confidence, score
 
 **Unsold**:
 Of a night: offered to guests and, as far as the estimates tell, not booked. It

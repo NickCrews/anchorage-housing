@@ -44,8 +44,8 @@ export const FREHM_STATEMENT: [table: string, sql: string] = [
        max(night_date) AS last_night,
        count(*) AS nights,
        count(*) FILTER (WHERE state = 'available') AS nights_available,
-       count(*) FILTER (WHERE state NOT IN ('blocked', 'long_closing')) AS nights_offered,
-       count(*) FILTER (WHERE state <> 'blocked') AS nights_offered_high,
+       CAST(round(sum(offered)) AS INTEGER) AS nights_offered,
+       CAST(sum(offered_high) AS INTEGER) AS nights_offered_high,
        CAST(round(sum(booked_low)) AS INTEGER) AS nights_booked_low,
        CAST(round(sum(booked)) AS INTEGER) AS nights_booked,
        CAST(round(sum(booked_high)) AS INTEGER) AS nights_booked_high

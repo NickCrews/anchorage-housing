@@ -20,7 +20,11 @@ export const STATUS_WINDOW_NIGHTS = 90;
 /** In the order they take colors. */
 export const LISTING_STATUS = ['Has guests', 'Open, no bookings', 'Closed by host', 'Too new to say'] as const;
 
-/** One row per listing with past nights on record: its nights in the window, what is ahead, and its status. */
+/**
+ * One row per listing with past nights on record: its nights in the window, what
+ * is ahead, and its status. It has guests if some night is at least as likely as
+ * not to have been booked.
+ */
 export const LISTING_USE_STATEMENT: [table: string, sql: string] = [
   'est_listing_use',
   `CREATE OR REPLACE TABLE est_listing_use AS
@@ -28,9 +32,9 @@ export const LISTING_USE_STATEMENT: [table: string, sql: string] = [
      SELECT
        listing_id,
        count(*) FILTER (WHERE recent) AS nights,
-       count(*) FILTER (WHERE recent AND state LIKE 'booked%') AS nights_booked,
-       count(*) FILTER (WHERE recent AND state IN ('blocked', 'long_closing')) AS nights_closed,
-       count(*) FILTER (WHERE NOT is_past AND state LIKE 'booked%') AS nights_booked_ahead,
+       count(*) FILTER (WHERE recent AND booked >= 0.5) AS nights_booked,
+       coalesce(sum(1 - offered) FILTER (WHERE recent), 0) AS nights_closed,
+       count(*) FILTER (WHERE NOT is_past AND booked >= 0.5) AS nights_booked_ahead,
        count(*) FILTER (WHERE NOT is_past AND state = 'available') AS nights_open_ahead
      FROM (SELECT *, is_past AND night_date >= (SELECT latest_run_date - ${STATUS_WINDOW_NIGHTS} FROM est_run_dates) AS recent FROM est_nights)
      GROUP BY listing_id
@@ -55,7 +59,7 @@ export const dwellingUseStatement = (bookedColumn: string): string =>
    WITH by_night AS (
      SELECT dl.dwelling_id, n.night_date,
        max(n.${bookedColumn}) AS guests,
-       bool_or(n.state NOT IN ('blocked', 'long_closing') OR n.${bookedColumn} > 0) AS offered
+       greatest(max(n.offered), max(n.${bookedColumn})) AS offered
      FROM dwelling_listings dl
      JOIN est_listings l USING (listing_id)
      JOIN est_nights n USING (listing_id)
@@ -64,7 +68,7 @@ export const dwellingUseStatement = (bookedColumn: string): string =>
      GROUP BY ALL
    ),
    counts AS (
-     SELECT dwelling_id, count(*)::INTEGER AS use_nights, sum(guests) AS guest_nights, count(*) FILTER (WHERE offered) AS offered_nights
+     SELECT dwelling_id, count(*)::INTEGER AS use_nights, sum(guests) AS guest_nights, sum(offered) AS offered_nights
      FROM by_night GROUP BY dwelling_id
    )
    SELECT dwelling_id, use_nights,

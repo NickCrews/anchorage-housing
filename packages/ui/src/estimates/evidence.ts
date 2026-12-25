@@ -1,52 +1,47 @@
 /**
- * What `packages/booking-model/backtest/backtest.py` found, for the page that
- * explains the estimates. The site cannot run it: the reviews it reads are not
- * in every run, and hiding runs means estimating again for each test.
+ * What the scripts in `packages/booking-model/backtest` found, for the page that
+ * explains the estimates. The site cannot run them: hiding runs means estimating
+ * again for each test, and comparing rules means fitting them many times.
  */
 
 /** The runs the figures below were measured on. */
 export const EVIDENCE_DATES = 'September 24 to December 23, 2026';
 
-export interface Closing {
-  label: string;
-  nights: [min: number, max: number];
-  closings: number;
-  /** Reviews that followed each closing, and two standard errors. */
-  reviews: number;
-  error: number;
-}
+export type ClosingKind = 'short' | 'dayBefore' | 'long' | 'longest' | 'tooLong' | 'gap' | 'cutoff';
 
-/** Closings we saw happen, at least the listing's minimum stay. */
-export const SEEN: Closing[] = [
-  { label: '1 night', nights: [1, 1], closings: 1913, reviews: 0.39, error: 0.15 },
-  { label: '2–3', nights: [2, 3], closings: 2351, reviews: 0.6, error: 0.07 },
-  { label: '4–7', nights: [4, 7], closings: 1551, reviews: 0.5, error: 0.07 },
-  { label: '8–14', nights: [8, 14], closings: 389, reviews: 0.16, error: 0.11 },
-  { label: '15–28', nights: [15, 28], closings: 143, reviews: -0.06, error: 0.13 },
+/** Closings of each kind, and the share of them whose listing got a review on the day they ended, and on usual days near it. */
+export const REVIEWED: Record<ClosingKind, { label: string; closings: number; thatDay: number; usualDay: number }> = {
+  short: { label: 'Up to a week', closings: 7055, thatDay: 0.379, usualDay: 0.039 },
+  dayBefore: { label: 'The same, closed the day before', closings: 2267, thatDay: 0.296, usualDay: 0.038 },
+  long: { label: '8 to 14 nights', closings: 893, thatDay: 0.258, usualDay: 0.026 },
+  longest: { label: '15 to 60 nights', closings: 556, thatDay: 0.191, usualDay: 0.021 },
+  tooLong: { label: 'Over 60 nights', closings: 26, thatDay: 0.077, usualDay: 0.016 },
+  gap: { label: 'Under the minimum stay', closings: 2413, thatDay: 0.055, usualDay: 0.025 },
+  cutoff: { label: "At the host's cutoff", closings: 455, thatDay: 0.002, usualDay: 0.022 },
+};
+
+/** Reviews from the day a closing of 15 nights or more ended whose guest Airbnb labels as staying over a week, of those with a label for length. */
+export const LONG_STAY_LABELS = { overAWeek: 34, labelled: 36 };
+
+/**
+ * How well each rule predicts which closings are reviewed, on listings it was not
+ * fitted to: log likelihood gained over the 7-night rule, and two standard errors.
+ */
+export const RULES = [
+  { label: 'Any 14 closed nights in a row were booked', gain: -345, error: 207 },
+  { label: 'Closings of up to 7 nights were booked', gain: 0, error: 0 },
+  { label: 'Closings of up to 14 nights were booked', gain: 402, error: 100 },
+  { label: 'Closings of up to 60 nights were booked', gain: 544, error: 122 },
+  { label: 'A chance for each kind of closing', gain: 671, error: 116, ours: true },
 ];
-
-/** Stretches already closed when first read. */
-export const FIRST_READ: Closing[] = [
-  { label: '1 night', nights: [1, 1], closings: 435, reviews: 1.09, error: 0.27 },
-  { label: '2–3', nights: [2, 3], closings: 1139, reviews: 0.74, error: 0.12 },
-  { label: '4–7', nights: [4, 7], closings: 1157, reviews: 0.5, error: 0.09 },
-  { label: '8–14', nights: [8, 14], closings: 404, reviews: 0.44, error: 0.14 },
-  { label: '15–28', nights: [15, 28], closings: 196, reviews: 0.3, error: 0.21 },
-];
-
-/** Closings shorter than the listing's minimum stay: of one night, by far the most common. */
-export const UNDER_MIN: Closing = { label: 'Under the minimum stay', nights: [1, 1], closings: 1953, reviews: -0.05, error: 0.01 };
-
-/** Reviews that arrived for each stay the estimates count. */
-export const REVIEWS_PER_STAY = 0.6;
 
 /** Error in nights booked when real days of looking are hidden, without and with the allowance for late bookings. */
 export const HIDDEN_RUNS = [
-  { label: 'October, looking every 4 or 5 days', without: -0.11, with: 0.04 },
-  { label: 'October, 10 days without looking', without: -0.26, with: 0.06 },
-  { label: 'December, looking every 4 or 5 days', without: -0.13, with: 0.02 },
-  { label: 'December, 10 days without looking', without: -0.31, with: 0.06 },
+  { label: 'October, looking every 4 or 5 days', without: -0.09, with: 0.01 },
+  { label: 'October, 10 days without looking', without: -0.2, with: 0.04 },
+  { label: 'December, looking every 4 or 5 days', without: -0.1, with: 0.01 },
+  { label: 'December, 10 days without looking', without: -0.21, with: 0.06 },
 ];
 
 /** How many more booked nights entire-home listings show than the dwellings they rent out. */
-export const DOUBLE_COUNTED = 0.037;
+export const DOUBLE_COUNTED = 0.039;

@@ -8,21 +8,18 @@
 export type Model = 'low' | 'middle' | 'high';
 
 export interface Assumptions {
-  /** Which closed nights count as booked. */
+  /** How closed nights count. */
   model: Model;
-  /** Nights that closed together are one stay if there are at most this many, else the host's. */
-  stayNights: number;
   /** What a booked night earns, as a percentage of the listing's asking price. */
   pricePercent: number;
 }
 
 /**
- * Closings of up to 7 nights are followed by reviews as stays are; longer ones
- * mostly are not. A booked night is taken to earn the asking price: quotes seen
+ * A booked night is taken to earn the asking price: quotes seen
  * just before a night was booked match the listing's usual one.
  * The evidence is in docs/research/occupancy-backtest.
  */
-export const DEFAULT_ASSUMPTIONS: Assumptions = { model: 'middle', stayNights: 7, pricePercent: 100 };
+export const DEFAULT_ASSUMPTIONS: Assumptions = { model: 'middle', pricePercent: 100 };
 
 export const isDefault = (a: Assumptions): boolean =>
   (Object.keys(DEFAULT_ASSUMPTIONS) as (keyof Assumptions)[]).every((key) => a[key] === DEFAULT_ASSUMPTIONS[key]);
@@ -31,17 +28,17 @@ export const MODELS: { value: Model; label: string; summary: string }[] = [
   {
     value: 'low',
     label: 'Low estimate',
-    summary: 'Counts only bookings we watched happen: nights that were open, then closed together the way a stay does. Misses bookings made before we started watching.',
+    summary: 'Counts only bookings we watched happen: up to a week of nights that were open, then closed together. Misses long stays and bookings made before we started watching.',
   },
   {
     value: 'middle',
     label: 'Middle estimate',
-    summary: 'Also counts nights already closed when we first looked, if the stretch is short enough to be guests, and allows for last-minute bookings on days we did not look.',
+    summary: 'Counts each closed night by the chance that a guest booked it, judged by how closings like it were reviewed, and allows for last-minute bookings on days we did not look.',
   },
   {
     value: 'high',
     label: 'High estimate',
-    summary: 'Also counts closings up to twice as long. Some are long stays, but most look like the host closing the calendar, so it reads high.',
+    summary: 'Counts every closing of up to 60 nights as a guest, unless it was too short to book. Some were the host closing the calendar, so it reads high.',
   },
 ];
 
