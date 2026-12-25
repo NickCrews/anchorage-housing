@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { connect } from '@anchorage-housing/db/connect';
 import type { Database } from '@anchorage-housing/db/database';
 import { RETIREMENT_GRACE_DAYS } from '@anchorage-housing/db/views';
-import type { Calendar, SearchListing } from 'airbnb-dlp';
+import type { Calendar, Price, SearchListing } from 'airbnb-dlp';
 import { addDays, type IsoDate } from '@anchorage-housing/utils/dates';
 
 import { collectHostCards, type HostCard } from '../src/airbnb.ts';
@@ -138,15 +138,15 @@ describe('recordObservations', () => {
     const { db } = await freshDb();
     await observe(db, '2026-08-01', [makeListing(1, 'Cabin A')]);
 
-    const busier = { ...makeListing(1, 'Cabin A'), reviewCount: 99, ratingValue: 4.5, priceHintPerNight: 999 };
+    const busier = { ...makeListing(1, 'Cabin A'), rating: 4.5 };
     const stats = await observe(db, '2026-08-02', [busier]);
 
     expect(stats.changed).toBe(0);
     expect(await db.count('SELECT count(*) FROM listings')).toBe(1);
     // The day's values are still recorded.
     expect(
-      await db.rows('SELECT review_count FROM airbnb_listing_observations ORDER BY scrape_date'),
-    ).toEqual([{ review_count: 10 }, { review_count: 99 }]);
+      await db.rows('SELECT rating_value FROM airbnb_listing_observations ORDER BY scrape_date'),
+    ).toEqual([{ rating_value: 4.9 }, { rating_value: 4.5 }]);
   });
 
   it('is idempotent per day', async () => {
@@ -612,7 +612,28 @@ describe('price quotes', () => {
         quote_check_in: '2026-09-01',
         quote_nights: 2,
         quote_total: 241,
-        quote_breakdown: ['2 nights x $120.50: $241.00'],
+        quote_breakdown: ['2 nights x $120.50 $241.00'],
+      },
+    ]);
+  });
+
+  it('hold the month and its discounts when Airbnb prices a long stay by the month', async () => {
+    const { db } = await freshDb();
+    const usd = (amount: number) => ({ amount, currency: 'USD' });
+    const monthly: Price = {
+      per: 'month',
+      perMonth: usd(3678.5),
+      items: [
+        { type: 'month', rawText: 'Average monthly price', amount: usd(4000) },
+        { type: 'discount', discountType: 'monthly', rawText: 'Monthly stay discount', amount: usd(-321.5) },
+      ],
+    };
+    await observe(db, '2026-08-26', [makeListing(1, 'Cabin A')], [], [quote('1', { quote: monthly })]);
+
+    expect(await db.rows('SELECT quote_total, quote_breakdown FROM airbnb_listing_observations')).toEqual([
+      {
+        quote_total: 3678.5,
+        quote_breakdown: ['Average monthly price $4,000.00', 'Monthly stay discount -$321.50'],
       },
     ]);
   });
@@ -641,7 +662,7 @@ describe('price quotes', () => {
     await observe(db, '2026-08-26', parsed, [], [quote('1')]);
 
     const stats = await observe(db, '2026-08-27', parsed, [], [
-      quote('1', { quote: { total: { amount: 999, currency: 'USD' }, breakdown: [] } }),
+      quote('1', { quote: { per: 'stay', total: { amount: 999, currency: 'USD' }, nights: 2, items: [] } }),
     ]);
 
     expect(stats.changed).toBe(0);

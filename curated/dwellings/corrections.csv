@@ -89,3 +89,13 @@ decided_on,decided_by,dwelling_id,field,value,note
 2026-12-23,claude,dwly7YzS7bOTy-JSrI-42uHIg,parcel_id,07601637033,"parcel numbers follow unit numbers in this building, and its registered units fix the order"
 2026-12-23,claude,dwlnTGC2T2YRyeiPQZiikJNVw,parcel_id,07506138004,the fourth of the numbered units 1550 to 1534 Alyeska Hwy; its owner Tyler Schultz has the host's first name
 2026-12-23,claude,dwlNyjKB8Z2RDGrTdg-LQ0pEw,unit,STUDIO,"the listing calls it a studio; its registration says unit B, which is the 2-bedroom dwelling registered as STR20261297"
+2026-12-25,claude,dwloo7tBDYxSf-6rSXxsx7hdA,street,6682 WHISPERING LOOP,a listing photo shows the house number and unit
+2026-12-25,claude,dwloo7tBDYxSf-6rSXxsx7hdA,unit,B,a listing photo shows the house number and unit
+2026-12-25,claude,dwlb5uOZFzOTM6D7qF3OMN1QA,street,5207 CHENA AVE,the listing says it is Unit 3
+2026-12-25,claude,dwlb5uOZFzOTM6D7qF3OMN1QA,unit,3,the listing says it is Unit 3
+2026-12-25,claude,dwlc9LktR48SmGEYJYtOVSRiA,street,1103 W 11TH AVE,listing photos show house number 1103 at a corner of 11th Ave; the pin is 61 m from this parcel; the listing says the loft is detached from the main home
+2026-12-25,claude,dwlc9LktR48SmGEYJYtOVSRiA,unit,LOFT,listing photos show house number 1103 at a corner of 11th Ave; the pin is 61 m from this parcel; the listing says the loft is detached from the main home
+2026-12-25,claude,dwlc9LktR48SmGEYJYtOVSRiA,parcel_id,00108311001,listing photos show house number 1103 at a corner of 11th Ave; the pin is 61 m from this parcel; the listing says the loft is detached from the main home
+2026-12-25,claude,dwlW1AU7JZKRmyAy9zEH2h6OA,street,3577 SPINNAKER DR,"131 m from the pin; the resident owner has the host's first name, Lauren, as no other owner nearby does; the listing says the suite has its own entrance and full kitchen"
+2026-12-25,claude,dwlW1AU7JZKRmyAy9zEH2h6OA,unit,SUITE,"131 m from the pin; the resident owner has the host's first name, Lauren, as no other owner nearby does; the listing says the suite has its own entrance and full kitchen"
+2026-12-25,claude,dwlW1AU7JZKRmyAy9zEH2h6OA,parcel_id,01838474000,"131 m from the pin; the resident owner has the host's first name, Lauren, as no other owner nearby does; the listing says the suite has its own entrance and full kitchen"

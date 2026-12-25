@@ -14,7 +14,6 @@
     "@anchorage-housing/booking-model": "workspace:*",
     "@anchorage-housing/price-model": "workspace:*",
     "@anchorage-housing/utils": "workspace:*",
-    "@sqlrooms/color-scales": "0.29.0-rc.10",
     "@sqlrooms/deck": "0.29.0-rc.10",
     "@sqlrooms/duckdb": "0.29.0-rc.10",
     "@sqlrooms/room-shell": "0.29.0-rc.10",

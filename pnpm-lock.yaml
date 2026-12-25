@@ -21,8 +21,8 @@ importers:
         specifier: workspace:*
         version: link:../utils
       airbnb-dlp:
-        specifier: ^2.0.3
-        version: 2.0.3
+        specifier: ^6.0.0
+        version: 6.0.0
     devDependencies:
       '@types/node':
         specifier: ^24.0.0
@@ -387,9 +387,6 @@ importers:
       '@anchorage-housing/db':
         specifier: workspace:*
         version: link:../db
-      '@anchorage-housing/utils':
-        specifier: workspace:*
-        version: link:../utils
     devDependencies:
       '@types/node':
         specifier: ^24.0.0
@@ -514,9 +511,6 @@ importers:
       '@anchorage-housing/utils':
         specifier: workspace:*
         version: link:../utils
-      '@sqlrooms/color-scales':
-        specifier: 0.29.0-rc.10
-        version: 0.29.0-rc.10(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(tailwindcss@4.3.3)
       '@sqlrooms/deck':
         specifier: 0.29.0-rc.10
         version: 0.29.0-rc.10(f366475c39232bebd030f6fc885375ec)
@@ -3651,8 +3645,8 @@ packages:
     peerDependencies:
       zod: ^3.25.76 || ^4.1.8
 
-  airbnb-dlp@2.0.3:
-    resolution: {integrity: sha512-Jz1An1ftaHJUTLAepB32AER/96bWPnXH0/rpqAKuppzdFBZoHy21en5OdJMzHf3ZA4FIvUjwztcVyjY3wXZOlw==}
+  airbnb-dlp@6.0.0:
+    resolution: {integrity: sha512-w7SWKsqMckWRYfKU147OjcRyoGWLnvc9JmTznC7qGMaEQJC1Z3QfFl6ZumB8onqfhcED+zWEJkMRT00p7Hyq9Q==}
     engines: {node: '>=22'}
 
   ajv-formats@3.0.1:
@@ -9550,7 +9544,7 @@ snapshots:
       '@opentelemetry/api': 1.9.1
       zod: 4.6.2
 
-  airbnb-dlp@2.0.3:
+  airbnb-dlp@6.0.0:
     dependencies:
       impit: 0.14.9
 

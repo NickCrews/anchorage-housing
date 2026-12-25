@@ -16,7 +16,7 @@ The workspace packages share the compiler options in `tsconfig.base.json`:
 
 | package | does | runtime dependencies |
 | --- | --- | --- |
-| `packages/cli` | the one command line, `anchorage-housing scrape <airbnb\|licenses\|parcels\|state-business\|permits\|voters\|facebook\|hud>`, `anchorage-housing entities` and `anchorage-housing dwellings` | `airbnb-scraper`, `licenses-scraper`, `parcels-scraper`, `state-business-scraper`, `permits-scraper`, `voters-scraper`, `facebook-import`, `hud-scraper`, `entities`, `dwellings`, `utils` |
+| `packages/cli` | the one command line, `anchorage-housing scrape <airbnb\|licenses\|parcels\|state-business\|permits\|voters\|facebook\|hud>`, `anchorage-housing entities`, `anchorage-housing dwellings` and `anchorage-housing db` | `airbnb-scraper`, `licenses-scraper`, `parcels-scraper`, `state-business-scraper`, `permits-scraper`, `voters-scraper`, `facebook-import`, `hud-scraper`, `entities`, `dwellings`, `db`, `utils` |
 | `packages/airbnb-scraper` | the Airbnb scrape over [airbnb-dlp](https://github.com/NickCrews/airbnb-dlp): decides what is fetched and stored, writes, checks | `db`, `airbnb-dlp`, `utils` |
 | `packages/licenses-scraper` | the license scrape over `licenses-client` and `muni-gis-client`: chooses which license ids to read, geocodes, writes, checks | `db`, `licenses-client`, `muni-gis-client`, `utils` |
 | `packages/state-business-scraper` | the State of Alaska scrape from the Division of Corporations' database downloads: downloads them, checks them, replaces `state_business_licenses`, `state_entities` and `state_entity_officials` | `db`, `utils` |
@@ -26,10 +26,10 @@ The workspace packages share the compiler options in `tsconfig.base.json`:
 | `packages/dwellings` | the assign step that places records in dwellings, and the decision files in `curated/dwellings/`: reads, checks, appends and loads them | `db`, `entities`, `utils` |
 | `packages/parcels-scraper` | the parcel scrape from anchorage-property's published database: reads it, checks it, gives each parcel its community council, replaces `property_parcels` | `db`, `muni-gis-client`, `utils` |
 | `packages/permits-scraper` | the permit scrape: chooses which monthly permit reports to read, checks each against its totals, writes | `db`, `permits-client`, `utils` |
-| `packages/facebook-export` | the Facebook export bundle format and its DuckDB SQL validator, the contract with the separate Facebook scraper | `utils`, `@duckdb/node-api` |
+| `packages/facebook-export` | the Facebook export bundle format and its DuckDB SQL validator, the contract with the separate Facebook scraper | `db`, `utils` |
 | `packages/facebook-parser` | reads offers from post text: regex rules, optionally with Clef-Flash and Clairic-Flash run locally | `utils`, `@mlx-node/lm` |
 | `packages/facebook-import` | the Facebook import: validates bundles, parses, strips personal information, checks, geocodes, replaces the `facebook_` tables | `db`, `facebook-export`, `facebook-parser`, `muni-gis-client`, `utils` |
-| `packages/price-model` | rent and sale estimates from Facebook, HUD and parcels, with every setting changeable at runtime; runs in Node and the browser | `db`, `utils` |
+| `packages/price-model` | rent and sale estimates from Facebook, HUD and parcels, with every setting changeable at runtime; runs in Node and the browser | `db` |
 | `packages/booking-model` | estimates of bookings, occupancy, earnings and FREHM from Airbnb calendars, as SQL, and their backtest; runs in Node and the browser | `utils` |
 | `packages/db` | the DuckDB schema (Drizzle), its migrations, the views, and the connection | `utils`, `@duckdb/node-api`, `drizzle-orm`, `@duckdbfan/drizzle-duckdb` |
 | `packages/licenses-client` | fetches and parses the Muni's CityView license pages, and finds the newest license id | `utils` |
@@ -41,15 +41,14 @@ The workspace packages share the compiler options in `tsconfig.base.json`:
 | `packages/sql-server` | read-only DuckDB query service that runs in a Cloudflare Container behind the MCP server | DuckDB |
 | `packages/problems` | the registration problems site, on a Cloudflare Worker | `@duckdb/duckdb-wasm`, Leaflet, React |
 
-Each source is split in two. A client works in memory: it returns typed
+A source that takes work to read is split in two. A client works in memory: it returns typed
 records and never touches DuckDB, so it can be tested and debugged without a
 database. Airbnb's client is the airbnb-dlp package, maintained in its own
 repository with its own tests and live checks against airbnb.com; the Muni's
 are `licenses-client`, `muni-gis-client` and `permits-client`. A `*-scraper` package
-(`airbnb-scraper`, `licenses-scraper`, `parcels-scraper`, `permits-scraper`) decides what is
-stored, writes it and checks it; none imports another. `parcels-scraper` has
-no client: DuckDB attaches anchorage-property's published file and copies its
-rows directly.
+decides what is stored, writes it and checks it; none imports another. A source
+that is a file or a simple API, such as anchorage-property's published database,
+has no client: its scraper reads it directly.
 `packages/cli` is the only entry point and holds no logic of its own.
 
 Nothing is compiled. Each package exports its sources
@@ -79,7 +78,6 @@ pnpm model evaluate        # cross-validate the price model on the database
 pnpm entities --help       # review entity links; see "Entities"
 pnpm dwellings --help      # place records in dwellings and record decisions; see "Dwellings"
 pnpm scrape --help         # every source's options
-pnpm model evaluate        # cross-validate the price model on the database
 ```
 
 The default `--db` is resolved from the CLI's source file, so it is the repo's
@@ -101,7 +99,8 @@ against an empty database creates everything.
 A table's name starts with its source (`airbnb_`, `muni_str_`,
 `muni_license_`, `muni_address_` for the Muni's geocoder, `muni_permit_`
 for Development Services' permit reports, `property_` for
-anchorage-property, and `hud_` for HUD), so a new source gets a new prefix. Views have none.
+anchorage-property, `state_` for the State of Alaska, `facebook_`, and `hud_`
+for HUD), so a new source gets a new prefix. Views have none.
 
 To change a table:
 
@@ -151,10 +150,12 @@ not run it again.
 
 ### Dependencies
 
-The only third-party runtime dependencies are `airbnb-dlp`,
-`@duckdb/node-api`, `drizzle-orm` and `@duckdbfan/drizzle-duckdb`, which
-adapts Drizzle's Postgres support to DuckDB, `node-html-parser` for the
-license pages, and `pdfjs-dist`, Mozilla's PDF.js, for the permit reports.
+The scrapers and the database keep third-party runtime dependencies few:
+`airbnb-dlp`, `@duckdb/node-api`, `drizzle-orm` and `@duckdbfan/drizzle-duckdb`,
+which adapts Drizzle's Postgres support to DuckDB, `node-html-parser` for the
+license pages, `pdfjs-dist`, Mozilla's PDF.js, for the permit reports, and
+`@mlx-node/lm` for the optional local Facebook parser. The site and the Worker
+have their own, in the table above.
 
 Arguments are parsed with `node:util.parseArgs`.
 
@@ -172,6 +173,7 @@ its checks and its tests:
 | Development Services' monthly permit reports | [`packages/permits-scraper`](packages/permits-scraper/README.md), over [`permits-client`](packages/permits-client/README.md) |
 | the statewide voter list | [`packages/voters-scraper`](packages/voters-scraper/README.md) |
 | HUD's Fair Market Rents for Alaska | [`packages/hud-scraper`](packages/hud-scraper/README.md) |
+| Facebook housing posts | [`packages/facebook-import`](packages/facebook-import/README.md); see [below](#the-facebook-import) |
 
 Every scrape reads its source before touching the database, then writes in
 one transaction (the license scrape's geocoding pass in a second, after the
@@ -432,6 +434,7 @@ broken source stops only its own updates:
 | [`state-business.yml`](.github/workflows/state-business.yml) | Alaska business licenses and entities (`pnpm scrape state-business`) | 20:00 Mondays | State business scrape is failing |
 | [`permits.yml`](.github/workflows/permits.yml) | Development Services' monthly permit reports (`pnpm scrape permits`) | 17:00 | Permit scrape is failing |
 | [`entities.yml`](.github/workflows/entities.yml) | `curated/entities/` (`pnpm entities load`) | on a push to `main` that changes `curated/entities/` | Loading entities is failing |
+| [`dwellings.yml`](.github/workflows/dwellings.yml) | `curated/dwellings/` (`pnpm dwellings assign`) | on a push to `main` that changes `curated/dwellings/` | Loading dwellings is failing |
 | [`hud.yml`](.github/workflows/hud.yml) | HUD's Fair Market Rents (`pnpm scrape hud`), with the `HUD_API_TOKEN` secret | 21:00 on the 3rd of each month | HUD scrape is failing |
 | [`voters.yml`](.github/workflows/voters.yml) | the statewide voter list (`pnpm scrape voters`) | on a push to `main` that changes `packages/voters-scraper/voter_lists/`, or by hand | none: whoever runs it sees the result |
 | [`facebook.yml`](.github/workflows/facebook.yml) | `packages/facebook-import/tables/` (`pnpm scrape facebook --load`) | on a push to `main` that changes `packages/facebook-import/tables/`, or by hand | none: whoever runs it sees the result |
@@ -449,9 +452,9 @@ database must use the same three settings. The schedules are spread to keep a
 run from waiting behind another.
 
 The site, the registration problems site and the MCP server read that
-same file, so a source's data is live once its run succeeds. The Overview's
-"Last fetched" card reads the `source_freshness` view, which has each source's
-latest successful run. Two more workflows use the file:
+same file, so a source's data is live once its run succeeds. The table of
+sources on the site's homepage reads the `source_freshness` view, which has each
+source's latest successful run. Two more workflows use the file:
 
 - [`deploy.yml`](.github/workflows/deploy.yml) deploys the code to
   <https://anchoragehousing.info> on every push to `main`. If the commit has
@@ -466,8 +469,7 @@ latest successful run. Two more workflows use the file:
   on the newest backup, not the weekday, so a failed backup is retried the
   next day. It only reads the database, so it is not in `db-write`.
 
-Backups are kept indefinitely. At ~150 MiB each (December 2026) that is ~8 GB
-a year. GitHub puts no cap on total release storage, only 2 GiB per asset,
+Backups are kept indefinitely, each the size of the database. GitHub puts no cap on total release storage, only 2 GiB per asset,
 and an old backup is often the only copy of history from before a breaking
 schema change. R2 keeps no old versions, so a backup is also the only way back
 from a bad publish.
@@ -505,8 +507,8 @@ Every run fails with `LegacySchemaError` until someone:
 
 ## Design decisions
 
-- **Store what the sources said; derive the rest in views.** Rows are never
-  UPDATEd. Versions, first and last dates, cleaning and joins are views over
+- **Store what the sources said; derive the rest in views.** What a source
+  said is never edited. Versions, first and last dates, cleaning and joins are views over
   what the sources published, so a bug in them is fixed by editing a view.
   This matters because the published `.duckdb` is the only copy of the
   archive. Where a scraper replaces rows or stores a value it derived (a

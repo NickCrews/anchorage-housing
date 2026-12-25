@@ -39,7 +39,7 @@ const OFFERS: Source = {
     { key: 'url', label: 'Post', kind: 'url', width: 80, help: 'The post on Facebook. It may need a group membership, or be gone.' },
   ],
   mapped: true,
-  tooltip: ['offer', 'rent', 'sale', 'bedrooms', 'building_kind'],
+  card: { tags: ['offer', 'building_kind'], stats: ['rent', 'sale', 'bedrooms', 'bathrooms', 'sqft', 'posted_on'] },
   defaultSort: { key: 'posted_on', desc: true },
 };
 

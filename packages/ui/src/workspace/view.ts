@@ -18,8 +18,8 @@ export interface Source {
   columns: Column[];
   /** Whether it has `lng` and `lat` columns, so it can be a map layer. */
   mapped: boolean;
-  /** Columns the map's tooltip lists under the label. */
-  tooltip: readonly string[];
+  /** The columns on a row's card on the map, for a source without a record type; one with a type shows that type's card. */
+  card?: { tags: readonly string[]; stats: readonly string[] };
   defaultSort: Sort;
 }
 

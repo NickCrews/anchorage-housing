@@ -132,7 +132,6 @@ export const xfSource = (table: string): Source => ({
   labelKey: 'listing',
   columns: COLUMNS,
   mapped: true,
-  tooltip: ['type', 'bedrooms', 'host_id', 'revenue', 'nights booked'],
   defaultSort: { key: 'revenue', desc: true },
 });
 

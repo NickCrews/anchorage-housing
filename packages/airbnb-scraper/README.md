@@ -171,7 +171,7 @@ failure-rate checks judge them in aggregate.
   downstream users, so no threshold is stored; the site's cutoff is a
   labelled display choice. It counts only listings inside the Muni,
   so it is an Anchorage listing portfolio and undercounts a host who also
-  lists elsewhere (issue #34).
+  lists elsewhere.
 - **Listings are never UPDATEd.** `first_seen_date`, `last_seen_date` and
   `page_seen_date` are derived from observations, so they stay correct for a
   listing that retires and later relists, and a bug in version logic is
@@ -221,7 +221,8 @@ failure-rate checks judge them in aggregate.
   (`sqlLiteral('entire_home' satisfies ListingType)`, with `utils/src/sql.ts`), and the `listing_type_known` and
   `building_type_known` checks fail a run that stored anything else.
   `airbnb.ts` fails to compile if airbnb-dlp's room types and
-  `LISTING_TYPES` differ. A building type outside the set is stored as NULL
+  `LISTING_TYPES` differ, or if airbnb-dlp knows a property type
+  `BUILDING_TYPES` lacks. A building type outside the set is stored as NULL
   with a warning; add it to `BUILDING_TYPES` to keep it.
 
 ## Adding Vrbo

@@ -16,15 +16,18 @@ export type ListingType = (typeof LISTING_TYPES)[number];
 /**
  * `building_type`: what a listing is in, Airbnb's `propertyType`. Every value
  * read from the 2,234 active Anchorage listing pages on 2026-11-28, plus
- * those airbnb-dlp documents. A value outside the set is stored as NULL,
- * which `building_type_coverage` counts.
+ * those airbnb-dlp knows, which `airbnb-scraper` checks at compile time. A
+ * value outside the set is stored as NULL, which `building_type_coverage`
+ * counts.
  */
 export const BUILDING_TYPES = [
   'APARTMENT',
   'BNB',
+  'BOAT',
   'BOUTIQUE_HOTEL',
   'BUNGALOW',
   'CABIN',
+  'CAMPSITE',
   'CHALET',
   'CONDOMINIUM',
   'COTTAGE',
@@ -44,6 +47,7 @@ export const BUILDING_TYPES = [
   'SHIPPING_CONTAINER',
   'TENT',
   'TINY_HOUSE',
+  'TOWER',
   'TOWNHOUSE',
   'VACATION_HOME',
   'VILLA',

@@ -2,7 +2,6 @@ import { DeckJsonMap, type DeckDatasetInput, type DeckJsonMapProps } from '@sqlr
 import { Field, FixedSizeList, Float64, Int32, makeData, RecordBatch, Schema, Struct, Table, Uint8 } from 'apache-arrow';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FC } from 'react';
 import { Loading } from '../components/Loading';
-import { recordName } from '../records/Badge';
 import { openRecord } from '../records/route';
 import { stamped } from '../lib/stamp';
 import { queryRows, queryTable } from '../records/sql';
@@ -11,6 +10,7 @@ import { ident, isCategory, numberLabel, valueName, valueSql, type Bounds } from
 import { clearHovered, setHovered } from './hover';
 import { Highlight, type MapInstance } from './Highlight';
 import { isMarked, type MapLayer } from './layerStyle';
+import { MapCard, type Mark } from './MapCard';
 import { Legend, type OnLayer } from './Legend';
 import { categoryScale, stepScale, type LegendItem, type Rgb, type Scale } from './palette';
 import { lotShapes, polygonTable, type Polygon } from './parcelShapes';
@@ -54,7 +54,10 @@ interface LayerData {
   colors: Uint8Array;
   radii: Float64Array;
   ids: ArrayLike<string | null>;
-  tips: ArrayLike<string | null>;
+  /** What each mark is called, for its card. */
+  names: ArrayLike<string | null>;
+  /** How many records each mark stands for; none when it is one each. */
+  counts?: ArrayLike<number>;
   legend: LegendItem[] | null;
   /** For outlines, drawn in place of the points: the polygons and the row each belongs to. */
   outlines?: { polygons: Polygon[]; rows: Int32Array; colors: Uint8Array };
@@ -83,7 +86,7 @@ function drawable({ count, positions, colors, radii, outlines }: LayerData): Tab
 /** `DeckJsonMap` throws when it has no dataset; this one is in every map and drawn by no layer. */
 const UNDRAWN = 'undrawn';
 const UNDRAWN_DATASET: DeckDatasetInput = {
-  arrowTable: drawable({ count: 1, positions: new Float64Array(2), colors: new Uint8Array(4), radii: new Float64Array(1), ids: [], tips: [], legend: null }),
+  arrowTable: drawable({ count: 1, positions: new Float64Array(2), colors: new Uint8Array(4), radii: new Float64Array(1), ids: [], names: [], legend: null }),
   geometryColumn: 'geom',
   geometryEncodingHint: 'geoarrow',
 };
@@ -105,27 +108,6 @@ async function scaleFor({ view, style }: MapLayer): Promise<Scale | null> {
   );
   const round = (n: number) => (Math.abs(n) >= 1000 ? Math.round(n / 100) * 100 : Math.round(n));
   return stepScale(((row?.breaks as number[] | null) ?? []).map(round).filter((b) => b > Number(row?.least)), (n) => numberLabel(column, n));
-}
-
-/** Tooltip text: the label, then the source's tooltip columns that have a value. */
-function tipSql(view: View): string {
-  const lines = view.source.tooltip.flatMap((key) => {
-    const c = columnOf(view.source, key);
-    if (!c) return [];
-    const col = ident(c.key);
-    const value =
-      c.kind === 'bool'
-        ? `CASE WHEN ${col} THEN 'yes' WHEN NOT ${col} THEN 'no' END`
-        : c.kind === 'money'
-          ? `'$' || format('{:,}', round(${col})::BIGINT)`
-          : c.kind === 'int'
-            ? `format('{:,}', round(${col})::BIGINT)`
-          : c.names
-            ? `CASE ${col} ${Object.entries(c.names).map(([v, name]) => `WHEN '${v}' THEN '${name}'`).join(' ')} ELSE ${col} END`
-            : `${ident(c.labelKey ?? c.key)}::VARCHAR`;
-    return [`'${c.label.replaceAll("'", "''")}: ' || ${value}`];
-  });
-  return `concat_ws(chr(10), ${[`${ident(view.source.labelKey)}::VARCHAR`, ...lines].join(', ')})`;
 }
 
 // A result with no rows can come back without its columns.
@@ -154,11 +136,10 @@ async function loadOutlines(layer: MapLayer, where: string): Promise<LayerData |
   const column = scale && style.colorBy ? columnOf(view.source, style.colorBy) : undefined;
   const value = !column ? 'NULL' : isCategory(column) ? valueSql(column) : `${ident(column.key)}::DOUBLE`;
   const t = await queryTable(
-    `SELECT lot, first.id AS id, first.lng AS lng, first.lat AS lat, first.v AS v,
-       first.tip || CASE WHEN n > 1 THEN chr(10) || n || ' parcels share this lot' ELSE '' END AS tip
+    `SELECT lot, first.id AS id, first.lng AS lng, first.lat AS lat, first.v AS v, first.name AS name, n::DOUBLE AS n
      FROM (
-       SELECT lot, count(*) AS n, min_by({'id': r.id, 'lng': r.lng, 'lat': r.lat, 'v': r.v, 'tip': r.tip}, r.name) AS first
-       FROM (SELECT ${ident(idKey)} AS id, ${ident(labelKey)} AS name, lng, lat, ${value} AS v, ${tipSql(view)} AS tip FROM ${table} WHERE ${where}) r
+       SELECT lot, count(*) AS n, min_by({'id': r.id, 'lng': r.lng, 'lat': r.lat, 'v': r.v, 'name': r.name}, r.name) AS first
+       FROM (SELECT ${ident(idKey)} AS id, ${ident(labelKey)} AS name, lng, lat, ${value} AS v FROM ${table} WHERE ${where}) r
        JOIN parcel_lots l ON l.parcel_id = r.id
        GROUP BY lot
      )`,
@@ -180,7 +161,8 @@ async function loadOutlines(layer: MapLayer, where: string): Promise<LayerData |
     colors: new Uint8Array(),
     radii: new Float64Array(),
     ids: texts(t, 'id'),
-    tips: texts(t, 'tip'),
+    names: texts(t, 'name'),
+    counts: numbers(t, 'n'),
     legend: scale?.legend ?? null,
     outlines: { polygons, rows: Int32Array.from(rows), colors: colorsOf(polygons.length, (i) => colorOf(values[rows[i]!]), style.opacity) },
   };
@@ -188,12 +170,11 @@ async function loadOutlines(layer: MapLayer, where: string): Promise<LayerData |
 
 async function loadLayer(layer: MapLayer, where: string): Promise<LayerData> {
   const { view, style } = layer;
-  const { table, needs, idKey } = view.source;
+  const { table, needs, idKey, labelKey } = view.source;
   const located = `${where} AND lng IS NOT NULL AND lat IS NOT NULL`;
   if (style.shape === 'councils') {
     const t = await queryTable(
-      `SELECT community_council AS id, avg(lng) AS lng, avg(lat) AS lat, count(*)::DOUBLE AS n,
-         community_council || chr(10) || format('{:,}', count(*)) || ' ${view.source.noun}' || chr(10) || 'Click to filter' AS tip
+      `SELECT community_council AS id, avg(lng) AS lng, avg(lat) AS lat, count(*)::DOUBLE AS n
        FROM ${table} WHERE ${located} AND community_council IS NOT NULL GROUP BY 1 ORDER BY n DESC`,
       needs,
     );
@@ -209,7 +190,8 @@ async function loadLayer(layer: MapLayer, where: string): Promise<LayerData> {
       // Area, not radius, follows the count.
       radii: n.map((x) => 3 + 32 * Math.sqrt(x / most)),
       ids,
-      tips: texts(t, 'tip'),
+      names: ids,
+      counts: n,
       legend: null,
     };
   }
@@ -220,7 +202,7 @@ async function loadLayer(layer: MapLayer, where: string): Promise<LayerData> {
   const scale = await scaleFor(layer);
   const column = scale && style.colorBy ? columnOf(view.source, style.colorBy) : undefined;
   const value = !column ? 'NULL' : isCategory(column) ? valueSql(column) : `${ident(column.key)}::DOUBLE`;
-  const t = await queryTable(`SELECT ${ident(idKey)}::VARCHAR AS id, lng, lat, ${value} AS v, ${tipSql(view)} AS tip FROM ${table} WHERE ${located}`, needs);
+  const t = await queryTable(`SELECT ${ident(idKey)}::VARCHAR AS id, lng, lat, ${value} AS v, ${ident(labelKey)}::VARCHAR AS name FROM ${table} WHERE ${located}`, needs);
   const values = column ? [...(t.getChild('v') ?? [])] : [];
   const { colorOf } = scale ?? constantScale(style.color);
   return {
@@ -229,7 +211,7 @@ async function loadLayer(layer: MapLayer, where: string): Promise<LayerData> {
     colors: colorsOf(t.numRows, (i) => colorOf(values[i]), style.opacity),
     radii: new Float64Array(t.numRows).fill(style.size),
     ids: texts(t, 'id'),
-    tips: texts(t, 'tip'),
+    names: texts(t, 'name'),
     legend: scale?.legend ?? null,
   };
 }
@@ -242,7 +224,7 @@ async function loadBackdrop(view: View): Promise<LayerData> {
     colors: colorsOf(t.numRows, () => BACKDROP, 0.35),
     radii: new Float64Array(t.numRows).fill(2),
     ids: [],
-    tips: [],
+    names: [],
     legend: null,
   };
 }
@@ -302,9 +284,9 @@ function releaseGraphics(canvases: HTMLCanvasElement[]): void {
 
 /**
  * Tables as map layers, drawn in the order given. Clicking a mark opens its
- * record, clicking a council's total filters the table to that council, and
- * clicking a legend category filters to it. The record under the pointer,
- * here or in a table, is ringed.
+ * record, and pointing at one shows its card. Clicking a council's total
+ * filters the table to that council, and clicking a legend category filters to
+ * it. The record under the pointer, here or in a table, is ringed.
  */
 export const LayerMap: FC<LayerMapProps> = (props) => {
   const box = useRef<HTMLDivElement>(null);
@@ -431,21 +413,29 @@ const DrawnMap: FC<LayerMapProps & { start: ViewState }> = ({ layers: all, fit, 
     const layer = current.find((l) => l.view.source.noun === key);
     if (!object || !key || !layer) return null;
     const row = Number(object.row);
-    const { type } = layer.view.source;
-    const [name = '', ...facts] = (all[key]!.tips[row] ?? '').split('\n');
-    return { layer, id: all[key]!.ids[row], tip: [type ? recordName(type, name) : name, ...facts].join('\n') };
+    const { ids, names, counts } = all[key]!;
+    return { layer, id: ids[row], name: names[row] ?? '', count: counts?.[row] ?? 1 };
   }, []);
+
+  const [mark, setMark] = useState<Mark | null>(null);
+  /** Where on the screen the pointer is, which deck.gl does not say. */
+  const pointer = useRef({ x: 0, y: 0 });
+  // Moving the map takes the mark out from under the pointer.
+  useEffect(() => {
+    if (!map) return;
+    const hide = () => setMark(null);
+    map.on('move', hide);
+    return () => map.off('move', hide);
+  }, [map]);
 
   const deckProps = useMemo<DeckJsonMapProps['deckProps']>(() => {
     type Picked = { object?: Record<string, unknown>; layer?: { id: string } | null };
     return {
-      getTooltip: ({ object, layer }: Picked) => {
-        const hit = lookup(object, layer?.id);
-        return hit?.tip ? { text: hit.tip, style: { fontSize: '12px', maxWidth: '20rem' } } : null;
-      },
       onClick: ({ object, layer }: Picked) => {
         const hit = lookup(object, layer?.id);
         if (!hit?.id) return;
+        // The record's dialog opens under the pointer, which then never leaves the mark.
+        setMark(null);
         if (hit.layer.style.shape === 'councils') hit.layer.view.toggle('community_council', hit.id);
         else if (hit.layer.view.source.type) openRecord(hit.layer.view.source.type, hit.id);
       },
@@ -457,6 +447,9 @@ const DrawnMap: FC<LayerMapProps & { start: ViewState }> = ({ layers: all, fit, 
         if (map) map.getCanvas().style.cursor = hit?.id && (type || councils) ? 'pointer' : '';
         if (hit?.id && type && !councils) setHovered({ on: 'map', type, id: hit.id });
         else clearHovered('map');
+        const next: Mark | null = hit?.id ? { source: hit.layer.view.source, council: councils, id: hit.id, name: hit.name, count: hit.count, at: pointer.current } : null;
+        // The card follows the pointer itself, so the map is drawn again only for another mark.
+        setMark((now) => (now && next && now.source.noun === next.source.noun && now.id === next.id ? now : next));
       },
     } as DeckJsonMapProps['deckProps'];
   }, [lookup, map]);
@@ -477,7 +470,16 @@ const DrawnMap: FC<LayerMapProps & { start: ViewState }> = ({ layers: all, fit, 
   const waiting = layers.length > 0 && drawn.length === 0;
   const failed = Object.entries(errors).filter(([key]) => keys.includes(key));
   return (
-    <div className="absolute inset-0 overflow-hidden" onPointerLeave={() => clearHovered('map')}>
+    <div
+      className="absolute inset-0 overflow-hidden"
+      onPointerMoveCapture={(e) => {
+        pointer.current = { x: e.clientX, y: e.clientY };
+      }}
+      onPointerLeave={() => {
+        clearHovered('map');
+        setMark(null);
+      }}
+    >
       <DeckJsonMap
         className="absolute inset-0"
         spec={spec}
@@ -506,6 +508,7 @@ const DrawnMap: FC<LayerMapProps & { start: ViewState }> = ({ layers: all, fit, 
         </div>
       )}
       {map && <Highlight map={map} />}
+      {mark && <MapCard mark={mark} />}
       {legend && <Legend layers={onLayer ? all : layers.filter((l) => data[l.view.source.noun])} itemsOf={(noun) => data[noun]?.legend ?? null} onLayer={onLayer} />}
     </div>
   );
