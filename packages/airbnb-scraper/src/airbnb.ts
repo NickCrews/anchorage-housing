@@ -21,11 +21,14 @@ import {
   type Price,
   type PropertyType,
   type Result,
+  type Review,
+  type ReviewsOptions,
   type RoomType,
   type SearchListing,
   type Stay,
+  type StayLength as AirbnbStayLength,
 } from 'airbnb-dlp';
-import { isBuildingType, type BuildingType, type ListingType } from '@anchorage-housing/utils/airbnbValues';
+import { isBuildingType, type BuildingType, type ListingType, type StayLength } from '@anchorage-housing/utils/airbnbValues';
 import { epochDays, type IsoDate } from '@anchorage-housing/utils/dates';
 import { inMunicipality, MUNICIPALITY_BOUNDING_BOX } from '@anchorage-housing/utils/muni_geography';
 import { log } from '@anchorage-housing/utils/log';
@@ -37,6 +40,12 @@ import { Progress } from '@anchorage-housing/utils/progress';
  * wait for a later run.
  */
 export const FIRST_REVIEW_BUDGET_MS = 15 * 60_000;
+
+/** The same, for the newest reviews of the listings due a read. */
+export const NEWEST_REVIEWS_BUDGET_MS = 15 * 60_000;
+
+/** How many of a due listing's reviews are read: one request's worth. */
+export const NEWEST_REVIEWS = 24;
 
 const MUNICIPALITY_BBOX: BBox = {
   south: MUNICIPALITY_BOUNDING_BOX.swLat,
@@ -330,7 +339,71 @@ export function stayNights(stay: Stay): number {
 }
 
 // --------------------------------------------------------------------------
-// first reviews
+// reviews
+
+/** One review as stored: that a stay ended, not what the guest said or who they are. */
+export interface StayReview {
+  reviewId: string;
+  /** ISO 8601 UTC timestamp. */
+  createdAt: string;
+  stayLength: StayLength | null;
+}
+
+/** One listing's reviews, newest first. */
+export interface ReviewRead {
+  listingId: ListingId;
+  /** Airbnb's count of all its reviews, however many were read. */
+  reviewCount: number;
+  reviews: StayReview[];
+}
+
+export interface ReviewPass {
+  /** Listings whose reviews were requested within the budget. */
+  attempted: number;
+  /** Of those, how many failed. */
+  failed: number;
+  reads: ReviewRead[];
+}
+
+/** The two sets must be the same: this fails to compile when either gains a value. */
+const STAY_LENGTHS_ARE_AIRBNBS: SameSet<AirbnbStayLength, StayLength> = true;
+void STAY_LENGTHS_ARE_AIRBNBS;
+
+function stayReview({ id, createdAt, highlight }: Review): StayReview {
+  return { reviewId: id, createdAt, stayLength: highlight?.type === 'length' ? highlight.length : null };
+}
+
+/** Read the newest `limit` reviews of each listing in `ids`, in order, until `budgetMs` is spent. */
+export async function fetchReviews(
+  client: Client,
+  ids: readonly ListingId[],
+  label: string,
+  limit: NonNullable<ReviewsOptions['limit']>,
+  budgetMs: number,
+): Promise<ReviewPass> {
+  const { items, outcome } = await drain(
+    client.reviews(ids, { limit, maxDurationMs: budgetMs }),
+    label,
+    ids.length,
+    (item) => !item.ok && item.error.category !== 'BudgetExhausted',
+  );
+  throwIfEnded('reviews', outcome);
+  const reads: ReviewRead[] = [];
+  const failures: Array<{ input: ListingId; error: AirbnbError }> = [];
+  let notAttempted = 0;
+  for (const item of items) {
+    if (item.ok) {
+      const { total, reviews } = item.value;
+      reads.push({ listingId: item.input, reviewCount: total, reviews: reviews.map(stayReview) });
+    } else if (item.error.category === 'BudgetExhausted') {
+      notAttempted++;
+    } else {
+      failures.push(item);
+    }
+  }
+  warnFailures(label, failures);
+  return { attempted: ids.length - notAttempted, failed: failures.length, reads };
+}
 
 /** A listing's oldest review date; null when it has no reviews. */
 export interface FirstReview {
@@ -338,46 +411,8 @@ export interface FirstReview {
   firstReviewDate: IsoDate | null;
 }
 
-export interface FirstReviewPass {
-  /** Listings whose reviews were requested within the budget. */
-  attempted: number;
-  /** Of those, how many failed. */
-  failed: number;
-  resolved: FirstReview[];
-}
-
-/**
- * Read every review of each listing in `ids`, in order, until
- * `FIRST_REVIEW_BUDGET_MS` is spent. A listing's first review never changes
- * once it exists, so `pendingFirstReviews` in `store.ts` gives only listings
- * not resolved before, and each listing is read once.
- */
-export async function fetchFirstReviews(
-  client: Client,
-  ids: readonly ListingId[],
-  budgetMs: number = FIRST_REVIEW_BUDGET_MS,
-): Promise<FirstReviewPass> {
-  const { items, outcome } = await drain(
-    client.reviews(ids, { maxDurationMs: budgetMs }),
-    'first reviews',
-    ids.length,
-    (item) => !item.ok && item.error.category !== 'BudgetExhausted',
-  );
-  throwIfEnded('reviews', outcome);
-  const resolved: FirstReview[] = [];
-  const failures: Array<{ input: ListingId; error: AirbnbError }> = [];
-  let notAttempted = 0;
-  for (const item of items) {
-    if (item.ok) {
-      const dates = item.value.reviews.map((review) => review.createdAt.slice(0, 10));
-      const firstReviewDate = dates.length ? dates.reduce((a, b) => (b < a ? b : a)) : null;
-      resolved.push({ listingId: item.input, firstReviewDate });
-    } else if (item.error.category === 'BudgetExhausted') {
-      notAttempted++;
-    } else {
-      failures.push(item);
-    }
-  }
-  warnFailures('reviews', failures);
-  return { attempted: ids.length - notAttempted, failed: failures.length, resolved };
+/** From a read of every review the listing has. */
+export function firstReview({ listingId, reviews }: ReviewRead): FirstReview {
+  const dates = reviews.map((review) => review.createdAt.slice(0, 10));
+  return { listingId, firstReviewDate: dates.length ? dates.reduce((a, b) => (b < a ? b : a)) : null };
 }

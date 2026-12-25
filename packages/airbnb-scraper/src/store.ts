@@ -11,11 +11,13 @@ import {
   airbnbListingFirstReviews,
   airbnbListingObservations,
   airbnbListingPhotos,
+  airbnbReviewReads,
+  airbnbReviews,
   airbnbScrapeRuns,
 } from '@anchorage-housing/db/schema';
 import { RETIREMENT_GRACE_DAYS } from '@anchorage-housing/db/views';
 import { listingUrl, type Calendar, type Listing, type ListingId, type SearchListing } from 'airbnb-dlp';
-import { addDays, type IsoDate } from '@anchorage-housing/utils/dates';
+import { addDays, toSqlTimestamp, type IsoDate } from '@anchorage-housing/utils/dates';
 
 import {
   buildingType,
@@ -27,6 +29,7 @@ import {
   stayNights,
   type FirstReview,
   type HostCard,
+  type ReviewRead,
   type StayQuote,
 } from './airbnb.ts';
 
@@ -412,7 +415,7 @@ export async function mergeCalendar(
 
 /**
  * This run's listings whose earliest review has not been resolved, in
- * ascending `listing_id` order (older listings first). `fetchFirstReviews`
+ * ascending `listing_id` order (older listings first). The first-review pass
  * resolves as many as its time budget allows.
  */
 export async function pendingFirstReviews(
@@ -449,6 +452,73 @@ export async function recordFirstReviews(
       resolvedDate: scrapeDate,
     })),
   );
+}
+
+// --------------------------------------------------------------------------
+// reviews
+
+/** Every listing's reviews are read once in about this many runs. */
+const RUNS_PER_REVIEW_READ = 7;
+
+/**
+ * This run's listings to read the newest reviews of, apart from those in
+ * `excluded`: every one never read, then those read longest ago, up to a
+ * `RUNS_PER_REVIEW_READ`th of the listings. A review stays on the listing, so
+ * one missed today is read later.
+ */
+export async function dueForReviews(
+  db: Database,
+  listings: readonly SearchListing[],
+  excluded: ReadonlySet<ListingId> = new Set(),
+): Promise<ListingId[]> {
+  const lastRead = new Map(
+    (
+      await db.rows<{ listing_id: string; last_read: IsoDate }>(
+        'SELECT listing_id, max(scrape_date) AS last_read FROM airbnb_review_reads GROUP BY listing_id',
+      )
+    ).map((row) => [row.listing_id, row.last_read]),
+  );
+  const ids = listings.map((listing) => listing.id).filter((id) => !excluded.has(id));
+  const neverRead = ids.filter((id) => !lastRead.has(id));
+  const read = ids
+    .filter((id) => lastRead.has(id))
+    .sort((a, b) => lastRead.get(a)!.localeCompare(lastRead.get(b)!) || (BigInt(a) < BigInt(b) ? -1 : 1));
+  const quota = Math.ceil(listings.length / RUNS_PER_REVIEW_READ);
+  return [...neverRead, ...read.slice(0, Math.max(quota - neverRead.length, 0))];
+}
+
+/** Store each read, and the reviews not stored before. Idempotent per scrape date. */
+export async function recordReviews(
+  db: Database,
+  scrapeDate: IsoDate,
+  reads: readonly ReviewRead[],
+): Promise<void> {
+  if (reads.length === 0) return;
+  await db.run('CREATE OR REPLACE TEMP TABLE stg_review_reads AS FROM airbnb_review_reads LIMIT 0');
+  await db.appendRows(
+    airbnbReviewReads,
+    reads.map(({ listingId, reviewCount }) => ({ listingId: BigInt(listingId), scrapeDate, reviewCount })),
+    { into: 'stg_review_reads' },
+  );
+  await db.run('INSERT OR REPLACE INTO airbnb_review_reads FROM stg_review_reads');
+  await db.run('DROP TABLE stg_review_reads');
+
+  await db.run('CREATE OR REPLACE TEMP TABLE stg_reviews AS FROM airbnb_reviews LIMIT 0');
+  await db.appendRows(
+    airbnbReviews,
+    reads.flatMap(({ listingId, reviews }) =>
+      reviews.map(({ reviewId, createdAt, stayLength }) => ({
+        reviewId: BigInt(reviewId),
+        listingId: BigInt(listingId),
+        createdAt: toSqlTimestamp(new Date(createdAt)),
+        stayLength,
+      })),
+    ),
+    { into: 'stg_reviews' },
+  );
+  // Paging can return a review twice when a new one arrives between requests.
+  await db.run('INSERT OR IGNORE INTO airbnb_reviews SELECT DISTINCT ON (review_id) * FROM stg_reviews');
+  await db.run('DROP TABLE stg_reviews');
 }
 
 // --------------------------------------------------------------------------

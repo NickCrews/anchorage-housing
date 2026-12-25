@@ -55,6 +55,13 @@ export const BUILDING_TYPES = [
 ] as const;
 export type BuildingType = (typeof BUILDING_TYPES)[number];
 
+/**
+ * `stay_length`: how long a review says the guest stayed. airbnb-dlp's `StayLength`;
+ * `airbnb-scraper` checks at compile time that the two sets are the same.
+ */
+export const STAY_LENGTHS = ['one-night', 'few-nights', 'about-a-week', 'over-a-week'] as const;
+export type StayLength = (typeof STAY_LENGTHS)[number];
+
 export function isBuildingType(value: string): value is BuildingType {
   return (BUILDING_TYPES as readonly string[]).includes(value);
 }

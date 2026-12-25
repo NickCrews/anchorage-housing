@@ -23,8 +23,8 @@ concurrency:
 jobs:
   scrape:
     runs-on: ubuntu-latest
-    # A run takes about an hour, and its first-review pass at most 15 minutes
-    # more (see "Request budget" in packages/airbnb-scraper/README.md). A 429 pauses requests
+    # A run takes about an hour, and its two review passes at most 15 minutes
+    # more each (see "Request budget" in packages/airbnb-scraper/README.md). A 429 pauses requests
     # for at most a minute and halves the rate; a longer block ends the run.
     timeout-minutes: 150
     permissions:

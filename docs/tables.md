@@ -61,6 +61,15 @@ columns:
 - `airbnb_listing_first_reviews`: one row per listing whose reviews have been read,
   with the date of its oldest review (NULL if it had none). A listing with
   no row has not been read yet.
+- `airbnb_reviews`: one row per review read, with `created_at`, when the guest
+  posted it in UTC, and `stay_length`, Airbnb's label for how long they stayed
+  (`one-night`, `few-nights`, `about-a-week`, `over-a-week`; NULL when Airbnb labels
+  the kind of trip instead). A review is usually posted on the day of
+  checkout. The text, rating and reviewer are not collected. Listings with many
+  reviews may lack their older ones.
+- `airbnb_review_reads`: one row per listing per scrape date its reviews were
+  read, about weekly, with its `review_count` that day. Search's own count, on
+  `airbnb_listing_observations`, is NULL once Airbnb stopped sending it.
 - `airbnb_listing_photos`: each listing's photo URLs, cover photo first, one row
   each time the photos or the cover photo change. Reordering the other photos
   writes no row. `listing_photos_current` *(view)* has each listing's latest

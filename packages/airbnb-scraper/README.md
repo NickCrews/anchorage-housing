@@ -25,9 +25,8 @@ pnpm scrape airbnb --verbose --db /tmp/scratch.duckdb
 
 A run searches the Anchorage bounding box, keeps the listings inside the
 Municipality's boundary (`utils/src/muni_geography`), fetches every listing's
-page and calendar, reads earliest review dates for the first-review pass's
-time budget, writes the
-day to the database, and runs the data-quality checks.
+page and calendar, reads some listings' reviews, writes the day to the
+database, and runs the data-quality checks.
 
 ## airbnb-dlp
 
@@ -90,29 +89,32 @@ quote. The total and its breakdown are stored on the day's
 check-in and nights with a NULL total. Nightly rates are left to analysis. See
 [`docs/research/airbnb/calendar-price.md`](../../docs/research/airbnb/calendar-price.md).
 
-## First-review pass
+## Review passes
 
-Each run resolves the earliest review date of the listings that don't have one
-yet, in search's order, until `FIRST_REVIEW_BUDGET_MS` is spent,
-and stores
-it in `airbnb_listing_first_reviews`. The `listings` view derives
-`first_available_date_est` from it. A listing is resolved once: a first
-review never changes, and a listing with no reviews stores NULL and is not
-fetched again, since a later first review would fall after its
-`first_seen_date` and couldn't change the estimate. A failed fetch writes no
-row, so the listing is retried next run.
+Two passes read reviews, and both store each review's id, when it was posted and
+Airbnb's label for the length of the stay in `airbnb_reviews`. Guests mostly
+post on the day they check out, so a review is evidence that a stay ended
+that day. The text, the rating and the reviewer are not
+kept. Each read also adds the listing's review count to `airbnb_review_reads`.
 
-Airbnb's reviews sort newest first, so the pass reads every review of each
-listing (`fetchFirstReviews` in `airbnb.ts`), one request per page of
-reviews. A cheaper way to reach the oldest review is
-[NickCrews/airbnb-dlp#43](https://github.com/NickCrews/airbnb-dlp/issues/43).
-Only each review's `createdAt` is used; no review text or reviewer data is
-kept.
+- **First reviews** reads every review of the listings not resolved yet, and
+  stores each one's oldest date in `airbnb_listing_first_reviews`, from which the
+  `listings` view derives `first_available_date_est`. A listing is resolved
+  once: a first review never changes, and a listing with no reviews stores
+  NULL and is not resolved again, since a later first review would fall after its
+  `first_seen_date` and couldn't change the estimate. Airbnb sorts reviews newest
+  first, so reaching the oldest takes one request per page of reviews. A cheaper way is
+  [NickCrews/airbnb-dlp#43](https://github.com/NickCrews/airbnb-dlp/issues/43).
+- **Newest reviews** reads one page of every listing never read, then of
+  those read longest ago, so each listing is read about once a week
+  (`dueForReviews` in `store.ts`). Reviews stay on the listing, so reading them
+  daily would add requests and no information.
 
-The pass is time-budgeted, so a backfill spans several runs and adds at most
-its budget to one. Its `first_review_failure_rate` check is a warning: a failure is
-retried next run, and failing the run would withhold that day's calendar and
-listings, which can't be scraped after the fact.
+Each pass stops at its time budget, so a backfill spans several runs. A failed
+listing writes nothing and is read by a later run. The checks
+`first_review_failure_rate` and `review_failure_rate` are warnings: failing the run
+would withhold that day's calendar and listings, which can't be scraped after
+the fact.
 
 ## Host pass
 
@@ -130,7 +132,8 @@ A run makes about `3N` requests for N listings, a page, a calendar and a
 price quote each (the host pass adds none), plus search's, which airbnb-dlp
 splits by price and area until no query hits Airbnb's result cap. At ~2600
 listings that is ~8000 requests. The first-review pass adds a request per
-page of reviews of each unresolved listing, up to its budget.
+page of reviews of each unresolved listing, up to its budget, and the
+newest-review pass one for about a seventh of the listings.
 
 One airbnb-dlp client paces every request of a run. Its pace adapts to
 Airbnb: it speeds up while requests are served normally, and a 429 halves it

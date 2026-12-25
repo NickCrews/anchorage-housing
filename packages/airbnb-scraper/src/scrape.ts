@@ -1,7 +1,7 @@
 /**
  * The Airbnb scrape: search Anchorage, keep the listings inside the
- * Municipality, fetch every listing's page and calendar and unresolved
- * listings' earliest reviews, write the day to DuckDB, and run the quality
+ * Municipality, fetch every listing's page and calendar and some listings'
+ * reviews, write the day to DuckDB, and run the quality
  * checks.
  */
 
@@ -15,19 +15,25 @@ import { formatDuration } from '@anchorage-housing/utils/progress';
 import {
   collectHostCards,
   fetchCalendars,
-  fetchFirstReviews,
   fetchListingPages,
   fetchPriceQuotes,
+  fetchReviews,
+  FIRST_REVIEW_BUDGET_MS,
+  firstReview,
+  NEWEST_REVIEWS,
+  NEWEST_REVIEWS_BUDGET_MS,
   searchMunicipality,
 } from './airbnb.ts';
 import { runChecks } from './checks.ts';
 import {
+  dueForReviews,
   logRun,
   mergeCalendar,
   pendingFirstReviews,
   recordFirstReviews,
   recordHostObservations,
   recordObservations,
+  recordReviews,
   summarizePages,
   summarizeQuotes,
   type RunRow,
@@ -113,11 +119,17 @@ export async function scrapeAndCheck(options: ScrapeAirbnbOptions): Promise<Chec
     );
 
     const pendingReviews = await pendingFirstReviews(db, search.listings);
-    const firstReviews = await fetchFirstReviews(client, pendingReviews);
+    const firstReviews = await fetchReviews(client, pendingReviews, 'first reviews', 'all', FIRST_REVIEW_BUDGET_MS);
     log.info(
       `first reviews: ${firstReviews.attempted} of ${pendingReviews.length} unresolved ` +
         `listings fetched, ${firstReviews.failed} failed, ` +
-        `${firstReviews.resolved.filter((r) => r.firstReviewDate !== null).length} with at least one review`,
+        `${firstReviews.reads.filter((read) => read.reviews.length > 0).length} with at least one review`,
+    );
+
+    const due = await dueForReviews(db, search.listings, new Set(pendingReviews));
+    const newestReviews = await fetchReviews(client, due, 'newest reviews', NEWEST_REVIEWS, NEWEST_REVIEWS_BUDGET_MS);
+    log.info(
+      `newest reviews: ${newestReviews.attempted} of ${due.length} listings due fetched, ${newestReviews.failed} failed`,
     );
 
     // ---- write phase -----------------------------------------------------
@@ -139,7 +151,8 @@ export async function scrapeAndCheck(options: ScrapeAirbnbOptions): Promise<Chec
         calendarPass.attempted,
         calendarPass.calendars,
       );
-      await recordFirstReviews(db, scrapeDate, firstReviews.resolved);
+      await recordFirstReviews(db, scrapeDate, firstReviews.reads.map(firstReview));
+      await recordReviews(db, scrapeDate, [...firstReviews.reads, ...newestReviews.reads]);
       await logRun(db, {
         scrapeDate,
         runStartedAt: startedAt,
@@ -159,6 +172,8 @@ export async function scrapeAndCheck(options: ScrapeAirbnbOptions): Promise<Chec
         quoteFetchFailed: quoteStats.failed,
         hostProfileAttempted: hostStats.attempted,
         hostProfileFailed: hostStats.failed,
+        reviewFetchAttempted: newestReviews.attempted,
+        reviewFetchFailed: newestReviews.failed,
         errorSummary: null,
       });
       return { pageStats, quoteStats, searchIncomplete: search.incomplete };
@@ -214,6 +229,8 @@ function failedRunRow(scrapeDate: IsoDate, startedAt: string, errorSummary: stri
     quoteFetchFailed: null,
     hostProfileAttempted: null,
     hostProfileFailed: null,
+    reviewFetchAttempted: null,
+    reviewFetchFailed: null,
     errorSummary,
   };
 }

@@ -10,15 +10,17 @@ import { RETIREMENT_GRACE_DAYS } from '@anchorage-housing/db/views';
 import type { Calendar, Price, SearchListing } from 'airbnb-dlp';
 import { addDays, type IsoDate } from '@anchorage-housing/utils/dates';
 
-import { collectHostCards, type HostCard } from '../src/airbnb.ts';
+import { collectHostCards, type HostCard, type ReviewRead } from '../src/airbnb.ts';
 
 import {
+  dueForReviews,
   logRun,
   mergeCalendar,
   pendingFirstReviews,
   recordFirstReviews,
   recordHostObservations,
   recordObservations,
+  recordReviews,
   type RunRow,
 } from '../src/store.ts';
 import {
@@ -84,6 +86,8 @@ function runRow(scrapeDate: IsoDate, overrides: Partial<RunRow> = {}): RunRow {
     pageFetchFailed: null,
     firstReviewFetchAttempted: null,
     firstReviewFetchFailed: null,
+    reviewFetchAttempted: null,
+    reviewFetchFailed: null,
     quoteFetchAttempted: null,
     quoteFetchFailed: null,
     hostProfileAttempted: null,
@@ -1209,6 +1213,57 @@ describe('first reviews', () => {
       { listing_id: '3', first_review_date: '2026-09-02', first_available_date_est: '2026-09-01' },
       { listing_id: '4', first_review_date: null, first_available_date_est: '2026-09-01' },
     ]);
+  });
+});
+
+// --------------------------------------------------------------------------
+// reviews
+
+describe('reviews', () => {
+  const read = (listingId: string, reviewIds: number[] = []): ReviewRead => ({
+    listingId,
+    reviewCount: 40,
+    reviews: reviewIds.map((id) => ({
+      reviewId: String(id),
+      createdAt: '2026-08-30T19:04:05Z',
+      stayLength: id % 2 ? 'few-nights' : null,
+    })),
+  });
+
+  it('are stored once, however often they are read', async () => {
+    const { db } = await freshDb();
+    await recordReviews(db, '2026-09-01', [read('1', [11, 12])]);
+    await recordReviews(db, '2026-09-01', [read('1', [11, 12])]);
+    await recordReviews(db, '2026-09-08', [read('1', [13, 13, 12, 11]), read('2')]);
+
+    expect(await db.rows('SELECT * FROM airbnb_reviews ORDER BY review_id')).toEqual([
+      { review_id: '11', listing_id: '1', created_at: '2026-08-30 19:04:05', stay_length: 'few-nights' },
+      { review_id: '12', listing_id: '1', created_at: '2026-08-30 19:04:05', stay_length: null },
+      { review_id: '13', listing_id: '1', created_at: '2026-08-30 19:04:05', stay_length: 'few-nights' },
+    ]);
+    expect(await db.rows('SELECT * FROM airbnb_review_reads ORDER BY listing_id, scrape_date')).toEqual([
+      { listing_id: '1', scrape_date: '2026-09-01', review_count: 40 },
+      { listing_id: '1', scrape_date: '2026-09-08', review_count: 40 },
+      { listing_id: '2', scrape_date: '2026-09-08', review_count: 40 },
+    ]);
+  });
+
+  it('are due for every listing never read, else for those read longest ago', async () => {
+    const { db } = await freshDb();
+    // Fourteen listings, so two are due a run.
+    const ids = Array.from({ length: 14 }, (_, i) => i + 1);
+    const listings = ids.map((id) => makeListing(id, `Cabin ${id}`));
+
+    expect(await dueForReviews(db, listings, new Set(['14']))).toEqual(ids.slice(0, 13).map(String));
+
+    await recordReviews(db, '2026-09-02', ids.filter((id) => id !== 9 && id !== 5).map((id) => read(String(id))));
+    expect(await dueForReviews(db, listings)).toEqual(['5', '9']);
+
+    await recordReviews(db, '2026-09-01', [read('5')]);
+    expect(await dueForReviews(db, listings)).toEqual(['9', '5']);
+
+    await recordReviews(db, '2026-09-03', [read('5'), read('9')]);
+    expect(await dueForReviews(db, listings)).toEqual(['1', '2']);
   });
 });
 

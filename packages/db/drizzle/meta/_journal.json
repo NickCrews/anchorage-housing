@@ -204,6 +204,13 @@
       "when": 1798076865018,
       "tag": "0028_curated_comments",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1798237060264,
+      "tag": "0029_airbnb_reviews",
+      "breakpoints": true
     }
   ]
 }
