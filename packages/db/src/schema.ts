@@ -23,6 +23,11 @@
  *   date has been resolved. Keyed by `listing_id` rather than a column on
  *   `airbnb_listing_observations`, because it is resolved once: as a daily
  *   column it would be NULL on every row but one per listing.
+ * - `airbnb_reviews`: one row per review read, with when it was posted and how
+ *   long the stay was. No text, rating or reviewer: a review is kept as evidence
+ *   that a stay ended.
+ * - `airbnb_review_reads`: one row per (listing, scrape date) its reviews were
+ *   read, with how many it had.
  * - `airbnb_listing_photos`: each listing's photo gallery, one row per
  *   distinct set, written only when its photos or cover photo differ from the
  *   listing's previous set.
@@ -159,7 +164,7 @@ import {
   varchar,
 } from 'drizzle-orm/pg-core';
 
-import { BUILDING_TYPES, LISTING_TYPES } from '@anchorage-housing/utils/airbnbValues';
+import { BUILDING_TYPES, LISTING_TYPES, STAY_LENGTHS } from '@anchorage-housing/utils/airbnbValues';
 
 import { blob, day, id, naiveTimestamp, structList, varcharList } from './columnTypes.ts';
 
@@ -285,6 +290,10 @@ export const airbnbScrapeRuns = pgTable('airbnb_scrape_runs', {
   // had no host card read.
   hostProfileAttempted: integer('host_profile_attempted'),
   hostProfileFailed: integer('host_profile_failed'),
+  // Listings whose newest reviews were requested, apart from those the
+  // first-review counts cover.
+  reviewFetchAttempted: integer('review_fetch_attempted'),
+  reviewFetchFailed: integer('review_fetch_failed'),
 });
 
 /**
@@ -299,6 +308,31 @@ export const airbnbListingFirstReviews = pgTable('airbnb_listing_first_reviews',
   // The scrape date of the run that read the reviews.
   resolvedDate: day('resolved_date').notNull(),
 });
+
+/**
+ * A listing's reviews are complete back to its oldest one stored, which need
+ * not be its first. A review Airbnb later removes stays.
+ */
+export const airbnbReviews = pgTable('airbnb_reviews', {
+  reviewId: id('review_id').primaryKey(),
+  listingId: id('listing_id').notNull(),
+  // When the guest posted it, in UTC.
+  createdAt: naiveTimestamp('created_at').notNull(),
+  // Airbnb's label for the stay. NULL when it labels the kind of trip instead, or nothing.
+  stayLength: varchar('stay_length', { enum: STAY_LENGTHS }),
+});
+
+/** A failed read writes no row. */
+export const airbnbReviewReads = pgTable(
+  'airbnb_review_reads',
+  {
+    listingId: id('listing_id').notNull(),
+    scrapeDate: day('scrape_date').notNull(),
+    // Airbnb's count of all the listing's reviews, however many were read.
+    reviewCount: integer('review_count').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.listingId, t.scrapeDate] })],
+);
 
 /**
  * A host gets a row on every day one of their listings was observed,

@@ -65,6 +65,9 @@ const MIN_QUOTE_PRICE_SHARE = 0.8;
  */
 const MAX_FIRST_REVIEW_FAILURE_RATE = 0.25;
 
+/** The same, for `review_failure_rate` and the newest reviews. */
+const MAX_REVIEW_FAILURE_RATE = 0.25;
+
 /**
  * Warn-severity gates on the host dimension. A failed page is the ordinary
  * cause of an unread card, so the failure rate mirrors
@@ -165,9 +168,12 @@ export async function runChecks(
     calendar_fetch_failed: number | null;
     first_review_fetch_attempted: number | null;
     first_review_fetch_failed: number | null;
+    review_fetch_attempted: number | null;
+    review_fetch_failed: number | null;
   }>(
     'SELECT calendar_fetch_attempted, calendar_fetch_failed, ' +
-      'first_review_fetch_attempted, first_review_fetch_failed FROM airbnb_scrape_runs ' +
+      'first_review_fetch_attempted, first_review_fetch_failed, ' +
+      'review_fetch_attempted, review_fetch_failed FROM airbnb_scrape_runs ' +
       'WHERE scrape_date = CAST(? AS DATE) ORDER BY run_started_at DESC LIMIT 1',
     [scrapeDate],
   );
@@ -199,6 +205,19 @@ export async function runChecks(
       rate <= MAX_FIRST_REVIEW_FAILURE_RATE,
       `${failed}/${reviewsAttempted} first-review fetches failed (${percent(rate)}, max ` +
         `${percent(MAX_FIRST_REVIEW_FAILURE_RATE)})`,
+    );
+  }
+
+  const newestAttempted = run?.review_fetch_attempted ?? 0;
+  if (newestAttempted) {
+    const failed = run?.review_fetch_failed ?? 0;
+    const rate = failed / newestAttempted;
+    check(
+      'review_failure_rate',
+      'warn',
+      rate <= MAX_REVIEW_FAILURE_RATE,
+      `${failed}/${newestAttempted} listings' newest reviews failed (${percent(rate)}, max ` +
+        `${percent(MAX_REVIEW_FAILURE_RATE)})`,
     );
   }
 
