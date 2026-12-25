@@ -53,14 +53,14 @@ Read the [limitations](methodology.md#limitations) before quoting a number.
 
 | # | Answered today | Missing |
 | --- | --- | --- |
-| 1 | How many dwellings there are, on every residential parcel. Which are listed or registered as short-term rentals, and which parcels carry a homeowner exemption (`dwellings`, `council_housing`) | Which of the rest are rented long-term, empty or seasonal. Dwellings on commercial parcels that no registration or listing names |
+| 1 | How many dwellings there are on every parcel (`parcel_dwellings`). Which are listed or registered as short-term rentals, and which parcels carry a homeowner exemption (`dwellings`, `council_housing`) | Which of the rest are rented long-term, empty or seasonal |
 | 2 | Whole dwelling or room for every listing. For registered listings, whether the owner of record claims the homeowner exemption on the parcel | Whether the owner lives on site, seasonality and past use: the Muni asks registrants all three but does not publish the answers |
 | 3 | Estimated nightly, shown by month, per listing and per host ("How much does a short-term rental earn?", "Who runs them, and how much do they make?") | Hosts' listings outside the Muni |
 | 4 | Each listing's asking price for its earliest open stay, every day ("What does a night cost?"). Long-term asking rents and sale prices from Facebook posts | What guests actually paid: a booked night has no price. Signed rents and closed sales. Rent and sale estimates reliable enough to quote |
 | 5 | Open or closed for every listing and night; closed nights estimated as booked or closed by the host ("How often are they booked?") | Airbnb does not say why a night is closed, so booked nights are a range |
 | 6 | Owner kind and where their tax bill goes, for registered listings; hosts by number of listings ("Who earns the money?"). The people and companies behind owners, registrants and hosts, where a reviewer has linked them, and where those people vote | Owners of listings that show no registration. Names no reviewer has linked yet (`entity_linkage_stats`) |
 | 7 | One month of earnings against HUD fair market rent, per entire-home listing ("Would owners earn more renting long-term?"). Asking rents from Facebook | A full year of earnings; signed Anchorage rents; a reliable rent estimate for each dwelling |
-| 8 | Entire-home listings by community council, and those whose owner has no homeowner exemption ("What do they take from neighborhoods?"). `dwellings` and `council_housing` count dwellings, and the share of each council's living units listed whole | Whether several registrations at one address with no unit designator are rooms or separate dwellings, until someone decides |
+| 8 | Entire-home listings by community council, and those whose owner has no homeowner exemption ("What do they take from neighborhoods?"). `dwellings` and `council_housing` count dwellings, and the share of each council's living units listed whole | Whether several registrations at one address with no unit designator are rooms or separate dwellings, until a reviewer says |
 | 9 | Guest nights and guest capacity per night ("How many visitors do they house?") | Hotel rooms and occupancy by night |
 | 10 | Estimated room tax by listing, and the share the busiest pay ("What do they pay the Muni in room tax?") | The room tax the Muni actually collected, to check the estimate |
 | 11 | Active listings whose registration does not line up with the Muni's records, each a lead to check, at <https://anchorage-str-problems.nickcrews.workers.dev> | |
@@ -72,7 +72,7 @@ Read the [limitations](methodology.md#limitations) before quoting a number.
 
 - Telling long-term rentals and vacant dwellings apart from the rest, so
   question 1 covers how every dwelling is used.
-- Reviewing `dwelling_conflicts` and recording decisions in `curated/dwellings/`,
+- Reviewing `dwelling_conflicts` and recording facts in `curated/dwellings/`,
   starting with addresses whose registrations carry no unit designator.
 - Linking more owners, registrants and hosts to people and companies in
   `curated/entities/`.

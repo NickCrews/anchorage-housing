@@ -1,0 +1,95 @@
+listing_id,parcel_id,unit,decided_on,decided_by,note
+4694553,00602152000,B,2026-12-25,claude,6682 Whispering Loop #B: a listing photo shows house number 6682 and unit B; the pin is 82 m from this parcel
+17765810,05019239000,,2026-12-22,claude,two-unit parcel; a 1-bedroom garden suite and a 2-bedroom suite with separate calendars show one registration
+19330686,02004232000,LOWER LEVEL,2026-12-22,claude,the house listing says the mother-in-law suite below has its own entrance and no interior access; it has its own kitchen and stove
+26897770,00109147000,,2026-12-22,claude,"four-unit parcel; the Luxe Loft and the Vintage Studio, with separate calendars, show one registration"
+29803951,05123176000,,2026-12-22,claude,three-unit parcel; a 2-bedroom and a 3-bedroom apartment with separate calendars show one registration
+32791919,01812227000,BOTTOM FLOOR,2026-12-22,claude,"the listings describe a house remodeled into three private units, one per floor, each with its own kitchen; this is the bottom floor"
+34869959,01838474000,SUITE,2026-12-25,claude,"131 m from the pin; the resident owner has the host's first name, Lauren, as no other owner nearby does; the listing says the suite has its own entrance and full kitchen"
+36810756,05128177000,18046 HILLCREST DR,2026-12-23,claude,"titled 3 units and registered apart from the 8-bedroom cabin; the Muni counts two living units on the parcel, the cabin and this unnamed one"
+36810756,05128177000,CABIN,2026-12-23,claude,"titled 3 units and registered apart from the 8-bedroom cabin; the Muni counts two living units on the parcel, the cabin and this unnamed one"
+43271177,00319443000,,2026-12-22,claude,two-unit parcel; a 1-bedroom guesthouse and a 3-bedroom house with separate calendars show one registration
+50359680,07507127015,,2026-12-23,claude,"a two-bedroom condo in central Girdwood hosted by April; April Park owns this condo there, and the registration it shows is for 4030 San Roberto Ave in Anchorage"
+51065876,01812227000,LOFT,2026-12-22,claude,"the listings describe a house remodeled into three private units, one per floor, each with its own kitchen; this is the third-floor loft"
+51580715,00315231000,,2026-12-25,claude,"1917 Karluk St: the exact pin is on this fourplex, and the title, MAC airbnb, fits its owners' surname, Macato; which of its units is not known"
+54146890,00106110000,LOWER LEVEL,2026-12-22,claude,"the license is for two rental units; the lower level is separate, with its own entrance, kitchen and stove"
+548081829796194471,01627309000,,2026-12-22,claude,four-unit parcel; two 3-bedroom homes with separate calendars show one of the address's two registrations
+567035131552472227,00108311001,LOFT,2026-12-25,claude,listing photos show house number 1103 at a corner of 11th Ave; the pin is 61 m from this parcel; the listing says the loft is detached from the main home
+574930402595494230,00903502000,4,2026-12-22,claude,"Midtown Executive Suite #4: the host's suites #1 and #2 are 3105 Eureka St #1 and #2, 136 m away; it shows the id of a home 1 km away"
+599159001369398704,00314659000,LOFT,2026-12-22,claude,"two-unit parcel: a 3-bedroom house and a 2-bedroom loft, and a listing for both under one registration"
+643542495964848801,00103207000,UPSTAIRS,2026-12-22,claude,the listing for the upstairs unit describes a two-unit home; each unit has its own kitchen and stove
+645953498616566832,00105227000,BOOTLEGGER,2026-12-22,claude,"the triplex at 700 M St: Captain Cook's Condo, the Bootlegger 2-bedroom and Sleeping Lady Retreat share one registration"
+656318860846776577,00105227000,BOOTLEGGER,2026-12-22,claude,"the triplex at 700 M St: Captain Cook's Condo, the Bootlegger 2-bedroom and Sleeping Lady Retreat share one registration"
+656318860846776577,00105227000,CAPTAIN COOK,2026-12-22,claude,"the triplex at 700 M St: Captain Cook's Condo, the Bootlegger 2-bedroom and Sleeping Lady Retreat share one registration"
+664820901041171679,00605246000,MAIN,2026-12-22,claude,two-unit parcel; the 6-bedroom listing has the sum of the bedrooms and baths of the 2-bedroom and 4-bedroom homes
+669776495319133526,01108166000,,2026-12-25,claude,"7051 Town and Country Pl: the exact pin is on this parcel, whose resident owner has the host's first name, Karen; the listing says the lot is one acre and the host lives downstairs"
+671024040847617580,01225645000,3846 W 82ND AVE STUDIO,2026-12-22,claude,3844 and 3846 each hold a 2-bedroom and a studio: the host lists each pair as a double house and all four as a 4-unit combo
+671080169206801340,01225645000,3846 W 82ND AVE,2026-12-22,claude,3844 and 3846 each hold a 2-bedroom and a studio: the host lists each pair as a double house and all four as a 4-unit combo
+671080169206801340,01225645000,3846 W 82ND AVE STUDIO,2026-12-22,claude,3844 and 3846 each hold a 2-bedroom and a studio: the host lists each pair as a double house and all four as a 4-unit combo
+671779791243926274,00105227000,SLEEPING LADY,2026-12-22,claude,"the triplex at 700 M St: Captain Cook's Condo, the Bootlegger 2-bedroom and Sleeping Lady Retreat share one registration"
+697038929959381906,01506239000,,2026-12-25,claude,"6960 Lovitt Cir: 70 m from the pin; the resident owner has the host's first name, Steve(n), as no other owner within 300 m does; the listing is of a whole house by the Hilltop ski area"
+710134390747537081,00108335000,B,2026-12-22,claude,duplex: the licenses and listing titles name Unit A and Unit B; each listing shows the other unit's registration
+710280902480078850,00108335000,A,2026-12-22,claude,duplex: the licenses and listing titles name Unit A and Unit B; each listing shows the other unit's registration
+710295528067536426,00108335000,A,2026-12-23,claude,"titled Full Duplex: has the sum of the bedrooms and baths of units A and B, from the same host"
+710295528067536426,00108335000,B,2026-12-23,claude,"titled Full Duplex: has the sum of the bedrooms and baths of units A and B, from the same host"
+713918178202292082,00116556000,CABIN,2026-12-22,claude,this 2-bedroom listing says the adjacent space is Rustic Urban Cabin; each has its own kitchen and stove
+720964186611110453,00105227000,BOOTLEGGER,2026-12-22,claude,"the triplex at 700 M St: Captain Cook's Condo, the Bootlegger 2-bedroom and Sleeping Lady Retreat share one registration"
+720964186611110453,00105227000,CAPTAIN COOK,2026-12-22,claude,"the triplex at 700 M St: Captain Cook's Condo, the Bootlegger 2-bedroom and Sleeping Lady Retreat share one registration"
+720964186611110453,00105227000,SLEEPING LADY,2026-12-22,claude,"the triplex at 700 M St: Captain Cook's Condo, the Bootlegger 2-bedroom and Sleeping Lady Retreat share one registration"
+834815756178008164,00314659000,HOUSE,2026-12-22,claude,"two-unit parcel: a 3-bedroom house and a 2-bedroom loft, and a listing for both under one registration"
+834815756178008164,00314659000,LOFT,2026-12-22,claude,"two-unit parcel: a 3-bedroom house and a 2-bedroom loft, and a listing for both under one registration"
+878352315149326280,00605246000,A,2026-12-22,claude,two-unit parcel; the 6-bedroom listing has the sum of the bedrooms and baths of the 2-bedroom and 4-bedroom homes
+878352315149326280,00605246000,MAIN,2026-12-22,claude,two-unit parcel; the 6-bedroom listing has the sum of the bedrooms and baths of the 2-bedroom and 4-bedroom homes
+895698700582986490,01225645000,3844 W 82ND AVE STUDIO,2026-12-22,claude,3844 and 3846 each hold a 2-bedroom and a studio: the host lists each pair as a double house and all four as a 4-unit combo
+919850596440235634,01225645000,3844 W 82ND AVE,2026-12-22,claude,3844 and 3846 each hold a 2-bedroom and a studio: the host lists each pair as a double house and all four as a 4-unit combo
+919850596440235634,01225645000,3844 W 82ND AVE STUDIO,2026-12-22,claude,3844 and 3846 each hold a 2-bedroom and a studio: the host lists each pair as a double house and all four as a 4-unit combo
+919861119846421474,01225645000,3844 W 82ND AVE,2026-12-22,claude,3844 and 3846 each hold a 2-bedroom and a studio: the host lists each pair as a double house and all four as a 4-unit combo
+919861119846421474,01225645000,3844 W 82ND AVE STUDIO,2026-12-22,claude,3844 and 3846 each hold a 2-bedroom and a studio: the host lists each pair as a double house and all four as a 4-unit combo
+919861119846421474,01225645000,3846 W 82ND AVE,2026-12-22,claude,3844 and 3846 each hold a 2-bedroom and a studio: the host lists each pair as a double house and all four as a 4-unit combo
+919861119846421474,01225645000,3846 W 82ND AVE STUDIO,2026-12-22,claude,3844 and 3846 each hold a 2-bedroom and a studio: the host lists each pair as a double house and all four as a 4-unit combo
+933475543062122758,01523215000,,2026-12-25,claude,"12001 Gillette Dr: a house with an accessory unit, 81 m from the pin; its resident owner has the host's first name, Constance, as no other owner nearby does; which of the two units is not known"
+934124969732923338,01108166000,,2026-12-25,claude,"7051 Town and Country Pl: two bedrooms of the home of the same host's ""Family Home Near Airport"""
+1005775396997910896,00213432000,,2026-12-25,claude,"544 E 9th Ave: the listing puts its bins out on Fairbanks Street, which fits this corner house, 96 m from the pin; its resident owner has the host's first name, Wes(ley)"
+1106249147901600744,00505506000,B,2026-12-22,claude,duplex: the listings name units A and B
+1135624552740732079,07517335000,B,2026-12-22,claude,"duplex: the listings name A and B, and the 4-bedroom listing is the full duplex"
+1197715784748015844,07513232000,,2026-12-22,claude,"duplex: the listings name an upper level, a lower level and the whole estate; each level has its own kitchen"
+1197715784748015844,07513232000,LOWER LEVEL,2026-12-22,claude,"duplex: the listings name an upper level, a lower level and the whole estate; each level has its own kitchen"
+1198119671985284940,07516313000,,2026-12-22,claude,the first floor is a separate apartment with its own entrance and kitchen; the 6-bedroom listing covers it and the 3-bedroom upper floors
+1198119671985284940,07516313000,FIRST FLOOR,2026-12-22,claude,the first floor is a separate apartment with its own entrance and kitchen; the 6-bedroom listing covers it and the 3-bedroom upper floors
+1206127758415880403,01839339000,,2026-12-22,claude,"named Capstan and 17 m from 2940 Capstan Dr, registered to the same business; it shows the id of a home 4.7 km away"
+1206608243376149637,07513232000,LOWER LEVEL,2026-12-22,claude,"duplex: the listings name an upper level, a lower level and the whole estate; each level has its own kitchen"
+1207350263808719200,01840263000,,2026-12-22,claude,"named Pyrenean Circle and 20 m from 3907 Pyrenean Cir, registered to the same business; it shows the id of a home 4 km away"
+1212744819280993896,01207423000,OTHER FLOOR,2026-12-22,claude,"the listings say the two floors are closed off from each other, with separate entrances and a full kitchen each"
+1228353732495290140,01001603000,3,2026-12-22,claude,"the host created the studios' listings in unit order; this one falls between #2 and #4, and #3 has no listing"
+1228481875307392607,01001603000,5,2026-12-22,claude,"the host created the studios' listings in unit order; this one falls between #4 and #6, and #5 has no listing"
+1240739120812634140,07505219000,A,2026-12-22,claude,"three-unit parcel: 2-bedroom units A and B and a studio; the 5-bedroom listing has the sum of their bedrooms, baths and guests"
+1240739120812634140,07505219000,B,2026-12-22,claude,"three-unit parcel: 2-bedroom units A and B and a studio; the 5-bedroom listing has the sum of their bedrooms, baths and guests"
+1240739120812634140,07505219000,STUDIO,2026-12-22,claude,"three-unit parcel: 2-bedroom units A and B and a studio; the 5-bedroom listing has the sum of their bedrooms, baths and guests"
+1301942195256009276,00311332000,,2026-12-22,claude,two-unit parcel; a 1-bedroom and a 2-bedroom listing with separate calendars show one registration
+1366909982458582732,00212445000,3,2026-12-22,claude,titled #3; it shows the registration of #4
+1380053303429174065,05106141000,TINY HOME,2026-12-22,claude,"a tiny home on the same lot as the 4-bedroom house, with its own bath, kitchen and stove"
+1393628158537556014,00321638000,,2026-12-22,claude,two-unit parcel; a studio and a 2-bedroom apartment from different hosts show one registration
+1404684848138672884,05090446000,,2026-12-25,claude,"18225 Hidden Falls Ave: the exact pin is on this parcel, whose resident owner has the host's first name, Michael"
+1414034228053858066,00635229000,BEAR DEN,2026-12-22,claude,"the listings put the Bear Den to the left of the stairs and the Alaska Life Suite to the right; each has its own bath, kitchen and stove"
+1449651775128895243,07601419000,,2026-12-22,claude,"11 m from 293 Brighton Rd, whose registration number its description quotes; it shows the id of a home 346 m away"
+1478810691948050430,00311159001,,2026-12-25,claude,"917 Nelchina St: a condo 17 m from the exact pin; of the owners in the buildings around the pin, only this one, a resident, has the host's initials, J.J."
+1493037319494937946,07517335000,A,2026-12-22,claude,"duplex: the listings name A and B, and the 4-bedroom listing is the full duplex"
+1493037319494937946,07517335000,B,2026-12-22,claude,"duplex: the listings name A and B, and the 4-bedroom listing is the full duplex"
+1524246307124860798,01009625000,,2026-12-22,claude,three-unit parcel; a 1-bedroom and a 2-bedroom apartment with separate calendars show one registration
+1615201991537219364,00116479000,MAIN,2026-12-22,claude,two-unit parcel: two 2-bedroom homes; the 4-bedroom listing has the sum of their baths and guests
+1615201991537219364,00116479000,SAUNA SUITE,2026-12-22,claude,two-unit parcel: two 2-bedroom homes; the 4-bedroom listing has the sum of their baths and guests
+1633433716442472089,00107326000,A,2026-12-22,claude,"has the sum of the bedrooms and baths of units A and B, from the same host"
+1633433716442472089,00107326000,B,2026-12-22,claude,"has the sum of the bedrooms and baths of units A and B, from the same host"
+1637287943692848944,01417293000,,2026-12-22,claude,"two private homes at the host's Lore Rd addresses, 7.6 km from the registration it shows"
+1637287943692848944,01417294000,,2026-12-22,claude,"two private homes at the host's Lore Rd addresses, 7.6 km from the registration it shows"
+1651158070384083647,00629432000,3,2026-12-25,claude,"5207 Chena Ave #3: the listing says it is Unit 3; the exact pin is on this fourplex, whose owner has the host's first name, Quincy"
+1662003281978078076,05028145000,,2026-12-22,claude,"within 112 m of 10120 Caribou St, where the same host lists Eagle Nest Apt; it shows the id of a home 29 km away"
+1668926817471594875,05028145000,,2026-12-22,claude,"within 112 m of 10120 Caribou St, where the same host lists Eagle Nest Apt; it shows the id of a home 29 km away"
+1694447358610619121,00714345002,,2026-12-22,claude,"titled K201; neighbouring owners give the third door of a building as its 201, which is 5615, registered to the same business; it shows the id of 5613"
+1694447430865895452,00714345000,5625 CHILKOOT CT,2026-12-22,claude,"titled L201; neighbouring owners give the third door of a building as its 201, which is 5625, registered to the same business; it shows the id of 5605"
+1724287367456053963,00629432000,,2026-12-22,claude,"four-unit parcel; two 3-bedroom apartments, titled 2 and 4, show the registration of Apt 1"
+1732144282741549349,01002223000,,2026-12-22,claude,"9 m from 3008 Willow St, whose registration has this listing's name; it shows the id of a home 5.8 km away"
+1738194660982977114,01909171000,,2026-12-22,claude,"the licenses name an upper level, a lower level and the entire property; each level has its own kitchen"
+1738194660982977114,01909171000,LOWER LEVEL,2026-12-22,claude,"the licenses name an upper level, a lower level and the entire property; each level has its own kitchen"
+1790814877661346401,00803218000,,2026-12-22,claude,two-unit parcel; the guest house and the private suite are listed separately under one registration
+1818576477146200679,00109234000,,2026-12-22,claude,"two-unit parcel; a 2-bedroom, 2-bath home and a 3-bedroom, 1-bath home show one registration"

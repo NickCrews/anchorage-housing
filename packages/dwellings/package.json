@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Dwellings: the assign step that places parcels, registrations and listings in dwellings, and the hand-maintained decisions under curated/dwellings/",
+  "description": "Dwellings: the resolver that works out which dwelling each registration and listing belongs to, and the reviewed facts under curated/dwellings/",
   "license": "MIT",
   "exports": {
     "./*": "./src/*.ts"

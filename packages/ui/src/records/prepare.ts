@@ -20,21 +20,15 @@ const DWELLING_VIEWS = [
   'registration_addresses',
   'parcel_addresses',
   'listing_components',
-  'dwelling_identities',
-  'dwelling_merge_targets',
-  'dwelling_decisions',
-  'dwelling_members',
   'dwelling_listings',
   'dwelling_registrations',
   'dwellings',
-  'dwelling_redirects',
   'parcel_dwellings',
   'council_housing',
   'dwelling_conflicts',
-  'dwelling_history',
 ];
 
-const MATERIALIZED = new Set(['registration_addresses', 'listing_components', 'dwelling_members', 'dwellings', 'parcel_dwellings', 'dwelling_conflicts']);
+const MATERIALIZED = new Set(['registration_addresses', 'listing_components', 'dwellings', 'parcel_dwellings', 'dwelling_conflicts']);
 
 /** What an entity is to another, in the words of the site's fields. */
 const ROLE = `CASE relation WHEN 'member_of' THEN 'owner' WHEN 'trustee_of' THEN 'trustee' WHEN 'manages_for' THEN 'manager' ELSE 'connected' END`;
@@ -117,10 +111,10 @@ export const RECORD_TABLES: [name: string, sql: string][] = [
         coalesce(c.conflicts, []) AS conflicts,
         ${DWELLING_TYPE} AS dwelling_type,
         -- One of several on its parcel, and nothing says which.
-        d.counted_only AND d.parcel_living_units > 1 AS unnamed,
-        -- Its building is where the registrations of the others on the parcel are, not in the middle of the lot.
-        coalesce(min_by(d.lng, d.dwelling_id) FILTER (WHERE NOT d.counted_only) OVER on_parcel, d.lng) AS near_lng,
-        coalesce(min_by(d.lat, d.dwelling_id) FILTER (WHERE NOT d.counted_only) OVER on_parcel, d.lat) AS near_lat,
+        d.parcel_living_units > 1 AND d.unit IS NULL AND d.dwelling_id <> 'dwlparcel' || d.parcel_id AS unit_unknown,
+        -- Those on one parcel are drawn at one spot.
+        coalesce(min_by(d.lng, d.dwelling_id) OVER on_parcel, d.lng) AS near_lng,
+        coalesce(min_by(d.lat, d.dwelling_id) OVER on_parcel, d.lat) AS near_lat,
         -- As for a parcel. The exemption is the parcel's, so with several dwellings there it does not say which the owner lives in.
         CASE WHEN list_has_any(coalesce(d.owner_entity_ids, []), coalesce((SELECT list(entity_id) FROM entity_places WHERE confidential), [])) THEN NULL
              WHEN d.owner_name IS NULL THEN 'Owner not known'
@@ -409,20 +403,23 @@ export const RECORD_TABLES: [name: string, sql: string][] = [
      UNION ALL
      SELECT 'listing', id, 'host', host_id, 'names_host', NULL, NULL, NULL, NULL FROM listing_records WHERE host_id IS NOT NULL
      UNION ALL
-     SELECT source, source_id, 'dwelling', dwelling_id, CASE WHEN rule = 'combo@2' AND record_dwellings = 1 THEN 'same_dwelling' ELSE rule END, CASE WHEN rule <> 'decision' THEN evidence END,
-            CASE WHEN rule = 'decision' THEN evidence END, decided_by, CASE WHEN rule = 'decision' THEN since END
-     FROM dwelling_members WHERE source <> 'parcel'
+     SELECT source, source_id, 'dwelling', dwelling_id,
+            CASE WHEN rule = 'combo' AND count(*) OVER (PARTITION BY source, source_id) = 1 THEN 'same_dwelling' ELSE rule END, evidence, note, decided_by, decided_on
+     FROM dwelling_links WHERE source <> 'parcel'
      UNION ALL
      SELECT 'dwelling', d.id, 'parcel', d.parcel_id,
-            CASE WHEN list_contains(d.corrected_fields, 'parcel_id') THEN 'corrected_parcel'
-                 WHEN m.dwelling_id IS NOT NULL AND d.parcel_living_units = 1 THEN 'one_unit'
-                 WHEN i.curated THEN 'reviewed_parcel'
-                 WHEN r.ids IS NULL AND m.dwelling_id IS NOT NULL THEN 'counted_unit'
-                 ELSE 'licensed_parcel' END,
-            to_json({registration_ids: r.ids, living_units: d.parcel_living_units})::VARCHAR, i.note, NULL, NULL
+            CASE WHEN d.id = 'dwlparcel' || d.parcel_id AND d.parcel_living_units = 1 AND NOT coalesce(m.on_parcel, false) THEN 'one_unit'
+                 WHEN r.ids IS NOT NULL THEN 'licensed_parcel'
+                 WHEN m.id IS NOT NULL THEN 'reviewed_parcel'
+                 ELSE 'addressed_parcel' END AS basis,
+            to_json({registration_ids: coalesce(r.ids, d.registration_ids)})::VARCHAR,
+            CASE WHEN basis = 'reviewed_parcel' THEN m.note END,
+            CASE WHEN basis = 'reviewed_parcel' THEN m.decided_by END,
+            CASE WHEN basis = 'reviewed_parcel' THEN m.decided_on END
      FROM dwelling_records d
-     LEFT JOIN dwelling_identities i ON i.dwelling_id = d.id
-     LEFT JOIN dwelling_members m ON m.source = 'parcel' AND m.source_id = d.parcel_id AND m.dwelling_id = d.id
+     LEFT JOIN (SELECT dwelling_id AS id, bool_or(source = 'parcel') AS on_parcel,
+                       min_by(note, (source, source_id)) AS note, min_by(decided_by, (source, source_id)) AS decided_by, min_by(decided_on, (source, source_id)) AS decided_on
+                FROM dwelling_links WHERE rule = 'reviewed' GROUP BY 1) m ON m.id = d.id
      LEFT JOIN (SELECT d.id, list(r.id ORDER BY r.is_active DESC, r.id) AS ids
                 FROM dwelling_records d JOIN registration_records r ON r.parcel_id = d.parcel_id AND list_contains(d.registration_ids, r.id) GROUP BY 1) r ON r.id = d.id
      WHERE d.parcel_id IS NOT NULL
@@ -492,7 +489,7 @@ export const RECORD_TABLES: [name: string, sql: string][] = [
 
 /** Each type's rows of `records_labels`: what a badge linking to the record says (`labels.ts`), people and companies as entities. */
 const LABELS: Record<Exclude<LinkTarget, 'person' | 'company'>, string> = {
-  dwelling: `label AS badge, CASE WHEN unnamed THEN 'unit not known' WHEN bedrooms = 0 THEN 'studio' ELSE bedrooms || ' bd' END AS detail, true AS active, NULL AS kind, [] AS members, [] AS member_roles, [] AS member_notes FROM dwelling_records`,
+  dwelling: `label AS badge, CASE WHEN bedrooms = 0 THEN 'studio' WHEN bedrooms > 0 THEN bedrooms || ' bd' WHEN unit_unknown THEN 'unit not known' END AS detail, true AS active, NULL AS kind, [] AS members, [] AS member_roles, [] AS member_notes FROM dwelling_records`,
   listing: `label AS badge, CASE WHEN bedrooms = 'Studio' THEN 'studio' ELSE regexp_extract(bedrooms, '^\\d+') || ' bd' END AS detail,
             is_active AS active, NULL AS kind, [] AS members, [] AS member_roles, [] AS member_notes FROM listing_records`,
   registration: `id AS badge, NULL AS detail, is_active AS active, NULL AS kind, [] AS members, [] AS member_roles, [] AS member_notes FROM registration_records`,
