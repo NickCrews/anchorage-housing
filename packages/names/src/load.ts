@@ -8,6 +8,7 @@
 import { execFileSync } from 'node:child_process';
 
 import type { Database } from '@anchorage-housing/db/database';
+import { recordCoverageSql } from '@anchorage-housing/db/linkageViews';
 import { linkNamesSql } from '@anchorage-housing/db/nameViews';
 import {
   curatedFormerIds,
@@ -20,7 +21,7 @@ import {
   curatedOrgs,
   curatedPeople,
 } from '@anchorage-housing/db/schema';
-import { toSqlTimestamp } from '@anchorage-housing/utils/dates';
+import { todayUtc, toSqlTimestamp } from '@anchorage-housing/utils/dates';
 
 import { checkFiles, NameFilesError, readFiles, type NameFiles } from './files.ts';
 
@@ -72,6 +73,7 @@ export async function loadNames(db: Database, dir: string): Promise<NameFiles> {
       gitCommit: gitCommit(dir),
       facts: Object.values(files).reduce((sum, rows) => sum + rows.length, 0),
     });
+    await db.run(recordCoverageSql(todayUtc()));
   });
   return files;
 }

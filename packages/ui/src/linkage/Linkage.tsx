@@ -2,22 +2,36 @@ import { Link } from '@tanstack/react-router';
 import { useEffect, useState, type FC, type ReactNode } from 'react';
 import { Loading } from '../components/Loading';
 import { useRoomStore } from '../store';
+import { Overview } from './Overview';
 import { ensureLinkage } from './prepare';
+import { Section } from './Section';
 import { int, isoDate, pct1 } from '../format';
 import { useRows } from '../lib/query';
 import { Select } from '../story/ui';
 
 /**
- * The admin page for who the names in the sources are, at `/linkage` and in no menu. It reads
- * the name views of the attached database (schema `str`) to show how much
- * of each source is linked to a person or organization, what the review
- * backlog holds, and the links most likely to be wrong. Links are made with
- * `pnpm names`; the page prints the command for each proposal.
+ * The admin page for how the records are linked, at `/admin/linkage` and in no
+ * menu. `Overview` shows how much is linked and whether the runs work. Below it,
+ * once the name views are ready, is the review of names: what each source has
+ * left, the backlog, and the links most likely to be wrong. Links are made
+ * with `pnpm names`; the page prints the command for each proposal.
  */
 export const Linkage: FC = () => (
-  <PreparedGate>
-    <Dashboard />
-  </PreparedGate>
+  <main className="bg-background h-full overflow-y-auto">
+    <div className="mx-auto flex max-w-7xl flex-col gap-8 p-6 text-sm">
+      <header>
+        <h1 className="text-xl font-semibold">Linkage</h1>
+        <p className="text-muted-foreground max-w-4xl">
+          How listings, registrations, parcels, hosts, voters and State filings are tied to dwellings, people and organizations. Every record is
+          browsable in <Link className="text-primary underline" to="/explore/{-$type}" params={{ type: 'people' }}>the explorer</Link>.
+        </p>
+      </header>
+      <Overview />
+      <PreparedGate>
+        <Review />
+      </PreparedGate>
+    </div>
+  </main>
 );
 
 const PreparedGate: FC<{ children: ReactNode }> = ({ children }) => {
@@ -37,41 +51,27 @@ const PreparedGate: FC<{ children: ReactNode }> = ({ children }) => {
         }),
     );
   }, [load, getConnector]);
-  if (state.error) return <pre className="text-destructive p-6 text-xs whitespace-pre-wrap">{state.error}</pre>;
+  if (state.error) return <pre className="text-destructive text-xs whitespace-pre-wrap">{state.error}</pre>;
   if (!state.ready) return <Loading message="Linking the names" />;
   return <>{children}</>;
 };
 
-const Dashboard: FC = () => {
-  const [council, setCouncil] = useState('Girdwood');
+const Review: FC = () => {
+  const [council, setCouncil] = useState(ALL);
   const [linkedId, setLinkedId] = useState<string | null>(null);
   return (
-    <main className="bg-background h-full overflow-y-auto">
-      <div className="mx-auto flex max-w-7xl flex-col gap-6 p-6 text-sm">
-        <header className="flex flex-wrap items-baseline justify-between gap-3">
-          <div>
-            <h1 className="text-xl font-semibold">Linkage</h1>
-            <p className="text-muted-foreground">
-              Mentions of owners, registrants, licensees and hosts, and the people and organizations they are linked to. Decide with{' '}
-              <code>pnpm names</code>; see <code>docs/tables.md</code> for the views. Every person, dwelling and source
-              record is browsable in <Link className="text-primary underline" to="/explore/{-$type}" params={{ type: 'people' }}>the explorer</Link>.
-            </p>
-          </div>
-          <CouncilSelect value={council} onChange={setCouncil} />
-        </header>
-        <LoadRuns />
-        <SourceStats />
-        <CouncilCoverage />
-        <Lookup linkedId={linkedId} setLinkedId={setLinkedId} />
-        <Proposals council={council} />
-        <Conflicts setLinkedId={setLinkedId} />
-        <WidestLinked council={council} setLinkedId={setLinkedId} />
-        <SharedKeys setLinkedId={setLinkedId} />
-        <UnmatchedFacts />
-        <MailDropProposals />
-        <ByReviewer />
-      </div>
-    </main>
+    <>
+      <SourceStats />
+      <CouncilCoverage />
+      <Lookup linkedId={linkedId} setLinkedId={setLinkedId} />
+      <Proposals council={council} choose={<CouncilSelect value={council} onChange={setCouncil} />} />
+      <Conflicts setLinkedId={setLinkedId} />
+      <WidestLinked council={council} setLinkedId={setLinkedId} />
+      <SharedKeys setLinkedId={setLinkedId} />
+      <UnmatchedFacts />
+      <MailDropProposals />
+      <ByReviewer />
+    </>
   );
 };
 
@@ -99,14 +99,6 @@ const CouncilSelect: FC<{ value: string; onChange: (v: string) => void }> = ({ v
 
 const councilWhere = (council: string, column = 'community_council') =>
   council === ALL ? 'true' : `${column} = ${lit(council)}`;
-
-const Section: FC<{ title: string; note?: ReactNode; children: ReactNode }> = ({ title, note, children }) => (
-  <section className="flex flex-col gap-2">
-    <h2 className="text-base font-semibold">{title}</h2>
-    {note && <p className="text-muted-foreground max-w-4xl">{note}</p>}
-    {children}
-  </section>
-);
 
 type Column<Row> = {
   key: string;
@@ -201,31 +193,18 @@ const Command: FC<{ text: string }> = ({ text }) => (
   </button>
 );
 
-const LoadRuns: FC = () => (
-  <Section title="Curated files" note="The last load of curated/names/ into the database.">
-    <Table
-      query={`SELECT loaded_at::VARCHAR AS loaded_at, git_commit, facts
-              FROM curated_name_load_runs ORDER BY loaded_at DESC LIMIT 1`}
-      columns={[
-        { key: 'loaded_at', label: 'Loaded' },
-        { key: 'git_commit', label: 'Commit' },
-        { key: 'facts', label: 'Facts', numeric: true },
-      ]}
-      empty="curated/names/ has not been loaded into this database."
-    />
-  </Section>
-);
-
 type StatRow = {
   source: string;
   role: string;
   mentions: number;
   linked: number;
+  linked_by_rule: number;
   conflict: number;
   ignored: number;
   unlinked: number;
   str_mentions: number;
   str_linked: number;
+  str_linked_by_rule: number;
   str_unlinked: number;
 };
 
@@ -233,7 +212,7 @@ const share = (part: number, whole: number) => (whole ? pct1(part / whole) : '')
 
 const SourceStats: FC = () => (
   <Section
-    title="By source"
+    title="Names by source"
     note="A mention is one appearance of a name in a source. STR mentions are those on a parcel, registration or host with an active STR."
   >
     <Table<StatRow>
@@ -249,6 +228,7 @@ const SourceStats: FC = () => (
           numeric: true,
           render: (r) => share(r.linked, r.mentions),
         },
+        { key: 'linked_by_rule', label: 'By rule', numeric: true },
         { key: 'conflict', label: 'Conflict', numeric: true },
         { key: 'ignored', label: 'Ignored', numeric: true },
         { key: 'str_mentions', label: 'STR mentions', numeric: true },
@@ -259,6 +239,7 @@ const SourceStats: FC = () => (
           numeric: true,
           render: (r) => share(r.str_linked, r.str_mentions),
         },
+        { key: 'str_linked_by_rule', label: 'By rule', numeric: true },
       ]}
     />
   </Section>
@@ -335,9 +316,10 @@ function decideCommand(r: ProposalRow): string {
   return `pnpm names decide --name-key ${shell(r.name_key)} ${address} ${who} --by YOU`;
 }
 
-const Proposals: FC<{ council: string }> = ({ council }) => (
+const Proposals: FC<{ council: string; choose: ReactNode }> = ({ council, choose }) => (
   <Section
     title="Review backlog"
+    aside={choose}
     note={
       <>
         Unlinked evidence keys and who they might be, STR mentions first. <code>same_name</code> and{' '}
@@ -446,7 +428,7 @@ const SharedKeys: FC<{ setLinkedId: (id: string) => void }> = ({ setLinkedId }) 
   >
     <Table<Record<string, unknown>>
       query={`
-        SELECT r.address_key, count(DISTINCT g.group_id) AS groups, list(DISTINCT r.linked_id ORDER BY r.linked_id) AS linked_ids,
+        SELECT r.address_key, count(DISTINCT g.group_id) AS groups, list(DISTINCT r.linked_id ORDER BY r.linked_id)[:8] AS linked_ids,
           list(DISTINCT r.name ORDER BY r.name)[:6] AS example_names
         FROM name_links r
         JOIN owner_groups g USING (linked_id)
