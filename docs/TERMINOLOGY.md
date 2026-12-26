@@ -199,11 +199,12 @@ The site's Hosts are these, on a person's or company's profile too.
 _Avoid_: operator, owner, property manager, landlord, account, profile, user
 
 **Co-host**:
-Someone other than the **host** whom a listing's page names as helping run it.
-What they do is not said: a spouse, an employee or a property manager can be
-one. Identified by `host_profile_id`, not `host_id`, which Airbnb gives only
-for a host.
-_Avoid_: secondary host, helper, manager
+Someone other than the **host** whom a listing's page names as running it too.
+As good evidence of managing the listing as being its host: which of them is
+the host is a setting. Often a hired manager, a spouse or an employee, and
+sometimes the owner. Identified by `host_profile_id`, not `host_id`, which
+Airbnb gives only for a host.
+_Avoid_: secondary host, helper, property manager
 
 **Host profile**:
 A person or business that hosts or co-hosts, identified by `host_profile_id`,

@@ -287,7 +287,7 @@ export const RECORDS: Record<RecordType, RecordTypeInfo> = {
     columns: [
       { key: 'label', label: 'Name', kind: 'text', width: 260, help: "The listing's title on Airbnb, written by the host." },
       { key: 'host_id', label: 'Host', kind: 'link', to: 'host', width: 190, help: 'The Airbnb account the listing runs from. Often a property manager rather than the owner.', empty: 'Airbnb did not show the host when the listing was read.' },
-      { key: 'cohosts', label: 'Co-hosts', kind: 'tags', width: 170, help: 'Others the listing names as helping the host run it, such as a partner or a property manager. Airbnb gives only a first name or a business name.', empty: (row) => (row.cohosts_read ? 'The listing names no co-host.' : 'The listing has not been read since we began recording co-hosts.') },
+      { key: 'cohosts', label: 'Co-hosts', kind: 'tags', width: 170, help: 'Others who manage the listing along with the host, such as a property manager, a partner or the owner. Airbnb gives only a first name or a business name.', empty: (row) => (row.cohosts_read ? 'The listing names no co-host.' : 'The listing has not been read since we began recording co-hosts.') },
       { key: 'dwelling_ids', label: 'Dwellings', kind: 'links', to: 'dwelling', width: 220, help: 'What the listing rents out: usually one dwelling or a room in it, or several dwellings together, such as a whole triplex. Found mainly through its registration id.', empty: (row) => (row.registration === 'Hotel or hostel' ? 'The listing is in a hotel, hostel or similar lodging, which is not a dwelling.' : row.is_active ? 'It could not be traced to a dwelling.' : 'Only active listings are traced to a dwelling.') },
       owner,
       ...EARNINGS,

@@ -540,8 +540,8 @@ ORDER BY
     c.n;
 
 -- ============================================================
--- Q: Who has a hand in the most active listings, as host or co-host?
--- Co-hosting can be managing a listing or helping a spouse: the page does not say.
+-- Q: Who manages the most active listings, as host or co-host?
+-- Both are equal evidence of managing. A listing with several people counts once for each.
 -- ============================================================
 SELECT
     host_profile_id,
@@ -549,11 +549,11 @@ SELECT
     name,
     listings_hosted,
     listings_cohosted,
-    listings_hosted + listings_cohosted AS listings_total
+    listings_hosted + listings_cohosted AS listings_managed
 FROM
     host_profiles
 ORDER BY
-    listings_total DESC
+    listings_managed DESC
 LIMIT
     25;
 

@@ -399,8 +399,15 @@ browser, from the published tables:
     combo listings covering 66 dwellings.
 - **Host portfolios count Anchorage only.** A host with 2 listings here and
   40 elsewhere reads as 2.
-- **What a co-host does is not known.** A property manager and a spouse look the
-  same, so `listings_cohosted` is not a count of listings managed.
+- **Who does the most for a listing is not known.** Its host and co-hosts are
+  equal evidence of managing it. A listing's page
+  [names a co-host](https://www.airbnb.com/resources/hosting-homes/a/co-host-permissions-and-payouts-587)
+  only if they can at least message guests, not if they only see the calendar,
+  and the listing's owner or a full-access co-host
+  [picks which of them is the host](https://www.airbnb.com/help/article/1536).
+  The page does not say who is hired, who is a spouse and who owns the place.
+  `listings_hosted + listings_cohosted` is the listings a person helps manage,
+  and a listing with several people counts once for each.
 - **Relisting is not detected.** A host who deletes a listing and relists it
   gets a new `listing_id`.
 - **`first_available_date_est` can only be late.** It is the earlier of the
