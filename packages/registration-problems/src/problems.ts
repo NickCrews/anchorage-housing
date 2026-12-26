@@ -2,8 +2,19 @@
  * Sorts each case into a problem and explains it in plain sentences. The name
  * matching follows docs/research/registration-location-mismatch/build.mjs.
  */
-import { longDate } from './format';
-import { FAR_METERS, NEAR_METERS, PIN_OFFSET_METERS, type CaseRow, type HostListing, type ListingOnRegistration, type NearbyRegistration } from './sql';
+import {
+  FAR_METERS,
+  ID_LEEWAY,
+  NEAR_METERS,
+  PIN_OFFSET_METERS,
+  SHORT_TERM_NIGHTS,
+  STALE_PAGE_DAYS,
+  type CaseRow,
+  type HostListing,
+  type LeftOut,
+  type ListingOnRegistration,
+  type NearbyRegistration,
+} from './sql.ts';
 
 export type Problem = 'not-shown' | 'no-id' | 'doubtful-exemption' | 'not-on-file' | 'lapsed' | 'wrong-id' | 'second-place' | 'not-at-address';
 
@@ -118,6 +129,38 @@ export const PROBLEMS: {
   },
 ];
 
+/** The order the problems are tested in: a listing that fits several gets the first. */
+export const TEST_ORDER: Problem[] = ['not-shown', 'no-id', 'doubtful-exemption', 'not-on-file', 'lapsed', 'wrong-id', 'second-place', 'not-at-address'];
+
+/** Why each listing was left out, for the reader. */
+export const LEFT_OUT: { reason: LeftOut; what: string }[] = [
+  {
+    reason: 'lodging',
+    what: "appear to be in a hotel, motel, inn, hostel or similar lodging, which generally doesn't register.",
+  },
+  { reason: 'maybe-lodging', what: 'are typed as a serviced apartment on Airbnb, which may be extended-stay lodging.' },
+  {
+    reason: 'hidden-page',
+    what: `show an id with no published license page. The Muni hides some pages, and the number is no more than ${ID_LEEWAY} past the newest for its year, so we assume it is real.`,
+  },
+  {
+    reason: 'not-a-home',
+    what: 'say “Exempt” at a place where property records show no home but another use, such as a hall or outbuildings, so it may be a camp or lodge.',
+  },
+  {
+    reason: 'pin-moved',
+    what: "have a map pin that was near the registered address and has since moved, so the pin may be what is wrong.",
+  },
+  {
+    reason: 'other-street',
+    what: "show a registration whose street looks mistyped: the same business has registrations at the same house number on the listing's own street.",
+  },
+  { reason: 'unmapped', what: "show a registration whose address the Muni's map could not place, so we can't compare locations." },
+  { reason: 'maybe-near', what: `are over ${distance(FAR_METERS)} from the registered address only by the ${distance(PIN_OFFSET_METERS)} Airbnb moves pins.` },
+  { reason: 'long-stay', what: `take only stays of ${SHORT_TERM_NIGHTS} nights or more, which are not short-term rentals.` },
+  { reason: 'unread', what: `have details we have not read, or not in the last ${STALE_PAGE_DAYS} days.` },
+];
+
 const RENTED: Record<string, string> = {
   entire_home: 'Entire home',
   private_room: 'Private room',
@@ -218,23 +261,11 @@ function digitsApart(a: string, b: string) {
   return diff;
 }
 
-/** Arrow lists and structs as plain arrays and objects. */
-function plain<T>(value: unknown): T {
-  if (value == null) return value as T;
-  if (typeof value === 'bigint') return Number(value) as T;
-  if (typeof value === 'object' && 'toArray' in value && typeof value.toArray === 'function') {
-    return [...(value.toArray() as unknown[])].map((v) => plain(v)) as T;
-  }
-  if (typeof value === 'object' && 'toJSON' in value && typeof value.toJSON === 'function') {
-    return Object.fromEntries(Object.entries(value.toJSON() as object).map(([k, v]) => [k, plain(v)])) as T;
-  }
-  return value as T;
-}
-
+/** Sorts a case into its problem, and finds the registrations near it that may be its own. */
 export function classify(row: CaseRow): Case {
-  const listings = plain<ListingOnRegistration[] | null>(row.listings_on_registration) ?? [];
-  const hostNames = plain<string[] | null>(row.host_business_names) ?? [];
-  const near = (plain<NearbyRegistration[] | null>(row.registrations_near_listing) ?? []).map((n) => {
+  const listings = row.listings_on_registration ?? [];
+  const hostNames = row.host_business_names ?? [];
+  const near = (row.registrations_near_listing ?? []).map((n) => {
     const reasons: string[] = [];
     let strength = 0;
     if (n.registration_id === row.matched_registration_id) {
@@ -290,7 +321,7 @@ export function classify(row: CaseRow): Case {
   return {
     ...row,
     problem,
-    host_listings: plain<HostListing[] | null>(row.host_listings) ?? [],
+    host_listings: row.host_listings ?? [],
     listings_on_registration: listings,
     registrations_near_listing: near,
     suggested_registrations: suggested,
@@ -327,6 +358,9 @@ export const registeredPlace = (c: Case) =>
       ? `${street(c.place_address)} (parcel ${parcelId(c.place_parcel_id)})`
       : `parcel ${parcelId(c.place_parcel_id)}, which has no street address`
     : street(c.registered_address) || street(c.place_address);
+
+const longDate = (epochMs: number) =>
+  new Date(epochMs).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
 
 /** Where the registration's map place came from, for the registration card and the map. */
 export function placeNote(c: Case): string {

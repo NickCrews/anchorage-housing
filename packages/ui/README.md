@@ -14,6 +14,8 @@ run in the browser with
 | the site's root | the homepage: what the project is, and a card for the explorer and each dashboard and report |
 | `/explore/<type>` | the explorer, with that record type's table open: `listings`, `dwellings`, `registrations`, `parcels`, `hosts`, `people`, `companies`, `filings` or `voters` |
 | `/dashboards/<slug>` | a dashboard |
+| `/dashboards/registrations` | the listings with a registration problem, below. `#case-53815925` after it opens that listing's case |
+| `/dashboards/registrations/all` | every listing and registration, in the workspace |
 | `/reports/short-term-rentals` | the short-term rentals report, below. `#q3` after it opens the third section |
 | `/reports/prices` | the prices report: rent and sale estimates from [`packages/price-model`](../price-model/README.md), then the offers behind them |
 | `/about` | the sources, how to use the database with an AI agent (`/about#ai`), what is estimated, privacy and contact |
@@ -135,6 +137,20 @@ homepage and the header's menu read; and name its component in
 
 The previews are screenshots of the map, cropped to leave out the tables,
 which name people.
+
+## The registrations dashboard
+
+`/dashboards/registrations` lists the active listings whose registration does
+not line up with the Muni's records: each kind of case with an example, a table
+to filter and download, one case at a time with its records and a map, and
+what was left out and why. [`packages/registration-problems`](../registration-problems/README.md)
+decides what is a case and writes the text about it; the components in
+`src/dashboards/registrations/` only show it. Its wording is part of the
+content: a case is a lead to check, not a finding.
+
+The case's map draws a listing at its Airbnb pin and a registration at its
+registered address, since the distance between the two is what is in question.
+Other maps put a listing at its registered address.
 
 ## The short-term rentals report
 

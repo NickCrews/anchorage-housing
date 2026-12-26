@@ -1,0 +1,24 @@
+{
+  "name": "@anchorage-housing/registration-problems",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Finds the active listings whose registration does not line up with the Muni's records, as SQL and rules that run in the browser and in Node.",
+  "license": "MIT",
+  "exports": {
+    "./*": "./src/*.ts"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@anchorage-housing/utils": "workspace:*"
+  },
+  "devDependencies": {
+    "@anchorage-housing/db": "workspace:*",
+    "@types/node": "^24.0.0",
+    "typescript": "5.9.2",
+    "vitest": "^4.1.11"
+  }
+}

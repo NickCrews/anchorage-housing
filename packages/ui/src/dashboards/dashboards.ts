@@ -13,6 +13,9 @@ export interface Dashboard {
 
 export const dashboardPage = (slug: string) => `/dashboards/${slug}`;
 
+/** Has a page of its own, `registrations/RegistrationsPage.tsx`, with its preset in a second tab. */
+export const REGISTRATIONS_SLUG = 'registrations';
+
 /** Every dashboard, in the order the homepage and the header's Dashboards menu list them. */
 export const DASHBOARDS: Dashboard[] = [
   {
@@ -38,9 +41,9 @@ export const DASHBOARDS: Dashboard[] = [
     },
   },
   {
-    slug: 'registration',
+    slug: REGISTRATIONS_SLUG,
     title: 'Registrations on listings',
-    summary: 'Whether each listing shows a registration id, and whether that id is on file with the Muni and active.',
+    summary: "Listings whose registration doesn't line up with the Muni's records, each a lead to check, and what every listing shows for a registration.",
     preview: 'dashboard-registration.jpg',
     preset: {
       showCharts: true,

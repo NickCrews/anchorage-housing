@@ -417,8 +417,9 @@ const DrawnMap: FC<LayerMapProps & { start: ViewState }> = ({ layers: all, fit, 
     const layer = current.find((l) => l.view.source.noun === key);
     if (!object || !key || !layer) return null;
     const row = Number(object.row);
-    const { ids, names, counts } = all[key]!;
-    return { layer, id: ids[row], name: names[row] ?? '', count: counts?.[row] ?? 1 };
+    const { ids, names, counts, positions, outlines } = all[key]!;
+    const place = outlines ? undefined : { lng: positions[row * 2]!, lat: positions[row * 2 + 1]! };
+    return { layer, id: ids[row], name: names[row] ?? '', count: counts?.[row] ?? 1, place };
   }, []);
 
   const [mark, setMark] = useState<Mark | null>(null);
@@ -477,7 +478,7 @@ const DrawnMap: FC<LayerMapProps & { start: ViewState }> = ({ layers: all, fit, 
         const councils = hit?.layer.style.shape === 'councils';
         // deck's own canvas lets the pointer through to the map's, which sets the cursor.
         if (map) map.getCanvas().style.cursor = hit?.id && (type || councils) ? 'pointer' : '';
-        if (hit?.id && type && !councils) setHovered({ on: 'map', type, id: hit.id });
+        if (hit?.id && type && !councils) setHovered({ on: 'map', type, id: hit.id, place: hit.place });
         else clearHovered('map');
         const next = hit && markOf(hit);
         // The card follows the pointer itself, so the map is drawn again only for another mark.

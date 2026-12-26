@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { casesCsv, filterCases } from '../src/export.ts';
 import { caseText, classify } from '../src/problems.ts';
 import type { CaseRow, NearbyRegistration } from '../src/sql.ts';
 
@@ -85,5 +86,31 @@ describe('classify', () => {
       }),
     );
     expect(c.suggested_registrations.map((s) => s.registration_id)).toEqual(['STR20260003', 'STR20260002', 'STR20260001']);
+  });
+});
+
+describe('filterCases and casesCsv', () => {
+  const cases = [
+    classify(row({ listing_id: '11', listing_type: 'entire_home' })),
+    classify(row({ listing_id: '12', listing_type: 'private_room', listing_name: 'Cabin, "the best"', base_problem: 'lapsed' })),
+  ];
+  const all = { problem: 'all', rents: 'all', search: '' } as const;
+  const kept = (filter: Partial<Parameters<typeof filterCases>[1]>) => filterCases(cases, { ...all, ...filter }).map(([c, i]) => [c.listing_id, i]);
+
+  it('keeps the cases every filter matches, with their number in the full list', () => {
+    expect(kept({})).toEqual([['11', 0], ['12', 1]]);
+    expect(kept({ problem: 'lapsed' })).toEqual([['12', 1]]);
+    expect(kept({ rents: 'Entire home' })).toEqual([['11', 0]]);
+    expect(kept({ search: ' CABIN ' })).toEqual([['12', 1]]);
+    expect(kept({ search: 'cabin', rents: 'Entire home' })).toEqual([]);
+  });
+
+  it('quotes values, and says on every row that a case is not a finding', () => {
+    const [header, only, ...rest] = casesCsv(filterCases(cases, { ...all, problem: 'lapsed' }), Date.UTC(2026, 11, 17)).split('\r\n');
+    expect(rest).toEqual([]);
+    expect(header).toContain('"Case","To check"');
+    expect(only).toMatch(/^"2","Registration not current"/);
+    expect(only).toContain('"Cabin, ""the best"""');
+    expect(only).toMatch(/"A lead to check, not a finding of non-compliance\. Only the Muni decides that\.","2026-12-17"$/);
   });
 });

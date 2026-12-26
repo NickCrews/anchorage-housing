@@ -13,6 +13,7 @@
   "dependencies": {
     "@anchorage-housing/booking-model": "workspace:*",
     "@anchorage-housing/price-model": "workspace:*",
+    "@anchorage-housing/registration-problems": "workspace:*",
     "@anchorage-housing/utils": "workspace:*",
     "@sqlrooms/deck": "0.29.0-rc.10",
     "@sqlrooms/duckdb": "0.29.0-rc.10",

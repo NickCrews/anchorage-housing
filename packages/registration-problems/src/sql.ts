@@ -1,5 +1,5 @@
 /**
- * The queries behind the registration problems page: one row per active
+ * The queries behind the registration problems: one row per active
  * listing with a registration problem, with the other listings that show its
  * id and the registrations near it; the listings left out and why; and the
  * counts the text quotes. `problems.ts` sorts the rows into problems.
@@ -105,7 +105,7 @@ WITH latest_run AS (
 -- Numbering restarts each year, so an id is held against its own year's newest.
 newest AS (
   SELECT substr(registration_id, 4, 4)::INT AS id_year, max(registration_id) AS newest_id
-  FROM registration_place
+  FROM checked_registrations
   WHERE regexp_full_match(registration_id, '${ID_RE}')
   GROUP BY id_year
 ),
@@ -115,7 +115,7 @@ numbered AS (
     coalesce(substr(n.newest_id, 8)::INT, 0) AS newest_number
   FROM (
     SELECT DISTINCT registration_id, substr(registration_id, 4, 4)::INT AS id_year, substr(registration_id, 8)::INT AS id_number
-    FROM active_listing
+    FROM checked_listings
     WHERE regexp_full_match(registration_id, '${ID_RE}')
   ) i
   LEFT JOIN newest n USING (id_year)
@@ -137,17 +137,17 @@ shown_text AS (
 other_addresses AS (
   SELECT o.registration_id, coalesce(g.lat, p.centroid_lat) AS lat, coalesce(g.lng, p.centroid_lon) AS lng
   FROM (
-    SELECT registration_id, unnest(license_addresses) AS address FROM registration_place WHERE len(license_addresses) > 1
+    SELECT registration_id, unnest(license_addresses) AS address FROM checked_registrations WHERE len(license_addresses) > 1
   ) o
   LEFT JOIN muni_address_geocodes g ON g.address = o.address AND g.matched_address IS NOT NULL
   LEFT JOIN property_parcels p ON p.parcel_address = upper(trim(split_part(o.address, ',', 1)))
 ),
 license_places AS (
-  SELECT registration_id, place_lat AS lat, place_lng AS lng FROM registration_place WHERE place_lat IS NOT NULL
+  SELECT registration_id, place_lat AS lat, place_lng AS lng FROM checked_registrations WHERE place_lat IS NOT NULL
   UNION
   SELECT r.registration_id, p.centroid_lat, p.centroid_lon
   FROM (
-    SELECT registration_id, unnest(list_append(coalesce(license_parcel_ids, []), parcel_id)) AS parcel_id FROM registration_place
+    SELECT registration_id, unnest(list_append(coalesce(license_parcel_ids, []), parcel_id)) AS parcel_id FROM checked_registrations
   ) r
   JOIN property_parcels p USING (parcel_id)
   WHERE p.centroid_lat IS NOT NULL
@@ -160,7 +160,7 @@ nearness AS (
     l.listing_id,
     min(${metersSql('l.location_lat', 'l.location_lng', 'w.lat', 'w.lng')}) AS meters_now,
     min(${metersSql('o.lat', 'o.lng', 'w.lat', 'w.lng')}) AS meters_ever
-  FROM active_listing l
+  FROM checked_listings l
   JOIN license_places w USING (registration_id)
   JOIN (
     SELECT DISTINCT listing_id, location_lat AS lat, location_lng AS lng
@@ -180,7 +180,7 @@ claim_parcels AS (
     SELECT
       l.listing_id, p.land_use, coalesce(p.total_living_units, 0) AS living_units,
       ${metersSql('l.location_lat', 'l.location_lng', 'p.centroid_lat', 'p.centroid_lon')} AS meters
-    FROM active_listing l
+    FROM checked_listings l
     JOIN property_parcels p
       ON p.centroid_lat BETWEEN l.location_lat - 0.005 AND l.location_lat + 0.005
      AND p.centroid_lon BETWEEN l.location_lng - 0.01 AND l.location_lng + 0.01
@@ -192,9 +192,9 @@ claim_parcels AS (
 -- number on another street: the shown one's street is probably mistyped.
 other_street AS (
   SELECT DISTINCT l.listing_id
-  FROM active_listing l
-  JOIN registration_place r USING (registration_id)
-  JOIN registration_place g
+  FROM checked_listings l
+  JOIN checked_registrations r USING (registration_id)
+  JOIN checked_registrations g
     ON lower(trim(g.business_name)) = lower(trim(r.business_name))
    AND split_part(trim(g.registered_address), ' ', 1) = split_part(trim(r.registered_address), ' ', 1)
    AND g.registration_id <> r.registration_id
@@ -221,8 +221,8 @@ measured AS (
     t.registration_text,
     x.registration_id AS matched_registration_id,
     x.note AS match_note
-  FROM active_listing l
-  LEFT JOIN registration_place r USING (registration_id)
+  FROM checked_listings l
+  LEFT JOIN checked_registrations r USING (registration_id)
   LEFT JOIN nearness w ON w.listing_id = l.listing_id
   LEFT JOIN claim_parcels cp ON cp.listing_id = l.listing_id
   LEFT JOIN listing_lodgings g ON g.listing_id = l.listing_id
@@ -231,7 +231,7 @@ measured AS (
   LEFT JOIN (
     SELECT m.listing_id, m.registration_id, m.note
     FROM listing_registration_matches m
-    JOIN registration_place a USING (registration_id)
+    JOIN checked_registrations a USING (registration_id)
     WHERE a.is_active
   ) x ON x.listing_id = l.listing_id
 )
@@ -267,11 +267,11 @@ measured AS (
   FROM measured m
   LEFT JOIN numbered n USING (registration_id)`;
 
-/** Statements to run once, in order, before the queries: the temporary tables they share. */
+/** Statements to run once, in order, before the queries: the tables they share. */
 export const SETUP_SQL = [
-  'CREATE OR REPLACE TEMP TABLE active_listing AS SELECT * FROM listings_active_with_host',
-  `CREATE OR REPLACE TEMP TABLE registration_place AS ${REGISTRATION_PLACE}`,
-  `CREATE OR REPLACE TEMP TABLE listing AS ${LISTING_OUTCOMES}`,
+  'CREATE OR REPLACE TABLE checked_listings AS SELECT * FROM listings_active_with_host',
+  `CREATE OR REPLACE TABLE checked_registrations AS ${REGISTRATION_PLACE}`,
+  `CREATE OR REPLACE TABLE listing_outcomes AS ${LISTING_OUTCOMES}`,
 ];
 
 export type BaseProblem = 'not-shown' | 'no-id' | 'doubtful-exemption' | 'not-on-file' | 'lapsed' | 'far';
@@ -283,13 +283,13 @@ export type LeftOut = 'lodging' | 'maybe-lodging' | 'not-a-home' | 'pin-moved' |
 /** Every case. Airbnb listing and host ids exceed 2^53, so they are text. */
 export const CASES_SQL = `
 WITH problem AS (
-  SELECT *, outcome AS base_problem FROM listing WHERE outcome IN (${BASE_PROBLEMS.map((p) => `'${p}'`).join(', ')})
+  SELECT *, outcome AS base_problem FROM listing_outcomes WHERE outcome IN (${BASE_PROBLEMS.map((p) => `'${p}'`).join(', ')})
 ),
 geocoded AS (
   SELECT
     registration_id, business_name, coalesce(place_address, registered_address) AS registered_address,
     place_lat AS geocoded_lat, place_lng AS geocoded_lng, status_url, airbnb_listings_active
-  FROM registration_place
+  FROM checked_registrations
   WHERE is_active AND place_lat IS NOT NULL
 )
 SELECT
@@ -318,14 +318,14 @@ SELECT
       'claims_exempt': o.claims_exempt,
       'building_type': o.building_type
     } ORDER BY o.listing_id <> p.listing_id, o.claims_exempt DESC NULLS LAST, o.name)
-    FROM listing o
+    FROM listing_outcomes o
     WHERE p.base_problem = 'doubtful-exemption' AND o.host_id = p.host_id
   ) AS host_listings,
   -- The names on the registrations the host's other listings show.
   (
     SELECT list(DISTINCT hr.business_name)
-    FROM listing o
-    JOIN registration_place hr ON hr.registration_id = o.registration_id
+    FROM listing_outcomes o
+    JOIN checked_registrations hr ON hr.registration_id = o.registration_id
     WHERE o.host_id = p.host_id AND o.listing_id <> p.listing_id AND hr.business_name IS NOT NULL
   ) AS host_business_names,
   p.page_seen_date AS listing_seen_date,
@@ -362,7 +362,7 @@ SELECT
       'host_name': o.host_name,
       'distance_m': round(o.meters)::INT
     } ORDER BY o.meters)
-    FROM listing o
+    FROM listing_outcomes o
     WHERE o.registration_id = p.registration_id
   ) AS listings_on_registration,
   (
@@ -382,7 +382,7 @@ SELECT
       AND ${metersSql('p.lat', 'p.lng', 'g.geocoded_lat', 'g.geocoded_lng')} < ${NEAR_METERS}
   ) AS registrations_near_listing
 FROM problem p
-LEFT JOIN registration_place r USING (registration_id)
+LEFT JOIN checked_registrations r USING (registration_id)
 LEFT JOIN listing_photos_current ph USING (listing_id)
 ORDER BY p.registration_id NULLS LAST, p.meters DESC, p.name
 `;
@@ -391,13 +391,13 @@ ORDER BY p.registration_id NULLS LAST, p.meters DESC, p.name
 export const SUMMARY_SQL = `
 WITH linked AS (
   SELECT ${metersSql('l.location_lat', 'l.location_lng', 'r.place_lat', 'r.place_lng')} AS meters
-  FROM active_listing l
-  JOIN registration_place r USING (registration_id)
+  FROM checked_listings l
+  JOIN checked_registrations r USING (registration_id)
   WHERE r.is_active AND r.place_lat IS NOT NULL AND l.location_lat IS NOT NULL
 )
 SELECT
-  (SELECT count(*) FROM active_listing)::INT AS active,
-  (SELECT count(*) FROM active_listing WHERE registration_id IS NOT NULL)::INT AS showing_id,
+  (SELECT count(*) FROM checked_listings)::INT AS active,
+  (SELECT count(*) FROM checked_listings WHERE registration_id IS NOT NULL)::INT AS showing_id,
   count(*)::INT AS compared,
   count(*) FILTER (WHERE meters <= ${NEAR_METERS})::INT AS within_200_m,
   count(*) FILTER (WHERE meters > ${NEAR_METERS} AND meters <= ${FAR_METERS})::INT AS from_200_to_500_m,
@@ -411,7 +411,7 @@ FROM linked
 /** How many listings each `LeftOut` reason keeps off the page. */
 export const LEFT_OUT_SQL = `
 SELECT outcome AS reason, count(*)::INT AS listings
-FROM listing
+FROM listing_outcomes
 WHERE outcome IS NOT NULL AND outcome NOT IN (${BASE_PROBLEMS.map((p) => `'${p}'`).join(', ')})
 GROUP BY outcome
 `;
@@ -424,7 +424,7 @@ SELECT
   g.lodging_name, g.lodging_kind, g.parcel_id, g.parcel_address, g.parcel_land_use, g.evidence,
   count(*)::INT AS listings
 FROM listing_lodgings g
-JOIN active_listing l USING (listing_id)
+JOIN checked_listings l USING (listing_id)
 WHERE l.registration_id IS NULL
 GROUP BY ALL
 ORDER BY g.lodging_name NULLS LAST, g.lodging_kind

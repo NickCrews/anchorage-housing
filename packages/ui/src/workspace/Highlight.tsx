@@ -42,11 +42,12 @@ const TABLE: Record<RecordType, string> = {
   filing: 'records_filings',
 };
 
-async function placesOf({ type, id, row, source }: Hovered): Promise<Places> {
+async function placesOf({ type, id, row, source, place }: Hovered): Promise<Places> {
   if (type === 'parcel') {
     const [shape] = await queryRows(`SELECT geom FROM parcel_shapes WHERE parcel_id = ${sqlString(id)}`);
     if (shape?.geom) return { points: [], outlines: decodeWkb(shape.geom as Uint8Array) };
   }
+  if (place) return { points: [{ type, ...place }], outlines: [] };
   const by = SHOWN_BY[type];
   if (!by && row?.lng != null && row.lat != null) return { points: [{ type, lng: Number(row.lng), lat: Number(row.lat) }], outlines: [] };
   const shown = by ? by.map((t) => ({ type: t, ids: row && source ? linkedIds(source, row, t) : [] })) : [{ type, ids: [id] }];
