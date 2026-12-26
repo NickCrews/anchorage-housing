@@ -5,8 +5,6 @@
  * problem leaves the tables as they were.
  */
 
-import { execFileSync } from 'node:child_process';
-
 import { defaultNamesData } from 'nicknames-curated';
 
 import type { Database } from '@anchorage-housing/db/database';
@@ -25,18 +23,11 @@ import {
   curatedPeople,
   nicknames,
 } from '@anchorage-housing/db/schema';
+import { blank } from '@anchorage-housing/utils/csv';
 import { todayUtc, toSqlTimestamp } from '@anchorage-housing/utils/dates';
+import { gitCommit } from '@anchorage-housing/utils/git';
 
 import { checkFiles, NameFilesError, readFiles, type NameFiles } from './files.ts';
-
-/** The commit `dir` is checked out at, or null outside a git checkout. */
-function gitCommit(dir: string): string | null {
-  try {
-    return execFileSync('git', ['rev-parse', 'HEAD'], { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
-  } catch {
-    return null;
-  }
-}
 
 /** Every pair of a first name and a nickname, each way. */
 function nicknamePairs(): { name: string; nickname: string }[] {
@@ -48,8 +39,6 @@ function nicknamePairs(): { name: string; nickname: string }[] {
   }
   return [...pairs.values()];
 }
-
-const blank = (value: string) => (value.trim() === '' ? null : value);
 
 /** Read, check and load the files in `dir`. Throws `NameFilesError` if they have problems. */
 export async function loadNames(db: Database, dir: string): Promise<NameFiles> {

@@ -8,7 +8,6 @@ This package reads, checks and writes those files, loads them into the
 and the key functions, are in `packages/db/src/nameViews.ts`.
 
 - `files.ts`: the files' columns, reading, checks, writing and merging
-- `csv.ts`: CSV parsing and writing
 - `load.ts`: check the files, then replace the `curated_` tables in one
   transaction
 - `review.ts`: stats, proposals and voter proposals from the database
@@ -35,5 +34,4 @@ in [TERMINOLOGY.md](../../docs/TERMINOLOGY.md#who-is-involved).
   match, the evidence, the `voters --json` and `apply` round trip, and the
   refusal of keys and ids that nothing has.
 - `test/cohosts.test.ts` covers matching co-hosts, with and without a host account.
-- `test/files.test.ts` covers the checks on the files and merging;
-  `test/csv.test.ts` the CSV round trip.
+- `test/files.test.ts` covers the checks on the files and merging.

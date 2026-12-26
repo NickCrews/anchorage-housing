@@ -23,7 +23,7 @@ The workspace packages share the compiler options in `tsconfig.base.json`:
 | `packages/hud-scraper` | the HUD scrape: Fair Market Rents for every Alaska borough and census area from the HUD User API, checked, replacing the years read in `hud_fair_market_rents` | `db`, `utils` |
 | `packages/voters-scraper` | the State of Alaska voter list load from the Division of Elections' CSV: reads it, checks it, replaces `state_voters` | `db`, `utils` |
 | `packages/names` | the review files in `curated/names/`: reads, checks and appends them, loads them into the `curated_` tables, and lists proposals | `db`, `utils` |
-| `packages/dwellings` | the resolver, which works out the dwelling of each record, and the reviewed facts in `curated/dwellings/`: reads, checks, writes and loads them | `db`, `names`, `utils` |
+| `packages/dwellings` | the resolver, which works out the dwelling of each record, and the reviewed facts in `curated/dwellings/`: reads, checks, writes and loads them | `db`, `utils` |
 | `packages/parcels-scraper` | the parcel scrape from anchorage-property's published database: reads it, checks it, gives each parcel its community council, replaces `property_parcels` | `db`, `muni-gis-client`, `utils` |
 | `packages/permits-scraper` | the permit scrape: chooses which monthly permit reports to read, checks each against its totals, writes | `db`, `permits-client`, `utils` |
 | `packages/facebook-export` | the Facebook export bundle format and its DuckDB SQL validator, the contract with the separate Facebook scraper | `db`, `utils` |
@@ -35,8 +35,8 @@ The workspace packages share the compiler options in `tsconfig.base.json`:
 | `packages/licenses-client` | fetches and parses the Muni's CityView license pages, and finds the newest license id | `utils` |
 | `packages/permits-client` | lists Development Services' monthly building permit reports and parses each PDF | `utils`, `pdfjs-dist` |
 | `packages/muni-gis-client` | queries the Muni's ArcGIS services: feature layers, the address geocoder, community councils | `utils` |
-| `packages/utils` | dates, logging, check results, concurrency, request pacing and retries, `fetch`, the Muni's boundary | none |
-| `packages/ui` | the site at anchoragehousing.info: the map explorer, dashboards, and the reports on short-term rentals and prices | `utils`, `booking-model`, `price-model`, SQLRooms (DuckDB-WASM, deck.gl), Recharts, React |
+| `packages/utils` | dates, CSV, the git commit, logging, check results, concurrency, request pacing and retries, `fetch`, the Muni's boundary | none |
+| `packages/ui` | the site at anchoragehousing.info: the map explorer, dashboards, and the reports on short-term rentals and prices | `booking-model`, `price-model`, SQLRooms (DuckDB-WASM, deck.gl), Recharts, React |
 | `packages/worker` | the Cloudflare Worker at anchoragehousing.info: the site, the database file, and the SQL MCP server at mcp.anchoragehousing.info | `sql-server`, MCP TypeScript SDK, Wrangler |
 | `packages/sql-server` | read-only DuckDB query service that runs in a Cloudflare Container behind the MCP server | DuckDB |
 | `packages/problems` | the registration problems site, on a Cloudflare Worker | `@duckdb/duckdb-wasm`, Leaflet, React |
@@ -578,6 +578,9 @@ pnpm test:datacenter  # the same, for CI and cloud sessions (see below)
 pnpm typecheck
 pnpm lint
 ```
+
+`pnpm lint` also fails if there is a `CLAUDE.md`: guidance for agents belongs in
+this file, with everyone else's.
 
 Open a database in a test with `connectTest`, not `connect`: it copies a
 migrated empty one instead of applying every migration again.
