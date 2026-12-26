@@ -15,7 +15,8 @@
   },
   "dependencies": {
     "@anchorage-housing/db": "workspace:*",
-    "@anchorage-housing/utils": "workspace:*"
+    "@anchorage-housing/utils": "workspace:*",
+    "nicknames-curated": "^0.2.1"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",

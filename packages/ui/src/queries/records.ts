@@ -41,6 +41,16 @@ const PLACES = {
 
 const CLAIMED_AS_HOME = claimsHomeSql('p.exemption_types_all');
 
+/**
+ * Per parcel, whether an owner is registered to vote at it, whether every owner is
+ * known and registered somewhere else, and whom the owner's name lists that nobody is known for.
+ */
+const OWNERS_VOTE = `(
+  SELECT parcel_id, coalesce(bool_or(votes_here), false) AS here, bool_and(votes_here IS NOT DISTINCT FROM false AND unlinked_people IS NULL) AS elsewhere,
+         any_value(unlinked_people) AS unlinked_people
+  FROM (SELECT DISTINCT record_key AS parcel_id, unlinked_people, unnest(linked_ids) AS linked_id FROM name_mentions_resolved WHERE source = 'property_parcels' AND status = 'linked')
+  LEFT JOIN parcel_owner_voters USING (parcel_id, linked_id) GROUP BY 1)`;
+
 /** How far apart the map draws records at one spot, and how far from it at most: a big building's are closer together. */
 const SPREAD_METERS = 5;
 const SPREAD_WITHIN_METERS = 40;
@@ -103,6 +113,7 @@ const RECORD_TABLES: [name: string, sql: string][] = [
         coalesce(s.alone, 0) AS listings_of_it_alone,
         [x::VARCHAR FOR x IN d.host_ids] AS host_ids,
         coalesce(o.officials, []) AS owner_officials, coalesce(o.roles, []) AS owner_official_roles, coalesce(o.kinds, []) AS owner_official_kinds,
+        coalesce(w.unlinked_people, []) AS owners_not_matched,
         coalesce(c.conflicts, []) AS conflicts,
         ${DWELLING_TYPE} AS dwelling_type,
         -- One of several on its parcel, and nothing says which.
@@ -110,13 +121,15 @@ const RECORD_TABLES: [name: string, sql: string][] = [
         -- Those on one parcel are drawn at one spot.
         coalesce(min_by(d.lng, d.dwelling_id) OVER on_parcel, d.lng) AS near_lng,
         coalesce(min_by(d.lat, d.dwelling_id) OVER on_parcel, d.lat) AS near_lat,
-        -- As for a parcel. The exemption is the parcel's, so with several dwellings there it does not say which the owner lives in.
+        -- As for a parcel. The evidence is the parcel's, so with several dwellings there it does not say which the owner lives in.
         CASE WHEN list_has_any(coalesce(d.owned_by, []), coalesce((SELECT list(linked_id) FROM linked_places WHERE confidential), [])) THEN NULL
              WHEN d.owner_name IS NULL THEN 'Owner not known'
-             WHEN ${CLAIMED_AS_HOME} THEN CASE WHEN d.parcel_living_units > 1 THEN 'Owner lives on the parcel' ELSE 'Owner lives here' END
+             WHEN ${CLAIMED_AS_HOME} OR w.here THEN CASE WHEN d.parcel_living_units > 1 THEN 'Owner lives on the parcel' ELSE 'Owner lives here' END
+             WHEN w.elsewhere THEN 'Owner votes elsewhere'
              WHEN NOT regexp_matches(d.owner_name, '${COMPANY_WORDS}') THEN 'Owner may live elsewhere' END AS owner_lives_there
      FROM dwellings d
      LEFT JOIN property_parcels p USING (parcel_id)
+     LEFT JOIN ${OWNERS_VOTE} w USING (parcel_id)
      LEFT JOIN records_owner_officials o USING (parcel_id)
      LEFT JOIN (
         SELECT dwelling_id, list(listing_id::VARCHAR ORDER BY dwellings_in_listing > 1, listing_id) AS ids, (count(*) FILTER (WHERE dwellings_in_listing = 1))::INTEGER AS alone
@@ -137,7 +150,10 @@ const RECORD_TABLES: [name: string, sql: string][] = [
         coalesce(m.owned_by, []) AS owned_by, coalesce(m.owner_name, x.owner_name) AS owner_name,
         coalesce(m.owner_officials, []) AS owner_officials, coalesce(m.owner_official_roles, []) AS owner_official_roles,
         coalesce(m.owner_official_kinds, []) AS owner_official_kinds,
-        l.registration_id, x.matched_registration_id, l.claims_exempt, l.host_id::VARCHAR AS host_id, x.owner_kind, x.owner_mailing, x.owner_lives_there,
+        l.registration_id, x.matched_registration_id, l.claims_exempt, l.host_id::VARCHAR AS host_id, x.owner_kind, x.owner_mailing,
+        -- As for its dwellings, where they agree.
+        CASE WHEN list_has_any(coalesce(m.owned_by, []), coalesce((SELECT list(linked_id) FROM linked_places WHERE confidential), [])) THEN NULL
+             ELSE coalesce(m.owner_lives_there, x.owner_lives_there) END AS owner_lives_there,
         g.host_listings,
         l.first_seen_date, l.last_seen_date, l.url,
         x.lng, x.lat,
@@ -153,6 +169,8 @@ const RECORD_TABLES: [name: string, sql: string][] = [
                list(dwelling_id ORDER BY dwelling_id) AS dwelling_ids,
                list_sort(list_distinct(flatten(list(d.owned_by)))) AS owned_by,
                string_agg(DISTINCT d.owner_name, '; ' ORDER BY d.owner_name) AS owner_name,
+               CASE WHEN bool_and(d.owner_lives_there IN ('Owner lives here', 'Owner lives on the parcel')) THEN 'Owner lives there'
+                    WHEN bool_and(d.owner_lives_there = 'Owner votes elsewhere') THEN 'Owner votes elsewhere' END AS owner_lives_there,
                -- A listing of several dwellings can have several owners, and then the officials would be shown as one owner's.
                CASE WHEN count(DISTINCT d.owner_name) = 1 THEN any_value(d.owner_officials) END AS owner_officials,
                CASE WHEN count(DISTINCT d.owner_name) = 1 THEN any_value(d.owner_official_roles) END AS owner_official_roles,
@@ -205,17 +223,19 @@ const RECORD_TABLES: [name: string, sql: string][] = [
         -- Nor is it said of someone whose address the voter list withholds.
         CASE WHEN e.confidential THEN NULL
              WHEN p.owner_name IS NULL THEN 'Owner not known'
-             WHEN ${CLAIMED_AS_HOME} THEN 'Owner lives there'
+             WHEN ${CLAIMED_AS_HOME} OR w.here THEN 'Owner lives there'
+             WHEN pd.living_units > 0 AND w.elsewhere THEN 'Owner votes elsewhere'
              WHEN pd.living_units > 0 AND NOT regexp_matches(p.owner_name, '${COMPANY_WORDS}') THEN 'Owner may live elsewhere' END AS owner_lives_there,
         coalesce(r.registration_ids, []) AS registration_ids,
         p.owner_name, upper(trim(p.owner_state)) AS owner_state,
-        coalesce(e.linked_ids, []) AS owned_by,
+        coalesce(e.linked_ids, []) AS owned_by, coalesce(w.unlinked_people, []) AS owners_not_matched,
         coalesce(o.officials, []) AS owner_officials, coalesce(o.roles, []) AS owner_official_roles, coalesce(o.kinds, []) AS owner_official_kinds,
         coalesce(o.filing_ids, []) AS filing_ids,
         ${CLAIMED_AS_HOME} AS has_homeowner_exemption, p.land_use, p.zoning_district, p.appraised_total_value,
         p.owner_city, p.exemption_types_all, p.centroid_lon AS lng, p.centroid_lat AS lat
      FROM property_parcels p
      JOIN parcel_dwellings pd USING (parcel_id)
+     LEFT JOIN ${OWNERS_VOTE} w USING (parcel_id)
      LEFT JOIN dwelling_records d ON d.id = pd.dwelling_ids[1]
      LEFT JOIN (SELECT parcel_id, list(registration_id ORDER BY registration_id) AS registration_ids FROM registrations
                 WHERE parcel_id IS NOT NULL GROUP BY 1) r USING (parcel_id)
@@ -403,9 +423,13 @@ const RECORD_TABLES: [name: string, sql: string][] = [
      UNION ALL
      SELECT source, record_key, linked_id, name,
             CASE rule WHEN 'one_filing' THEN 'It is the only company at the State with this name.'
-                      ELSE 'They are the only voter with this name who lives or gets mail at the address given.' END,
+                      WHEN 'one_voter' THEN 'They are the only voter with this name and an address that agrees.'
+                      WHEN 'each_voter' THEN 'Each person this name lists is the only voter with their name and an address that agrees.'
+                      WHEN 'only_voter' THEN 'They are the only voter in Alaska with this name, and a host of the listing has their first name.'
+                      WHEN 'owner_registered' THEN 'They own the parcel registered, and the registrant is their name or the name they trade under at the State.'
+                      WHEN 'host_first_name' THEN 'They are the only person with this first name, or a nickname of it, behind the listings.' END,
             NULL, NULL
-     FROM name_links WHERE rule IN ('one_filing', 'one_voter')
+     FROM name_links WHERE NOT starts_with(rule, 'reviewed')
      UNION ALL
      SELECT 'state_voters', v.voter_id, v.person_id, v.voter_name, p.note, p.decided_by, p.decided_on
      FROM person_voters v LEFT JOIN curated_people p USING (person_id)`,

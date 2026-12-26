@@ -9,7 +9,7 @@ const BASE = 'name_mentions';
  * schema from its own SQL, so it reads the computed table instead of
  * recomputing every mention.
  */
-const NAME_VIEWS = ['name_facts', 'linked_names', 'name_mentions_resolved', 'name_links', 'listings_active_with_names', 'people_and_orgs', 'state_company_names', 'org_filings', 'parcel_owner_officials', 'person_voters', 'linked_places'];
+const NAME_VIEWS = ['name_facts', 'linked_names', 'name_mentions_resolved', 'name_links', 'listings_active_with_names', 'people_and_orgs', 'state_company_names', 'org_filings', 'parcel_owner_officials', 'person_voters', 'linked_places', 'parcel_owner_voters'];
 
 /** The same, for what a reviewer has left to link: slow to compute, and read by the linkage page alone. */
 const REVIEW_VIEWS = [
@@ -26,7 +26,7 @@ const REVIEW_VIEWS = [
  * Each is materialized before the views after it in its list are
  * created, so those read the table.
  */
-const MATERIALIZED = new Set(['linked_names', 'name_mentions_resolved', 'people_and_orgs', 'state_company_names', 'org_filings', 'parcel_owner_officials', 'person_voters', 'linked_places', 'unlinked_names', 'name_link_proposals']);
+const MATERIALIZED = new Set(['linked_names', 'name_mentions_resolved', 'people_and_orgs', 'state_company_names', 'org_filings', 'parcel_owner_officials', 'person_voters', 'linked_places', 'parcel_owner_voters', 'unlinked_names', 'name_link_proposals']);
 
 /**
  * Readies the views of names and who they are in the main schema. DuckDB-WASM runs out of

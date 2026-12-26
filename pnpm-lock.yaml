@@ -305,6 +305,9 @@ importers:
       '@anchorage-housing/utils':
         specifier: workspace:*
         version: link:../utils
+      nicknames-curated:
+        specifier: ^0.2.1
+        version: 0.2.1
     devDependencies:
       '@types/node':
         specifier: ^24.0.0
@@ -5134,6 +5137,9 @@ packages:
   negotiator@1.1.0:
     resolution: {integrity: sha512-NMPBRMJgiQHjbd8phG3Vebdx4kZ1H121rbl5IkMqeOsahptB9BKo/d7oJ3zTXqTgagn2bWlNSXkh0QUGM31RYg==}
     engines: {node: '>=18'}
+
+  nicknames-curated@0.2.1:
+    resolution: {integrity: sha512-YlXXozTUgfworCb1UpX26LVtWl7yCfcVZQ1JnzPR5t5rrDcqmkCEGPvS8cBba9Bq96WQVrZR12wJvpxZgfmiqQ==}
 
   node-domexception@1.0.0:
     resolution: {integrity: sha512-/jKZoMpw0F8GRwl4/eLROPA3cfcXtLApP0QzLmUT/HuPCZWyB7IY9ZrMeKw2O/nFIqPQB3PVM9aYm0F312AXDQ==}
@@ -11030,6 +11036,8 @@ snapshots:
   negotiator@1.1.0:
     dependencies:
       content-type: 2.1.0
+
+  nicknames-curated@0.2.1: {}
 
   node-domexception@1.0.0: {}
 
