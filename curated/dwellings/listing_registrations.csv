@@ -24,7 +24,7 @@ listing_id,registration_id,verdict,decided_on,decided_by,note
 1524246307124860798,STR20261993,is_not,2026-12-22,claude,three-unit parcel; a 1-bedroom and a 2-bedroom apartment with separate calendars show one registration
 1621249904477485815,STR20262649,is,2026-12-24,claude,"the listing's title is the business name, Jewel lake lodge, and the owner has the host's first name, Jeff(rey)"
 1651158070384083647,STR20261936,is_not,2026-12-25,claude,"the listing says it is Unit 3, upstairs; the registration is for Apt 1 of the same fourplex, whose owner has the host's name, Quincy"
-1686341875023071674,STR20260752,is,2026-12-25,claude,"the pin is 10 m from the center of the registered parcel and the license says Airbnb Rental; a published obituary gives the manager of the owner company, Assisted Lodging, LLC, a wife with the host's name, Diane"
+1686341875023071674,STR20260752,is,2026-12-25,claude,"the pin is on the registered parcel, 10 m from its center, and the license says Airbnb Rental"
 1724287367456053963,STR20261936,is_not,2026-12-22,claude,"four-unit parcel; two 3-bedroom apartments, titled 2 and 4, show the registration of Apt 1"
 1790814877661346401,STR20262770,is_not,2026-12-22,claude,two-unit parcel; the guest house and the private suite are listed separately under one registration
 1813571234432908431,STR20262801,is,2026-12-24,claude,"9 m away; the parcel's co-owner has the host's first name, Anne Marie; the listing shows STR20268001, likely this number mistyped"

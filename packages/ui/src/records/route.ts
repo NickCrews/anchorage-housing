@@ -104,6 +104,9 @@ function hrefHere(route: Route): string {
 const push = (route: Route) => history.push(hrefHere(route));
 const replace = (route: Route) => history.replace(hrefHere(route));
 
+/** Goes to the same page with `hash` at the end of its URL, for a page that keeps what it shows there. */
+export const pushHash = (hash: string): void => history.push(`${hrefOf(currentRoute())}${hash && `#${hash}`}`);
+
 /** Open a record's dialog on top of the stack. */
 export function openRecord(to: LinkTarget, id: string): void {
   const type = recordType(to, id);

@@ -14,6 +14,7 @@ run in the browser with
 | the site's root | the homepage: what the project is, and a card for the explorer and each dashboard and report |
 | `/explore/<type>` | the explorer, with that record type's table open: `listings`, `dwellings`, `registrations`, `parcels`, `hosts`, `people`, `companies`, `filings` or `voters` |
 | `/dashboards/<slug>` | a dashboard |
+| `/dashboards/registrations` | the listings with a registration problem, below. `#case-53815925` after it opens that listing's case, and `#about` explains the page |
 | `/reports/short-term-rentals` | the short-term rentals report, below. `#q3` after it opens the third section |
 | `/reports/owners-and-operators` | the short-term rental owners and operators report, below |
 | `/reports/example-rules` | how many dwellings example rules would affect, [below](#the-example-rules-page) |
@@ -138,6 +139,24 @@ a route in [`src/router.tsx`](src/router.tsx).
 
 The previews are screenshots of the page's map or charts, 2:1, cropped to leave
 out the tables, which name people. Take a new one when the page changes a lot.
+
+## The registrations dashboard
+
+`/dashboards/registrations` lists the active listings whose registration does
+not match the Muni's records, in a table beside a map. Opening one shows a
+dialog that says what probably happened and how sure that is, lists the nearby
+registrations that could be the listing's, the likeliest first, and gives the
+records behind it. "About this page" explains the kinds of problem to a reader
+who knows nothing of the rules.
+[`packages/registration-problems`](../registration-problems/README.md) decides
+what is a case and writes the text about it; the components in
+`src/dashboards/registrations/` only show it. The wording is for the general
+public: it says "registration number" and "where Airbnb shows it", not "id" or
+"pin", and never that a host broke a rule.
+
+The page's maps draw a listing at its Airbnb pin and a registration at its
+registered address, since the distance between the two is what is in question.
+Other maps put a listing at its registered address.
 
 ## The short-term rentals report
 

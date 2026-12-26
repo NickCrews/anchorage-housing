@@ -15,6 +15,8 @@ export interface Hovered {
   row?: Row;
   /** The source the row is from. */
   source?: Source;
+  /** Where it was pointed at, when a map can put it elsewhere than its own table does. */
+  place?: { lng: number; lat: number };
 }
 
 let hovered: Hovered | null = null;

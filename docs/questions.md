@@ -63,7 +63,7 @@ Read the [limitations](methodology.md#limitations) before quoting a number.
 | 8 | Entire-home listings by community council, and those whose owner has no homeowner exemption ("What do they take from neighborhoods?"). `dwellings` and `council_housing` count dwellings, and the share of each council's living units listed whole | Whether several registrations at one address with no unit designator are rooms or separate dwellings, until a reviewer says |
 | 9 | Guest nights and guest capacity per night ("How many visitors do they house?") | Hotel rooms and occupancy by night |
 | 10 | Estimated room tax by listing, and the share the busiest pay ("What do they pay the Muni in room tax?") | The room tax the Muni actually collected, to check the estimate |
-| 11 | Active listings whose registration does not line up with the Muni's records, each a lead to check, at <https://anchorage-str-problems.nickcrews.workers.dev> | |
+| 11 | Active listings whose registration does not line up with the Muni's records, each a lead to check, at <https://anchoragehousing.info/dashboards/registrations> | |
 | 12 | Daily listing and calendar records since collection began in September 2026 | A list of rule changes and their dates, and a before-and-after view |
 
 ## Roadmap
