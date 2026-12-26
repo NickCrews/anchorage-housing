@@ -86,7 +86,7 @@ export const PricesPage: FC = () => {
 
         <Part n={1} title="Start with what people ask">
           <p>
-            We collect public posts from Facebook housing groups and Marketplace. Each is written its own way, so software reads out the
+            We collect public posts from Facebook housing groups and Marketplace. Each is written its own way, so an AI model reads out the
             price, the size and the place. When there is a street address, we look up the parcel: the Muni's record of that piece of land and what stands on it.
           </p>
           <Figure>
@@ -171,8 +171,8 @@ export const PricesPage: FC = () => {
             <Worst fitted={f} />
           ))}
           <p>
-            A rent far too low for the home is often not its rent at all: it may be the price of one room, or of a week, in a post that doesn't say so plainly. The guess can then be
-            better than the "truth" we score it against.
+            The posts don't say everything that sets a price. A cabin may have no running water, an owner may want a quick deal, and a rent far
+            too low for the home may be bait for a scam. The guess can then be better than the "truth" we score it against.
           </p>
           <p>
             That is why every estimate comes with a range. It is set so that {pct1(settings.intervalCoverage)} of asking prices fall inside. On hidden posts,{' '}

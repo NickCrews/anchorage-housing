@@ -127,8 +127,9 @@ It is published as rows like those below.
 | price_0 | `$1,650` |
 | price_1 | `$1,650` |
 
-A value the text writes more than once has no excerpt, unless it is a
-price, whose excerpt is the first place it is written.
+An excerpt is the first place the text writes the value. A value the text
+does not write as read has none, and bedrooms, bathrooms, furnished and
+utilities never do.
 
 What is not published from this post: the author's id and name, the
 body, and the phone number.

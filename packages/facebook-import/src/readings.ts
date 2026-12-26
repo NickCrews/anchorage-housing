@@ -17,7 +17,11 @@ import type { PostText } from '@anchorage-housing/facebook-parser/types';
 import { bundleDirs, DEFAULT_ARCHIVE_DIR, savedReadings } from './import.ts';
 import { mergeBundles, postTexts } from './rows.ts';
 
-/** Who reads, and the version of INSTRUCTIONS.md. Bump the version when a change there should have old posts read again. */
+/**
+ * Who reads, and the version of INSTRUCTIONS.md. Bump the version when a
+ * change there changes what a reading would say. To have old posts read again,
+ * delete their readings.
+ */
 export const READER = 'claude@1';
 
 const BATCH_CHARS = 40_000;

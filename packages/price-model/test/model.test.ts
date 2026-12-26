@@ -67,7 +67,8 @@ describe('prepare', () => {
       offer({ normalized_text_key: 'same', posted_on: '2026-05-01', monthly_rent: 1500 }),
       offer({ normalized_text_key: 'same', posted_on: '2026-06-01', monthly_rent: 1450 }),
       offer({ monthly_rent: 50 }),
-      offer({ place_hint: 'Juneau' }),
+      // Its street address matched a parcel in Anchorage.
+      offer({ place_hint: 'Juneau', parcel_id: '9', parcel_appraised_total_value: 300_000 }),
     ];
     const { examples, dropped } = prepare(rows, 'for_rent', withDefaults());
     expect(examples.map((e) => e.price)).toEqual([1450]);

@@ -19,7 +19,7 @@ const OFFERS: Source = {
     { key: 'offer', label: 'Offer', kind: 'tag', width: 110, values: ['For rent', 'For sale'], help: 'Whether the place is for rent or for sale.' },
     { key: 'rent', label: 'Monthly rent', kind: 'money', width: 130, help: 'The rent asked: when a post gives several amounts, the most repeated. What was agreed may differ, and utilities may or may not be included.' },
     { key: 'sale', label: 'Sale price', kind: 'money', width: 120, help: 'The price asked, not the price paid.' },
-    { key: 'building_kind', label: 'Building', kind: 'tag', width: 130, help: 'The kind of building, read from the post by software, so a few are wrong.' },
+    { key: 'building_kind', label: 'Building', kind: 'tag', width: 130, help: 'The kind of building, read from the post by an AI model, so a few are wrong.' },
     { key: 'bedrooms', label: 'Bedrooms', kind: 'int', width: 115, help: 'As the post states.' },
     { key: 'bathrooms', label: 'Bathrooms', kind: 'int', width: 120, help: 'As the post states.' },
     { key: 'sqft', label: 'Square feet', kind: 'int', width: 125, help: 'As the post states. Most leave it out.' },

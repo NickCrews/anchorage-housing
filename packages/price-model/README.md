@@ -127,15 +127,15 @@ and parcel scrape.
 
 ```sh
 pnpm model rent --bedrooms 2 --bathrooms 1 --area Spenard
-# $1,652 a month (80.0% interval $1,335 to $2,052), from 1145 offers
+# $1,652 a month (80.0% interval $1,333 to $2,053), from 1144 offers
 
 pnpm model rent --parcel 07601523000
 # 160 CRYSTAL MOUNTAIN RD (RESIDENTIAL, Girdwood, 2 dwellings, built 1974, appraised $765,200)
-# $2,567 a month for a dwelling there (80.0% interval $2,018 to $3,304), from 259 offers
+# $2,642 a month for a dwelling there (80.0% interval $2,043 to $3,378), from 258 offers
 
 pnpm model rent --parcel 07601523000 --bedrooms 2
 # 160 CRYSTAL MOUNTAIN RD (RESIDENTIAL, Girdwood, 2 dwellings, built 1974, appraised $765,200)
-# $1,904 a month for a dwelling there (80.0% interval $1,538 to $2,364), from 1145 offers
+# $1,909 a month for a dwelling there (80.0% interval $1,541 to $2,373), from 1144 offers
 
 pnpm model sale --parcel 07601523000
 # 160 CRYSTAL MOUNTAIN RD (RESIDENTIAL, Girdwood, 2 dwellings, built 1974, appraised $765,200)
@@ -150,14 +150,14 @@ price for the whole parcel.
 `pnpm model evaluate` prints the evaluation:
 
 ```
-rent (asking monthly rent; dropped: {"other market":1169,"price out of range":14,"no price":476,"repost":626})
-  model                  n= 1145  median error  10.3%  mean error  14.2%  interval coverage 79.9%
-    on matched parcels   n=  259  median error   9.2%  mean error  12.2%  interval coverage 84.2%
-    parcel facts alone   n=  259  median error  13.6%  mean error  17.0%  interval coverage 79.9%
-  median for bedrooms    n= 1145  median error  15.8%  mean error  18.8%  interval coverage —
-  HUD FMR for bedrooms   n= 1122  median error  18.2%  mean error  21.0%  interval coverage —
+rent (asking monthly rent; dropped: {"other market":1170,"price out of range":14,"no price":476,"repost":626})
+  model                  n= 1144  median error  10.3%  mean error  14.2%  interval coverage 79.9%
+    on matched parcels   n=  258  median error   9.1%  mean error  12.2%  interval coverage 83.7%
+    parcel facts alone   n=  258  median error  12.7%  mean error  16.5%  interval coverage 79.8%
+  median for bedrooms    n= 1144  median error  15.8%  mean error  18.7%  interval coverage —
+  HUD FMR for bedrooms   n= 1121  median error  18.1%  mean error  21.0%  interval coverage —
 
-sale (asking price; 240 offers matched a parcel; dropped: {"other market":1611,"no price":286,"price out of range":79,"repost":325})
+sale (asking price; 240 offers matched a parcel; dropped: {"other market":1619,"no price":286,"price out of range":79,"repost":318})
   appraisal multiple     n=  240  median error   8.8%  mean error  11.8%  interval coverage 77.1%
 ```
 

@@ -63,8 +63,8 @@ export function prepare(rows: readonly OfferRow[], kind: 'for_rent' | 'for_sale'
       drop('price out of range');
       continue;
     }
-    // Only a parcel in the Muni can match.
-    const market = row.parcel_appraised_total_value !== null ? 'anchorage' : marketOf(row.place_hint, row.group_place_hint);
+    // Not from the parcel: an address in another town can match a street here.
+    const market = marketOf(row.place_hint, row.group_place_hint);
     if (settings.markets.length && !settings.markets.includes(market)) {
       drop('other market');
       continue;
