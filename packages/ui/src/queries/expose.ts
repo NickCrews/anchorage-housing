@@ -29,6 +29,7 @@ const LAKE_TABLES = [
   'muni_str_registration_observations',
   'muni_license_page_reads',
   'muni_str_registry_runs',
+  'muni_address_geocodes',
   'latest_registry_date',
   'source_freshness',
   'registrations',

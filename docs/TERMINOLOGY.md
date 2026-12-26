@@ -783,7 +783,7 @@ dashboard (below); permit report (the Muni's, above)
 
 **Dashboard**:
 A page of the site with a map, charts, tables and statistics
-set up for one topic, and no narrative. Listed in
+set up for one topic, and no narrative beyond what a reader needs to use them. Listed in
 `packages/ui/src/dashboards/dashboards.ts`.
 _Avoid_: report (above, which argues in words), view (below)
 

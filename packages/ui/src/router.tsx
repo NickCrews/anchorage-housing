@@ -1,7 +1,8 @@
 import { createRootRoute, createRoute, createRouter, Link, Outlet, redirect } from '@tanstack/react-router';
 import type { FC } from 'react';
-import { DASHBOARDS } from './dashboards/dashboards';
+import { dashboardPage, DASHBOARDS, REGISTRATIONS_SLUG } from './dashboards/dashboards';
 import { DashboardPage } from './dashboards/DashboardPage';
+import { RegistrationsPage } from './dashboards/registrations/RegistrationsPage';
 import { Explorer } from './explorer/Explorer';
 import { Linkage } from './linkage/Linkage';
 import { PricesPage } from './prices/PricesPage';
@@ -51,7 +52,7 @@ const dashboard = createRoute({
   component: function Dashboard() {
     const { slug } = dashboard.useParams();
     const found = DASHBOARDS.find((d) => d.slug === slug);
-    return found ? <DashboardPage dashboard={found} /> : <NotFound />;
+    return found?.preset ? <DashboardPage dashboard={found} preset={found.preset} /> : <NotFound />;
   },
 });
 
@@ -78,6 +79,14 @@ const routeTree = root.addChildren([
   }),
   createRoute({ getParentRoute: () => root, path: STR_REPORT_PAGE, component: Story }),
   createRoute({ getParentRoute: () => root, path: PRICES_REPORT_PAGE, component: PricesPage }),
+  createRoute({ getParentRoute: () => root, path: dashboardPage(REGISTRATIONS_SLUG), component: RegistrationsPage }),
+  createRoute({
+    getParentRoute: () => root,
+    path: '/dashboards/registration',
+    beforeLoad: ({ search, location }) => {
+      throw redirect({ to: dashboardPage(REGISTRATIONS_SLUG), search, hash: location.hash });
+    },
+  }),
   dashboard,
 ]);
 
