@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseText } from '@anchorage-housing/facebook-parser/rules';
+import { parsedPost } from '@anchorage-housing/facebook-parser/readings';
 import type { ParsedPost } from '@anchorage-housing/facebook-parser/types';
 import type { Bundle } from '@anchorage-housing/facebook-export/bundle';
 
@@ -7,6 +7,7 @@ import { group, manifest, post } from '../../facebook-export/test/fixtures.ts';
 import { hashText, maskDigitRuns, normalizeText, excerpt } from '../src/anonymize.ts';
 import { runChecks } from '../src/checks.ts';
 import { buildRows, mergeBundles } from '../src/rows.ts';
+import { fixtureReadings, WANTED } from './fixtureReadings.ts';
 
 function bundle(posts = [post()], id = 'b1', exportedAt = '2026-12-01T13:00:00Z'): Bundle {
   return { dir: id, manifest: manifest({ bundle_id: id, exported_at: exportedAt }), postOccurrences: posts, groups: [group()], fetchWindows: [] };
@@ -17,9 +18,10 @@ function rowsFor(bundles: Bundle[]) {
   const parsed = new Map<string, ParsedPost>();
   for (const p of merged.posts) {
     const key = hashText(p.text);
-    parsed.set(key, parseText({ textKey: key, text: p.text, postedOn: null }));
+    const reading = fixtureReadings.get(key);
+    if (reading) parsed.set(key, parsedPost(reading, p.text));
   }
-  return { merged, rows: buildRows(merged, parsed, 'rules@2') };
+  return { merged, rows: buildRows(merged, parsed) };
 }
 
 describe('anonymize', () => {
@@ -45,7 +47,7 @@ describe('buildRows', () => {
     expect(published).not.toContain('3000000000000001');
     expect(published).not.toContain('907-555-0100');
     expect(published).not.toContain('Spenard, $1,650/mo plus');
-    expect(rows.postOccurrences[0]).toMatchObject({ textLength: 83, parser: 'rules@2' });
+    expect(rows.postOccurrences[0]).toMatchObject({ textLength: 83, parser: 'claude@1' });
   });
 
   it('reads the offer with excerpts as evidence', () => {
@@ -55,11 +57,11 @@ describe('buildRows', () => {
       { priceIndex: 0, amount: 1650, role: 'rent', period: 'month' },
       { priceIndex: 1, amount: 1650, role: 'deposit', period: null },
     ]);
-    expect(rows.excerpts).toContainEqual({ postOccurrenceId: 'test:2000000000000001', offerIndex: 0, field: 'bedrooms', excerpt: '2 bed' });
+    expect(rows.excerpts).toContainEqual({ postOccurrenceId: 'test:2000000000000001', offerIndex: 0, field: 'price_0', excerpt: '$1,650' });
   });
 
   it('drops the address of a poster looking for a place', () => {
-    const wanted = post({ body: 'Looking for a 2 bedroom to rent, we live at 1234 W 32nd Ave now' });
+    const wanted = post({ body: WANTED });
     const { rows } = rowsFor([bundle([wanted])]);
     expect(rows.offers[0]!.offerKind).toBe('wanted_to_rent');
     expect(rows.offers[0]!.address).toBeNull();

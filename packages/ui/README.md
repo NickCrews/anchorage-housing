@@ -16,7 +16,7 @@ run in the browser with
 | `/dashboards/<slug>` | a dashboard |
 | `/dashboards/registrations` | the listings with a registration problem, below. `#case-53815925` after it opens that listing's case, and `#about` explains the page |
 | `/reports/short-term-rentals` | the short-term rentals report, below. `#q3` after it opens the third section |
-| `/reports/prices` | the prices report: rent and sale estimates from [`packages/price-model`](../price-model/README.md), then the offers behind them |
+| `/reports/prices` | how rents and sale prices are estimated: [`packages/price-model`](../price-model/README.md) explained step by step, an estimate for any parcel, and the offers behind it |
 | `/about` | the sources, how to use the database with an AI agent (`/about#ai`), what is estimated, privacy and contact |
 | `/how-we-estimate` | how bookings and earnings are estimated and tested, with interactive figures |
 | `/admin/linkage` | how much of each kind of link is made, whether the runs that make them work, and what is left to review; nothing on the site links to it |
@@ -262,7 +262,10 @@ A new query gets a test of its values against one of them.
   URL's page and dialog stack (`route.ts`)
 - `src/estimates/`: the choices, dialog and page that go with the estimates, above
 - `src/reports/`: the reports' descriptions and paths
-- `src/prices/`: the prices report
+- `src/prices/`: the prices report. The model is fitted and tested in the
+  browser, so its figures follow the data and the reader's settings
+- `src/components/Explainer.tsx`: the numbered sections of the pages that
+  explain a model
 - `src/story/Story.tsx`: the short-term rentals report: banner, header,
   introduction and section order
 - `src/story/Chapter.tsx`: `Chapter`, which tracks the active step,

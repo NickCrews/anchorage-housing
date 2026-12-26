@@ -261,7 +261,10 @@ The tables are empty until a permit scrape gets past muni.org's
   address (`owner_name`, `owner_address`, `owner_city`, `owner_state`,
   `owner_zip`), `exemption_types_all` (`OWNERS PRIMARY RESIDENCE`,
   `SENIOR SELF: PRIMARY RESI`, ...),
-  `appraised_total_value`, `community_council`, the council whose polygon
+  `appraised_total_value` and its two parts, `appraised_land_value` and
+  `appraised_building_value`, `year_built` (of the oldest building),
+  `condo_unit_number` (the Muni's label for a condo's unit, `A-01`; NULL off
+  condos), `community_council`, the council whose polygon
   holds the centroid (NULL for the few parcels outside every council), and
   `geom_wkb`, the parcel's outline as WKB in EPSG:4326 (read it with the
   spatial extension's `ST_GeomFromWKB`; every condo unit in a building has
@@ -333,8 +336,8 @@ bundles that are never published
 ([facebook-export](../packages/facebook-export/README.md)). The Facebook
 import ([facebook-import](../packages/facebook-import/README.md)) rebuilds
 these tables whole from every bundle on each run, with no names, photos,
-contact details or post text. What a column holds is what the parser read
-from the text, with its confidence; nothing here is cleaned up for a model.
+contact details or post text. What a column holds is what an agent read
+in the text; nothing here is cleaned up for a model.
 
 - `facebook_post_occurrences`: one row per post occurrence, a post as
   seen in one group or one Marketplace search, so a post shared to three
@@ -346,25 +349,26 @@ from the text, with its confidence; nothing here is cleaned up for a model.
   repost). `body_source` says where the text came from
   (`api`, `browser` or `ocr`); when the export later recovered text the
   fetch did not return, `recovered_by` names the recovery row whose text
-  was read. `housing_probability` is the parser's probability that the post
-  is about housing at all, and `parser` names the parser and its version.
+  was read. `housing_probability` is 1 when the post offers or seeks housing
+  and 0 when it does not, and `parser` names the reader and the version of its
+  instructions; both are NULL when nobody has read the text.
 - `facebook_offers`: one row per offer in a post, keyed by
   (`post_occurrence_id`, `offer_index`). `offer_kind` is `for_rent`,
   `room_for_rent`, `for_sale`, `wanted_to_rent` or `wanted_to_buy`;
   `building_kind` is `house`, `apartment`, `condo`, `townhouse`,
   `multiplex`, `manufactured_home`, `cabin`, `land` or `other`. `bedrooms`,
   `bathrooms`, `sqft`, `address`, `furnished` and `utilities_included` are
-  NULL when the post does not say. Each read value has a `_confidence`
-  from 0 to 1. `address` is only published on `for_rent` and `for_sale`
-  offers. `place_hint` is a named place ("Spenard", "Eagle River") when the
-  post gives one.
+  NULL when the post does not say. The `_confidence` columns are for a
+  parser that gives one, and are NULL otherwise. `address` is only published
+  on `for_rent` and `for_sale` offers. `place_hint` is a place the post names
+  ("Spenard", "Eagle River"), else the town of the ZIP code it gives.
 - `facebook_offer_prices`: every dollar amount in an offer, with its
   `role` (`rent`, `sale`, `deposit`, `budget`) and, for rent, its `period`.
 - `facebook_offer_excerpts`: for each value in an offer (`field`), the text
   it was read from, at most 40 characters, with every run of 7 or more
   digits replaced by `#`.
-- `facebook_post_classifications`: for each question the parser asked of a
-  post (`is_housing`, `offer_kind`), its probability for each answer.
+- `facebook_post_classifications`: a classifier's answers about a post, with
+  their probabilities. Empty when an agent read the posts.
 - `facebook_groups`: each group read, with its name, size, and the place it
   says it covers (`place_hint`).
 - `facebook_fetch_windows`: each pass over a stretch of a group or search,
@@ -379,9 +383,16 @@ from the text, with its confidence; nothing here is cleaned up for a model.
 - `facebook_offers_located` *(view)*: `facebook_offers` plus the post's
   ids, dates and group, the group's place, the Muni geocoder's match for
   the offer's address (`geocoded_lat`, `geocoded_lng`,
-  `community_council`), and `parcel_id` with the parcel's type and
-  appraised value when exactly one parcel in `property_parcels` has the
-  matched address.
+  `community_council`), and the parcel there in `property_parcels`: its
+  `parcel_id`, type, values, living units and year built. `parcel_match` says
+  how it was found: `address`, the only parcel at the address; `unit`, the
+  condo with the unit the offer names; or `building`, a condo building whose
+  unit is not known, with a NULL `parcel_id` and the medians of its units. An
+  offer with no geocode has a `community_council` only in Girdwood, whose
+  council is the whole town. `asking_monthly_rent` and `asking_sale_price`
+  are the one amount asked, of all the post states in
+  `facebook_offer_prices`: of those at least 30% of the largest, the most
+  repeated, then the first. The largest itself is often a move-in total.
 
 ## Curated
 

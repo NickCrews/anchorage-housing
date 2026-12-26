@@ -33,6 +33,7 @@ import {
   defineView,
   omit,
   select,
+  selectDistinct,
   struct,
   structField,
   subquery,
@@ -52,6 +53,7 @@ import {
   curatedListingRegistrations,
   facebookGroups,
   facebookImportRuns,
+  facebookOfferPrices,
   facebookOffers,
   facebookPostOccurrences,
   hudScrapeRuns,
@@ -1765,14 +1767,33 @@ export const sourceFreshness = defineView(
 // Facebook
 
 /**
+ * A unit designator without its style, so that a post's 'A1', '6F' and '4A'
+ * equal the Muni's 'A-01', '6-F' and '4 BLDG A'. NULL for none.
+ */
+function unitKey(unit: SQLWrapper): SQL {
+  return sql`nullif(regexp_replace(regexp_replace(upper(${unit}), 'BLDG|[^A-Z0-9]', '', 'g'), '(^|[A-Z])0+([0-9])', ${String.raw`\1\2`}, 'g'), '')`;
+}
+
+/**
  * Facebook offers with what is known about where they are. An offer's
  * address joins `muni_address_geocodes` on the text, and the geocoder's
  * street address (before the first comma, upper case) joins
- * `property_parcels.parcel_address`. Several parcels share an address (the
- * units of a condo building), so the parcel's id and value are set only
- * when exactly one parcel has the address; `parcels_at_address` says how
- * many did. A plain join: which offers to trust, and how to combine
- * reposts, is the price model's decision.
+ * `property_parcels.parcel_address`. Several parcels can share an address (the
+ * units of a condo building), and `parcel_match` says how the offer's was
+ * found:
+ *
+ * - `address`: only one parcel has the address.
+ * - `unit`: several do, and one has the unit the offer names.
+ * - `building`: several do and none could be singled out. `parcel_id` is NULL
+ *   and the parcel columns are the building's medians, as its units are alike.
+ *
+ * `asking_monthly_rent` and `asking_sale_price` are the one amount asked, of all a post
+ * states: the most repeated, as a rent is in the headline, the text and the
+ * deposit, then the first. Amounts under 30% of the largest are left out first, as
+ * fees and extras are. The largest itself is often several months' rent added up.
+ *
+ * Which offers to trust, and how to combine reposts, is the price model's
+ * decision.
  */
 export const facebookOffersLocated = defineView(
   'facebook_offers_located',
@@ -1811,35 +1832,123 @@ export const facebookOffersLocated = defineView(
     geocodedLng: doublePrecision('geocoded_lng'),
     communityCouncil: varchar('community_council'),
     parcelsAtAddress: id('parcels_at_address'),
+    parcelMatch: varchar('parcel_match'),
     parcelId: varchar('parcel_id'),
     parcelType: varchar('parcel_type'),
     parcelAppraisedTotalValue: doublePrecision('parcel_appraised_total_value'),
+    parcelAppraisedLandValue: doublePrecision('parcel_appraised_land_value'),
+    parcelAppraisedBuildingValue: doublePrecision('parcel_appraised_building_value'),
     parcelTotalLivingUnits: integer('parcel_total_living_units'),
+    parcelYearBuilt: integer('parcel_year_built'),
+    askingMonthlyRent: doublePrecision('asking_monthly_rent'),
+    askingSalePrice: doublePrecision('asking_sale_price'),
   },
   () => {
     const x = aliased(propertyParcels, 'x');
-    const street = sql`upper(trim(${x.parcelAddress}))`;
-    const ifOnlyParcel = (value: SQLWrapper) => sql`CASE WHEN count(*) = 1 THEN any_value(${value}) END`;
-    const pa = cte(
-      'addresses',
-      select(
-        {
-          street,
-          parcelsAtAddress: sql`count(*)`,
-          parcelId: ifOnlyParcel(x.parcelId),
-          parcelType: sql`CASE WHEN count(DISTINCT ${x.parcelType}) = 1 THEN any_value(${x.parcelType}) END`,
-          parcelAppraisedTotalValue: ifOnlyParcel(x.appraisedTotalValue),
-          parcelTotalLivingUnits: ifOnlyParcel(x.totalLivingUnits),
-        },
-        sql`FROM ${x} WHERE ${x.parcelAddress} IS NOT NULL GROUP BY ${street}`,
-      ),
-    );
     const o = aliased(facebookOffers, 'o');
+    const pr = aliased(facebookOfferPrices, 'pr');
     const p = aliased(facebookPostOccurrences, 'p');
     const g = aliased(facebookGroups, 'g');
     const ge = aliased(muniAddressGeocodes, 'ge');
+    // Each geocoded address with its parcels.
+    const placed = cte(
+      'placed',
+      selectDistinct(
+        {
+          address: ge.address,
+          unit: unitKey(sql`coalesce(
+            nullif(regexp_extract(${ge.address}, ${String.raw`(?i)(?:#|\b(?:unit|apt|apartment|ste|suite)\b\.?)\s*#?\s*([A-Z0-9-]+)`}, 1), ''),
+            regexp_extract(${ge.matchedAddress}, '#([^,]+)', 1)
+          )`),
+          houseNumber: sql`split_part(${ge.matchedAddress}, ' ', 1)`,
+          street: sql`upper(trim(split_part(${ge.matchedAddress}, ',', 1)))`,
+        },
+        sql`FROM ${ge} WHERE ${ge.matchedAddress} IS NOT NULL AND ${ge.address} IN (SELECT ${o.address} FROM ${o})`,
+      ),
+    );
+    const candidates = cte(
+      'candidates',
+      select(
+        {
+          address: placed.address,
+          parcelId: x.parcelId,
+          parcelType: x.parcelType,
+          appraisedTotalValue: x.appraisedTotalValue,
+          appraisedLandValue: x.appraisedLandValue,
+          appraisedBuildingValue: x.appraisedBuildingValue,
+          totalLivingUnits: x.totalLivingUnits,
+          yearBuilt: x.yearBuilt,
+          atAddress: sql`count(*) OVER (PARTITION BY ${placed.address})`,
+          // The unit alone, or after the house number: 'A' is '911-A' at 911 Nelchina St.
+          hasUnit: sql`coalesce(${unitKey(x.condoUnitNumber)} IN (${placed.unit}, ${placed.houseNumber} || ${placed.unit}), false)`,
+        },
+        sql`FROM ${placed} JOIN ${x} ON upper(trim(${x.parcelAddress})) = ${placed.street}`,
+      ),
+    );
+    const judged = cte(
+      'judged',
+      select(
+        {
+          ...columnsOf(candidates),
+          parcelMatch: sql`CASE WHEN ${candidates.atAddress} = 1 THEN 'address'
+            WHEN count(*) FILTER (WHERE ${candidates.hasUnit}) OVER (PARTITION BY ${candidates.address}) = 1 THEN 'unit'
+            ELSE 'building' END`,
+        },
+        sql`FROM ${candidates}`,
+      ),
+    );
+    const pa = cte(
+      'offer_parcels',
+      select(
+        {
+          address: judged.address,
+          parcelsAtAddress: sql`any_value(${judged.atAddress})`,
+          parcelMatch: judged.parcelMatch,
+          parcelId: sql`CASE WHEN count(*) = 1 THEN any_value(${judged.parcelId}) END`,
+          parcelType: sql`CASE WHEN count(DISTINCT ${judged.parcelType}) = 1 THEN any_value(${judged.parcelType}) END`,
+          parcelAppraisedTotalValue: sql`median(${judged.appraisedTotalValue})`,
+          parcelAppraisedLandValue: sql`median(${judged.appraisedLandValue})`,
+          parcelAppraisedBuildingValue: sql`median(${judged.appraisedBuildingValue})`,
+          parcelTotalLivingUnits: sql`median(${judged.totalLivingUnits})::INTEGER`,
+          parcelYearBuilt: sql`median(${judged.yearBuilt})::INTEGER`,
+        },
+        sql`FROM ${judged} WHERE ${judged.parcelMatch} <> 'unit' OR ${judged.hasUnit}
+          GROUP BY ${judged.address}, ${judged.parcelMatch}`,
+      ),
+    );
+    // Each distinct amount asked in an offer.
+    const am = cte(
+      'amounts',
+      select(
+        {
+          postOccurrenceId: pr.postOccurrenceId,
+          offerIndex: pr.offerIndex,
+          role: pr.role,
+          amount: pr.amount,
+          times: sql`count(*)`,
+          firstIndex: sql`min(${pr.priceIndex})`,
+          largest: sql`max(${pr.amount}) OVER (PARTITION BY ${pr.postOccurrenceId}, ${pr.offerIndex}, ${pr.role})`,
+        },
+        sql`FROM ${pr} WHERE ${pr.role} = 'sale' OR (${pr.role} = 'rent' AND ${pr.period} = 'month')
+          GROUP BY ${pr.postOccurrenceId}, ${pr.offerIndex}, ${pr.role}, ${pr.amount}`,
+      ),
+    );
+    const askedFor = (role: string) =>
+      sql`first(${am.amount} ORDER BY ${am.times} DESC, ${am.firstIndex}) FILTER (WHERE ${am.role} = ${role})`;
+    const asked = cte(
+      'asked',
+      select(
+        {
+          postOccurrenceId: am.postOccurrenceId,
+          offerIndex: am.offerIndex,
+          askingMonthlyRent: askedFor('rent'),
+          askingSalePrice: askedFor('sale'),
+        },
+        sql`FROM ${am} WHERE ${am.amount} >= 0.3 * ${am.largest} GROUP BY ${am.postOccurrenceId}, ${am.offerIndex}`,
+      ),
+    );
     return withCtes(
-      [pa],
+      [placed, candidates, judged, pa, am, asked],
       select(
         {
           ...columnsOf(o),
@@ -1858,19 +1967,25 @@ export const facebookOffersLocated = defineView(
           geocodedAddress: ge.matchedAddress,
           geocodedLat: ge.lat,
           geocodedLng: ge.lng,
-          communityCouncil: ge.communityCouncil,
-          ...omit(columnsOf(pa), 'street'),
+          // Girdwood's council covers the whole town, which is far from the
+          // others, so an offer that says no more than Girdwood is in it.
+          communityCouncil: sql`CASE WHEN ${ge.matchedAddress} IS NOT NULL THEN ${ge.communityCouncil}
+            WHEN lower(coalesce(${o.placeHint}, ${g.placeHint})) = 'girdwood' THEN 'Girdwood' END`,
+          ...omit(columnsOf(pa), 'address'),
+          askingMonthlyRent: asked.askingMonthlyRent,
+          askingSalePrice: asked.askingSalePrice,
         },
         sql`FROM ${o}
           JOIN ${p} ON ${p.postOccurrenceId} = ${o.postOccurrenceId}
           LEFT JOIN ${g} ON ${g.groupId} = ${p.groupId}
           LEFT JOIN ${ge} ON ${ge.address} = ${o.address} AND ${ge.matchedAddress} IS NOT NULL
-          LEFT JOIN ${pa} ON ${pa.street} = upper(trim(split_part(${ge.matchedAddress}, ',', 1)))`,
+          LEFT JOIN ${pa} ON ${pa.address} = ${o.address}
+          LEFT JOIN ${asked} ON ${asked.postOccurrenceId} = ${o.postOccurrenceId} AND ${asked.offerIndex} = ${o.offerIndex}`,
       ),
     );
   },
   {
     comment:
-      'One row per Facebook offer, with its post, group, geocode, and the parcel at its geocoded address when exactly one parcel has it.',
+      'One row per Facebook offer, with its post, group, geocode, and the parcel at its geocoded address. parcel_match says how: address (the only parcel there), unit (the one with the unit the offer names), or building (one of several, so parcel_id is NULL and the parcel columns are their medians). community_council is Girdwood for an offer in Girdwood without a geocode. asking_monthly_rent and asking_sale_price are the one amount asked: of those in facebook_offer_prices at least 30% of the largest, the most repeated, then the first.',
   },
 );

@@ -74,6 +74,10 @@ const SOURCE_COLUMNS: [string, string][] = [
   ['centroid_lon', '-149.9'],
   ['centroid_lat', '61.2'],
   ['geom_wkb', "'shape'::BLOB"],
+  ['condo_unit_number', "CASE WHEN i % 5 = 0 THEN 'A-' || i ELSE '' END"],
+  ['appraised_land_value', '(i * 400)::DOUBLE'],
+  ['appraised_building_value', '(i * 600)::DOUBLE'],
+  ['year_built_min', '1980::SMALLINT'],
 ];
 
 /** Write a source database and return its path. */
@@ -145,8 +149,13 @@ describe('scrapeParcels', () => {
         appraised_total_value: 5000,
         community_council: 'Downtown',
         geom_wkb: 'shape',
+        condo_unit_number: 'A-5',
+        appraised_land_value: 2000,
+        appraised_building_value: 3000,
+        year_built: 1980,
       },
     ]);
+    expect(await db.value("SELECT condo_unit_number FROM property_parcels WHERE parcel_id = '00000000006'")).toBeNull();
     expect(
       await db.rows('SELECT scrape_date, parcels_written, source_ingest_run, error_summary FROM property_parcel_scrape_runs'),
     ).toEqual([
