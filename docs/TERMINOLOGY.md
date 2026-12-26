@@ -31,11 +31,8 @@ a separate question: a dwelling may be a short-term rental, a long-term
 rental, owner-occupied or empty, and only its STR use is recorded
 (`str_status`).
 The cross-source concept: a dwelling may have listings on several platforms,
-a registration, both, or neither. Every dwelling the project knows of has a
-**dwelling id**, `dwl` and 22 characters (`dwlq2Zk7W1nT0yb3Xv8rJp4m9A`),
-minted once and kept when its address is corrected, so it can be linked to.
-Every living unit the Muni counts on a residential parcel is a dwelling; on
-other parcels only the units a registration or listing names are. See [Dwellings](#dwellings).
+a registration, both, or neither. It is a dwelling whether or not anything
+here says which one it is; see [identified dwelling](#dwellings).
 _Avoid_: unit, property, rental, home, STR
 
 **Room**:
@@ -87,8 +84,8 @@ The three atomic listings are the triplex's three dwellings. The 3BR Combo
 is both a combo and a component. `listing_components` finds combos from
 their calendars ([research](./research/combo-listings/README.md)), and finds
 both of these. The triplex has one registration with no unit designators,
-so the rules make it one dwelling that both combos cover; telling its three
-dwellings apart is a dwelling decision. A listing whose components are all in
+so the rules alone make it one dwelling that both combos cover; a reviewer
+tells its three dwellings apart. A listing whose components are all in
 one dwelling, such as a whole house also let by the room, is a listing of that
 dwelling: only a listing over two or more dwellings covers them. The sixth listing at the address,
 Bootleggers Landing Villa, fits none of these slots and is undecided.
@@ -153,40 +150,45 @@ _Avoid_: kind of home, building type (Airbnb's, above), parcel type (below)
 
 **Living unit**:
 One of the Muni's count of the dwellings on a parcel, `total_living_units`.
-It is a number, not a record: each on a residential parcel has a dwelling
-here, but on a commercial or other parcel there can be more living units than
-dwellings. Where the Muni gives a condo or house the count of its whole
-development, `living_units` in the views says 1.
-_Avoid_: using it for a dwelling that has a record
+It is evidence of how many dwellings there are, and can be wrong: an accessory
+unit is often left out. Where the Muni gives a condo or house the count of its
+whole development, `living_units` in the views says 1.
+_Avoid_: using it for a dwelling
 
-**Unnamed dwelling**:
-A dwelling only the Muni's count of living units says exists, among several on
-its parcel (`counted_only`): no registration, listing or decision says which
-unit it is. A registration on the parcel **claims** one, which keeps its id
-and takes the registration's address. When the count goes down, those beyond
-it are **retired**: they leave `dwellings`, and their ids still resolve and say
-why.
-_Avoid_: unidentified, placeholder or missing dwelling
+**Identified dwelling**:
+A dwelling that can be told apart from the others on its parcel, and so has a
+row in `dwellings`. A parcel with one living unit identifies its dwelling by
+itself; on any other parcel a listing, a registration or a reviewer has to
+single it out. A parcel has as many dwellings as its living units, or as many
+as are identified on it if that is more. The rest are **unidentified**: a
+number on `parcel_dwellings`, not rows.
+_Avoid_: known dwelling, unnamed or placeholder dwelling
 
-**Placement**:
-A record (a parcel, a registration or a listing) in a dwelling, or in one of
-its rooms (`room`). A record may have several placements: a listing that rents
-out several dwellings together has one in each, and a parcel one in each
-dwelling on it. `dwelling_listings` and `dwelling_registrations` hold them.
+**Dwelling id**:
+Made from what identifies the dwelling, the first of these that applies: its
+parcel and unit (`dwlparcel00108335000_A`), its parcel alone when it is the
+main or only dwelling there (`dwlparcel00108335000`), the first registration at its
+address (`dwlregistrationSTR20260959`), or its listing
+(`dwllisting53815925`). It changes when the dwelling is identified better. The
+site sends an old id to where that listing or registration is now, or to the
+parcel.
+
+**Dwelling link**:
+A record (a registration, a listing or a parcel) that belongs to a dwelling, or
+to one of its rooms (`room`), with the rule or fact that says so. A listing that
+rents out several dwellings together has one to each. `dwelling_links` holds
+them; `dwelling_listings` and `dwelling_registrations` show them by kind.
+_Avoid_: placement, assignment, member
 
 **Rule**:
-What placed a record without a person: `parcel@2`, `address@2`,
-`printed_id@1`, `matched_id@1`, `unlinked@1`, `combo@2`. The suffix is the rule's version; a
-changed rule gets a new name, so placements say which version made them. The
-rules run in the assign step and write `dwelling_assignments`.
+How a link was made: `parcel` (the parcel has one living unit), `address`,
+`shown` (the listing shows the registration), `matched` (a reviewer matched it
+to one), `combo`, `alone` (nothing says where the listing is), or `reviewed`.
 
-**Dwelling decision**:
-A placement, removal (`is_not`), correction or merge a person or an agent
-recorded in `curated/dwellings/`. A decision outranks every rule.
-
-**Merge**:
-Two dwelling ids found to be one dwelling. The merged id keeps resolving to the
-one it was merged into, so links to it still work.
+**Dwelling fact**:
+What a person or an agent found about where a listing or registration is, or
+which registration covers a listing, in `curated/dwellings/`. It outranks every
+other rule, and is edited in place.
 
 ### Who is involved
 
@@ -458,10 +460,9 @@ _Avoid_: neighborhood, district, area
 The registration that covers a listing whose page does not show it: the host
 registered, but the listing shows nothing, `Exempt`, or an id no registration
 has. A person or an agent finds it by comparing places, names and titles, and
-records it in `curated/dwellings/registration_matches.csv`. The view
-`listing_registration_matches` has the ones in force. It is an inference, so
-it never fills `registration_id`, which stays what the host typed, and it
-gives way as soon as the listing shows an id on file.
+records it in `curated/dwellings/listing_registrations.csv`. The view
+`listing_registration_matches` has those of listings that show no id on file. It is an inference, so
+it never fills `registration_id`, which stays what the host typed.
 _Avoid_: hidden registration, missing registration, inferred id
 
 **Registration problem**:

@@ -11,7 +11,7 @@ import { connect, LegacySchemaError, needsMigration } from '../src/connect.ts';
 import { Database } from '../src/database.ts';
 
 /** Migrations in `../drizzle`; every `connect` should end with exactly these applied. */
-const MIGRATION_COUNT = 33;
+const MIGRATION_COUNT = 35;
 
 const temporary: string[] = [];
 const open: Database[] = [];
@@ -232,48 +232,6 @@ describe('connect', () => {
       { parcel_id: '07606227000', parcel_type: 'RESIDENTIAL' },
     ]);
     expect(await db.count('SELECT count(*) FROM drizzle.__drizzle_migrations')).toBe(MIGRATION_COUNT);
-  });
-
-  it('gives a listing one kind of placement and keeps the rows', async () => {
-    const folder = join(dirname(await tempPath()), 'drizzle');
-    await cp(fileURLToPath(new URL('../drizzle', import.meta.url)), folder, { recursive: true });
-    const journalPath = join(folder, 'meta', '_journal.json');
-    const journal = JSON.parse(await readFile(journalPath, 'utf8')) as { entries: { idx: number }[] };
-    // The database before 0023.
-    await writeFile(journalPath, JSON.stringify({ ...journal, entries: journal.entries.filter((e) => e.idx < 23) }));
-    const path = await tempPath();
-    const seed = await Database.open(path);
-    await migrate(seed.orm, { migrationsFolder: folder });
-    await seed.run(
-      `INSERT INTO dwelling_assignments (assigned_on, source, source_id, dwelling_id, relation, rule, ended_on) VALUES
-        ('2026-12-01', 'listing', '1', 'dwlA', 'is', 'printed_id@1', NULL),
-        ('2026-12-01', 'listing', '1', 'dwlA', 'covers', 'combo@2', NULL),
-        ('2026-12-01', 'listing', '1', 'dwlB', 'covers', 'combo@2', NULL),
-        ('2026-12-01', 'listing', '2', 'dwlA', 'covers', 'combo@2', '2026-12-01'),
-        ('2026-12-01', 'listing', '2', 'dwlA', 'is', 'combo@2', NULL)`,
-    );
-    await seed.run(
-      `INSERT INTO curated_dwelling_decisions (seq, decided_on, decided_by, source, source_id, verdict, dwelling_id) VALUES
-        (1, '2026-12-01', 'nick', 'listing', '3', 'covers', 'dwlA'),
-        (2, '2026-12-01', 'nick', 'listing', '3', 'is_not', 'dwlB')`,
-    );
-    seed.close();
-
-    (await connect(path)).close();
-    const db = await connected(path);
-
-    expect(await db.rows('SELECT source_id, dwelling_id, rule, ended_on FROM dwelling_assignments ORDER BY ALL')).toEqual([
-      { source_id: '1', dwelling_id: 'dwlA', rule: 'combo@2', ended_on: null },
-      { source_id: '1', dwelling_id: 'dwlA', rule: 'printed_id@1', ended_on: null },
-      { source_id: '1', dwelling_id: 'dwlB', rule: 'combo@2', ended_on: null },
-      { source_id: '2', dwelling_id: 'dwlA', rule: 'combo@2', ended_on: null },
-    ]);
-    expect(await db.rows('SELECT source_id, dwelling_id, record_dwellings, rule FROM dwelling_members ORDER BY ALL')).toEqual([
-      { source_id: '1', dwelling_id: 'dwlA', record_dwellings: 2, rule: 'combo@2' },
-      { source_id: '1', dwelling_id: 'dwlB', record_dwellings: 2, rule: 'combo@2' },
-      { source_id: '2', dwelling_id: 'dwlA', record_dwellings: 1, rule: 'combo@2' },
-      { source_id: '3', dwelling_id: 'dwlA', record_dwellings: 1, rule: 'decision' },
-    ]);
   });
 
   it('rejects a database with listings as a table', async () => {

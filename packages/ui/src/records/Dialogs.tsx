@@ -8,7 +8,7 @@ import { SOURCES } from '../site/sources';
 import { ListingEarnings } from './ListingEarnings';
 import { titleCaseAddress } from './address';
 import { ColumnTip } from './ColumnTip';
-import { RecordBadge, recordName, renderValue, TypeIcon } from './Badge';
+import { recordName, renderValue, TypeIcon } from './Badge';
 import { KeyFacts, Linked } from './Linked';
 import { RecordMap } from './RecordMap';
 import { closeRecord, hrefOf, replaceTopRecord, useRoute, type OpenRecord } from './route';
@@ -55,14 +55,25 @@ export const RecordDialogs: FC = () => {
 
 const table = (type: RecordType) => `records_${RECORDS[type].plural}`;
 
+/**
+ * Where a link to a dwelling that no longer has that id leads. An id is made
+ * from what identified the dwelling: a listing or registration, which is in
+ * another one now, or a unit of a parcel.
+ */
+function movedSql(id: string): string | null {
+  const [, from, key] = /^dwl(listing|registration|parcel)([A-Z0-9]+)/.exec(id) ?? [];
+  if (!from) return null;
+  return from === 'parcel'
+    ? `SELECT 'parcel' AS type, id FROM records_parcels WHERE id = ${sqlString(key!)}`
+    : `SELECT 'dwelling' AS type, dwelling_ids[1] AS id FROM records_${from}s WHERE id = ${sqlString(key!)} AND len(dwelling_ids) > 0`;
+}
+
 const RecordDetail: FC<{ record: OpenRecord; top: boolean; depth: number }> = ({ record, top, depth }) => {
   const { type, id } = record;
   const info = RECORDS[type];
   const { rows, loading, error } = useQuery(`SELECT * FROM ${table(type)} WHERE id = ${sqlString(id)}`);
-  const { rows: redirects } = useQuery(
-    type === 'dwelling' && !loading && rows.length === 0 ? `SELECT redirect_to, reason, parcel_id FROM dwelling_redirects WHERE dwelling_id = ${sqlString(id)}` : null,
-  );
-  const redirect = redirects[0];
+  const { rows: moves } = useQuery(type === 'dwelling' && !loading && rows.length === 0 ? movedSql(id) : null);
+  const moved = moves[0];
   // A link that calls a person a company, or the reverse, leads to the one it is.
   const { rows: entities } = useQuery(isEntity(type) && !loading && rows.length === 0 ? `SELECT kind FROM records_entities WHERE id = ${sqlString(id)}` : null);
   const kind = entities[0]?.kind as string | undefined;
@@ -70,8 +81,8 @@ const RecordDetail: FC<{ record: OpenRecord; top: boolean; depth: number }> = ({
     if (top && kind && typeOfKind(kind) !== type) replaceTopRecord(typeOfKind(kind), id);
   }, [top, kind, type, id]);
   useEffect(() => {
-    if (top && redirect?.redirect_to) replaceTopRecord('dwelling', String(redirect.redirect_to));
-  }, [top, redirect]);
+    if (top && moved) replaceTopRecord(moved.type as RecordType, String(moved.id));
+  }, [top, moved]);
   const row = rows[0];
   const external = row && info.external?.(id, row);
   /** The listing whose estimates the record shows: itself, or the one a dwelling takes them from. */
@@ -116,13 +127,7 @@ const RecordDetail: FC<{ record: OpenRecord; top: boolean; depth: number }> = ({
           </div>
         ) : !row ? (
           <p className="text-muted-foreground">
-            {redirect
-              ? redirect.redirect_to
-                ? 'This dwelling has moved; opening where its records are now.'
-                : redirect.reason === 'retired'
-                  ? <>This dwelling was retired. It stood for a living unit on <RecordBadge type="parcel" id={String(redirect.parcel_id)} /> that the Muni no longer counts.</>
-                  : 'This dwelling no longer has any records.'
-              : `The database has no ${info.singular.toLowerCase()} ${id}.`}
+            {moved ? 'What is known of this dwelling has changed; opening where it is now.' : `The database has no ${info.singular.toLowerCase()} ${id}.`}
           </p>
         ) : (
           <>
@@ -154,7 +159,6 @@ const RecordDetail: FC<{ record: OpenRecord; top: boolean; depth: number }> = ({
                 )}
               </section>
             )}
-            {type === 'dwelling' && <History id={id} />}
             <Freshness type={type} row={row} />
           </>
         )}
@@ -252,57 +256,6 @@ const Freshness: FC<{ type: RecordType; row: Row }> = ({ type, row }) => {
           })}
         </dl>
       </div>
-    </details>
-  );
-};
-
-/** A small table of `rows`, the cells rendered as `columns` say. */
-const MiniTable: FC<{ columns: Column[]; rows: Row[]; empty: string }> = ({ columns, rows, empty }) =>
-  rows.length === 0 ? (
-    <p className="text-muted-foreground">{empty}</p>
-  ) : (
-    <table className="w-full text-xs">
-      <thead>
-        <tr className="text-muted-foreground border-b text-left">
-          {columns.map((c) => (
-            <th key={c.key} className="py-1 pr-3 font-medium">
-              {c.label}
-            </th>
-          ))}
-        </tr>
-      </thead>
-      <tbody>
-        {rows.map((row, i) => (
-          <tr key={i} className="border-b last:border-0">
-            {columns.map((c) => (
-              <td key={c.key} className="py-1 pr-3 align-top">
-                <div className="flex flex-wrap gap-1">{renderValue(c, row[c.key])}</div>
-              </td>
-            ))}
-          </tr>
-        ))}
-      </tbody>
-    </table>
-  );
-
-const HISTORY_COLUMNS: Column[] = [
-  { key: 'on_date', label: 'Date', kind: 'date', help: 'When the database recorded it.' },
-  { key: 'event', label: 'Event', kind: 'text', help: 'What happened to the record of this dwelling.' },
-  { key: 'detail', label: 'Detail', kind: 'text', help: 'The record or value involved.' },
-];
-
-/** What the database has recorded about the dwelling over time, read when a reader opens it. */
-const History: FC<{ id: string }> = ({ id }) => {
-  const [open, setOpen] = useState(false);
-  const { rows, loading } = useQuery(
-    open
-      ? `SELECT on_date, upper(event[1]) || replace(event[2:], '_', ' ') AS event, detail FROM dwelling_history WHERE dwelling_id = ${sqlString(id)} ORDER BY on_date DESC, event`
-      : null,
-  );
-  return (
-    <details className="mt-5" onToggle={(e) => setOpen(e.currentTarget.open)}>
-      <summary className="mb-1.5 cursor-pointer font-semibold">History</summary>
-      {loading ? <p className="text-muted-foreground">Loading…</p> : <MiniTable columns={HISTORY_COLUMNS} rows={rows} empty="No events." />}
     </details>
   );
 };

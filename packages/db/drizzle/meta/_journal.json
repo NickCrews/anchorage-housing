@@ -215,22 +215,36 @@
     {
       "idx": 30,
       "version": "7",
-      "when": 1798243848130,
-      "tag": "0030_airbnb_cohosts",
+      "when": 1798242533358,
+      "tag": "0030_drop_dwelling_assignments",
       "breakpoints": true
     },
     {
       "idx": 31,
       "version": "7",
-      "when": 1798243920201,
-      "tag": "0031_cohost_views",
+      "when": 1798242534898,
+      "tag": "0031_resolved_dwellings",
       "breakpoints": true
     },
     {
       "idx": 32,
       "version": "7",
-      "when": 1798246062663,
-      "tag": "0032_managed_portfolios",
+      "when": 1798242545628,
+      "tag": "0032_resolved_dwelling_views",
+      "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1798246452166,
+      "tag": "0033_airbnb_cohosts",
+      "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1798246469812,
+      "tag": "0034_cohost_views",
       "breakpoints": true
     }
   ]

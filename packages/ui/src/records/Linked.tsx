@@ -70,7 +70,7 @@ const CARDS: Record<RecordType, Card> = {
     stats: ['appraised_total_value', 'living_units', 'zoning_district'],
   },
   dwelling: {
-    subtitle: (row) => line(row.address == null ? 'Address not known' : row.unnamed ? 'Unit not known' : null, text(row.dwelling_type), bedrooms(row.bedrooms), text(row.community_council)),
+    subtitle: (row) => line(row.address == null ? 'Address not known' : row.unit_unknown ? 'Unit not known' : null, text(row.dwelling_type), bedrooms(row.bedrooms), text(row.community_council)),
     tags: ['owner_lives_there', 'str_status'],
     about: ['owner_entity_ids'],
     // What its listings earn is theirs, and is set apart (`FromListings`).
@@ -245,13 +245,13 @@ function sectionsOf(type: RecordType, id: string, row: Row): Section[] {
   };
   /** What one person or company is to others. */
   const role = (key: string): Section => field(key, { optional: true });
-  /** The dwellings the Muni counts on a parcel that have no record here: some of those on a parcel that is not residential. */
+  /** The dwellings the Muni counts on a parcel that have no record here. */
   const unidentified = (): ReactNode => {
     const n = Number(row.dwellings_unidentified);
     if (!n) return undefined;
     return (
       <p>
-        {n === 1 ? '1 more dwelling' : `${int(n)} more dwellings`} on this parcel {n === 1 ? 'has' : 'have'} no record here. The Muni counts {n === 1 ? 'it' : 'them'}, but the parcel is not residential, and no short-term rental registration or listing says which {n === 1 ? 'unit it is' : 'units they are'}.
+        {n === 1 ? '1 more dwelling' : `${int(n)} more dwellings`} on this parcel {n === 1 ? 'has' : 'have'} no record here. The Muni counts {n === 1 ? 'it' : 'them'}, but no short-term rental registration or listing says which {n === 1 ? 'unit it is' : 'units they are'}.
       </p>
     );
   };

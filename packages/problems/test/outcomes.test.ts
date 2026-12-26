@@ -13,7 +13,7 @@ import {
   airbnbScrapeRuns,
   curatedLodgingDecisions,
   curatedLodgings,
-  curatedRegistrationMatches,
+  curatedListingRegistrations,
   muniAddressGeocodes,
   muniLicensePageReads,
 } from '@anchorage-housing/db/schema';
@@ -40,7 +40,7 @@ const SEEDED = [
   'airbnb_listing_observations',
   'airbnb_scrape_runs',
   'curated_lodging_decisions',
-  'curated_lodgings', 'curated_registration_matches',
+  'curated_lodgings', 'curated_listing_registrations',
   'muni_address_geocodes',
   'muni_license_page_reads',
 ];
@@ -145,7 +145,7 @@ describe('a listing with no id', () => {
     await register('STR20260100');
     await list({ registrationText: 'Exempt' });
     const by = { decidedOn: TODAY, decidedBy: 'nick' };
-    await db.appendRows(curatedRegistrationMatches, [{ ...by, seq: 1, listingId: 11n, registrationId: 'STR20260100', verdict: 'is', note: null }]);
+    await db.appendRows(curatedListingRegistrations, [{ ...by, listingId: 11n, registrationId: 'STR20260100', verdict: 'is', note: null }]);
     expect(await outcome()).toBe('not-shown');
     await db.appendRows(curatedLodgings, [
       { ...by, lodgingId: 'lodAAAAAAAAAAAAAAAAAAAAAA', name: 'Moose Inn', lodgingKind: 'inn', parcelId: '00100100000', evidence: 'state business license' },

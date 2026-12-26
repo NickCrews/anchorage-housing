@@ -3,7 +3,7 @@ import { SearchCheck } from 'lucide-react';
 import { useEffect, useRef, useState, type FC, type PointerEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 
-import { int, mediumDate } from '../format';
+import { mediumDate } from '../format';
 import { RecordBadge } from './Badge';
 import { EvidenceText } from './Evidence';
 import type { OpenRecord } from './route';
@@ -103,11 +103,11 @@ const Because: FC<{ link: Link; brief: boolean }> = ({ link, brief }) => {
         return <>Airbnb names {b} as the host of {a}.</>;
       case 'names_cohost':
         return <>Airbnb names {b} as a co-host of {a}.</>;
-      case 'printed_id@1':
+      case 'shown':
         return <>{a} shows the id of {badge('registration', detail.registration_id)}, which is for {b}.</>;
-      case 'matched_id@1':
+      case 'matched':
         return <>{a} was matched to {badge('registration', detail.registration_id)}, which it does not show and which is for {b}.</>;
-      case 'unlinked@1':
+      case 'alone':
         return <>{a} leads to no registration or address, so {b} stands for whatever it rents out.</>;
       case 'same_dwelling':
         return (
@@ -115,25 +115,20 @@ const Because: FC<{ link: Link; brief: boolean }> = ({ link, brief }) => {
             {a} seems to rent more of {b} than {(detail.component_listing_ids as string[]).map((id) => <span key={id}>{badge('listing', id)} </span>)}does. They have the same host, and its calendar, registration or name fits.
           </>
         );
-      case 'combo@1':
-      case 'combo@2':
+      case 'combo':
         return (
           <>
             {a} seems to rent {b} together with other dwellings. It has the same host as {(detail.component_listing_ids as string[]).map((id) => <span key={id}>{badge('listing', id)} </span>)}and more bedrooms, and its calendar, registration or name fits.
           </>
         );
-      case 'address@1':
-      case 'address@2':
+      case 'address':
         if (detail.via === 'parcel') return <>The license of {a} names a parcel with one living unit, which is {b}.</>;
         if (detail.street) return <>{a} is registered at the address of {b}.</>;
         return <>{a} gives no address, so {b} stands for whatever it covers.</>;
       case 'one_unit':
         return <>The Muni records one living unit on the parcel {b}, which is the dwelling {a}.</>;
-      case 'counted_unit':
-        return <>The Muni counts {int(Number(detail.living_units))} living units on the parcel {b}, and {a} is one of them. No registration or listing says which.</>;
       case 'licensed_parcel': {
         const ids = (detail.registration_ids ?? []) as string[];
-        if (ids.length === 0) return <>The license of a registration at {a} names {b}.</>;
         const others = ids.length - NAMED;
         return (
           <>
@@ -145,8 +140,8 @@ const Because: FC<{ link: Link; brief: boolean }> = ({ link, brief }) => {
           </>
         );
       }
-      case 'corrected_parcel':
-        return <>A reviewer corrected the parcel of {a} to {b}.</>;
+      case 'addressed_parcel':
+        return <>{badge('registration', (detail.registration_ids as string[])[0])} is registered at the address of {b}, and is for {a}.</>;
       case 'reviewed_parcel':
         return <>A reviewer recorded {a} as one of the dwellings on {b}. {sentence(note)}</>;
       case 'license':
@@ -165,7 +160,7 @@ const Because: FC<{ link: Link; brief: boolean }> = ({ link, brief }) => {
             {b} gives the name &ldquo;{String(link.detail)}&rdquo;, taken to be {a}. <EvidenceText note={note || 'The name is the same.'} />
           </>
         );
-      case 'decision':
+      case 'reviewed':
         return <>{a} was matched to {b}. {sentence(note)}</>;
       default:
         return (
