@@ -67,9 +67,6 @@ importers:
       '@anchorage-housing/dwellings':
         specifier: workspace:*
         version: link:../dwellings
-      '@anchorage-housing/names':
-        specifier: workspace:*
-        version: link:../names
       '@anchorage-housing/facebook-import':
         specifier: workspace:*
         version: link:../facebook-import
@@ -79,6 +76,9 @@ importers:
       '@anchorage-housing/licenses-scraper':
         specifier: workspace:*
         version: link:../licenses-scraper
+      '@anchorage-housing/names':
+        specifier: workspace:*
+        version: link:../names
       '@anchorage-housing/parcels-scraper':
         specifier: workspace:*
         version: link:../parcels-scraper
@@ -141,25 +141,6 @@ importers:
       '@anchorage-housing/names':
         specifier: workspace:*
         version: link:../names
-      '@anchorage-housing/utils':
-        specifier: workspace:*
-        version: link:../utils
-    devDependencies:
-      '@types/node':
-        specifier: ^24.0.0
-        version: 24.13.4
-      typescript:
-        specifier: 5.9.2
-        version: 5.9.2
-      vitest:
-        specifier: ^4.1.11
-        version: 4.1.11(@opentelemetry/api@1.9.1)(@types/node@24.13.4)(vite@8.3.0(@types/node@24.13.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.13)(yaml@2.9.1))
-
-  packages/names:
-    dependencies:
-      '@anchorage-housing/db':
-        specifier: workspace:*
-        version: link:../db
       '@anchorage-housing/utils':
         specifier: workspace:*
         version: link:../utils
@@ -308,6 +289,28 @@ importers:
       '@anchorage-housing/utils':
         specifier: workspace:*
         version: link:../utils
+    devDependencies:
+      '@types/node':
+        specifier: ^24.0.0
+        version: 24.13.4
+      typescript:
+        specifier: 5.9.2
+        version: 5.9.2
+      vitest:
+        specifier: ^4.1.11
+        version: 4.1.11(@opentelemetry/api@1.9.1)(@types/node@24.13.4)(vite@8.3.0(@types/node@24.13.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.13)(yaml@2.9.1))
+
+  packages/names:
+    dependencies:
+      '@anchorage-housing/db':
+        specifier: workspace:*
+        version: link:../db
+      '@anchorage-housing/utils':
+        specifier: workspace:*
+        version: link:../utils
+      nicknames-curated:
+        specifier: ^0.2.1
+        version: 0.2.1
     devDependencies:
       '@types/node':
         specifier: ^24.0.0
@@ -5221,6 +5224,9 @@ packages:
   negotiator@1.1.0:
     resolution: {integrity: sha512-NMPBRMJgiQHjbd8phG3Vebdx4kZ1H121rbl5IkMqeOsahptB9BKo/d7oJ3zTXqTgagn2bWlNSXkh0QUGM31RYg==}
     engines: {node: '>=18'}
+
+  nicknames-curated@0.2.1:
+    resolution: {integrity: sha512-YlXXozTUgfworCb1UpX26LVtWl7yCfcVZQ1JnzPR5t5rrDcqmkCEGPvS8cBba9Bq96WQVrZR12wJvpxZgfmiqQ==}
 
   node-domexception@1.0.0:
     resolution: {integrity: sha512-/jKZoMpw0F8GRwl4/eLROPA3cfcXtLApP0QzLmUT/HuPCZWyB7IY9ZrMeKw2O/nFIqPQB3PVM9aYm0F312AXDQ==}
@@ -11197,6 +11203,8 @@ snapshots:
   negotiator@1.1.0:
     dependencies:
       content-type: 2.1.0
+
+  nicknames-curated@0.2.1: {}
 
   node-domexception@1.0.0: {}
 

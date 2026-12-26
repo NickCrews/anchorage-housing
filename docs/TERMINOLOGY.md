@@ -306,7 +306,8 @@ settle it. Ignored: the name names nobody. Unlinked: no link or rule covers its 
 What links a mention: a reviewer's link (`reviewed_at_address`,
 `reviewed_name`), or, where there is none, exactly one State filing with the name
 (`one_filing`), exactly one voter with the name at the address (`one_voter`), or one
-for each person it lists (`each_voter`), a registrant who owns the parcel
+for each person it lists (`each_voter`), the only voter in Alaska with an owner's name, when
+their listing's host has the first name (`only_voter`), a registrant who owns the parcel
 (`owner_registered`), or the one person with a host's first name behind their
 listings (`host_first_name`).
 

@@ -119,12 +119,12 @@ agent (`decided_by` `claude`). Its docstring gives the rules. It was run on
 
 - **Voters**: 357 people recorded without a voter are the one voter of their name
   with an address that agrees.
-- **Hosts and co-hosts**: 167 of the 641 unlinked accounts behind active listings:
+- **Hosts and co-hosts**: 169 of the 641 unlinked accounts behind active listings:
 
 | evidence | accounts |
 | --- | ---: |
-| a record gives their full name, and an address agrees | 54 |
-| a record gives their full name, or their surname and an address agrees | 71 |
+| a record gives their full name, and an address agrees | 55 |
+| a record gives their full name, or their surname and an address agrees | 72 |
 | an address alone | 31 |
 | a rare surname alone | 11 |
 
@@ -140,10 +140,12 @@ The rules added with it were checked the same way, as of the same day:
 
 | rule | check | result |
 | --- | --- | --- |
-| `each_voter` | 208 names a reviewer had linked, with those links taken away | 191 the same people; in the other 17 the rule has a fuller or better spelled answer |
-| `owner_registered` | 39 the same way | 37 the same; in the other 2 it reads the name as written |
-| `host_first_name` | 659 reviewed hosts the same way | 658 the same; the other is one person spelled two ways |
-| `host_first_name` | host names shuffled, five runs | links 0 to 2 accounts, against 155 |
+| `each_voter` | 316 names a reviewer had linked, with those links taken away | 299 the same people or names; the other 17 are spellings, or people the reviewer had not found or had misread |
+| `only_voter` | 143 the same way | 142 the same people or names; the other is one person under two surnames |
+| `only_voter` | how often a voter linked by address has exactly one namesake in Alaska, so would be linked wrongly if they were not a voter | 5 in 100 with a middle name, 8 without |
+| `owner_registered` | 54 the same way | 53 the same; in the other the rule has a fuller answer |
+| `host_first_name` | 600 reviewed hosts and co-hosts the same way | 591 the same people or names; the other 9 look like one person under another spelling or surname |
+| `host_first_name` | host names shuffled, five runs | links 0 to 4 accounts, against 167 |
 
 The check of `host_first_name` is partly circular: the reviewed hosts were found from
 the same owners.

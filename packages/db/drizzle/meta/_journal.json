@@ -323,6 +323,20 @@
       "when": 1798308785811,
       "tag": "0045_name_rule_links",
       "breakpoints": true
+    },
+    {
+      "idx": 46,
+      "version": "7",
+      "when": 1798312054594,
+      "tag": "0046_nicknames",
+      "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1798313664029,
+      "tag": "0047_rules_and_residences",
+      "breakpoints": true
     }
   ]
 }

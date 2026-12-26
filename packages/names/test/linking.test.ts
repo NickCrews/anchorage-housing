@@ -244,9 +244,9 @@ describe('links by rule', () => {
     const linked = { status: 'linked', rule: 'one_voter', linked_ids: ['psnvoter1'] };
     expect(await statusOf('property_parcels', '1')).toMatchObject(linked);
     expect(await statusOf('property_parcels', '2')).toMatchObject(linked);
-    // Another address, another middle initial and a couple with one of them unknown are left to a reviewer.
-    for (const other of ['3', '4', '5']) expect(await statusOf('property_parcels', other)).toMatchObject({ status: 'unlinked', rule: null });
-    expect(await db.rows('SELECT person_id, name, parcels FROM people')).toEqual([{ person_id: 'psnvoter1', name: 'Jane Ann Doe', parcels: 2 }]);
+    // Another address, another middle initial and nobody of the name are left to a reviewer.
+    for (const other of ['3', '4']) expect(await statusOf('property_parcels', other)).toMatchObject({ status: 'unlinked', rule: null });
+    expect(await db.rows('SELECT person_id, name, parcels FROM people')).toEqual([{ person_id: 'psnvoter1', name: 'Jane Ann Doe', parcels: 3 }]);
   });
 
   it('leave two voters it could be and a mail drop, and match a confidential voter by mailing address alone', async () => {
@@ -273,7 +273,7 @@ describe('links by rule', () => {
     ]);
   });
 
-  it('make a name that lists several the voter each is, or link none of them', async () => {
+  it('make a name that lists several the voter each is, and keep whom it did not find', async () => {
     await db.appendRows(stateVoters, [
       voter('1', 'Jane', 'Ann', 'Doe', '1 ELM ST'),
       voter('2', 'John', 'B', 'Doe', '1 ELM ST'),
@@ -297,15 +297,54 @@ describe('links by rule', () => {
       parcel('9', 'DOE JANE & JOHN TRUST', '1 ELM ST'),
     ]);
     await loadNames(db, dir);
-    expect(await db.rows("SELECT record_key, rule, list(linked_id ORDER BY linked_id) AS ids FROM name_links GROUP BY ALL ORDER BY 1")).toEqual([
-      { record_key: '1', rule: 'each_voter', ids: ['psnvoter1', 'psnvoter2'] },
-      { record_key: '2', rule: 'each_voter', ids: ['psnvoter1', 'psnvoter3'] },
-      ...['4', '5', '6'].map((record_key) => ({ record_key, rule: 'each_voter', ids: ['psnvoter4', 'psnvoter5'] })),
+    const found = "SELECT record_key, rule, linked_ids AS ids, unlinked_people AS unknown FROM name_mentions_resolved WHERE role = 'owner' AND status = 'linked' ORDER BY 1";
+    expect(await db.rows(found)).toEqual([
+      { record_key: '1', rule: 'each_voter', ids: ['psnvoter1', 'psnvoter2'], unknown: null },
+      { record_key: '2', rule: 'each_voter', ids: ['psnvoter1', 'psnvoter3'], unknown: null },
+      { record_key: '3', rule: 'each_voter', ids: ['psnvoter1', 'psnvoter2'], unknown: ['BOB'] },
+      ...['4', '5', '6'].map((record_key) => ({ record_key, rule: 'each_voter', ids: ['psnvoter4', 'psnvoter5'], unknown: null })),
+      { record_key: '7', rule: 'each_voter', ids: ['psnvoter6'], unknown: ['SAM'] },
     ]);
-    // Ruling out one leaves nobody: the other would read as the whole couple.
+    // A reviewer rules out one: the other stays.
     await write(dir, { nameLinks: [link('A DOE JANE JOHN', '1 ELM ST 99587', 'psnvoter2', 'is_not')] });
     await loadNames(db, dir);
-    expect(await statusOf('property_parcels', '1')).toMatchObject({ status: 'unlinked', linked_ids: null });
+    expect((await db.rows(found))[0]).toEqual({ record_key: '1', rule: 'each_voter', ids: ['psnvoter1'], unknown: ['JOHN'] });
+  });
+
+  it('see past the wrong street type, a nickname and a missing suffix, while only one voter fits', async () => {
+    const junior = (id: string, suffixName: string | null, residence: string) => ({ ...voter(id, 'John', null, 'Roe', residence), suffixName });
+    await db.appendRows(stateVoters, [
+      { ...voter('1', 'Benjamin', null, 'Doe', '1 RYA ST'), suffixName: null },
+      { ...voter('2', 'Ann', null, 'Doe', '1 RYA CIR'), suffixName: null },
+      { ...voter('3', 'Ann', null, 'Doe', '1 RYA RD'), suffixName: null },
+      junior('4', 'JR', '4 ELM ST'),
+      junior('5', 'JR', '5 ELM ST'),
+      junior('6', 'SR', '5 ELM ST'),
+      { ...voter('7', 'Robert', null, 'Poe', '7 ELM ST'), suffixName: null },
+      { ...voter('8', 'Bob', null, 'Poe', '7 ELM ST'), suffixName: null },
+      junior('9', null, '9 ELM ST'),
+    ]);
+    await db.appendRows(propertyParcels, [
+      parcel('1', 'DOE BEN', '1 RYA ROAD'),
+      // As written, before another type.
+      parcel('2', 'DOE ANN', '1 RYA ROAD'),
+      parcel('3', 'DOE ANN', '1 RYA ST'),
+      parcel('4', 'ROE JOHN', '4 ELM ST'),
+      parcel('5', 'ROE JOHN', '5 ELM ST'),
+      parcel('6', 'ROE JOHN SR', '5 ELM ST'),
+      parcel('7', 'POE BOB', '7 ELM ST'),
+      parcel('8', 'ROE JOHN SR', '4 ELM ST'),
+      parcel('9', 'ROE JOHN JR', '9 ELM ST'),
+    ]);
+    await loadNames(db, dir);
+    expect(await db.rows("SELECT record_key AS parcel, linked_id AS id FROM name_links WHERE role = 'owner' ORDER BY 1")).toEqual([
+      { parcel: '1', id: 'psnvoter1' },
+      { parcel: '2', id: 'psnvoter3' },
+      { parcel: '4', id: 'psnvoter4' },
+      { parcel: '6', id: 'psnvoter6' },
+      { parcel: '7', id: 'psnvoter8' },
+      { parcel: '9', id: 'psnvoter9' },
+    ]);
   });
 
   it('make a registrant the owner of the parcel they name, or trade as at the State', async () => {
@@ -339,7 +378,7 @@ describe('links by rule', () => {
     ]);
   });
 
-  it('leave a deed that names a second owner, and a name without the suffix its voter has', async () => {
+  it('link one voter for a deed that names them and someone else, and not for one that names them twice', async () => {
     await db.appendRows(stateVoters, [
       { ...voter('1', 'John', 'A', 'Roe', '1 ELM ST'), suffixName: 'JR' },
       voter('2', 'Ann', 'Lee', 'Poe', '2 ELM ST'),
@@ -357,6 +396,8 @@ describe('links by rule', () => {
     await loadNames(db, dir);
     expect(await db.rows('SELECT record_key, linked_id FROM name_links ORDER BY 1')).toEqual([
       { record_key: '1', linked_id: 'psnvoter1' },
+      { record_key: '3', linked_id: 'psnvoter1' },
+      { record_key: '4', linked_id: 'psnvoter2' },
       { record_key: '5', linked_id: 'psnvoter2' },
       { record_key: '7', linked_id: 'orgstate20' },
     ]);

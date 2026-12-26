@@ -1290,6 +1290,16 @@ export const curatedFormerIds = pgTable('curated_former_ids', {
   linkedId: varchar('linked_id').notNull(),
 });
 
+/**
+ * First names people go by, in capitals, one row each way: BENJAMIN has BEN, and
+ * BEN has BENJAMIN. From the `nicknames-curated` package, written by each load of the files.
+ */
+export const nicknames = pgTable(
+  'nicknames',
+  { name: varchar('name').notNull(), nickname: varchar('nickname').notNull() },
+  (t) => [primaryKey({ columns: [t.name, t.nickname] })],
+);
+
 /** One row per load of the files. */
 export const curatedNameLoadRuns = pgTable('curated_name_load_runs', {
   loadedAt: naiveTimestamp('loaded_at').notNull(),
@@ -1334,6 +1344,8 @@ export const derivedNameLinks = pgTable(
     linkedId: varchar('linked_id').notNull(),
     // NAME_RULES
     rule: varchar('rule').notNull(),
+    // Whom else the name lists, where the rule found nobody for them.
+    unlinkedPeople: varcharList('unlinked_people'),
   },
   (t) => [primaryKey({ columns: [t.nameKey, t.addressKey, t.linkedId] })],
 );

@@ -292,24 +292,34 @@ Each `pnpm names load` works out `derived_name_links` afresh, after the files:
 - `one_filing`: exactly one company at the State has the name. Alaska requires
   distinguishable names.
 - `one_voter`: exactly one voter has the name and lives or gets mail at the
-  address. The name must hold their first name, surname and suffix, and nothing
-  but those and their middle name or its initial.
+  address. The name must hold their first name, or a nickname of it, and surname,
+  and nothing but those and their middle name or its initial. The street type can
+  differ, as `Rd` for `St`, and either can lack a `Jr` or `Sr`. When several voters
+  fit, the one with the address, name and suffix as written is taken, and a tie
+  links nobody: a father and son at one address, for a name that says neither.
 - `each_voter`: the same for each person in a name that lists several, such as a
-  couple on a deed. Unless all of them are found, none is linked.
+  couple on a deed. Those it does not find are kept in `unlinked_people`. The name of
+  a trust or company is linked only when all it lists are found.
+- `only_voter`: the owner of a listing's parcel is the only voter in Alaska with
+  their name, when the listing's host or co-host has their first name, and the owner gets mail in
+  Alaska.
 - `owner_registered`: a registrant is an owner of the parcel they registered. The
-  name they gave holds the owner's first name and surname, or is the trade name of
+  name they gave holds the owner's first name, or a nickname of it, and surname, or is the trade name of
   the one State licensee who is that owner. A trade name has to lead to the
   owner of every parcel registered under it whose owner is known.
-- `host_first_name`: a host or co-host is the one person with their first name
-  among the owners and registrants behind their listings, or else a voter with an
+- `host_first_name`: a host or co-host is the one person with their first name, or
+  a nickname of it, among the owners and registrants behind their listings, or else a voter with an
   owner's surname at the owner's mailing address. They have to be behind at least
   half of the listings.
 
-Each builds on the links before it, the reviewed ones included.
+Each builds on the links before it, the reviewed ones included. Nicknames are in the
+`nicknames` table, from the `nicknames-curated` package; compare first names with
+`sameFirstNameSql`, not a list of your own.
 
 What a reviewer recorded outranks them all, `is_not` included. A mail drop is no
 evidence of a person. A voter whose residence is `PRIVATE` is matched by the
-mailing address the list gives, and **nothing infers where they live**: do not use
+mailing address the list gives, and **nothing infers their home**: the site gives the
+State House district the list gives and no closer. Do not use
 their precinct or a parcel they own as evidence of a home, and do not say in a
 note, which is public, which address agrees.
 A voter or company known only from a State license is left out, as it has no

@@ -406,8 +406,10 @@ The files are the record; see
 - `curated_name_load_runs`: one row per load, with the git commit of
   `curated/names/`.
 - `derived_name_links`: `name_key`, `address_key`, `linked_id` and `rule`
-  (`one_filing`, `one_voter`, `each_voter`, `owner_registered` or
-  `host_first_name`), the links made by rule, one row per person a name lists. Read `name_links`.
+  (`one_filing`, `one_voter`, `each_voter`, `only_voter`,
+  `owner_registered` or `host_first_name`), the links made by rule, one row per person a
+  name lists, with whom else it lists in `unlinked_people`. Read `name_links`.
+- `nicknames`: `name` and `nickname`, in capitals, one row each way.
 - `derived_name_keys`, `derived_address_keys`: the keys of every name and
   address in the sources, refreshed on each connection. The views compute
   any key missing from them, so a stale cache is slower, not wrong.
@@ -480,8 +482,11 @@ The files are the record; see
   `owner_mail`, `license_office`, `license_mail`) and place, with the
   `record_keys` it is from. `community_council` is the council of the parcel
   at the address, and NULL for a post office box or outside the Muni. A voter
-  whose residence is `PRIVATE` has a `confidential` row with no place, and no
-  council on the others.
+  whose residence is `PRIVATE` has a `confidential` row whose place is the State House
+  district the list gives, and no council on the others.
+- `parcel_owner_voters` *(view)*: for each parcel and owner of it who is on the voter
+  list, `votes_here`, whether they are registered to vote at it. NULL where the
+  addresses do not settle it; no row where the residence is `PRIVATE`.
 - `person_voter_proposals` *(view)*: for each person not found on the voter list,
   the voters whose first name and surname are words of their name, with
   `evidence` (`residence_is_mailing`, `mailing_is_mailing`,

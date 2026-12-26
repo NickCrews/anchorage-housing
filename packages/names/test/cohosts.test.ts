@@ -5,7 +5,7 @@ import { rm } from 'node:fs/promises';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import type { Database } from '@anchorage-housing/db/database';
-import { airbnbHostObservations, airbnbListingObservations, airbnbScrapeRuns, muniLicensePageReads, propertyParcels } from '@anchorage-housing/db/schema';
+import { airbnbHostObservations, airbnbListingObservations, airbnbScrapeRuns, muniLicensePageReads, propertyParcels, stateVoters } from '@anchorage-housing/db/schema';
 
 import { loadNames } from '../src/load.ts';
 import { proposals } from '../src/review.ts';
@@ -93,6 +93,38 @@ describe('a co-host with no host account', () => {
       { name: 'Ann Roe', listings_hosted: 2, owners_hosted_for: 1 },
       { name: 'Bea Doe', listings_hosted: 0, owners_hosted_for: 0 },
     ]);
+  });
+});
+
+describe('an owner whose listing a namesake helps run', () => {
+  const voter = (voterId: string, firstName: string, middleName: string | null, lastName: string, residenceAddress = '5 FAR RD') => ({
+    voterId, firstName, middleName, lastName, residenceAddress, residenceZip: '99645', mailingAddress1: '5 FAR RD', mailingZip: '99645', listDate: '2026-04-08',
+  });
+  const owners = () => db.rows("SELECT rule, linked_ids, unlinked_people FROM name_mentions_resolved WHERE role = 'owner'");
+  const own = (name: string, state = 'AK') => db.run(`UPDATE property_parcels SET owner_name = '${name}', owner_state = '${state}'`);
+
+  it('is the only voter of the name, and so is the co-host, by a nickname', async () => {
+    await own('ROE BEATRICE C & JOHN');
+    await db.appendRows(stateVoters, [voter('1', 'Beatrice', 'Cora', 'Roe'), voter('2', 'John', null, 'Roe')]);
+    await loadNames(db, dir);
+    expect(await owners()).toEqual([{ rule: 'only_voter', linked_ids: ['psnvoter1'], unlinked_people: ['JOHN'] }]);
+    expect(await mentions('cohost')).toMatchObject([{ status: 'linked', linked_ids: ['psnvoter1'] }]);
+  });
+
+  it('is not guessed among two, for an owner outside Alaska, from a confidential voter, or from a first and middle name', async () => {
+    const unknown = async () => {
+      await loadNames(db, dir);
+      expect(await owners()).toEqual([{ rule: null, linked_ids: null, unlinked_people: null }]);
+    };
+    await db.appendRows(stateVoters, [voter('1', 'Beatrice', 'Cora', 'Roe'), voter('2', 'Beatrice', 'Dee', 'Roe'), voter('3', 'Beatrice', null, 'Poe', 'PRIVATE'), voter('4', 'Beatrice', null, 'Cora')]);
+    await own('ROE BEATRICE');
+    await unknown();
+    await own('ROE BEATRICE C', 'WA');
+    await unknown();
+    await own('POE BEATRICE');
+    await unknown();
+    await own('ZOE JOHN & BEATRICE CORA');
+    await unknown();
   });
 });
 

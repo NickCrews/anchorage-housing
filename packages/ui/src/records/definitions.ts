@@ -120,6 +120,6 @@ export const DEFINITIONS: Record<RecordType, Definition> = {
     examples: ['The entry of a homeowner registered to vote in the council where their house is', 'The entry of a rental’s owner who votes in another Alaska city'],
     counterexamples: ['The person. One person’s record gathers this and every other source.', 'Proof of where someone lives now. A voter can move without registering again.'],
     related: [{ type: 'person', text: 'appear on a voter record under the name they registered with. The two are matched by name and address.' }],
-    caution: 'Holds only voters matched to a name in the housing records, not the whole list. Party, gender, voting history and street addresses are left out, and a confidential address is not placed at all.',
+    caution: 'Holds only voters matched to a name in the housing records, not the whole list. Party, gender, voting history and street addresses are left out, and a confidential address has only its State House district.',
   },
 };
