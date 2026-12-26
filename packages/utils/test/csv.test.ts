@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { formatCsvRow, parseCsv } from '../src/csv.ts';
+import { blank, formatCsvRow, parseCsv } from '../src/csv.ts';
 
 describe('csv', () => {
   it('round-trips quotes, commas, newlines and surrounding space', () => {
@@ -19,5 +19,9 @@ describe('csv', () => {
 
   it('rejects a row with the wrong number of fields', () => {
     expect(() => parseCsv('a,b\n1,2,3\n')).toThrow('line 2');
+  });
+
+  it('reads an empty or whitespace field as null, and leaves others as they are', () => {
+    expect(['', ' \n', ' a '].map(blank)).toEqual([null, null, ' a ']);
   });
 });
