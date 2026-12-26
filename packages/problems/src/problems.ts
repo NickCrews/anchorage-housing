@@ -75,11 +75,11 @@ export const PROBLEMS: {
   {
     key: 'not-shown',
     label: 'Likely registered, id not shown',
-    meaning: 'The listing shows no id on file, but we found an active registration that seems to be for the same place.',
+    meaning: 'The listing shows no id on file, or one for another dwelling, but we found an active registration that seems to be for the same place.',
     explanations:
       'The host may have registered and not added the id to the listing, or mistyped it. Our match can also be wrong: it rests on how near the two are and on names.',
     detection:
-      "The listing shows no id on file. We compared it with nearby registrations that no listing shows, by place, names and titles, and recorded the one that fits.",
+      "The listing shows no id on file, or one for another dwelling. We compared it with nearby registrations that no listing shows, by place, names and titles, and recorded the one that fits.",
     next: 'The host can say whether the registration is theirs. If it is, showing its id on the listing clears this up.',
   },
   {
