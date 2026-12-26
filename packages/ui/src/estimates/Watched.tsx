@@ -34,6 +34,19 @@ const LISTINGS_SQL = `
   ORDER BY count(DISTINCT n.state) DESC, hash(n.listing_id)
   LIMIT 40`;
 
+/** A reviewed stay: the day its guest left, and the fewest and most nights the review allows. */
+type Stay = { checkout: number; least: number; most: number | null };
+
+/** Whether the review said how long the guest stayed. Without it, all we know is that they had one night. */
+const hasLength = ({ least, most }: Stay) => least > 1 || most !== null;
+
+const stayed = (stay: Stay) => {
+  const { least, most } = stay;
+  if (!hasLength(stay)) return 'did not say how long they stayed';
+  if (most === null) return `stayed ${least} nights or more`;
+  return least === most ? `stayed ${least} night${least === 1 ? '' : 's'}` : `stayed ${least} to ${most} nights`;
+};
+
 /** One listing's calendar as we saw it: a column for each night, a row for each day we looked. */
 export const Watched: FC = () => {
   const [at, setAt] = useState(0);
@@ -42,7 +55,7 @@ export const Watched: FC = () => {
   const id = ids.length > 0 ? String(ids[at % ids.length]!.id) : null;
   const between = `BETWEEN (SELECT latest_run_date - ${BEFORE} FROM est_run_dates) AND (SELECT latest_run_date + ${AFTER} FROM est_run_dates)`;
   const { previous: nights } = useQuery(
-    id && `SELECT night_date AS night, s.state, s.closed_on AS closed, s.reviewed, n.booked, c.checkout IS NOT NULL AS checkout
+    id && `SELECT night_date AS night, s.state, s.closed_on AS closed, s.closing_checkout AS ends, s.reviewed, n.booked, c.checkout IS NOT NULL AS checkout, c.min_nights AS least, c.max_nights AS most
       FROM est_night_states s JOIN est_nights n USING (listing_id, night_date) LEFT JOIN est_reviewed_stays c ON c.listing_id = s.listing_id AND c.checkout = s.night_date
       WHERE s.listing_id = ${id} AND s.night_date ${between} ORDER BY night_date`,
     'database',
@@ -71,6 +84,9 @@ export const Watched: FC = () => {
   const seenOpen = (night: number, run: number) => open.some((o) => Number(o.night) === night && Number(o.from) <= run && (o.until == null || Number(o.until) > run));
   const hovered = over && nights.find((n) => Number(n.night) === over.night);
   const pointed = hovered ? (hovered.state as NightState) : null;
+  const stays = nights.filter((n) => n.checkout).map((n): Stay => ({ checkout: Number(n.night), least: Number(n.least), most: n.most == null ? null : Number(n.most) }));
+  // The next checkout after a reviewed night is its guest's.
+  const guest = hovered && Boolean(hovered.reviewed) ? stays.find((s) => s.checkout > over!.night) : undefined;
 
   return (
     <div>
@@ -98,7 +114,7 @@ export const Watched: FC = () => {
               const night = Number(n.night);
               if (night <= run) return null;
               const isOpen = seenOpen(night, run);
-              const same = pointed && pointed !== 'available' && n.closed === hovered!.closed && n.state === hovered!.state;
+              const same = pointed && pointed !== 'available' && n.closed === hovered!.closed && n.ends === hovered!.ends && n.state === hovered!.state;
               return (
                 <rect
                   key={`${run}-${night}`}
@@ -129,13 +145,28 @@ export const Watched: FC = () => {
               onPointerEnter={() => setOver({ night: Number(n.night), run: runs.at(-1)! })}
             />
           ))}
-          {nights.map((n) =>
-            n.checkout ? (
-              <text key={String(n.night)} x={x(Number(n.night)) - 0.5} y={bottom + 40} fontSize={9} textAnchor="middle" className="fill-foreground">
-                ★
-              </text>
-            ) : null,
-          )}
+          {stays.map((stay, i) => {
+            const { checkout, least, most } = stay;
+            const back = (count: number) => Math.max(x(checkout - count * DAY), left);
+            const at = bottom + 38;
+            // With no longest stay, the dashes run on a little to say it may have been longer. None began before the guest before left.
+            const since = i > 0 ? (checkout - stays[i - 1]!.checkout) / DAY : Infinity;
+            const furthest = Math.min(most ?? least + 3, since);
+            return (
+              <g key={checkout}>
+                <title>{`${shortDate(checkout)}: ${stayed(stay)}`}</title>
+                {hasLength(stay) && (
+                  <>
+                    {furthest > least && <line x1={back(furthest)} x2={back(least)} y1={at} y2={at} stroke={COLOR.booked} strokeWidth={1.5} strokeDasharray="2 2" />}
+                    <line x1={back(Math.min(least, since))} x2={x(checkout) - 4} y1={at} y2={at} stroke={COLOR.booked} strokeWidth={3.5} />
+                  </>
+                )}
+                <text x={x(checkout) - 0.5} y={at + 3} fontSize={9} textAnchor="middle" className="fill-foreground">
+                  ★
+                </text>
+              </g>
+            );
+          })}
         </svg>
       </div>
       <p className="mt-2 min-h-10 text-sm" aria-live="polite">
@@ -143,7 +174,7 @@ export const Watched: FC = () => {
           <>
             <b className="font-medium">The night of {mediumDate(over!.night)}: {STATE_LOOK[pointed].label.toLowerCase()}.</b>{' '}
             {hovered.closed == null ? 'It was still open the last time we looked.' : `First seen closed on ${shortDate(Number(hovered.closed))}.`}{' '}
-            {hovered.reviewed ? 'A review shows a guest stayed.' : hovered.closed != null && `Chance of a guest: ${Math.round(100 * Number(hovered.booked))}%.`}
+            {hovered.reviewed ? (guest ? `A review shows a guest stayed: they left ${shortDate(guest.checkout)} and ${stayed(guest)}.` : 'A review shows a guest stayed.') : hovered.closed != null && `Chance of a guest: ${Math.round(100 * Number(hovered.booked))}%.`}
           </>
         ) : (
           <span className="text-muted-foreground">Point at a night. Read down a column to follow one night as it got closer.</span>
@@ -154,6 +185,13 @@ export const Watched: FC = () => {
           <Swatch key={s} color={STATE_LOOK[s].color} label={STATE_LOOK[s].label} />
         ))}
         <span>★ A guest who wrote a review checked out</span>
+        <span className="inline-flex items-center gap-1.5">
+          <svg width={34} height={8} aria-hidden>
+            <line x1={0} x2={18} y1={4} y2={4} stroke={COLOR.booked} strokeWidth={1.5} strokeDasharray="2 2" />
+            <line x1={18} x2={34} y1={4} y2={4} stroke={COLOR.booked} strokeWidth={3.5} />
+          </svg>
+          How long they stayed: at least, and at most
+        </span>
       </div>
     </div>
   );
