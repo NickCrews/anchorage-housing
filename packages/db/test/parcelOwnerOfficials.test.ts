@@ -89,17 +89,3 @@ describe('parcel_owner_officials', () => {
     expect(await officialsOf('1')).toHaveLength(1);
   });
 });
-
-describe('entity_filings', () => {
-  it("gives a company the filing with its name or with a name decided to be its, and a person none", async () => {
-    await company('10', 'Birch Homes, LLC');
-    await company('20', 'Spruce Holdings, LLC');
-    await db.run(`INSERT INTO curated_entities (entity_id, kind, name) VALUES ('E1', 'company', 'BIRCH HOMES LLC'), ('E2', 'company', 'Spruce'), ('E3', 'person', 'Birch Homes LLC')`);
-    await db.run(`INSERT INTO curated_entity_decisions (seq, decided_on, decided_by, name_key, address_key, verdict, entity_id)
-      VALUES (1, '2026-01-01', 'test', 'HOLDINGS LLC SPRUCE', '', 'is', 'E2')`);
-    expect(await db.rows('SELECT entity_id, entity_number FROM entity_filings ORDER BY 1')).toEqual([
-      { entity_id: 'E1', entity_number: '10' },
-      { entity_id: 'E2', entity_number: '20' },
-    ]);
-  });
-});

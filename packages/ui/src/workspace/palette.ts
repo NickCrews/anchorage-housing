@@ -20,7 +20,7 @@ export const TYPE_COLOR: Record<LinkTarget, Rgb> = {
   registration: [5, 150, 105],
   parcel: [217, 119, 6],
   host: [2, 132, 199],
-  entity: [124, 58, 237],
+  person_or_org: [124, 58, 237],
   person: [124, 58, 237],
   company: [124, 58, 237],
   voter: [15, 118, 110],

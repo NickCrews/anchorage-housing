@@ -31,7 +31,7 @@ const RECORDS_SHOWN = 6;
 export const NamesMatched: FC<{ id: string }> = ({ id }) => {
   const { rows, error } = useQuery(
     `SELECT source, name, coalesce(note, '') AS note, decided_by, max(decided_on) AS decided_on, list(DISTINCT record_key ORDER BY record_key) AS keys
-     FROM records_evidence WHERE entity_id = ${sqlString(id)} GROUP BY ALL ORDER BY source, name`,
+     FROM records_evidence WHERE linked_id = ${sqlString(id)} GROUP BY ALL ORDER BY source, name`,
   );
   if (rows.length === 0 && !error) return null;
   return (

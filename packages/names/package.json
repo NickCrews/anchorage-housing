@@ -1,9 +1,9 @@
 {
-  "name": "@anchorage-housing/entities",
+  "name": "@anchorage-housing/names",
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "The hand-maintained entities files: reading, checking, appending decisions, loading them into the database, and proposals to review",
+  "description": "The hand-maintained files of people and organizations: reading, checking and editing them, loading them into the database, and proposals to review",
   "license": "MIT",
   "exports": {
     "./*": "./src/*.ts"

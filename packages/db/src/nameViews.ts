@@ -1,21 +1,24 @@
 /**
- * The entity views: who the people and organizations behind owners, hosts,
- * registrants and licensees are.
+ * The people and organizations behind owners, hosts, registrants and
+ * licensees.
  *
- * A **mention** is one appearance of an entity in a source: a parcel's owner of
+ * A **mention** is one appearance of a name in a source: a parcel's owner of
  * record, a registration's registrant, an Airbnb host account, a license's
  * licensee. Its **evidence key** is its normalized name and address
- * (`name_key`, `address_key`). Decisions in `curated_entity_decisions` are
- * made about evidence keys, not about mentions, so a new mention with a key
- * already decided (the same company at the same address, on a parcel bought
- * yesterday) is linked without anyone deciding again.
+ * (`name_key`, `address_key`). Reviewers say who an evidence key is, not who a
+ * mention is, so a new mention with a known key (the same company at the same
+ * address, on a parcel bought yesterday) is linked without anyone looking
+ * again.
  *
- * Linking is never automatic. `entity_link_proposals` proposes; a person or
- * agent decides, by appending to `curated/entities/decisions.csv`.
+ * `linked_id` is the person or organization it is linked to. The id says which
+ * (`ID_PREFIXES`), and whether the State has them on file.
  *
- * Changing `nameKeySql` or `addressKeySql` changes keys that decisions were
- * made about. Re-key the decisions file in the same change: each decision
- * keeps an example name and address for that.
+ * `name_link_proposals` proposes links; a reviewer records them in the files
+ * under `curated/names/`.
+ *
+ * Changing `nameKeySql` or `addressKeySql` changes the keys in those files.
+ * Re-key them in the same change: each link keeps an example name and address
+ * for that.
  */
 
 import { sql, type SQL, type SQLWrapper } from 'drizzle-orm';
@@ -41,12 +44,17 @@ import {
   type Query,
 } from './query.ts';
 import {
-  curatedEntities,
-  curatedEntityDecisions,
-  curatedEntityRelations,
+  curatedHostLinks,
+  curatedIgnoredNames,
   curatedMailDrops,
+  curatedNameLinks,
+  curatedOrgRelations,
+  curatedOrgs,
+  curatedPeople,
   derivedAddressKeys,
   derivedNameKeys,
+  formerStateEntities,
+  formerStateVoters,
   propertyParcels,
   stateBusinessLicenses,
   stateEntities,
@@ -63,15 +71,26 @@ import {
   SHORT_TERM_RENTALS,
 } from './views.ts';
 
-/** The entity a decision links a key to when the key names no entity: 'Airbnb', 'None'. */
-export const NOT_AN_ENTITY_ID = 'E000000';
+/** What the ids of people and organizations start with, by where they come from. */
+export const ID_PREFIXES = { voter: 'psnvoter', person: 'psnmanual', filing: 'orgstate', org: 'orgmanual' } as const;
 
-/** One person or one organization each: a couple is two `person` entities. */
-export const ENTITY_KINDS = ['person', 'company', 'trust', 'government', 'nonprofit', 'none'] as const;
-export type EntityKind = (typeof ENTITY_KINDS)[number];
+/** Whether an id is a person's; the others are organizations'. */
+const isPerson = (linkedId: SQLWrapper): SQL => sql`starts_with(${linkedId}, 'psn')`;
+
+/** An id without its prefix, where it has that prefix. */
+const idWithout = (prefix: string, linkedId: SQLWrapper): SQL =>
+  sql`CASE WHEN starts_with(${linkedId}, ${prefix}) THEN ${linkedId}[${sql.raw(String(prefix.length + 1))}:] END`;
+
+/** What `name_facts` links a name to that names nobody. */
+const NOBODY = 'nobody';
+
+/** One organization each. */
+export const ORG_KINDS = ['company', 'trust', 'government', 'nonprofit'] as const;
+export type OrgKind = (typeof ORG_KINDS)[number];
 
 /**
- * What one entity can be to another. The first four say what a document says.
+ * What a person or organization can be to an organization. The first four say
+ * what a document says.
  * member_of: owns part of it, as a member, shareholder, partner or owner in a
  * company filing. trustee_of: named as a trustee, or as a person the trust is
  * for. manages_for: runs it, as a manager, officer or director with no share.
@@ -79,13 +98,13 @@ export type EntityKind = (typeof ENTITY_KINDS)[number];
  * document ties them, such as a shared mailing address, and what one is to the
  * other is not known.
  */
-export const ENTITY_RELATIONS = ['member_of', 'trustee_of', 'manages_for', 'agent_for', 'associated_with'] as const;
-export type EntityRelation = (typeof ENTITY_RELATIONS)[number];
+export const ORG_RELATIONS = ['member_of', 'trustee_of', 'manages_for', 'agent_for', 'associated_with'] as const;
+export type OrgRelation = (typeof ORG_RELATIONS)[number];
 
 /**
- * A decision's verdict about an evidence key and an entity. 'is': the key
- * names that entity alone. 'includes': it names that entity among others, as
- * 'SMITH JOHN & JANE' names two people. 'is_not': it does not name it.
+ * What an evidence key is to a person or organization. 'is': it names that one
+ * alone. 'includes': it names that one among others, as 'SMITH JOHN & JANE'
+ * names two people. 'is_not': it does not name it.
  */
 export const VERDICTS = ['is', 'includes', 'is_not'] as const;
 export type Verdict = (typeof VERDICTS)[number];
@@ -140,7 +159,7 @@ export function nameKeySql(name: SQLWrapper): SQL {
  * An address's key: the street line, upper case, without punctuation and
  * unit words, with street types and directions abbreviated, then the 5-digit
  * zip, then 'PMB <n>' when the owner name carries one. '' when there is no
- * street line, so a decision with an empty address_key ("any address")
+ * street line, so a fact with an empty address_key ("any address")
  * covers mentions with none.
  */
 export function addressKeySql(line: SQLWrapper, zip: SQLWrapper, pmb: SQLWrapper = NULL): SQL {
@@ -206,7 +225,7 @@ export const MAIL_DROP_MIN_SURNAMES = 8;
 // --------------------------------------------------------------------------
 // Mentions
 
-/** One branch of `entity_mentions`: a source's records under one role. */
+/** One branch of `name_mentions`: a source's records under one role. */
 interface MentionSource {
   source: string;
   role: string;
@@ -333,7 +352,7 @@ const MENTION_SOURCES: readonly MentionSource[] = [
   registrants(),
   muniLicensees(),
   stateLicenseNames('licensee'),
-  // entity_mentions drops a trade name whose key is the licensee's.
+  // name_mentions drops a trade name whose key is the licensee's.
   stateLicenseNames('trade_name'),
 ];
 
@@ -388,9 +407,9 @@ function mentionsOf(m: MentionSource): Query<MentionFields> {
 /**
  * Fill the key caches with every name and address the sources hold that
  * they lack. Run by `connect`, and before publishing, so the published file
- * needs no regexes to read `entity_mentions`.
+ * needs no regexes to read `name_mentions`.
  */
-export function refreshEntityKeysSql(): string {
+export function refreshNameKeysSql(): string {
   const [first, ...rest] = MENTION_SOURCES.map((m) =>
     select({ name: m.name }, sql`FROM ${m.from} WHERE ${m.where}`),
   );
@@ -442,11 +461,11 @@ export function refreshEntityKeysSql(): string {
 }
 
 /**
- * One row per mention: an entity's appearance in a source, under a role. The
+ * One row per mention: a name's appearance in a source, under a role. The
  * record_key identifies the record within its source.
  */
-export const entityMentions = defineView(
-  'entity_mentions',
+export const nameMentions = defineView(
+  'name_mentions',
   mentionColumns,
   () => {
     const l = aliased(listingsActiveWithRegistration, 'l');
@@ -501,89 +520,216 @@ function hostNameKey(hostId: SQLWrapper): SQL {
   return sql`('AIRBNB HOST ' || ${hostId}::VARCHAR)`;
 }
 
-const decisionColumns = {
-  seq: integer('seq'),
-  decidedOn: day('decided_on'),
-  decidedBy: varchar('decided_by'),
+const factColumns = {
   nameKey: varchar('name_key'),
   addressKey: varchar('address_key'),
   verdict: varchar('verdict'),
-  entityId: varchar('entity_id'),
+  linkedId: varchar('linked_id'),
   exampleName: varchar('example_name'),
   exampleAddress: varchar('example_address'),
+  decidedOn: day('decided_on'),
+  decidedBy: varchar('decided_by'),
   note: varchar('note'),
 };
 
-/** The decisions that hold: the latest for each (name_key, address_key, entity_id). */
-export const entityDecisions = defineView('entity_decisions', decisionColumns, () => {
-  const d = aliased(curatedEntityDecisions, 'd');
-  return select(
-    columnsOf(d),
-    sql`FROM ${d} QUALIFY row_number() OVER (
-      PARTITION BY ${d.nameKey}, ${d.addressKey}, ${d.entityId} ORDER BY ${d.seq} DESC
-    ) = 1`,
+/** The reviewed facts about who a name or host account is, each under its evidence key. */
+export const nameFacts = defineView(
+  'name_facts',
+  factColumns,
+  () => {
+    const n = aliased(curatedNameLinks, 'n');
+    const h = aliased(curatedHostLinks, 'h');
+    const i = aliased(curatedIgnoredNames, 'i');
+    return unionAll(
+      select(
+        {
+          nameKey: n.nameKey,
+          addressKey: n.addressKey,
+          verdict: n.verdict,
+          linkedId: n.linkedId,
+          exampleName: n.exampleName,
+          exampleAddress: n.exampleAddress,
+          decidedOn: n.decidedOn,
+          decidedBy: n.decidedBy,
+          note: n.note,
+        },
+        sql`FROM ${n}`,
+      ),
+      select(
+        {
+          nameKey: hostNameKey(h.hostId),
+          addressKey: sql`''`,
+          verdict: h.verdict,
+          linkedId: h.linkedId,
+          exampleName: NULL,
+          exampleAddress: NULL,
+          decidedOn: h.decidedOn,
+          decidedBy: h.decidedBy,
+          note: h.note,
+        },
+        sql`FROM ${h}`,
+      ),
+      select(
+        {
+          nameKey: i.nameKey,
+          addressKey: sql`''`,
+          verdict: sql`'is'`,
+          linkedId: sql`${NOBODY}`,
+          exampleName: NULL,
+          exampleAddress: NULL,
+          decidedOn: i.decidedOn,
+          decidedBy: i.decidedBy,
+          note: i.note,
+        },
+        sql`FROM ${i}`,
+      ),
+    );
+  },
+  {
+    comment:
+      "What reviewers found about who a name is: the person or organization (linked_id) that an evidence key names, alone ('is') or among others ('includes'), or does not name ('is_not'). A linked_id of 'nobody' is a name to ignore.",
+  },
+);
+
+/** A voter's name in capitals as a name to show: 'Jane McDoe'. */
+function properNameSql(name: SQLWrapper): SQL {
+  return sql`array_to_string(list_transform(string_split(lower(${name}), ' '), lambda w: CASE
+    WHEN w IN ('ii', 'iii', 'iv') THEN upper(w)
+    WHEN regexp_matches(w, '^mc[a-z]{3}') THEN 'Mc' || upper(w[3]) || w[4:]
+    ELSE upper(w[1]) || w[2:] END), ' ')`;
+}
+
+/** Everyone the facts name, with the name to show: a reviewer's, else the State's. */
+const knownLinked = () => {
+  const p = aliased(curatedPeople, 'p');
+  const o = aliased(curatedOrgs, 'o');
+  const f = aliased(nameFacts, 'f');
+  const r = aliased(curatedOrgRelations, 'r');
+  const known = cte(
+    'known',
+    union(
+      select({ linkedId: p.personId }, sql`FROM ${p}`),
+      select({ linkedId: o.orgId }, sql`FROM ${o}`),
+      select({ linkedId: f.linkedId }, sql`FROM ${f} WHERE ${f.verdict} <> 'is_not' AND ${f.linkedId} <> ${NOBODY}`),
+      select({ linkedId: r.linkedId }, sql`FROM ${r}`),
+      select({ linkedId: r.orgId }, sql`FROM ${r}`),
+    ),
   );
-});
+  const v = aliased(stateVoters, 'v');
+  const fv = aliased(formerStateVoters, 'fv');
+  const s = aliased(stateEntities, 's');
+  const fs = aliased(formerStateEntities, 'fs');
+  const voterIds = sql`SELECT ${idWithout(ID_PREFIXES.voter, known.linkedId)} FROM ${known} WHERE ${isPerson(known.linkedId)}`;
+  const numbers = sql`SELECT ${idWithout(ID_PREFIXES.filing, known.linkedId)} FROM ${known} WHERE NOT ${isPerson(known.linkedId)}`;
+  const voterNames = (t: typeof v | typeof fv) =>
+    select(
+      { linkedId: sql`${ID_PREFIXES.voter} || ${t.voterId}`, name: properNameSql(voterNameSql(t)) },
+      sql`FROM ${t} WHERE ${t.voterId} IN (${voterIds})`,
+    );
+  const filingNames = (t: typeof s | typeof fs) =>
+    select(
+      { linkedId: sql`${ID_PREFIXES.filing} || ${t.entityNumber}`, name: sql`${t.legalName}` },
+      sql`FROM ${t} WHERE ${t.entityNumber} IN (${numbers})`,
+    );
+  const named = cte(
+    'state_names',
+    unionAll(
+      voterNames(v),
+      voterNames(fv),
+      filingNames(s),
+      filingNames(fs),
+    ),
+  );
+  return { known, named, p, o };
+};
+
+/** Every person and organization that a reviewer named or recorded, under one id column. */
+export const linkedNames = defineView(
+  'linked_names',
+  {
+    linkedId: varchar('linked_id'),
+    kind: varchar('kind'),
+    name: varchar('name'),
+    note: varchar('note'),
+  },
+  () => {
+    const { known, named, p, o } = knownLinked();
+    return withCtes(
+      [known, named],
+      select(
+        {
+          linkedId: known.linkedId,
+          kind: sql`CASE WHEN ${isPerson(known.linkedId)} THEN 'person' ELSE coalesce(${o.kind}, 'company') END`,
+          name: sql`coalesce(${p.name}, ${o.name}, ${named.name})`,
+          note: sql`coalesce(${p.note}, ${o.note})`,
+        },
+        sql`FROM ${known}
+          LEFT JOIN ${named} ON ${named.linkedId} = ${known.linkedId}
+          LEFT JOIN ${p} ON ${p.personId} = ${known.linkedId}
+          LEFT JOIN ${o} ON ${o.orgId} = ${known.linkedId}`,
+      ),
+    );
+  },
+  { comment: 'The people and organizations behind the names in the sources: linked_id, kind (person, or an organization kind) and the name to show.' },
+);
 
 /**
- * Every mention with the entities its key is linked to. status: 'linked' to
- * entity_ids, one entity or the several a name lists; 'conflict' when the
- * decisions disagree, with the entities they name in conflict_entity_ids;
- * 'not_an_entity' when linked to NOT_AN_ENTITY_ID; 'unlinked' when no
- * decision covers its key.
+ * Every mention with who its key is linked to. status: 'linked' to linked_ids,
+ * one or the several a name lists; 'conflict' when the facts disagree, with
+ * those they name in conflict_ids; 'ignored' for a name that names nobody;
+ * 'unlinked' when no fact covers its key.
  *
- * A decision about a name at one address is more specific than one about the
- * name at any address (address_key ''), and the most specific level with a
- * decision for an entity decides for that entity; an 'is_not' there cancels
- * an 'is' or 'includes' at the other. Among the entities linked, only those at
- * the most specific level count. The key is linked when they are one 'is', or
- * any number of 'includes' (a name listing several entities); anything else
- * is a conflict.
+ * A fact about a name at one address is more specific than one about the name
+ * at any address (address_key ''), and the most specific level with a fact
+ * about an id decides for that id; an 'is_not' there cancels an 'is' or
+ * 'includes' at the other. Among the ids linked, only those at the most
+ * specific level count. The key is linked when they are one 'is', or any
+ * number of 'includes' (a name listing several people); anything else is a
+ * conflict.
  */
-export const entityMentionsResolved = defineView(
-  'entity_mentions_resolved',
+export const nameMentionsResolved = defineView(
+  'name_mentions_resolved',
   {
     ...mentionColumns,
-    entityIds: varcharList('entity_ids'),
-    conflictEntityIds: varcharList('conflict_entity_ids'),
+    linkedIds: varcharList('linked_ids'),
+    conflictIds: varcharList('conflict_ids'),
     linkedBy: varchar('linked_by'),
     status: varchar('status'),
   },
   () => {
-    const m = cte('m', select(columnsOf(entityMentions), sql`FROM ${entityMentions}`));
+    const m = cte('m', select(columnsOf(nameMentions), sql`FROM ${nameMentions}`));
     const k = cte('keys', selectDistinct({ nameKey: m.nameKey, addressKey: m.addressKey }, sql`FROM ${m}`));
-    const d = aliased(entityDecisions, 'd');
+    const d = aliased(nameFacts, 'd');
     const c = cte(
       'candidates',
       select(
         {
           nameKey: k.nameKey,
           addressKey: k.addressKey,
-          entityId: d.entityId,
+          linkedId: d.linkedId,
           verdict: d.verdict,
-          seq: d.seq,
           specificity: sql`CASE WHEN ${d.addressKey} = ${k.addressKey} THEN 2 ELSE 1 END`,
         },
         sql`FROM ${k} JOIN ${d}
           ON ${d.nameKey} = ${k.nameKey} AND (${d.addressKey} = ${k.addressKey} OR ${d.addressKey} = '')`,
       ),
     );
-    const perEntity = cte(
-      'per_entity',
+    const perId = cte(
+      'per_id',
       select(
         columnsOf(c),
         sql`FROM ${c} QUALIFY row_number() OVER (
-          PARTITION BY ${c.nameKey}, ${c.addressKey}, ${c.entityId} ORDER BY ${c.specificity} DESC, ${c.seq} DESC
+          PARTITION BY ${c.nameKey}, ${c.addressKey}, ${c.linkedId} ORDER BY ${c.specificity} DESC
         ) = 1`,
       ),
     );
     const linked = cte(
       'linked',
       select(
-        columnsOf(perEntity),
-        sql`FROM ${perEntity} WHERE ${perEntity.verdict} IN ('is', 'includes')
-          QUALIFY ${perEntity.specificity} = max(${perEntity.specificity}) OVER (
-            PARTITION BY ${perEntity.nameKey}, ${perEntity.addressKey}
+        columnsOf(perId),
+        sql`FROM ${perId} WHERE ${perId.verdict} IN ('is', 'includes')
+          QUALIFY ${perId.specificity} = max(${perId.specificity}) OVER (
+            PARTITION BY ${perId.nameKey}, ${perId.addressKey}
           )`,
       ),
     );
@@ -593,10 +739,10 @@ export const entityMentionsResolved = defineView(
         {
           nameKey: linked.nameKey,
           addressKey: linked.addressKey,
-          entityIds: sql`list(${linked.entityId} ORDER BY ${linked.entityId})`,
+          linkedIds: sql`list(${linked.linkedId} ORDER BY ${linked.linkedId})`,
           status: sql`CASE
             WHEN count(*) FILTER (${linked.verdict} = 'is') = 1 AND count(*) = 1 THEN
-              CASE WHEN min(${linked.entityId}) = ${NOT_AN_ENTITY_ID} THEN 'not_an_entity' ELSE 'linked' END
+              CASE WHEN min(${linked.linkedId}) = ${NOBODY} THEN 'ignored' ELSE 'linked' END
             WHEN count(*) FILTER (${linked.verdict} = 'is') = 0 THEN 'linked'
             ELSE 'conflict'
           END`,
@@ -606,12 +752,12 @@ export const entityMentionsResolved = defineView(
       ),
     );
     return withCtes(
-      [m, k, c, perEntity, linked, l],
+      [m, k, c, perId, linked, l],
       select(
         {
           ...columnsOf(m),
-          entityIds: sql`CASE WHEN ${l.status} = 'linked' THEN ${l.entityIds} END`,
-          conflictEntityIds: sql`CASE WHEN ${l.status} = 'conflict' THEN ${l.entityIds} END`,
+          linkedIds: sql`CASE WHEN ${l.status} = 'linked' THEN ${l.linkedIds} END`,
+          conflictIds: sql`CASE WHEN ${l.status} = 'conflict' THEN ${l.linkedIds} END`,
           linkedBy: l.linkedBy,
           status: sql`coalesce(${l.status}, 'unlinked')`,
         },
@@ -621,41 +767,41 @@ export const entityMentionsResolved = defineView(
   },
   {
     comment:
-      'entity_mentions with the entities the decisions in curated_entity_decisions link its evidence key to (entity_ids), and status: linked, conflict, not_an_entity or unlinked.',
+      'name_mentions with the people and organizations that name_facts links its evidence key to (linked_ids), and status: linked, conflict, ignored or unlinked.',
   },
 );
 
 /**
- * One row per linked mention and entity: a mention of 'SMITH JOHN & JANE'
- * linked to both is two rows. entities_named is how many entities the
- * mention names.
+ * One row per mention and person or organization it is linked to: a mention
+ * of 'SMITH JOHN & JANE' linked to both is two rows. ids_named is how many it
+ * names.
  */
-export const entityMentionLinks = defineView(
-  'entity_mention_links',
+export const nameLinks = defineView(
+  'name_links',
   {
     ...mentionColumns,
     linkedBy: varchar('linked_by'),
-    entityId: varchar('entity_id'),
-    entitiesNamed: integer('entities_named'),
+    linkedId: varchar('linked_id'),
+    idsNamed: integer('ids_named'),
   },
   () => {
-    const m = aliased(entityMentionsResolved, 'm');
+    const m = aliased(nameMentionsResolved, 'm');
     return select(
       {
-        ...omit(columnsOf(m), 'entityIds', 'conflictEntityIds', 'status'),
-        entityId: unnest(m.entityIds),
-        entitiesNamed: sql`len(${m.entityIds})::INTEGER`,
+        ...omit(columnsOf(m), 'linkedIds', 'conflictIds', 'status'),
+        linkedId: unnest(m.linkedIds),
+        idsNamed: sql`len(${m.linkedIds})::INTEGER`,
       },
       sql`FROM ${m} WHERE ${m.status} = 'linked'`,
     );
   },
-  { comment: 'One row per linked mention and entity: a name listing two people, linked to both, is two rows.' },
+  { comment: 'One row per mention and person or organization (linked_id) it is linked to: a name listing two people, linked to both, is two rows.' },
 );
 
 // --------------------------------------------------------------------------
 // Voters' evidence keys
 
-/** A voter name part's words, for matching against an entity's name: upper case, without apostrophes, split at anything else. */
+/** A voter name part's words, for matching against a person's name: upper case, without apostrophes, split at anything else. */
 function nameWordsSql(name: SQLWrapper): SQL {
   const words = replaceAll(sql`upper(coalesce(${name}, ''))`, [
     ["['’]", ''],
@@ -710,7 +856,7 @@ function voterMailingAddressSql(
  * Voters whose surname's first word is one of the words in `words` (a query
  * of one column), with their evidence keys. Computing keys for every
  * voter takes a second or two; this computes them for the voters a set of
- * decisions could name.
+ * facts could name.
  */
 function votersKeyed(words: SQL) {
   const v = aliased(stateVoters, 'v');
@@ -741,12 +887,12 @@ function wordsOf(keys: With<'nameKey'>): SQL {
 }
 
 /**
- * Decisions that match no mention and no voter: a typo, a key from before a
+ * Facts that match no mention and no voter: a typo, a key from before a
  * change to the normalization, or a record that left its source.
  */
-export const entityDecisionsUnmatched = defineView('entity_decisions_unmatched', decisionColumns, () => {
-  const d = aliased(entityDecisions, 'd');
-  const m = aliased(entityMentions, 'm');
+export const nameFactsUnmatched = defineView('name_facts_unmatched', factColumns, () => {
+  const d = aliased(nameFacts, 'd');
+  const m = aliased(nameMentions, 'm');
   const u = cte(
     'unmatched',
     select(
@@ -772,67 +918,66 @@ export const entityDecisionsUnmatched = defineView('entity_decisions_unmatched',
 // --------------------------------------------------------------------------
 // Relations and groups
 
-/** The relations that hold: the latest for each (entity, relation, other entity), if 'is'. */
-export const entityRelations = defineView(
-  'entity_relations',
+/** What people and organizations are to organizations, without the relations a reviewer ruled out. */
+export const orgRelations = defineView(
+  'org_relations',
   {
-    entityId: varchar('entity_id'),
+    linkedId: varchar('linked_id'),
     relation: varchar('relation'),
-    otherEntityId: varchar('other_entity_id'),
+    orgId: varchar('org_id'),
     decidedOn: day('decided_on'),
     decidedBy: varchar('decided_by'),
     note: varchar('note'),
   },
   () => {
-    const r = aliased(curatedEntityRelations, 'r');
+    const r = aliased(curatedOrgRelations, 'r');
     return select(
-      omit(columnsOf(r), 'seq', 'verdict'),
-      sql`FROM ${r} QUALIFY row_number() OVER (
-        PARTITION BY ${r.entityId}, ${r.relation}, ${r.otherEntityId} ORDER BY ${r.seq} DESC
-      ) = 1 AND ${r.verdict} = 'is'`,
+      omit(columnsOf(r), 'verdict'),
+      sql`FROM ${r} WHERE ${r.verdict} = 'is'`,
     );
   },
+  { comment: 'What each person or organization (linked_id) is to an organization (org_id): member_of, trustee_of, manages_for, agent_for or associated_with.' },
 );
 
 /**
- * Entities joined by member_of or trustee_of, transitively: a person, their
- * LLC and their trust form one group. group_id is the smallest entity_id in
- * it. An entity with no such relation is a group of one. The other relations
+ * People and organizations joined by member_of or trustee_of, transitively: a
+ * person, their LLC and their trust form one group. group_id is the smallest
+ * linked_id in it. One with no such relation is a group of one. The other relations
  * do not join groups: a manager's clients are not one owner, and neither are
  * all who share an address.
  */
-export const entityGroups = defineView(
-  'entity_groups',
+export const ownerGroups = defineView(
+  'owner_groups',
   {
-    entityId: varchar('entity_id'),
+    linkedId: varchar('linked_id'),
     groupId: varchar('group_id'),
   },
   () => {
-    const r = aliased(entityRelations, 'r');
+    const r = aliased(orgRelations, 'r');
     const joining = sql`FROM ${r} WHERE ${r.relation} IN ('member_of', 'trustee_of')`;
     const edges = cte(
       'edges',
       union(
-        select({ a: r.entityId, b: r.otherEntityId }, joining),
-        select({ a: r.otherEntityId, b: r.entityId }, joining),
+        select({ a: r.linkedId, b: r.orgId }, joining),
+        select({ a: r.orgId, b: r.linkedId }, joining),
       ),
     );
-    const c = aliased(curatedEntities, 'c');
+    const c = aliased(linkedNames, 'c');
     const reach = recursiveCte(
       'reach',
-      select({ entityId: c.entityId, reached: c.entityId }, sql`FROM ${c}`),
+      select({ linkedId: c.linkedId, reached: c.linkedId }, sql`FROM ${c}`),
       union,
       (self) =>
         select(
-          { entityId: self.entityId, reached: edges.b },
+          { linkedId: self.linkedId, reached: edges.b },
           sql`FROM ${self} JOIN ${edges} ON ${edges.a} = ${self.reached}`,
         ),
     );
     return withCtes(
       [edges, reach],
       select(
-        { entityId: reach.entityId, groupId: sql`min(${reach.reached})` },
-        sql`FROM ${reach} GROUP BY ${reach.entityId}`,
+        { linkedId: reach.linkedId, groupId: sql`min(${reach.reached})` },
+        sql`FROM ${reach} GROUP BY ${reach.linkedId}`,
       ),
     );
   },
@@ -865,8 +1010,8 @@ const literals = (values: readonly string[]): SQL =>
  * company names, so a name one company has is that company; a key several
  * share is left out.
  */
-export const stateEntityNames = defineView(
-  'state_entity_names',
+export const stateCompanyNames = defineView(
+  'state_company_names',
   { nameKey: varchar('name_key'), entityNumber: varchar('entity_number') },
   () => {
     const se = aliased(stateEntities, 'se');
@@ -885,36 +1030,21 @@ export const stateEntityNames = defineView(
       ),
     );
   },
-  { comment: "The State's company filing with each legal name (by entity_name_key), for names only one company has." },
+  { comment: "The State's company filing with each legal name (by name_key), for names only one company has." },
 );
 
-/** The State's filing of each company entity: the one with its name, or with a name a decision says is its. */
-export const entityFilings = defineView(
-  'entity_filings',
-  { entityId: varchar('entity_id'), entityNumber: varchar('entity_number') },
+/** The State's filing of each organization that has one: its id says which. */
+export const orgFilings = defineView(
+  'org_filings',
+  { orgId: varchar('org_id'), entityNumber: varchar('entity_number') },
   () => {
-    const c = aliased(curatedEntities, 'c');
-    const d = aliased(entityDecisions, 'd');
-    const names = cte(
-      'names',
-      union(
-        select({ entityId: c.entityId, nameKey: nameKeySql(c.name) }, sql`FROM ${c} WHERE ${c.kind} = 'company'`),
-        select(
-          { entityId: d.entityId, nameKey: d.nameKey },
-          sql`FROM ${d} JOIN ${c} ON ${c.entityId} = ${d.entityId} WHERE ${c.kind} = 'company' AND ${d.verdict} = 'is'`,
-        ),
-      ),
-    );
-    const n = aliased(stateEntityNames, 'n');
-    return withCtes(
-      [names],
-      selectDistinct(
-        { entityId: names.entityId, entityNumber: n.entityNumber },
-        sql`FROM ${names} JOIN ${n} ON ${n.nameKey} = ${names.nameKey}`,
-      ),
+    const c = aliased(linkedNames, 'c');
+    return select(
+      { orgId: c.linkedId, entityNumber: idWithout(ID_PREFIXES.filing, c.linkedId) },
+      sql`FROM ${c} WHERE starts_with(${c.linkedId}, ${ID_PREFIXES.filing})`,
     );
   },
-  { comment: "The State's filings (state_entities) of each company in entities, matched by name." },
+  { comment: "The State's filing (state_entities) of each organization that has one." },
 );
 
 /**
@@ -923,9 +1053,9 @@ export const entityFilings = defineView(
  * their own officials. A company or trust at the end of a chain, whose
  * officials the filings do not give, is a row with filed_as_person false.
  *
- * It needs no decision: a parcel's owner is a filed company when exactly one
+ * It needs no reviewer: a parcel's owner is a filed company when exactly one
  * has its name, since Alaska requires distinguishable names. The officials are
- * names in a filing, not entities: one person can be spelled two ways.
+ * names in a filing, not people: one person can be spelled two ways.
  */
 export const parcelOwnerOfficials = defineView(
   'parcel_owner_officials',
@@ -948,7 +1078,7 @@ export const parcelOwnerOfficials = defineView(
         sql`FROM ${se}`,
       ),
     );
-    const named = cte('named', select(columnsOf(stateEntityNames), sql`FROM ${stateEntityNames}`));
+    const named = cte('named', select(columnsOf(stateCompanyNames), sql`FROM ${stateCompanyNames}`));
     const o = aliased(stateEntityOfficials, 'o');
     const officials = cte(
       'officials',
@@ -990,7 +1120,7 @@ export const parcelOwnerOfficials = defineView(
               SELECT ${officials.companyNumber} FROM ${officials})`,
       ),
     );
-    const m = aliased(entityMentions, 'm');
+    const m = aliased(nameMentions, 'm');
     const owners = cte(
       'owners',
       select(
@@ -1071,17 +1201,17 @@ export const parcelOwnerOfficials = defineView(
 );
 
 // --------------------------------------------------------------------------
-// What entities hold
+// What people and organizations hold
 
-/** A CTE of all of entity_mention_links, so a view reads it once: each read of a view binds all the views under it. */
+/** A CTE of all of name_links, so a view reads it once: each read of a view binds all the views under it. */
 const allMentionLinks = (name: string) =>
-  cte(name, select(columnsOf(entityMentionLinks), sql`FROM ${entityMentionLinks}`));
+  cte(name, select(columnsOf(nameLinks), sql`FROM ${nameLinks}`));
 
 /**
  * CTEs ending in `listing_links`: one row per active listing, role ('host' or
- * 'owner') and linked entity, from the CTE `links` of entity_mention_links
- * rows. Built from that CTE, not from listings_active_with_entities, so a view
- * reads entity_mention_links once.
+ * 'owner') and linked id, from the CTE `links` of name_links
+ * rows. Built from that CTE, not from listings_active_with_names, so a view
+ * reads name_links once.
  */
 function listingLinksCtes(links: ReturnType<typeof allMentionLinks>) {
   const l = aliased(listingsActiveWithRegistration, 'l');
@@ -1096,12 +1226,12 @@ function listingLinksCtes(links: ReturnType<typeof allMentionLinks>) {
     'listing_links',
     unionAll(
       select(
-        { listingId: activeListings.listingId, role: sql`'host'`, entityId: links.entityId },
+        { listingId: activeListings.listingId, role: sql`'host'`, linkedId: links.linkedId },
         sql`FROM ${activeListings} JOIN ${links}
           ON ${links.source} = 'hosts' AND ${links.recordKey} = ${activeListings.hostId}::VARCHAR`,
       ),
       select(
-        { listingId: activeListings.listingId, role: sql`'owner'`, entityId: links.entityId },
+        { listingId: activeListings.listingId, role: sql`'owner'`, linkedId: links.linkedId },
         sql`FROM ${activeListings} JOIN ${links}
           ON ${links.source} = 'property_parcels' AND ${links.recordKey} = ${activeListings.registrationParcelId}`,
       ),
@@ -1111,13 +1241,13 @@ function listingLinksCtes(links: ReturnType<typeof allMentionLinks>) {
 }
 
 /**
- * Each active listing with the entities behind it: its host's, and through
- * the registration it shows, its registrant's and its parcel's owners'. Each
- * is a list, empty where the mention is not linked: a parcel owned by a
- * couple has two owner entities.
+ * Each active listing with who is behind it: its host, and through the
+ * registration it shows, its registrant and its parcel's owners. Each is a
+ * list, empty where the mention is not linked: a parcel owned by a couple has
+ * two owners.
  */
-export const listingsActiveWithEntities = defineView(
-  'listings_active_with_entities',
+export const listingsActiveWithNames = defineView(
+  'listings_active_with_names',
   {
     listingId: id('listing_id'),
     name: varchar('name'),
@@ -1126,16 +1256,16 @@ export const listingsActiveWithEntities = defineView(
     registrationId: varchar('registration_id'),
     parcelId: varchar('parcel_id'),
     communityCouncil: varchar('community_council'),
-    hostEntityIds: varcharList('host_entity_ids'),
-    registrantEntityIds: varcharList('registrant_entity_ids'),
-    ownerEntityIds: varcharList('owner_entity_ids'),
+    hostedBy: varcharList('hosted_by'),
+    registeredBy: varcharList('registered_by'),
+    ownedBy: varcharList('owned_by'),
   },
   () => {
-    const m = aliased(entityMentionsResolved, 'm');
+    const m = aliased(nameMentionsResolved, 'm');
     const ids = cte(
       'ids',
       select(
-        { source: m.source, recordKey: m.recordKey, entityIds: m.entityIds },
+        { source: m.source, recordKey: m.recordKey, linkedIds: m.linkedIds },
         sql`FROM ${m}
           WHERE ${m.source} IN ('hosts', 'registrations', 'property_parcels') AND ${m.status} = 'linked'`,
       ),
@@ -1155,9 +1285,9 @@ export const listingsActiveWithEntities = defineView(
           registrationId: l.registrationId,
           parcelId: l.registrationParcelId,
           communityCouncil: l.registrationCommunityCouncil,
-          hostEntityIds: sql`coalesce(${h.entityIds}, [])`,
-          registrantEntityIds: sql`coalesce(${r.entityIds}, [])`,
-          ownerEntityIds: sql`coalesce(${o.entityIds}, [])`,
+          hostedBy: sql`coalesce(${h.linkedIds}, [])`,
+          registeredBy: sql`coalesce(${r.linkedIds}, [])`,
+          ownedBy: sql`coalesce(${o.linkedIds}, [])`,
         },
         sql`FROM ${l}
           LEFT JOIN ${h} ON ${h.source} = 'hosts' AND ${h.recordKey} = ${l.hostId}::VARCHAR
@@ -1168,7 +1298,7 @@ export const listingsActiveWithEntities = defineView(
   },
   {
     comment:
-      "Active listings with the entities of their host, of the registrant of the registration they show, and of the owners of record of that registration's parcel, as lists, empty where a mention is not linked.",
+      "Active listings with the people and organizations linked to their host, to the registrant of the registration they show, and to the owners of record of that registration's parcel, as lists, empty where a mention is not linked.",
   },
 );
 
@@ -1196,36 +1326,40 @@ function parcelTotals(
   };
 }
 
+const holdingColumns = {
+  groupId: varchar('group_id'),
+  name: varchar('name'),
+  note: varchar('note'),
+  mentions: integer('mentions'),
+  roles: varcharList('roles'),
+  nameKeys: integer('name_keys'),
+  addressKeys: integer('address_keys'),
+  exampleNames: varcharList('example_names'),
+  mailingPlaces: varcharList('mailing_places'),
+  mailOutsideAlaska: boolean('mail_outside_alaska'),
+  parcels: integer('parcels'),
+  livingUnits: integer('living_units'),
+  strParcels: integer('str_parcels'),
+  homeownerExemptionAddresses: varcharList('homeowner_exemption_addresses'),
+  listingsOfOwnedParcels: integer('listings_of_owned_parcels'),
+  listingsHosted: integer('listings_hosted'),
+  ownersHostedFor: integer('owners_hosted_for'),
+  registrationsActive: integer('registrations_active'),
+  stateBusinessLicenses: integer('state_business_licenses'),
+};
+
 /**
- * One row per entity, with what the sources say it holds, and its group
- * (entity_groups). Counts, not labels:
- * owner_entities_hosted_for is how many other owner entities' listings the
- * entity hosts, and where a host becomes a manager is drawn downstream.
+ * One row per person or organization, with what the sources say they hold, and
+ * their group (owner_groups). Counts, not labels: owners_hosted_for is how many
+ * other owners' listings they host, and where a host becomes a manager is drawn
+ * downstream. `people` and `orgs` have the same rows, apart.
  */
-export const entities = defineView(
-  'entities',
+export const peopleAndOrgs = defineView(
+  'people_and_orgs',
   {
-    entityId: varchar('entity_id'),
-    groupId: varchar('group_id'),
+    linkedId: varchar('linked_id'),
     kind: varchar('kind'),
-    name: varchar('name'),
-    note: varchar('note'),
-    mentions: integer('mentions'),
-    roles: varcharList('roles'),
-    nameKeys: integer('name_keys'),
-    addressKeys: integer('address_keys'),
-    exampleNames: varcharList('example_names'),
-    mailingPlaces: varcharList('mailing_places'),
-    mailOutsideAlaska: boolean('mail_outside_alaska'),
-    parcels: integer('parcels'),
-    livingUnits: integer('living_units'),
-    strParcels: integer('str_parcels'),
-    homeownerExemptionAddresses: varcharList('homeowner_exemption_addresses'),
-    listingsOfOwnedParcels: integer('listings_of_owned_parcels'),
-    listingsHosted: integer('listings_hosted'),
-    ownerEntitiesHostedFor: integer('owner_entities_hosted_for'),
-    registrationsActive: integer('registrations_active'),
-    stateBusinessLicenses: integer('state_business_licenses'),
+    ...holdingColumns,
   },
   () => {
     const m = allMentionLinks('m');
@@ -1233,7 +1367,7 @@ export const entities = defineView(
       'mentions',
       select(
         {
-          entityId: m.entityId,
+          linkedId: m.linkedId,
           mentions: sql`count(*)::INTEGER`,
           roles: sql`list(DISTINCT ${m.role} ORDER BY ${m.role})`,
           nameKeys: sql`count(DISTINCT ${m.nameKey})::INTEGER`,
@@ -1245,16 +1379,16 @@ export const entities = defineView(
             WHERE ${m.source} = 'state_business_licenses' AND ${m.role} = 'licensee'
           )::INTEGER`,
         },
-        sql`FROM ${m} GROUP BY ${m.entityId}`,
+        sql`FROM ${m} GROUP BY ${m.linkedId}`,
       ),
     );
     const p = aliased(propertyParcels, 'p');
     const owned = cte(
       'owned',
       select(
-        { entityId: m.entityId, ...parcelTotals(p, m.strActive) },
+        { linkedId: m.linkedId, ...parcelTotals(p, m.strActive) },
         sql`FROM ${m} JOIN ${p} ON ${p.parcelId} = ${m.recordKey}
-          WHERE ${m.source} = 'property_parcels' GROUP BY ${m.entityId}`,
+          WHERE ${m.source} = 'property_parcels' GROUP BY ${m.linkedId}`,
       ),
     );
     const { activeListings, listingLinks } = listingLinksCtes(m);
@@ -1264,39 +1398,39 @@ export const entities = defineView(
       'hosted',
       select(
         {
-          entityId: h.entityId,
+          linkedId: h.linkedId,
           listingsHosted: sql`count(DISTINCT ${h.listingId})::INTEGER`,
-          ownerEntitiesHostedFor: sql`count(DISTINCT ${o.entityId})
-            FILTER (WHERE ${o.entityId} <> ${h.entityId})::INTEGER`,
+          ownersHostedFor: sql`count(DISTINCT ${o.linkedId})
+            FILTER (WHERE ${o.linkedId} <> ${h.linkedId})::INTEGER`,
         },
         sql`FROM ${h} LEFT JOIN ${o} ON ${o.listingId} = ${h.listingId} AND ${o.role} = 'owner'
-          WHERE ${h.role} = 'host' GROUP BY ${h.entityId}`,
+          WHERE ${h.role} = 'host' GROUP BY ${h.linkedId}`,
       ),
     );
     const listed = cte(
       'listed',
       select(
-        { entityId: o.entityId, listingsOfOwnedParcels: sql`count(DISTINCT ${o.listingId})::INTEGER` },
-        sql`FROM ${o} WHERE ${o.role} = 'owner' GROUP BY ${o.entityId}`,
+        { linkedId: o.linkedId, listingsOfOwnedParcels: sql`count(DISTINCT ${o.listingId})::INTEGER` },
+        sql`FROM ${o} WHERE ${o.role} = 'owner' GROUP BY ${o.linkedId}`,
       ),
     );
     const registered = cte(
       'registered',
       select(
-        { entityId: m.entityId, registrationsActive: sql`count(*)::INTEGER` },
-        sql`FROM ${m} WHERE ${m.source} = 'registrations' AND ${m.strActive} GROUP BY ${m.entityId}`,
+        { linkedId: m.linkedId, registrationsActive: sql`count(*)::INTEGER` },
+        sql`FROM ${m} WHERE ${m.source} = 'registrations' AND ${m.strActive} GROUP BY ${m.linkedId}`,
       ),
     );
-    const c = aliased(curatedEntities, 'c');
-    const g = aliased(entityGroups, 'g');
+    const c = aliased(linkedNames, 'c');
+    const g = aliased(ownerGroups, 'g');
     const orZero = (count: SQLWrapper) => sql`coalesce(${count}, 0)`;
     return withCtes(
       [m, mentions, owned, activeListings, listingLinks, hosted, listed, registered],
       select(
         {
-          entityId: c.entityId,
-          groupId: g.groupId,
+          linkedId: c.linkedId,
           kind: c.kind,
+          groupId: g.groupId,
           name: c.name,
           note: c.note,
           mentions: orZero(mentions.mentions),
@@ -1312,39 +1446,66 @@ export const entities = defineView(
           homeownerExemptionAddresses: owned.homeownerExemptionAddresses,
           listingsOfOwnedParcels: orZero(listed.listingsOfOwnedParcels),
           listingsHosted: orZero(hosted.listingsHosted),
-          ownerEntitiesHostedFor: orZero(hosted.ownerEntitiesHostedFor),
+          ownersHostedFor: orZero(hosted.ownersHostedFor),
           registrationsActive: orZero(registered.registrationsActive),
           stateBusinessLicenses: orZero(mentions.stateBusinessLicenses),
         },
         sql`FROM ${c}
-          LEFT JOIN ${g} ON ${g.entityId} = ${c.entityId}
-          LEFT JOIN ${mentions} ON ${mentions.entityId} = ${c.entityId}
-          LEFT JOIN ${owned} ON ${owned.entityId} = ${c.entityId}
-          LEFT JOIN ${hosted} ON ${hosted.entityId} = ${c.entityId}
-          LEFT JOIN ${listed} ON ${listed.entityId} = ${c.entityId}
-          LEFT JOIN ${registered} ON ${registered.entityId} = ${c.entityId}
-          WHERE ${c.entityId} <> ${NOT_AN_ENTITY_ID}`,
+          LEFT JOIN ${g} ON ${g.linkedId} = ${c.linkedId}
+          LEFT JOIN ${mentions} ON ${mentions.linkedId} = ${c.linkedId}
+          LEFT JOIN ${owned} ON ${owned.linkedId} = ${c.linkedId}
+          LEFT JOIN ${hosted} ON ${hosted.linkedId} = ${c.linkedId}
+          LEFT JOIN ${listed} ON ${listed.linkedId} = ${c.linkedId}
+          LEFT JOIN ${registered} ON ${registered.linkedId} = ${c.linkedId}`,
       ),
     );
   },
   {
     comment:
-      'One row per entity in curated_entities, with what its linked mentions hold: parcels, living units, homeowner-exempt addresses, listings hosted, owner entities hosted for, registrations, mailing places.',
+      'One row per person or organization in linked_names, with what their linked mentions hold: parcels, living units, homeowner-exempt addresses, listings hosted, owners hosted for, registrations, mailing places. The views people and orgs have the same rows, apart.',
   },
 );
 
+/** The people in people_and_orgs. */
+export const people = defineView(
+  'people',
+  { personId: varchar('person_id'), ...holdingColumns },
+  () => {
+    const e = aliased(peopleAndOrgs, 'e');
+    return select(
+      { personId: e.linkedId, ...omit(columnsOf(e), 'linkedId', 'kind') },
+      sql`FROM ${e} WHERE ${e.kind} = 'person'`,
+    );
+  },
+  { comment: 'One row per person behind the names in the sources, with what their linked mentions hold.' },
+);
+
+/** The organizations in people_and_orgs. */
+export const orgs = defineView(
+  'orgs',
+  { orgId: varchar('org_id'), kind: varchar('kind'), ...holdingColumns },
+  () => {
+    const e = aliased(peopleAndOrgs, 'e');
+    return select(
+      { orgId: e.linkedId, kind: e.kind, ...omit(columnsOf(e), 'linkedId', 'kind') },
+      sql`FROM ${e} WHERE ${e.kind} <> 'person'`,
+    );
+  },
+  { comment: 'One row per organization (company, trust, government or nonprofit) behind the names in the sources, with what its linked mentions hold.' },
+);
+
 /**
- * One row per entity group (entity_groups): what its entities hold together,
+ * One row per owner group (owner_groups): what its members hold together,
  * each parcel and listing counted once however many of them it names. The
  * answer to "how much does this owner hold" when the owner holds through
  * companies and trusts.
  */
-export const entityGroupHoldings = defineView(
-  'entity_group_holdings',
+export const ownerGroupHoldings = defineView(
+  'owner_group_holdings',
   {
     groupId: varchar('group_id'),
-    entities: integer('entities'),
-    entityNames: varcharList('entity_names'),
+    members: integer('members'),
+    names: varcharList('names'),
     kinds: varcharList('kinds'),
     parcels: integer('parcels'),
     livingUnits: integer('living_units'),
@@ -1357,15 +1518,15 @@ export const entityGroupHoldings = defineView(
   },
   () => {
     const m = allMentionLinks('m');
-    const g = cte('groups', select(columnsOf(entityGroups), sql`FROM ${entityGroups}`));
-    const mentionsInGroups = sql`FROM ${m} JOIN ${g} ON ${g.entityId} = ${m.entityId}`;
+    const g = cte('groups', select(columnsOf(ownerGroups), sql`FROM ${ownerGroups}`));
+    const mentionsInGroups = sql`FROM ${m} JOIN ${g} ON ${g.linkedId} = ${m.linkedId}`;
 
-    const c = aliased(curatedEntities, 'c');
+    const c = aliased(linkedNames, 'c');
     const members = cte(
       'members',
       select(
-        { groupId: g.groupId, entityId: c.entityId, name: c.name, kind: c.kind },
-        sql`FROM ${c} JOIN ${g} ON ${g.entityId} = ${c.entityId} WHERE ${c.entityId} <> ${NOT_AN_ENTITY_ID}`,
+        { groupId: g.groupId, linkedId: c.linkedId, name: c.name, kind: c.kind },
+        sql`FROM ${c} JOIN ${g} ON ${g.linkedId} = ${c.linkedId}`,
       ),
     );
     const memberLists = cte(
@@ -1373,8 +1534,8 @@ export const entityGroupHoldings = defineView(
       select(
         {
           groupId: members.groupId,
-          entities: sql`count(*)::INTEGER`,
-          entityNames: sql`list(${members.name} ORDER BY ${members.entityId})`,
+          members: sql`count(*)::INTEGER`,
+          names: sql`list(${members.name} ORDER BY ${members.linkedId})`,
           kinds: sql`list(DISTINCT ${members.kind} ORDER BY ${members.kind})`,
         },
         sql`FROM ${members} GROUP BY ${members.groupId}`,
@@ -1413,7 +1574,7 @@ export const entityGroupHoldings = defineView(
           listingsHosted: sql`count(DISTINCT ${listingLinks.listingId})
             FILTER (WHERE ${listingLinks.role} = 'host')::INTEGER`,
         },
-        sql`FROM ${listingLinks} JOIN ${g} ON ${g.entityId} = ${listingLinks.entityId} GROUP BY ${g.groupId}`,
+        sql`FROM ${listingLinks} JOIN ${g} ON ${g.linkedId} = ${listingLinks.linkedId} GROUP BY ${g.groupId}`,
       ),
     );
     return withCtes(
@@ -1443,13 +1604,13 @@ export const entityGroupHoldings = defineView(
 // Proposals
 
 /**
- * Address keys that look shared by unrelated entities, not yet decided: at
+ * Address keys that look shared by unrelated people, not yet reviewed: at
  * least MAIL_DROP_MIN_SURNAMES distinct first words among the owner names
  * there that name no company, trust or government. A proposal: a mailbox
  * store, an apartment building's office or a property manager.
  */
-export const entityMailDropProposals = defineView(
-  'entity_mail_drop_proposals',
+export const mailDropProposals = defineView(
+  'mail_drop_proposals',
   {
     addressKey: varchar('address_key'),
     surnames: integer('surnames'),
@@ -1457,7 +1618,7 @@ export const entityMailDropProposals = defineView(
     exampleNames: varcharList('example_names'),
   },
   () => {
-    const m = aliased(entityMentions, 'm');
+    const m = aliased(nameMentions, 'm');
     const surnames = sql`count(DISTINCT split_part(${m.nameKey}, ' ', 1))`;
     const organization = String.raw`\b(LLC|INC|CORP|CO|LP|LTD|TRUST|ASSOCIATION|ASSN|MUNICIPALITY|STATE|UNITED STATES)\b`;
     return select(
@@ -1481,7 +1642,7 @@ function notAMailDrop(addressKey: SQLWrapper): SQL {
   return sql`${addressKey} NOT IN (SELECT ${curatedMailDrops.addressKey} FROM ${curatedMailDrops})`;
 }
 
-/** The query of entity_unlinked_keys, over entity_mentions_resolved or a CTE of it. */
+/** The query of unlinked_names, over name_mentions_resolved or a CTE of it. */
 function unlinkedKeys(
   m: With<
     'nameKey' | 'addressKey' | 'name' | 'address' | 'source' | 'role' | 'strActive' | 'communityCouncil' | 'status'
@@ -1510,8 +1671,8 @@ function unlinkedKeys(
  * Unlinked evidence keys, one row each, with what they are tied to. priority
  * orders the review: keys behind active short-term rentals first.
  */
-export const entityUnlinkedKeys = defineView(
-  'entity_unlinked_keys',
+export const unlinkedNames = defineView(
+  'unlinked_names',
   {
     nameKey: varchar('name_key'),
     addressKey: varchar('address_key'),
@@ -1525,27 +1686,27 @@ export const entityUnlinkedKeys = defineView(
     significantWords: varchar('significant_words'),
     priority: id('priority'),
   },
-  () => unlinkedKeys(aliased(entityMentionsResolved, 'm')),
+  () => unlinkedKeys(aliased(nameMentionsResolved, 'm')),
 );
 
 /**
- * For each unlinked evidence key, the entities it might belong to, and why:
+ * For each unlinked evidence key, who it might be, and why:
  *
  * same_name        a linked key with the same name at another address
  * same_address     a linked key at the same address (not a mail drop) with
  *                  another name; shares_word says whether the names share a
  *                  distinctive word
- * owner_of_hosted  for a host account: an entity that owns the parcel of one
+ * owner_of_hosted  for a host account: one who owns the parcel of one
  *                  of the host's active listings; shares_word says whether
  *                  the host's name is a word of the owner's
- * new              no linked candidate: make a new entity. related_keys lists
+ * new              nobody known fits: record someone new. related_keys lists
  *                  other unlinked keys with the same name or address, which
- *                  the new entity may cover too.
+ *                  the new one may cover too.
  *
- * A candidate a decision has rejected ('is_not') for the key is left out.
+ * A candidate a reviewer has ruled out ('is_not') for the key is left out.
  */
-export const entityLinkProposals = defineView(
-  'entity_link_proposals',
+export const nameLinkProposals = defineView(
+  'name_link_proposals',
   {
     nameKey: varchar('name_key'),
     addressKey: varchar('address_key'),
@@ -1558,14 +1719,14 @@ export const entityLinkProposals = defineView(
     strCommunityCouncils: varcharList('str_community_councils'),
     priority: id('priority'),
     rule: varchar('rule'),
-    entityId: varchar('entity_id'),
-    entityName: varchar('entity_name'),
-    entityKind: varchar('entity_kind'),
+    linkedId: varchar('linked_id'),
+    linkedName: varchar('linked_name'),
+    linkedKind: varchar('linked_kind'),
     sharesWord: boolean('shares_word'),
     relatedKeys: varcharList('related_keys'),
   },
   () => {
-    const r = cte('r', select(columnsOf(entityMentionsResolved), sql`FROM ${entityMentionsResolved}`));
+    const r = cte('r', select(columnsOf(nameMentionsResolved), sql`FROM ${nameMentionsResolved}`));
     const u = cte('u', unlinkedKeys(r));
     const mentionLinks = cte(
       'mention_links',
@@ -1575,7 +1736,7 @@ export const entityLinkProposals = defineView(
           recordKey: r.recordKey,
           nameKey: r.nameKey,
           addressKey: r.addressKey,
-          entityId: unnest(r.entityIds),
+          linkedId: unnest(r.linkedIds),
         },
         sql`FROM ${r} WHERE ${r.status} = 'linked'`,
       ),
@@ -1586,7 +1747,7 @@ export const entityLinkProposals = defineView(
         {
           nameKey: mentionLinks.nameKey,
           addressKey: mentionLinks.addressKey,
-          entityId: mentionLinks.entityId,
+          linkedId: mentionLinks.linkedId,
           significantWords: significantWordsSql(mentionLinks.nameKey),
         },
         sql`FROM ${mentionLinks}`,
@@ -1599,7 +1760,7 @@ export const entityLinkProposals = defineView(
         {
           nameKey: u.nameKey,
           addressKey: u.addressKey,
-          entityId: linked.entityId,
+          linkedId: linked.linkedId,
           rule: sql`'same_name'`,
           sharesWord: sql`true`,
         },
@@ -1612,7 +1773,7 @@ export const entityLinkProposals = defineView(
         {
           nameKey: u.nameKey,
           addressKey: u.addressKey,
-          entityId: linked.entityId,
+          linkedId: linked.linkedId,
           rule: sql`'same_address'`,
           sharesWord: sharesWordSql(u.significantWords, linked.significantWords),
         },
@@ -1625,7 +1786,7 @@ export const entityLinkProposals = defineView(
     const hostListings = cte(
       'host_listings',
       selectDistinct(
-        { nameKey: hostNameKey(l.hostId), entityId: mentionLinks.entityId },
+        { nameKey: hostNameKey(l.hostId), linkedId: mentionLinks.linkedId },
         sql`FROM ${l} JOIN ${mentionLinks}
           ON ${mentionLinks.source} = 'property_parcels' AND ${mentionLinks.recordKey} = ${l.registrationParcelId}`,
       ),
@@ -1640,8 +1801,8 @@ export const entityLinkProposals = defineView(
     const ownerWords = cte(
       'owner_words',
       select(
-        { entityId: linked.entityId, words: sql`string_agg(DISTINCT ${linked.significantWords}, ' ')` },
-        sql`FROM ${linked} GROUP BY ${linked.entityId}`,
+        { linkedId: linked.linkedId, words: sql`string_agg(DISTINCT ${linked.significantWords}, ' ')` },
+        sql`FROM ${linked} GROUP BY ${linked.linkedId}`,
       ),
     );
     const ownerOfHosted = cte(
@@ -1650,14 +1811,14 @@ export const entityLinkProposals = defineView(
         {
           nameKey: u.nameKey,
           addressKey: u.addressKey,
-          entityId: hostListings.entityId,
+          linkedId: hostListings.linkedId,
           rule: sql`'owner_of_hosted'`,
           sharesWord: sharesWordSql(sql`coalesce(${hostWords.words}, '')`, sql`coalesce(${ownerWords.words}, '')`),
         },
         sql`FROM ${u}
           JOIN ${hostListings} ON ${hostListings.nameKey} = ${u.nameKey}
           LEFT JOIN ${hostWords} ON ${hostWords.nameKey} = ${u.nameKey}
-          LEFT JOIN ${ownerWords} ON ${ownerWords.entityId} = ${hostListings.entityId}`,
+          LEFT JOIN ${ownerWords} ON ${ownerWords.linkedId} = ${hostListings.linkedId}`,
       ),
     );
 
@@ -1669,11 +1830,11 @@ export const entityLinkProposals = defineView(
         select(columnsOf(ownerOfHosted), sql`FROM ${ownerOfHosted}`),
       ),
     );
-    const d = aliased(entityDecisions, 'd');
+    const d = aliased(nameFacts, 'd');
     const rejected = cte(
       'rejected',
       select(
-        { nameKey: d.nameKey, addressKey: d.addressKey, entityId: d.entityId },
+        { nameKey: d.nameKey, addressKey: d.addressKey, linkedId: d.linkedId },
         sql`FROM ${d} WHERE ${d.verdict} = 'is_not'`,
       ),
     );
@@ -1683,11 +1844,11 @@ export const entityLinkProposals = defineView(
         columnsOf(c),
         sql`FROM ${c} WHERE NOT EXISTS (
             SELECT 1 FROM ${rejected}
-            WHERE ${rejected.nameKey} = ${c.nameKey} AND ${rejected.entityId} = ${c.entityId}
+            WHERE ${rejected.nameKey} = ${c.nameKey} AND ${rejected.linkedId} = ${c.linkedId}
               AND (${rejected.addressKey} = ${c.addressKey} OR ${rejected.addressKey} = '')
           )
           QUALIFY row_number() OVER (
-            PARTITION BY ${c.nameKey}, ${c.addressKey}, ${c.entityId} ORDER BY ${c.sharesWord} DESC, ${c.rule}
+            PARTITION BY ${c.nameKey}, ${c.addressKey}, ${c.linkedId} ORDER BY ${c.sharesWord} DESC, ${c.rule}
           ) = 1`,
       ),
     );
@@ -1725,7 +1886,7 @@ export const entityLinkProposals = defineView(
         sql`FROM ${relatedPairs} GROUP BY ${relatedPairs.nameKey}, ${relatedPairs.addressKey}`,
       ),
     );
-    const e = aliased(curatedEntities, 'e');
+    const e = aliased(linkedNames, 'e');
     return withCtes(
       [
         r, u, mentionLinks, linked, sameName, sameAddress, hostListings, hostWords, ownerWords, ownerOfHosted, c,
@@ -1735,45 +1896,45 @@ export const entityLinkProposals = defineView(
         {
           ...omit(columnsOf(u), 'significantWords'),
           rule: sql`coalesce(${kept.rule}, 'new')`,
-          entityId: kept.entityId,
-          entityName: e.name,
-          entityKind: e.kind,
+          linkedId: kept.linkedId,
+          linkedName: e.name,
+          linkedKind: e.kind,
           sharesWord: kept.sharesWord,
           relatedKeys: related.relatedKeys,
         },
         sql`FROM ${u}
           LEFT JOIN ${kept} ON ${kept.nameKey} = ${u.nameKey} AND ${kept.addressKey} = ${u.addressKey}
-          LEFT JOIN ${e} ON ${e.entityId} = ${kept.entityId}
+          LEFT JOIN ${e} ON ${e.linkedId} = ${kept.linkedId}
           LEFT JOIN ${related} ON ${related.nameKey} = ${u.nameKey} AND ${related.addressKey} = ${u.addressKey}`,
       ),
     );
   },
   {
     comment:
-      'For each unlinked evidence key, candidate entities and the rule that proposed each, or rule new. Proposals only: nothing is linked until a decision is recorded in curated_entity_decisions.',
+      'For each unlinked evidence key, the people and organizations it might be and the rule that proposed each, or rule new. Proposals only: nothing is linked until a reviewer records it.',
   },
 );
 
 /**
  * Mentions by source and role: how many are linked, in conflict, not an
- * entity, or unlinked; overall and for those behind active short-term rentals.
+ * person or organization, or unlinked; overall and for those behind active short-term rentals.
  */
-export const entityLinkageStats = defineView(
-  'entity_linkage_stats',
+export const nameLinkStats = defineView(
+  'name_link_stats',
   {
     source: varchar('source'),
     role: varchar('role'),
     mentions: integer('mentions'),
     linked: integer('linked'),
     conflict: integer('conflict'),
-    notAnEntity: integer('not_an_entity'),
+    ignored: integer('ignored'),
     unlinked: integer('unlinked'),
     strMentions: integer('str_mentions'),
     strLinked: integer('str_linked'),
     strUnlinked: integer('str_unlinked'),
   },
   () => {
-    const m = aliased(entityMentionsResolved, 'm');
+    const m = aliased(nameMentionsResolved, 'm');
     const countWhere = (condition: SQLWrapper) => sql`count(*) FILTER (WHERE ${condition})::INTEGER`;
     return select(
       {
@@ -1782,7 +1943,7 @@ export const entityLinkageStats = defineView(
         mentions: sql`count(*)::INTEGER`,
         linked: countWhere(sql`${m.status} = 'linked'`),
         conflict: countWhere(sql`${m.status} = 'conflict'`),
-        notAnEntity: countWhere(sql`${m.status} = 'not_an_entity'`),
+        ignored: countWhere(sql`${m.status} = 'ignored'`),
         unlinked: countWhere(sql`${m.status} = 'unlinked'`),
         strMentions: countWhere(m.strActive),
         strLinked: countWhere(sql`${m.strActive} AND ${m.status} = 'linked'`),
@@ -1796,22 +1957,13 @@ export const entityLinkageStats = defineView(
 // --------------------------------------------------------------------------
 // Voters
 
-/**
- * Each voter in state_voters linked to a person entity: a decision 'is' about
- * the voter's evidence key, their name and their residence (or their mailing
- * address where the residence is 'PRIVATE'), names that entity and no other.
- * Only a decision with that address links a voter: a name alone, across the
- * state's voters, is not evidence of one person. The residence is where the
- * person lives as of the list's list_date.
- */
-export const entityVoters = defineView(
-  'entity_voters',
+/** Each person who is a voter on the current list, and where the list says they live. Their id says which voter. */
+export const personVoters = defineView(
+  'person_voters',
   {
-    entityId: varchar('entity_id'),
+    personId: varchar('person_id'),
     voterId: varchar('voter_id'),
     voterName: varchar('voter_name'),
-    nameKey: varchar('name_key'),
-    addressKey: varchar('address_key'),
     residencePrivate: boolean('residence_private'),
     residenceAddress: varchar('residence_address'),
     residenceCity: varchar('residence_city'),
@@ -1821,67 +1973,50 @@ export const entityVoters = defineView(
     listDate: day('list_date'),
   },
   () => {
-    const e = aliased(entityDecisions, 'e');
-    const d = cte(
-      'decided',
-      select(
-        { nameKey: e.nameKey, addressKey: e.addressKey, entityId: e.entityId },
-        sql`FROM ${e} WHERE ${e.verdict} = 'is' AND ${e.addressKey} <> ''`,
-      ),
-    );
-    const k = cte('keyed', votersKeyed(wordsOf(d)));
-    return withCtes(
-      [d, k],
-      select(
-        {
-          entityId: d.entityId,
-          voterId: k.voterId,
-          voterName: voterNameSql(k),
-          nameKey: k.nameKey,
-          addressKey: k.addressKey,
-          residencePrivate: residenceIsPrivate(k),
-          residenceAddress: sql`nullif(${k.residenceAddress}, 'PRIVATE')`,
-          residenceCity: k.residenceCity,
-          residenceZip: k.residenceZip,
-          mailingAddress: voterMailingAddressSql(k),
-          registrationDate: k.registrationDate,
-          listDate: k.listDate,
-        },
-        sql`FROM ${k} JOIN ${d} ON ${d.nameKey} = ${k.nameKey} AND ${d.addressKey} = ${k.addressKey}
-          QUALIFY count(*) OVER (PARTITION BY ${k.voterId}) = 1`,
-      ),
+    const c = aliased(linkedNames, 'c');
+    const v = aliased(stateVoters, 'v');
+    return select(
+      {
+        personId: c.linkedId,
+        voterId: v.voterId,
+        voterName: voterNameSql(v),
+        residencePrivate: residenceIsPrivate(v),
+        residenceAddress: sql`nullif(${v.residenceAddress}, 'PRIVATE')`,
+        residenceCity: v.residenceCity,
+        residenceZip: v.residenceZip,
+        mailingAddress: voterMailingAddressSql(v),
+        registrationDate: v.registrationDate,
+        listDate: v.listDate,
+      },
+      sql`FROM ${c} JOIN ${v} ON ${v.voterId} = ${idWithout(ID_PREFIXES.voter, c.linkedId)}`,
     );
   },
-  {
-    comment:
-      'Voters in state_voters linked to a person entity by a decision about their name and residence (or mailing address where the residence is PRIVATE): where the person lives.',
-  },
+  { comment: 'The people who are on the voter list, with where it says they live.' },
 );
 
 /**
- * For each person entity with no voter in entity_voters, the voters it might
- * be: those whose first name and surname are words of the entity's name,
+ * For each person who is not on the voter list as far as anyone has found, the
+ * voters they might be: those whose first name and surname are words of their name,
  * the surname among the words the first name leaves.
  * evidence lists why the voter is more than a name:
  *
  * residence_is_mailing  the voter's residence is a mailing address the
- *                       entity's linked mentions give
+ *                       person's linked mentions give
  * mailing_is_mailing    the voter's mailing address is one they give
- * owns_residence        the entity owns a parcel at the voter's residence
+ * owns_residence        they own a parcel at the voter's residence
  *                       street address (a unit after it aside)
  *
- * middle_name_agrees is NULL where the entity's name or the voter has no
- * middle name, true where a middle word of the entity's name is the voter's
- * middle name, or one is the other's initial. name_matches is how many voters the entity's
- * name matches. Mail drops are not evidence. A voter whose key a decision
- * rejected for the entity ('is_not'), or links to another entity, is left out.
- * A decision about (name_key, address_key) is what links the voter.
+ * middle_name_agrees is NULL where the person's name or the voter has no
+ * middle name, true where a middle word of the person's name is the voter's
+ * middle name, or one is the other's initial. name_matches is how many voters the person's
+ * name matches. Mail drops are not evidence. A voter whose key a reviewer
+ * ruled out for the person ('is_not'), or linked to another, is left out.
  */
-export const entityVoterProposals = defineView(
-  'entity_voter_proposals',
+export const personVoterProposals = defineView(
+  'person_voter_proposals',
   {
-    entityId: varchar('entity_id'),
-    entityName: varchar('entity_name'),
+    linkedId: varchar('linked_id'),
+    linkedName: varchar('linked_name'),
     voterId: varchar('voter_id'),
     voterName: varchar('voter_name'),
     nameKey: varchar('name_key'),
@@ -1896,20 +2031,20 @@ export const entityVoterProposals = defineView(
     registrationDate: day('registration_date'),
   },
   () => {
-    const c = aliased(curatedEntities, 'c');
+    const c = aliased(linkedNames, 'c');
     const persons = cte(
       'persons',
       select(
-        { entityId: c.entityId, name: c.name, words: nameWordsSql(c.name) },
-        sql`FROM ${c} WHERE ${c.kind} = 'person'
-          AND ${c.entityId} NOT IN (SELECT ${entityVoters.entityId} FROM ${entityVoters})`,
+        { linkedId: c.linkedId, name: c.name, words: nameWordsSql(c.name) },
+        sql`FROM ${c} WHERE starts_with(${c.linkedId}, ${ID_PREFIXES.person})`,
       ),
     );
     const personWords = cte(
       'person_words',
-      selectDistinct({ entityId: persons.entityId, word: unnest(persons.words) }, sql`FROM ${persons}`),
+      selectDistinct({ linkedId: persons.linkedId, word: unnest(persons.words) }, sql`FROM ${persons}`),
     );
     const s = aliased(stateVoters, 's');
+    const known = aliased(linkedNames, 'known');
     const voters = cte(
       'voters',
       select(
@@ -1919,16 +2054,17 @@ export const entityVoterProposals = defineView(
           firstWords: nameWordsSql(s.firstName),
           middleWords: nameWordsSql(s.middleName),
         },
-        sql`FROM ${s}`,
+        // Not one who is already a person here.
+        sql`FROM ${s} WHERE ${ID_PREFIXES.voter} || ${s.voterId} NOT IN (SELECT ${known.linkedId} FROM ${known})`,
       ),
     );
     const m = cte(
       'matched',
       select(
-        { entityId: persons.entityId, entityName: persons.name, words: persons.words, ...columnsOf(voters) },
+        { linkedId: persons.linkedId, linkedName: persons.name, words: persons.words, ...columnsOf(voters) },
         sql`FROM ${personWords}
           JOIN ${voters} ON ${voters.lastWords}[1] = ${personWords.word}
-          JOIN ${persons} ON ${persons.entityId} = ${personWords.entityId}
+          JOIN ${persons} ON ${persons.linkedId} = ${personWords.linkedId}
           WHERE ${voters.firstWords}[1] <> '' AND list_has_all(${persons.words}, ${voters.firstWords})
             AND list_has_all(
               list_filter(${persons.words}, lambda x: NOT list_contains(${voters.firstWords}, x)), ${voters.lastWords}
@@ -1947,7 +2083,7 @@ export const entityVoterProposals = defineView(
           mailingKey: addressKeySql(m.mailingAddress1, m.mailingZip),
           residenceStreetKey: sql`CASE WHEN ${residenceIsPrivate(m)} THEN NULL
             ELSE ${addressKeySql(residenceSql(m), NULL)} END`,
-          middleWordsOfEntity: sql`list_filter(${m.words}, lambda x: NOT list_contains(${m.firstWords}, x)
+          middleWordsOfName: sql`list_filter(${m.words}, lambda x: NOT list_contains(${m.firstWords}, x)
             AND NOT list_contains(${m.lastWords}, x) AND x NOT IN ('JR', 'SR', 'II', 'III', 'IV'))`,
         },
         sql`FROM ${m}`,
@@ -1958,7 +2094,7 @@ export const entityVoterProposals = defineView(
     const mail = cte(
       'mail',
       selectDistinct(
-        { entityId: l.entityId, addressKey: l.addressKey },
+        { linkedId: l.linkedId, addressKey: l.addressKey },
         sql`FROM ${l} WHERE ${l.addressKey} <> '' AND ${notAMailDrop(l.addressKey)}`,
       ),
     );
@@ -1966,13 +2102,13 @@ export const entityVoterProposals = defineView(
     const owned = cte(
       'owned',
       selectDistinct(
-        { entityId: l.entityId, streetKey: addressKeySql(p.parcelAddress, NULL) },
+        { linkedId: l.linkedId, streetKey: addressKeySql(p.parcelAddress, NULL) },
         sql`FROM ${l} JOIN ${p} ON ${p.parcelId} = ${l.recordKey}
           WHERE ${l.source} = 'property_parcels' AND ${p.parcelAddress} IS NOT NULL`,
       ),
     );
     const getsMailAt = (addressKey: SQLWrapper) =>
-      sql`EXISTS (SELECT 1 FROM ${mail} WHERE ${mail.entityId} = ${k.entityId} AND ${mail.addressKey} = ${addressKey})`;
+      sql`EXISTS (SELECT 1 FROM ${mail} WHERE ${mail.linkedId} = ${k.linkedId} AND ${mail.addressKey} = ${addressKey})`;
     const e = cte(
       'with_evidence',
       select(
@@ -1982,7 +2118,7 @@ export const entityVoterProposals = defineView(
             CASE WHEN ${getsMailAt(k.residenceKey)} THEN 'residence_is_mailing' END,
             CASE WHEN ${getsMailAt(k.mailingKey)} THEN 'mailing_is_mailing' END,
             CASE WHEN EXISTS (
-              SELECT 1 FROM ${owned} WHERE ${owned.entityId} = ${k.entityId}
+              SELECT 1 FROM ${owned} WHERE ${owned.linkedId} = ${k.linkedId}
                 AND (${owned.streetKey} = ${k.residenceStreetKey}
                   OR starts_with(${k.residenceStreetKey}, ${owned.streetKey} || ' '))
             ) THEN 'owns_residence' END
@@ -1991,37 +2127,37 @@ export const entityVoterProposals = defineView(
         sql`FROM ${k}`,
       ),
     );
-    const decision = aliased(entityDecisions, 'decision');
+    const other = aliased(nameFacts, 'other');
     const d = cte(
-      'other_decisions',
+      'other_facts',
       select(
         {
-          nameKey: decision.nameKey,
-          addressKey: decision.addressKey,
-          entityId: decision.entityId,
-          verdict: decision.verdict,
+          nameKey: other.nameKey,
+          addressKey: other.addressKey,
+          linkedId: other.linkedId,
+          verdict: other.verdict,
         },
-        sql`FROM ${decision} WHERE ${decision.addressKey} <> ''`,
+        sql`FROM ${other} WHERE ${other.addressKey} <> ''`,
       ),
     );
     return withCtes(
       [persons, personWords, voters, m, k, l, mail, owned, e, d],
       select(
         {
-          entityId: e.entityId,
-          entityName: e.entityName,
+          linkedId: e.linkedId,
+          linkedName: e.linkedName,
           voterId: e.voterId,
           voterName: voterNameSql(e),
           nameKey: e.nameKey,
           addressKey: e.addressKey,
           evidence: e.evidence,
           middleNameAgrees: sql`CASE
-            WHEN ${e.middleName} IS NULL OR len(${e.middleWordsOfEntity}) = 0 THEN NULL
-            ELSE len(list_filter(${e.middleWordsOfEntity}, lambda x: list_contains(${e.middleWords}, x)
+            WHEN ${e.middleName} IS NULL OR len(${e.middleWordsOfName}) = 0 THEN NULL
+            ELSE len(list_filter(${e.middleWordsOfName}, lambda x: list_contains(${e.middleWords}, x)
               OR (len(x) = 1 AND x = left(${e.middleWords}[1], 1))
               OR (len(${e.middleWords}[1]) = 1 AND left(x, 1) = ${e.middleWords}[1]))) > 0
           END`,
-          nameMatches: sql`count(*) OVER (PARTITION BY ${e.entityId})::INTEGER`,
+          nameMatches: sql`count(*) OVER (PARTITION BY ${e.linkedId})::INTEGER`,
           residenceAddress: sql`nullif(${e.residenceAddress}, 'PRIVATE')`,
           residenceCity: e.residenceCity,
           residenceZip: e.residenceZip,
@@ -2031,15 +2167,15 @@ export const entityVoterProposals = defineView(
         sql`FROM ${e} WHERE NOT EXISTS (
           SELECT 1 FROM ${d}
           WHERE ${d.nameKey} = ${e.nameKey} AND ${d.addressKey} = ${e.addressKey}
-            AND ((${d.entityId} = ${e.entityId} AND ${d.verdict} = 'is_not')
-              OR (${d.entityId} <> ${e.entityId} AND ${d.verdict} = 'is'))
+            AND ((${d.linkedId} = ${e.linkedId} AND ${d.verdict} = 'is_not')
+              OR (${d.linkedId} <> ${e.linkedId} AND ${d.verdict} = 'is'))
         )`,
       ),
     );
   },
   {
     comment:
-      'For each person entity with no linked voter, voters whose first name and surname are words of its name, with the evidence beyond the name: its mailing addresses, its parcels.',
+      'For each person not yet found on the voter list, voters whose first name and surname are words of their name, with the evidence beyond the name: their mailing addresses, their parcels.',
   },
 );
 
@@ -2056,13 +2192,13 @@ const MUNI_CITIES = [
   'JBER',
 ];
 
-/** What `entity_places` says of an entity: `basis`, and where it is from. */
+/** What `linked_places` says of a person or organization: `basis`, and where it is from. */
 export const PLACE_BASES = ['voter_residence', 'voter_mail', 'owner_mail', 'license_office', 'license_mail'] as const;
 
 /**
  * Where a person or company lives, works or gets mail, no finer than a
  * community council or a city, so that it can be shown without giving
- * anyone's address. A row per entity, basis and place.
+ * anyone's address. A row per linked id, basis and place.
  *
  * An address in the Muni is in the council of the parcel with its street
  * line, once with and once without its last word, which can be a unit. A
@@ -2072,10 +2208,10 @@ export const PLACE_BASES = ['voter_residence', 'voter_mail', 'owner_mail', 'lice
  * A voter whose residence is confidential has a voter_residence row with no
  * place, no voter_mail row, and no council on any other row.
  */
-export const entityPlaces = defineView(
-  'entity_places',
+export const linkedPlaces = defineView(
+  'linked_places',
   {
-    entityId: varchar('entity_id'),
+    linkedId: varchar('linked_id'),
     basis: varchar('basis'),
     place: varchar('place'),
     communityCouncil: varchar('community_council'),
@@ -2083,16 +2219,16 @@ export const entityPlaces = defineView(
     recordKeys: varcharList('record_keys'),
   },
   () => {
-    const e = aliased(entityVoters, 'e');
+    const e = aliased(personVoters, 'e');
     const v = aliased(stateVoters, 'v');
-    const l = aliased(entityMentionLinks, 'l');
+    const l = aliased(nameLinks, 'l');
     const p = aliased(propertyParcels, 'p');
     const b = aliased(stateBusinessLicenses, 'b');
     const voters = cte(
       'voters',
       select(
         {
-          entityId: e.entityId,
+          linkedId: e.personId,
           confidential: e.residencePrivate,
           residence: residenceSql(v),
           residenceCity: v.residenceCity,
@@ -2105,13 +2241,13 @@ export const entityPlaces = defineView(
       ),
     );
     const licensed = sql`FROM ${l} JOIN ${b} ON ${b.licenseNumber} = ${l.recordKey}
-      WHERE ${l.source} = 'state_business_licenses' AND ${l.entityId} IS NOT NULL`;
+      WHERE ${l.source} = 'state_business_licenses' AND ${l.linkedId} IS NOT NULL`;
     const addresses = cte(
       'addresses',
       unionAll(
         select(
           {
-            entityId: voters.entityId,
+            linkedId: voters.linkedId,
             basis: sql`'voter_residence'`,
             line: sql`CASE WHEN NOT ${voters.confidential} THEN ${voters.residence} END`,
             city: voters.residenceCity,
@@ -2122,7 +2258,7 @@ export const entityPlaces = defineView(
         ),
         select(
           {
-            entityId: voters.entityId,
+            linkedId: voters.linkedId,
             basis: sql`'voter_mail'`,
             line: voters.mail,
             city: voters.mailCity,
@@ -2133,7 +2269,7 @@ export const entityPlaces = defineView(
         ),
         select(
           {
-            entityId: l.entityId,
+            linkedId: l.linkedId,
             basis: sql`'owner_mail'`,
             line: p.ownerAddress,
             city: p.ownerCity,
@@ -2141,11 +2277,11 @@ export const entityPlaces = defineView(
             recordKey: p.parcelId,
           },
           sql`FROM ${l} JOIN ${p} ON ${p.parcelId} = ${l.recordKey}
-            WHERE ${l.source} = 'property_parcels' AND ${l.entityId} IS NOT NULL`,
+            WHERE ${l.source} = 'property_parcels' AND ${l.linkedId} IS NOT NULL`,
         ),
         select(
           {
-            entityId: l.entityId,
+            linkedId: l.linkedId,
             basis: sql`'license_office'`,
             line: b.physicalLine1,
             city: b.physicalCity,
@@ -2156,7 +2292,7 @@ export const entityPlaces = defineView(
         ),
         select(
           {
-            entityId: l.entityId,
+            linkedId: l.linkedId,
             basis: sql`'license_mail'`,
             line: b.mailingLine1,
             city: b.mailingCity,
@@ -2196,12 +2332,12 @@ export const entityPlaces = defineView(
     );
     const whole = aliased(councils, 'whole');
     const building = aliased(councils, 'building');
-    const hidden = sql`${keyed.entityId} IN (SELECT ${voters.entityId} FROM ${voters} WHERE ${voters.confidential})`;
+    const hidden = sql`${keyed.linkedId} IN (SELECT ${voters.linkedId} FROM ${voters} WHERE ${voters.confidential})`;
     const located = cte(
       'located',
       select(
         {
-          entityId: keyed.entityId,
+          linkedId: keyed.linkedId,
           basis: keyed.basis,
           place: sql`CASE WHEN nullif(trim(${keyed.city}), '') IS NOT NULL THEN ${placeSql(keyed.city, keyed.state)} END`,
           communityCouncil: sql`CASE WHEN NOT ${hidden} THEN coalesce(${whole.communityCouncil}, ${building.communityCouncil}) END`,
@@ -2217,7 +2353,7 @@ export const entityPlaces = defineView(
       [voters, addresses, keyed, streets, councils, located],
       select(
         {
-          entityId: located.entityId,
+          linkedId: located.linkedId,
           basis: located.basis,
           place: located.place,
           communityCouncil: located.communityCouncil,
@@ -2230,7 +2366,7 @@ export const entityPlaces = defineView(
   },
   {
     comment:
-      'Where each entity lives, works or gets mail, no finer than a community council or a city: a row per entity, basis (voter_residence, voter_mail, owner_mail, license_office, license_mail) and place.',
+      'Where each person or organization lives, works or gets mail, no finer than a community council or a city: a row per linked id, basis (voter_residence, voter_mail, owner_mail, license_office, license_mail) and place.',
     columnComments: {
       communityCouncil: 'The council of the parcel at the address, in the Muni. NULL for a post office box, an address outside the Muni or one no parcel has.',
       confidential: 'The voter list withholds this residence, so place is NULL.',

@@ -246,6 +246,27 @@
       "when": 1798244642122,
       "tag": "0034_keep_departed",
       "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1798245237070,
+      "tag": "0035_drop_entities",
+      "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1798245238670,
+      "tag": "0036_people_and_orgs",
+      "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1798245251343,
+      "tag": "0037_name_views",
+      "breakpoints": true
     }
   ]
 }

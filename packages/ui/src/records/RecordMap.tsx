@@ -7,7 +7,7 @@ import { TYPE_COLOR } from '../workspace/palette';
 import { RECORD_SOURCES, type LayerType } from '../workspace/sources';
 import { fixedView } from '../workspace/view';
 import { queryRows, sqlString, type Row } from './sql';
-import { isEntity, RECORDS, type RecordType } from './types';
+import { isPersonOrOrg, RECORDS, type RecordType } from './types';
 
 /** What a person or company is to the records on their map. The color of a mark is its type, and its fill is this. */
 const ROLES = [
@@ -38,7 +38,7 @@ const SHOWN: Partial<Record<RecordType, { type: LayerType; key: string }[]>> = {
 /** What `row`'s map shows, bottom to top. */
 function groupsOf(type: RecordType, row: Row): Group[] {
   const ids = (key: string) => [...new Set([(row[key] ?? []) as string | string[]].flat().map(String))];
-  if (!isEntity(type)) return (SHOWN[type] ?? []).map((s) => ({ type: s.type, ids: ids(s.key) })).filter((g) => g.ids.length > 0);
+  if (!isPersonOrOrg(type)) return (SHOWN[type] ?? []).map((s) => ({ type: s.type, ids: ids(s.key) })).filter((g) => g.ids.length > 0);
   const byRole = (of: LayerType, owned: string[], hosted: string[]): Group[] => [
     { type: of, role: 'Hosts', ids: hosted.filter((id) => !owned.includes(id)) },
     { type: of, role: 'Owns', ids: owned.filter((id) => !hosted.includes(id)) },
@@ -166,12 +166,12 @@ export const RecordMap: FC<{ type: RecordType; row: Row }> = ({ type, row }) => 
     };
   }, [layers]);
 
-  if (!SHOWN[type] && !isEntity(type)) return null;
+  if (!SHOWN[type] && !isPersonOrOrg(type)) return null;
   if (fit === null) return <p className="text-muted-foreground mb-4 text-xs">This {RECORDS[type].singular.toLowerCase()} has no known location.</p>;
   return (
     <div className="mb-5">
-      <div className={`bg-muted relative overflow-hidden rounded-md border ${isEntity(type) ? 'h-80' : 'h-64'}`}>{fit && <LayerMap layers={shown} fit={fit} legend={false} />}</div>
-      {isEntity(type) && <RoleKey groups={groups} hidden={hidden} onToggle={toggle} />}
+      <div className={`bg-muted relative overflow-hidden rounded-md border ${isPersonOrOrg(type) ? 'h-80' : 'h-64'}`}>{fit && <LayerMap layers={shown} fit={fit} legend={false} />}</div>
+      {isPersonOrOrg(type) && <RoleKey groups={groups} hidden={hidden} onToggle={toggle} />}
       {type === 'listing' && row.location_is_approximate === true && (
         <p className="text-muted-foreground mt-1 text-xs">Somewhere in this circle. Airbnb hides the exact spot, and the listing leads to no registered address.</p>
       )}

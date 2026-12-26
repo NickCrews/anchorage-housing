@@ -1,11 +1,11 @@
-name: Load entities
+name: Load names
 
-# Copies the hand-maintained files under curated/entities/ into the published
-# database, so the views and the site follow the decisions on main.
+# Copies the hand-maintained files under curated/names/ into the published
+# database, so the views and the site follow the links on main.
 on:
   push:
     branches: [main]
-    paths: ["curated/entities/**"]
+    paths: ["curated/names/**"]
   workflow_dispatch:
 
 # Never let two runs write to the database at once.
@@ -47,8 +47,8 @@ jobs:
           api-token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
 
       # Fails on any problem in the files, before anything is written.
-      - name: Check and load the entities files
-        run: node packages/cli/src/cli.ts entities load --db "$DB_PATH"
+      - name: Check and load the names files
+        run: node packages/cli/src/cli.ts names load --db "$DB_PATH"
 
       - name: Publish updated database
         uses: ./.github/actions/publish-db
@@ -62,13 +62,13 @@ jobs:
         uses: ./.github/actions/outage-issue
         with:
           action: close
-          title: Loading entities is failing
-          docs: '"Entities" in CONTRIBUTING.md'
+          title: Loading names is failing
+          docs: '"People and organizations" in CONTRIBUTING.md'
 
       - name: Open an issue on failure
         if: failure() || cancelled()
         uses: ./.github/actions/outage-issue
         with:
           action: open
-          title: Loading entities is failing
-          docs: '"Entities" in CONTRIBUTING.md'
+          title: Loading names is failing
+          docs: '"People and organizations" in CONTRIBUTING.md'

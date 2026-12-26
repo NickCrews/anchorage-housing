@@ -1,6 +1,6 @@
 # `@anchorage-housing/cli`
 
-The one command line for every scraper, the entity and dwelling reviews, and
+The one command line for every scraper, the reviews of names and dwellings, and
 database maintenance. It parses
 the options and calls another package; it holds no logic of its own.
 
@@ -14,7 +14,7 @@ pnpm scrape voters      # scrapeVoters, packages/voters-scraper
 pnpm scrape hud         # scrapeHud, packages/hud-scraper
 pnpm scrape facebook    # importFacebook, packages/facebook-import
 pnpm scrape --help
-pnpm entities --help    # packages/entities
+pnpm names --help    # packages/names
 pnpm dwellings --help   # packages/dwellings
 pnpm db migrate         # and needs-migration, compact: packages/db
 ```

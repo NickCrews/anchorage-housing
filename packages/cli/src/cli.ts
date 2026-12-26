@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * `anchorage-housing scrape <airbnb|licenses|parcels|state-business|permits|voters|facebook|hud> [--db PATH] [--date YYYY-MM-DD] [-v] [source options]`
- * `anchorage-housing entities <command> [options]`: see `@anchorage-housing/entities/cli`.
+ * `anchorage-housing names <command> [options]`: see `@anchorage-housing/names/cli`.
  * `anchorage-housing dwellings <command> [options]`: see `@anchorage-housing/dwellings/cli`.
  * `anchorage-housing db <command> [options]`: see `@anchorage-housing/db/cli`.
  */
@@ -20,7 +20,7 @@ import { scrapeHud } from '@anchorage-housing/hud-scraper/scrape';
 import { GEOCODE_BUDGET_MS } from '@anchorage-housing/licenses-scraper/geocode';
 import { LICENSE_READ_BUDGET_MS, scrapeLicenses } from '@anchorage-housing/licenses-scraper/scrape';
 import { dwellingsMain } from '@anchorage-housing/dwellings/cli';
-import { entitiesMain } from '@anchorage-housing/entities/cli';
+import { namesMain } from '@anchorage-housing/names/cli';
 import { ANCHORAGE_PROPERTY_URL, scrapeParcels } from '@anchorage-housing/parcels-scraper/scrape';
 import { scrapeStateBusiness } from '@anchorage-housing/state-business-scraper/scrape';
 import { scrapePermits } from '@anchorage-housing/permits-scraper/scrape';
@@ -33,8 +33,8 @@ const DEFAULT_DB_PATH = fileURLToPath(
   new URL('../../../data/anchorage_housing.duckdb', import.meta.url),
 );
 
-/** The repo's `curated/entities/`, the hand-maintained entities files. */
-const DEFAULT_ENTITIES_DIR = fileURLToPath(new URL('../../../curated/entities', import.meta.url));
+/** The repo's `curated/names/`, who the names in the sources are. */
+const DEFAULT_NAMES_DIR = fileURLToPath(new URL('../../../curated/names', import.meta.url));
 
 /** The repo's `curated/dwellings/`, the hand-maintained dwelling decisions. */
 const DEFAULT_DWELLINGS_DIR = fileURLToPath(new URL('../../../curated/dwellings', import.meta.url));
@@ -106,7 +106,7 @@ const SCRAPERS: Scrapers = {
 };
 
 const USAGE = `usage: anchorage-housing scrape <source> [options]
-       anchorage-housing entities <command> [options]   (entities --help)
+       anchorage-housing names <command> [options]   (names --help)
        anchorage-housing dwellings <command> [options]  (dwellings --help)
        anchorage-housing db <command> [options]         (db --help)
 
@@ -191,8 +191,8 @@ function usageError(message: string): number {
 }
 
 export async function main(argv: string[], scrapers: Scrapers = SCRAPERS): Promise<number> {
-  if (argv[0] === 'entities') {
-    return entitiesMain(argv.slice(1), { dir: DEFAULT_ENTITIES_DIR, db: DEFAULT_DB_PATH });
+  if (argv[0] === 'names') {
+    return namesMain(argv.slice(1), { dir: DEFAULT_NAMES_DIR, db: DEFAULT_DB_PATH });
   }
   if (argv[0] === 'dwellings') {
     return dwellingsMain(argv.slice(1), { dir: DEFAULT_DWELLINGS_DIR, db: DEFAULT_DB_PATH });

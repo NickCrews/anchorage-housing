@@ -9,7 +9,7 @@ The DuckDB database, and the only package that uses DuckDB directly.
   one row per STR Certificate number on a Short-Term Rentals license, with
   the license's geocode, falling back to the archived registration layer's
   geocode
-- `entityViews.ts`, `dwellingViews.ts`: the views over entities and dwellings,
+- `nameViews.ts`, `dwellingViews.ts`: the views over names and dwellings,
   and the constants their review files use
 - `query.ts`: builds the views' queries from column and view objects, with the
   CTEs and `QUALIFY` that Drizzle's own query builder cannot write

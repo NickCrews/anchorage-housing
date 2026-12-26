@@ -1,5 +1,5 @@
 /**
- * The CSV the entities files use: a header row, comma-separated, fields
+ * The CSV the hand-maintained files use: a header row, comma-separated, fields
  * quoted with '"' when they hold a comma, quote, newline or surrounding
  * space, quotes doubled. Every value is text; an empty field is ''.
  */

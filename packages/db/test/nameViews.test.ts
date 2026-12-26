@@ -2,7 +2,7 @@ import { sql } from 'drizzle-orm';
 import { expect, it } from 'vitest';
 
 import { Database } from '../src/database.ts';
-import { placeSql } from '../src/entityViews.ts';
+import { placeSql } from '../src/nameViews.ts';
 import { sqlText } from '../src/query.ts';
 
 it.each([
