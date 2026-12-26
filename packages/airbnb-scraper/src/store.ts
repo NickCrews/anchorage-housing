@@ -110,6 +110,8 @@ export async function recordObservations(
         quoteBreakdown: quoted?.quote ? quoted.quote.items.map(priceLine) : null,
         buildingType: page ? buildingType(page) : null,
         registrationText: page ? (page.registration ?? '') : null,
+        hostProfileId: page ? BigInt(page.host.id) : null,
+        cohosts: page ? page.cohosts.map(({ id, name }) => ({ host_profile_id: BigInt(id), name })) : null,
       };
     }),
   );
@@ -204,6 +206,7 @@ export interface PageFetchStats {
   exactLocated: number;
   registered: number;
   withHostId: number;
+  withCohosts: number;
   withListingType: number;
   withBeds: number;
   withBedrooms: number;
@@ -222,6 +225,7 @@ export function summarizePages(attempted: number, pages: ReadonlyMap<ListingId, 
     exactLocated: count((page) => page.location.exact === true),
     registered: count((page) => registrationId(page.registration) !== null),
     withHostId: count((page) => page.host.accountId !== null),
+    withCohosts: count((page) => page.cohosts.length > 0),
     withListingType: count((page) => page.roomType !== null),
     withBeds: count((page) => page.beds !== null),
     withBedrooms: count((page) => page.bedrooms !== null),

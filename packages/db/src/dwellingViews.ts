@@ -34,7 +34,7 @@ import {
   muniStrRegistrationObservations,
   propertyParcels,
 } from './schema.ts';
-import { calendarCurrent, latestScrapeDate, listingsActive, livingUnits, registrations } from './views.ts';
+import { calendarCurrent, latestScrapeDate, listingCohosts, listingsActive, livingUnits, registrations } from './views.ts';
 
 /** The kinds of record linked to a dwelling. */
 export const DWELLING_SOURCES = ['parcel', 'registration', 'listing'] as const;
@@ -768,6 +768,11 @@ export const dwellings = defineView(
       'core_hosts',
       select({ dwellingId: core.dwellingId, recordKey: sql`unnest(${core.hostIds})::VARCHAR` }, sql`FROM ${core}`),
     );
+    const c = aliased(listingCohosts, 'c');
+    const coreListings = subquery(
+      'core_listings',
+      select({ dwellingId: core.dwellingId, listingId: sql`unnest(${core.listingIds})` }, sql`FROM ${core}`),
+    );
     const x = subquery(
       'dwelling_links',
       unionAll(
@@ -785,6 +790,12 @@ export const dwellings = defineView(
           { ...link, dwellingId: coreHosts.dwellingId },
           sql`FROM ${coreHosts} JOIN ${links}
             ON ${links.source} = 'hosts' AND ${links.recordKey} = ${coreHosts.recordKey}`,
+        ),
+        select(
+          { ...link, dwellingId: coreListings.dwellingId, role: sql`'host'` },
+          sql`FROM ${coreListings}
+            JOIN ${c} ON ${c.listingId} = ${coreListings.listingId}
+            JOIN ${links} ON ${links.source} = 'cohosts' AND ${links.recordKey} = ${c.hostProfileId}::VARCHAR`,
         ),
       ),
     );
@@ -847,7 +858,7 @@ export const dwellings = defineView(
   },
   {
     comment:
-"One row per identified dwelling: one that can be told apart from the others on its parcel. A parcel the Muni counts one living unit on has one by itself; elsewhere a registration, a listing or a reviewer has to single it out, and parcel_dwellings counts the rest. Its address and parcel, the records linked to it, its STR status (listed_whole, listed_rooms, registered, none), listing_ids, every active listing that rents it out, alone or together with other dwellings, bedrooms and listing counts from the listings of it alone, its parcel's facts and owner of record, and the people and organizations linked to its owner, registrants and hosts. dwelling_id is made from what identifies it, so it changes when that does. counted_only: nothing but the Muni's count of living units says it exists.",
+"One row per identified dwelling: one that can be told apart from the others on its parcel. A parcel the Muni counts one living unit on has one by itself; elsewhere a registration, a listing or a reviewer has to single it out, and parcel_dwellings counts the rest. Its address and parcel, the records linked to it, its STR status (listed_whole, listed_rooms, registered, none), listing_ids, every active listing that rents it out, alone or together with other dwellings, bedrooms and listing counts from the listings of it alone, its parcel's facts and owner of record, and the people and organizations linked to its owner, registrants, and hosts and co-hosts. dwelling_id is made from what identifies it, so it changes when that does. counted_only: nothing but the Muni's count of living units says it exists.",
   },
 );
 

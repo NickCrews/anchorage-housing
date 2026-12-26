@@ -1,0 +1,96 @@
+/** Co-hosts: who a listing names beside its host, matched to people as hosts are. */
+
+import { rm } from 'node:fs/promises';
+
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+
+import type { Database } from '@anchorage-housing/db/database';
+import { airbnbHostObservations, airbnbListingObservations, airbnbScrapeRuns, muniLicensePageReads, propertyParcels } from '@anchorage-housing/db/schema';
+
+import { loadNames } from '../src/load.ts';
+import { proposals } from '../src/review.ts';
+import { id, link, openEmpty, person, REVIEW, write } from './facts.ts';
+
+const BEA = '900';
+let dir: string;
+let db: Database;
+
+/** One read of a listing's page: its host's account and profile, and its co-hosts. */
+const read = (scrapeDate: string, listingId: bigint, hostId: bigint, cohosts: { host_profile_id: bigint; name: string }[]) => ({
+  listingId, scrapeDate, hostId, hostProfileId: hostId + 1000n, cohosts,
+  name: `Listing ${listingId}`, registrationId: 'STR1', pageFetchOk: true,
+});
+async function observe(scrapeDate: string, reads: ReturnType<typeof read>[]): Promise<void> {
+  await db.appendRows(airbnbListingObservations, reads);
+  await db.appendRows(airbnbScrapeRuns, [{ scrapeDate, runStartedAt: `${scrapeDate} 12:00:00`, listingsSeen: reads.length }]);
+}
+const bea = { host_profile_id: BigInt(BEA), name: 'Bea' };
+const cohostLink = (hostProfileId: string, linkedId: string) => ({ hostProfileId, linkedId, verdict: 'is' as const, ...REVIEW });
+const mentions = (role: string) =>
+  db.rows(`SELECT name, name_key, str_active, status, linked_ids FROM name_mentions_resolved WHERE role = '${role}' ORDER BY record_key`);
+
+/** Bea Doe owns the parcel both listings are registered at. Accounts 1 and 2 host them, and Bea co-hosts both. */
+beforeEach(async () => {
+  ({ dir, db } = await openEmpty());
+  await db.appendRows(propertyParcels, [{ parcelId: '1', ownerName: 'DOE BEA', ownerAddress: 'PO BOX 1', ownerZip: '99587', scrapeDate: '2026-12-01' }]);
+  await db.appendRows(muniLicensePageReads, [
+    {
+      cityviewLicenseId: 1, scrapeDate: '2026-12-01', licenseId: 'LC1', businessName: null, licenseType: 'Short-Term Rentals', status: 'Active', description: null,
+      locations: [{ label: 'Property', value: '1', link: null }],
+      issuances: [{ type: 'STR Certificate', issued_date: '2026-05-04', expires_date: '2027-04-30', status: 'Active', number: 'STR1' }],
+      submittals: [],
+    },
+  ]);
+  await observe('2026-12-01', [read('2026-12-01', 10n, 1n, [bea]), read('2026-12-01', 11n, 2n, [bea])]);
+  await write(dir, { people: [person(1, 'Bea Doe'), person(2, 'Ann Roe')], nameLinks: [link('BEA DOE', '', id('psn', 1))] });
+});
+
+afterEach(async () => {
+  db.close();
+  await rm(dir, { recursive: true, force: true });
+});
+
+describe('a co-host with no host account', () => {
+  it('is proposed to be the owner of a listing they help run', async () => {
+    await loadNames(db, dir);
+    const found = await proposals(db, { all: true, limit: 50 });
+    expect(found.filter((p) => p.roles.includes('cohost'))).toMatchObject([
+      { name_key: `AIRBNB COHOST ${BEA}`, example_name: 'Bea', rule: 'owner_of_hosted', linked_id: id('psn', 1), shares_word: true },
+    ]);
+  });
+
+  it('is linked by their profile, and what they co-host counts as hosted, for themselves and for other owners', async () => {
+    await write(dir, { cohostLinks: [cohostLink(BEA, id('psn', 2))] });
+    await loadNames(db, dir);
+    expect(await mentions('cohost')).toEqual([
+      { name: 'Bea', name_key: `AIRBNB COHOST ${BEA}`, str_active: true, status: 'linked', linked_ids: [id('psn', 2)] },
+    ]);
+    expect(await db.rows('SELECT listing_id, hosted_by FROM listings_active_with_names ORDER BY 1')).toEqual([
+      { listing_id: '10', hosted_by: [id('psn', 2)] },
+      { listing_id: '11', hosted_by: [id('psn', 2)] },
+    ]);
+    expect(await db.rows('SELECT name, listings_hosted, owners_hosted_for FROM people ORDER BY name')).toEqual([
+      { name: 'Ann Roe', listings_hosted: 2, owners_hosted_for: 1 },
+      { name: 'Bea Doe', listings_hosted: 0, owners_hosted_for: 0 },
+    ]);
+  });
+});
+
+describe('a co-host who is a host too', () => {
+  const accountOne = { host_profile_id: 1001n, name: 'One' };
+
+  it('is who their host account is, and a listing they both host and co-host is counted once', async () => {
+    await observe('2026-12-02', [read('2026-12-02', 10n, 1n, []), read('2026-12-02', 11n, 2n, [accountOne])]);
+    await db.appendRows(airbnbHostObservations, [1n, 2n].map((hostId) => ({ hostId, scrapeDate: '2026-12-02', name: `Account ${hostId}`, profileReadOk: true })));
+    await write(dir, { hostLinks: [{ hostId: '1', linkedId: id('psn', 2), verdict: 'is', ...REVIEW }, { hostId: '2', linkedId: id('psn', 2), verdict: 'is', ...REVIEW }] });
+    await loadNames(db, dir);
+    expect(await mentions('cohost')).toMatchObject([{ name: 'One', name_key: 'AIRBNB HOST 1', status: 'linked', linked_ids: [id('psn', 2)] }]);
+    expect(await db.rows("SELECT listings_hosted FROM people WHERE name = 'Ann Roe'")).toEqual([{ listings_hosted: 2 }]);
+  });
+
+  it('keeps the link of their profile once they have an account', async () => {
+    await write(dir, { cohostLinks: [cohostLink('1001', id('psn', 2))] });
+    await loadNames(db, dir);
+    expect(await db.rows(`SELECT name_key FROM name_facts WHERE linked_id = '${id('psn', 2)}'`)).toEqual([{ name_key: 'AIRBNB HOST 1' }]);
+  });
+});

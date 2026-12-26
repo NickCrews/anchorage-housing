@@ -7,8 +7,8 @@ page's structure and the three parser layers.
 
 **Summary:** The listing page (PDP) names its primary host's Airbnb user id
 twice, in two encodings. It is the id in `airbnb.com/users/show/<id>`, stable
-for the life of the account. Co-hosts carry a different kind of id and are
-not recorded.
+for the life of the account. Co-hosts carry a different kind of id, stored as
+`host_profile_id`.
 
 ## Where the id is
 
@@ -82,8 +82,9 @@ bio beside it. Measured 2026-09-12 on 2618 Anchorage listing pages (abridged):
 
 - `contextualUserId` and `node.contextualPrimaryHost.id` decode to
   `ContextualUser:<19 digits>`. It was the same across one host's listings in
-  the sample, but it is a separate number space from the account id and does
-  not appear in profile URLs.
+  the sample, but it is a separate number space from the account id. It is the
+  id in `airbnb.com/users/profile/<id>`; `users/show/<id>` takes only the
+  account id.
 - `node.cohosts[]` lists co-hosts as `ContextualUser`s with a first name and
   photo, and no `DemandUser` id.
 - The profile photo URL contains the account id for older accounts

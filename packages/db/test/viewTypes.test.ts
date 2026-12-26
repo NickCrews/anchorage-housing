@@ -67,6 +67,8 @@ describe('renaming a column', { timeout: 60_000 }, () => {
       'listingActivity',
       'listings',
       'calendarCurrent',
+      'listingCohosts',
+      'hostProfiles',
     ]);
   });
 });

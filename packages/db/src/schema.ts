@@ -171,6 +171,15 @@ import { blob, day, id, naiveTimestamp, structList, varcharList } from './column
 // --------------------------------------------------------------------------
 // Airbnb
 
+export interface AirbnbCohost {
+  host_profile_id: bigint;
+  /** A first name or a business name. */
+  name: string | null;
+}
+
+const cohosts = (name: string) =>
+  structList<AirbnbCohost>(name, 'STRUCT(host_profile_id BIGINT, name VARCHAR)[]');
+
 export const airbnbListingObservations = pgTable(
   'airbnb_listing_observations',
   {
@@ -236,6 +245,15 @@ export const airbnbListingObservations = pgTable(
     // it. '' when the page shows none; NULL when the page was not read, and
     // on rows from before it was stored.
     registrationText: varchar('registration_text'),
+
+    // From the listing page. The primary host's profile id
+    // (airbnb.com/users/profile/<host_profile_id>), another number for the
+    // person `host_id` names: the only id Airbnb gives for co-hosts, so it is
+    // what matches one listing's co-host to another's host.
+    hostProfileId: id('host_profile_id'),
+    // In Airbnb's order; [] when the listing has none. NULL when the page was
+    // not read, and on rows from before co-hosts were stored.
+    cohosts: cohosts('cohosts'),
   },
   (t) => [primaryKey({ columns: [t.listingId, t.scrapeDate] })],
 );
@@ -1193,6 +1211,22 @@ export const curatedHostLinks = pgTable(
     ...reviewColumns,
   },
   (t) => [primaryKey({ columns: [t.hostId, t.linkedId] })],
+);
+
+/**
+ * `curated/names/cohost_links.csv`: who an Airbnb co-host is, by the only id
+ * Airbnb gives for one. It holds for their host account too, if they have one.
+ */
+export const curatedCohostLinks = pgTable(
+  'curated_cohost_links',
+  {
+    hostProfileId: id('host_profile_id').notNull(),
+    linkedId: varchar('linked_id').notNull(),
+    // VERDICTS.
+    verdict: varchar('verdict').notNull(),
+    ...reviewColumns,
+  },
+  (t) => [primaryKey({ columns: [t.hostProfileId, t.linkedId] })],
 );
 
 /**

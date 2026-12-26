@@ -37,7 +37,12 @@ export const buildXfTableSql = (table: string, month: string, model: Model) => {
     SELECT host_id, name AS host_name
     FROM hosts
     QUALIFY row_number() OVER (PARTITION BY host_id ORDER BY valid_from DESC) = 1
-  )
+  ),
+  managed AS (
+    SELECT listing_id, count(*) OVER (PARTITION BY manager) AS listings
+    FROM est_listing_managers SEMI JOIN (SELECT listing_id FROM est_listing_months WHERE month = DATE '${month}') USING (listing_id)
+  ),
+  largest AS (SELECT listing_id, max(listings) AS listings FROM managed GROUP BY 1)
   SELECT
     l.listing_id::VARCHAR AS listing_id,
     l.name AS "listing",
@@ -52,7 +57,7 @@ export const buildXfTableSql = (table: string, month: string, model: Model) => {
     END AS "bedrooms",
     l.guest_capacity AS "sleeps",
     coalesce(h.host_name, '(unknown)') AS "host",
-    count(*) OVER (PARTITION BY l.host_id) AS "host's listings",
+    g.listings AS "host's listings",
     ${REGISTRATION_SQL} AS "registration",
     l.owner_name AS "owner",
     l.owner_kind AS "owner type",
@@ -78,6 +83,7 @@ export const buildXfTableSql = (table: string, month: string, model: Model) => {
   JOIN est_listing_frehm f ON f.listing_id = l.listing_id AND f.model = '${model}'
   LEFT JOIN est_listing_use u ON u.listing_id = l.listing_id
   LEFT JOIN host_names h USING (host_id)
+  LEFT JOIN largest g ON g.listing_id = l.listing_id
   WHERE m.month = DATE '${month}'
 `;
 };

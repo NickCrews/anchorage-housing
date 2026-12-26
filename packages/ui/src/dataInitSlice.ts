@@ -3,6 +3,7 @@ import type { RoomShellSliceState } from '@sqlrooms/room-shell';
 import type { StateCreator } from 'zustand';
 import { forgetDatabaseFile, hasDatabaseFile, openDatabaseFile } from './lib/databaseFile';
 import { createTable, startTables } from './lib/keptTables';
+import { LISTING_MANAGERS } from './lib/listingManagers';
 import { DEFAULT_ASSUMPTIONS } from '@anchorage-housing/booking-model/assumptions';
 import { assumedStatements, ESTIMATE_STATEMENTS, type Statement } from '@anchorage-housing/booking-model/estimates';
 
@@ -17,6 +18,7 @@ export const LAKE_TABLES = [
   'listings_active_with_host',
   'hosts',
   'host_listing_portfolios',
+  'listing_cohosts',
   'airbnb_listing_observations',
   'airbnb_listing_photos',
   'listing_photos_current',
@@ -183,6 +185,7 @@ export function createDataInitSlice(): StateCreator<
           }
         };
         await create(ESTIMATE_STATEMENTS.map(([name, sql]) => ({ name, sql })));
+        await create([LISTING_MANAGERS]);
         await create(assumedStatements(DEFAULT_ASSUMPTIONS));
 
         await get().db.refreshTableSchemas();

@@ -316,6 +316,7 @@ function sectionsOf(type: RecordType, id: string, row: Row): Section[] {
           empty: 'The parcel comes from the dwelling or the registration, and neither leads to one.',
         },
         field('host_id'),
+        field('cohosted_by', { optional: true }),
         ...neighbors(dwellings, parcels, { dwelling: dwellings, registration: registrations }),
       ];
     }
@@ -368,7 +369,7 @@ function sectionsOf(type: RecordType, id: string, row: Row): Section[] {
       ];
     }
     case 'host':
-      return [field('hosted_by'), field('listing_ids'), field('dwelling_ids')];
+      return [field('hosted_by'), field('listing_ids'), field('cohosted_listing_ids', { optional: true }), field('dwelling_ids')];
     case 'person':
     case 'company':
       return [
@@ -376,8 +377,8 @@ function sectionsOf(type: RecordType, id: string, row: Row): Section[] {
         type === 'person' ? field('voter_ids') : field('filing_ids', { optional: row.kind !== 'company' }),
         field('host_ids'),
         field('parcel_ids'),
-        ownedOrHosted('dwelling', 'Dwellings', 'Dwellings on parcels they own, and dwellings with an active Airbnb listing whose host is matched to them.', 'owned_dwelling_ids', 'hosted_dwelling_ids'),
-        ownedOrHosted('listing', 'Listings', 'Active Airbnb listings of dwellings they own, whoever runs them, and those whose host is matched to them, whoever owns the dwelling.', 'owned_listing_ids', 'hosted_listing_ids'),
+        ownedOrHosted('dwelling', 'Dwellings', 'Dwellings on parcels they own, and dwellings with an active Airbnb listing whose host or co-host is matched to them.', 'owned_dwelling_ids', 'hosted_dwelling_ids'),
+        ownedOrHosted('listing', 'Listings', 'Active Airbnb listings of dwellings they own, whoever runs them, and those whose host or co-host is matched to them, whoever owns the dwelling.', 'owned_listing_ids', 'hosted_listing_ids'),
         field('registration_ids'),
         role('connected_ids'),
       ];

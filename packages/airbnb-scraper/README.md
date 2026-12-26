@@ -59,7 +59,7 @@ Every run fetches each listing's own page for fields the search response
 lacks or reports unreliably: whether `location_lat`/`location_lng` is the
 real position or jittered, the text under the map and whether Airbnb marks
 the location verified, the municipal STR registration id, the primary host's
-user id, listing type, building type, guest, bed, bedroom and bathroom
+user id and profile id, the co-hosts, listing type, building type, guest, bed, bedroom and bathroom
 counts, and photos. All but photos are stored on the same `airbnb_listing_observations`
 row as the search fields. When a page fetch fails, the `listings` view
 carries the previous values forward.
@@ -126,6 +126,17 @@ taking the lowest listing id's reading when they differ, so a re-run records
 the same thing. `recordHostObservations` writes a row for every host with a
 listing observed that day, including hosts whose only page failed.
 
+## Co-hosts
+
+Each page names the listing's co-hosts, with a first or business name and a
+profile id, stored on the day's row as `cohosts`. They are not in the version
+key. Airbnb gives no account id for a co-host, and an account's profile id is a
+different number, so the row also stores the primary host's `host_profile_id`:
+it is how `listing_cohosts` finds the `host_id` of a co-host who hosts other
+listings. `host_id` stays the key for hosts, because the entity and lodging
+decisions are made about it. The `host_profile_id_stable` check warns if the
+two ids stop matching one to one.
+
 ## Request budget
 
 A run makes about `3N` requests for N listings, a page, a calendar and a
@@ -170,10 +181,11 @@ failure-rate checks judge them in aggregate.
   views carry every host's last read forward.
 - **Portfolio size is counts, not a classification.** `host_listing_portfolios` is
   derived from `airbnb_listing_observations.host_id` with no extra requests, as a
-  time series. Where an owner ends and an operator begins is left to
+  time series; `host_profile_portfolios` adds co-hosted listings, from
+  `cohosts`. Where an owner ends and an operator begins is left to
   downstream users, so no threshold is stored; the site's cutoff is a
-  labelled display choice. It counts only listings inside the Muni,
-  so it is an Anchorage listing portfolio and undercounts a host who also
+  labelled display choice. Both count only listings inside the Muni,
+  so each is an Anchorage listing portfolio and undercounts a host who also
   lists elsewhere.
 - **Listings are never UPDATEd.** `first_seen_date`, `last_seen_date` and
   `page_seen_date` are derived from observations, so they stay correct for a

@@ -86,6 +86,13 @@ it('stores the hosts, calendars, quotes and first reviews', async () => {
   expect(counts).toEqual([{ hosts: 1, calendars: 11, backdated: 0, priced: 9, first_reviews: 11, review_reads: 11, unread_reviews: 0 }]);
 });
 
+it('stores the co-hosts', async () => {
+  expect(await db.rows('SELECT name, listings_hosted, listings_cohosted FROM host_profiles ORDER BY name')).toEqual([
+    { name: 'Ross', listings_hosted: 12, listings_cohosted: 0 },
+    { name: 'Tyler', listings_hosted: 0, listings_cohosted: 12 },
+  ]);
+});
+
 it('passes every check except those that need the whole Municipality', () => {
   // 12 listings fall short of the plausible count, and no license scrape
   // wrote the registrations they cite.

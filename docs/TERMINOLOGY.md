@@ -197,9 +197,23 @@ other rule, and is edited in place.
 The Airbnb account a listing is run from, identified by `host_id` and stable
 for the life of the account. The operator: often a property manager or rental
 company listing for many owners, so a host is not necessarily an owner,
-though they may be the same person. Co-hosts are not recorded.
+though they may be the same person. Airbnb calls it the primary host.
 The site's Hosts are these, on a person's or company's profile too.
 _Avoid_: operator, owner, property manager, landlord, account, profile, user
+
+**Co-host**:
+Someone other than the **host** whom a listing's page names as running it too.
+As good evidence of managing the listing as being its host: which of them is
+the host is a setting. Often a hired manager, a spouse or an employee, and
+sometimes the owner. Identified by `host_profile_id`, not `host_id`, which
+Airbnb gives only for a host. The listings a person or organization hosts,
+`hosted_by` on a listing or dwelling, include those they co-host.
+_Avoid_: secondary host, helper, property manager
+
+**Host profile**:
+A person or business that hosts or co-hosts, identified by `host_profile_id`,
+the same on every listing they have a part in. A host has a `host_id` and a
+`host_profile_id`, which are different numbers.
 
 **Owner**:
 The legal owner of a dwelling or room. What this database has is the
@@ -237,10 +251,14 @@ forty dwellings from Palmer has a portfolio of forty, and that is the number an
 operator question wants. No threshold separating a hobbyist from a commercial
 operator is stored — that line is drawn downstream.
 
-`host_listing_portfolios` does not yet hold that number. It counts only the
+A host listing portfolio is the listings a party hosts and co-hosts, in
+`host_profiles` and, by date, `host_profile_portfolios`.
+`host_listing_portfolios` has only those an account is the primary host of.
+
+None of them holds the whole number. They count only the
 listings we scrape, which are the ones inside the Muni, because
 no page we read carries a host's total. That is a gap in the
-data, not what the word means: call what the view holds
+data, not what the word means: call what the views hold
 an **Anchorage host listing portfolio** and never a portfolio unqualified.
 _Avoid_: empire, holdings, inventory, tycoon
 
@@ -258,14 +276,16 @@ _Avoid_: entity, party, owner (for one who owns nothing); organization (in UI co
 **Mention**:
 One appearance of a name in a source, in a role: a parcel's owner of record,
 a registration's registrant, a license's licensee, a state business license's
-licensee or trade name, an Airbnb host. `name_mentions` holds them all.
+licensee or trade name, an Airbnb host or co-host. `name_mentions` holds them all.
 
 **Evidence key**:
 A mention's `(name_key, address_key)`: the name and mailing address
 normalized so that spellings of the same text compare equal. Word order,
 punctuation, apostrophes, `L.L.C.`/`LLC` and street suffixes do not matter. A
-registrant and a host have an empty `address_key`, because a registration's
-address is the rental's and a host has none.
+registrant, a host and a co-host have an empty `address_key`, because a
+registration's address is the rental's and a host has none. A host's `name_key`
+is their account, not their name. A co-host's is the same if they have an
+account, and otherwise their profile.
 
 **Link**, **verdict**:
 What a reviewer recorded about an evidence key and a person or organization, in

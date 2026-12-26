@@ -11,6 +11,7 @@
  *   list's will not do.
  * - `orgs.csv`: the same for organizations and the State's company filings.
  * - `host_links.csv`: who an Airbnb host account is.
+ * - `cohost_links.csv`: who an Airbnb co-host is.
  * - `name_links.csv`: who a name in the other sources is, at an address or at
  *   any.
  * - `ignored_names.csv`: names that name nobody.
@@ -48,6 +49,11 @@ export const FILES = {
   people: { name: 'people.csv', header: ['person_id', 'name', ...REVIEW], key: ['person_id'] },
   orgs: { name: 'orgs.csv', header: ['org_id', 'kind', 'name', ...REVIEW], key: ['org_id'] },
   hostLinks: { name: 'host_links.csv', header: ['host_id', 'linked_id', 'verdict', ...REVIEW], key: ['host_id', 'linked_id'] },
+  cohostLinks: {
+    name: 'cohost_links.csv',
+    header: ['host_profile_id', 'linked_id', 'verdict', ...REVIEW],
+    key: ['host_profile_id', 'linked_id'],
+  },
   nameLinks: {
     name: 'name_links.csv',
     header: ['name_key', 'address_key', 'linked_id', 'verdict', 'example_name', 'example_address', ...REVIEW],
@@ -93,6 +99,12 @@ export interface HostLink extends Review {
   verdict: Verdict;
 }
 
+export interface CohostLink extends Review {
+  hostProfileId: string;
+  linkedId: string;
+  verdict: Verdict;
+}
+
 export interface NameLink extends Review {
   nameKey: string;
   /** '' for the name at any address. */
@@ -114,6 +126,7 @@ export interface NameFiles {
   people: Person[];
   orgs: Org[];
   hostLinks: HostLink[];
+  cohostLinks: CohostLink[];
   nameLinks: NameLink[];
   ignoredNames: ({ nameKey: string } & Review)[];
   orgRelations: OrgRelationFact[];
@@ -186,6 +199,7 @@ export const newPersonId = (): string => `${ID_PREFIXES.person}${randomUUID()}`;
 export const newOrgId = (): string => `${ID_PREFIXES.org}${randomUUID()}`;
 
 const HOST_NAME_KEY = /^AIRBNB HOST \d+$/;
+const COHOST_NAME_KEY = /^AIRBNB COHOST \d+$/;
 
 /** Every problem with the files' values, as 'file line N: ...'. Empty when they can be loaded. */
 export function checkFiles(files: NameFiles): string[] {
@@ -251,11 +265,17 @@ export function checkFiles(files: NameFiles): string[] {
     if (!/^\d+$/.test(l.hostId)) problems.push(`${at}: host_id ${JSON.stringify(l.hostId)} is not a number`);
     checkLink(at, `host ${l.hostId}`, l);
   });
+  files.cohostLinks.forEach((l, i) => {
+    const at = lineOf('cohostLinks', i);
+    if (!/^\d+$/.test(l.hostProfileId)) problems.push(`${at}: host_profile_id ${JSON.stringify(l.hostProfileId)} is not a number`);
+    checkLink(at, `cohost ${l.hostProfileId}`, l);
+  });
   const ignored = new Set(files.ignoredNames.map((n) => n.nameKey));
   files.nameLinks.forEach((l, i) => {
     const at = lineOf('nameLinks', i);
     if (l.nameKey.trim() === '') problems.push(`${at}: no name_key`);
     if (HOST_NAME_KEY.test(l.nameKey)) problems.push(`${at}: a host account goes in ${FILES.hostLinks.name}`);
+    if (COHOST_NAME_KEY.test(l.nameKey)) problems.push(`${at}: a co-host goes in ${FILES.cohostLinks.name}`);
     if (l.addressKey === '' && l.verdict !== 'is_not' && ignored.has(l.nameKey)) {
       problems.push(`${at}: name_key ${l.nameKey} is in ${FILES.ignoredNames.name}`);
     }
@@ -323,6 +343,7 @@ export function mergeIds(files: NameFiles, from: string, into: string, review: R
   if (isPersonId(into) && !files.people.some((p) => p.personId === into)) files.people.push({ personId: into, name: '', ...review });
   if (isOrgId(into) && !files.orgs.some((o) => o.orgId === into)) files.orgs.push({ orgId: into, kind: '', name: '', ...review });
   files.hostLinks = move(files.hostLinks, (l) => `${l.hostId}\t${l.linkedId}`);
+  files.cohostLinks = move(files.cohostLinks, (l) => `${l.hostProfileId}\t${l.linkedId}`);
   files.nameLinks = move(files.nameLinks, (l) => `${l.nameKey}\t${l.addressKey}\t${l.linkedId}`);
   // What was a relation between the two is none.
   files.orgRelations = move(files.orgRelations, (r) => `${r.linkedId}\t${r.relation}\t${r.orgId}`).filter((r) => r.linkedId !== r.orgId);

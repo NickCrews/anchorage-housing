@@ -212,7 +212,10 @@ names no parcel, or several, gets none.
 
 **Host → listing: one-to-many.** Every listing has one primary host. On
 2026-11-16, 1,120 hosts ran the 2,270 active listings; 331 had 2 or more and
-22 had 10 or more. Co-hosts are not recorded.
+22 had 10 or more.
+
+**Co-host ↔ listing: many-to-many.** A listing can name several co-hosts, and a
+co-host can be the host of other listings. `host_profiles` counts both for each.
 
 **Host ↔ registration: many-to-many, through listings.** A host with many
 listings cites many ids, and 17 ids were cited by listings from more than one
@@ -405,6 +408,16 @@ browser, from the published tables:
     rule in the [combo research](research/combo-listings/README.md).
 - **Host portfolios count Anchorage only.** A host with 2 listings here and
   40 elsewhere reads as 2.
+- **Who does the most for a listing is not known.** Its host and co-hosts are
+  equal evidence of managing it. A listing's page
+  [names a co-host](https://www.airbnb.com/resources/hosting-homes/a/co-host-permissions-and-payouts-587)
+  only if they can at least message guests, not if they only see the calendar,
+  and the listing's owner or a full-access co-host
+  [picks which of them is the host](https://www.airbnb.com/help/article/1536).
+  The page does not say who is hired, who is a spouse and who owns the place.
+  So a portfolio is the listings a person hosts and co-hosts, and a listing with
+  several people is in the portfolio of each. Shares by portfolio size put a
+  listing with whichever of them has the most, so it counts once.
 - **Relisting is not detected.** A host who deletes a listing and relists it
   gets a new `listing_id`.
 - **`first_available_date_est` can only be late.** It is the earlier of the

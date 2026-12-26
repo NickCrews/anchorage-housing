@@ -21,8 +21,12 @@ columns:
   the listing.
 - `host_id`: the primary host's Airbnb user id, stable for the life of the
   host account. It is on `listings`; a listing changing hands opens a new
-  version. Co-hosts are not recorded. `hosts` keeps each host's name and
+  version. `hosts` keeps each host's name and
   bio, for matching a host to a person elsewhere.
+- `host_profile_id`: the id in a host's or co-host's Airbnb profile address
+  (`airbnb.com/users/profile/<host_profile_id>`), on `listing_cohosts` and
+  `host_profiles`. A different number from the same person's `host_id`, and
+  the only one Airbnb gives for a co-host. `host_profiles` maps one to the other.
 - `registration_id`: the Muni's STR registration id, on `registrations` and
   on every listing that shows one.
 - `parcel_id`: the Muni's 11-digit Parcel_ID, on `registrations`,
@@ -80,7 +84,8 @@ columns:
   observations. `listings_active` filters to `is_active`. `host_id` is the
   primary host's Airbnb user id (`airbnb.com/users/show/<host_id>`), stable
   for the life of the host account; a change of host opens a new version.
-  Co-hosts are not recorded. `first_available_date_est` is the earlier of
+  Co-hosts are in `listing_cohosts`; a change of them opens no version.
+  `first_available_date_est` is the earlier of
   `first_review_date` and `first_seen_date`: the listing existed on or before
   it. It is an estimate that can only be late: a listing with no reviews from
   before `first_seen_date` looks as new as the day it was first scraped.
@@ -109,12 +114,26 @@ columns:
   `timeAsHost`, which Airbnb reports in whole months, so it can be up to a
   month late.
 - `host_listing_portfolios` *(view)*: per host per scrape date, `listings_active` and
-  `listings_ever_seen`: each host's Anchorage listing portfolio. Counts only
+  `listings_ever_seen`: the Anchorage listing portfolio each host is
+  the primary host of, over the whole archive. Counts only
   listings inside the Muni, so a host with 2 here and 40 elsewhere
   reads as 2 — their true portfolio is not in this database. No threshold marking
   where a casual host ends and a commercial one begins is stored.
 - `listings_active_with_host` *(view)*: `listings_active` plus the host's
-  name, years hosting, and portfolio counts as of the latest run
+  name, years hosting, and portfolio counts as of the latest run, and
+  `most_listings_managed`: the active listings of whichever of its host and
+  co-hosts has the most, hosted and co-hosted
+- `listing_cohosts` *(view)*: one row per listing and co-host, as the listing's
+  page last named them: `host_profile_id`, `name`, and their `host_id` if they
+  are also a listing's primary host. Earlier days' co-hosts are in
+  `airbnb_listing_observations.cohosts`, which is `[]` for a listing with none
+  and NULL where they were not read.
+- `host_profiles` *(view)*: one row per host or co-host, with how many active
+  listings they are the primary host of (`listings_hosted`), co-host
+  (`listings_cohosted`), and both (`listings_managed`).
+- `host_profile_portfolios` *(view)*: those three counts per host or co-host per
+  scrape date, from the first that read co-hosts. A count of managed listings
+  added across people has a listing once for each of its host and co-hosts.
 - `calendar_current` *(view)*: the current version of each night. Use this
   instead of `airbnb_calendar_status` for "how many listings had calendar
   data that night, and how many of those were available"; it drops the frozen
@@ -375,6 +394,7 @@ The files are the record; see
   `nonprofit`; NULL for a State filing), `name` (NULL for the filing's).
 - `curated_host_links`: `host_id`, `linked_id`, `verdict` (`is`, `includes` or
   `is_not`).
+- `curated_cohost_links`: `host_profile_id`, `linked_id`, `verdict`.
 - `curated_name_links`: `name_key` and `address_key`, the evidence key (an empty
   `address_key`: the name at any address), `linked_id`, `verdict`, and an example
   of the raw name and address.
@@ -394,8 +414,9 @@ The files are the record; see
 ## People and organizations
 
 - `name_mentions` *(view)*: one row per name in a source: `source`,
-  `record_key` (the parcel, registration, license or host id), `role`
-  (`owner`, `registrant`, `licensee`, `trade_name`, `host`), the raw `name`
+  `record_key` (the parcel, registration, license or host id, or a co-host's
+  `host_profile_id`), `role` (`owner`, `registrant`, `licensee`, `trade_name`,
+  `host`, `cohost`), the raw `name`
   and `address`, `name_key`, `address_key`, `str_active` (the record has an
   active STR), `community_council`, `parcel_id`.
 - `name_mentions_resolved` *(view)*: `name_mentions` with `status`
@@ -405,8 +426,8 @@ The files are the record; see
   `one_voter`.
 - `name_links` *(view)*: one row per mention and `linked_id` it is linked to,
   with `ids_named`, how many the mention names.
-- `name_facts` *(view)*: what reviewers recorded about each evidence key, hosts
-  and ignored names included. An ignored name's `linked_id` is `nobody`.
+- `name_facts` *(view)*: what reviewers recorded about each evidence key, hosts,
+  co-hosts and ignored names included. An ignored name's `linked_id` is `nobody`.
 - `name_facts_unmatched` *(view)*: those no mention or voter has the key of.
 - `linked_names` *(view)*: everyone recorded or linked, `linked_id`, `kind`
   (`person` or an organization's), the `name` to show and `note`.
@@ -419,13 +440,14 @@ The files are the record; see
   `linked_names`, and `people_and_orgs`, both together: name, group, mention counts,
   roles, example names, mailing places, whether any mail goes outside
   Alaska, parcels and living units owned, STR parcels, homeowner-exemption
-  addresses, listings on owned parcels, listings hosted, owners
-  hosted for, active registrations, state business licenses. A parcel owned
+  addresses, listings on owned parcels, listings hosted or co-hosted, owners
+  hosted or co-hosted for, active registrations, state business licenses. A parcel owned
   by a couple counts for each of them.
 - `owner_group_holdings` *(view)*: the same totals by owner group, each
   parcel and listing counted once.
 - `listings_active_with_names` *(view)*: each active listing with its
-  host, registrant and parcel owners, as lists of `linked_id`s.
+  host and co-hosts together (`hosted_by`), registrant and parcel owners, as
+  lists of `linked_id`s.
 - `state_company_names` *(view)*: the `entity_number` of the one company in
   `state_entities` with each `name_key`.
 - `org_filings` *(view)*: the `entity_number` of each organization with a State

@@ -30,6 +30,7 @@ import {
   night,
   page,
   pageMap,
+  profileId,
   quote,
   quoteMap,
   type TestPage,
@@ -938,6 +939,113 @@ describe('hosts', () => {
 
 // --------------------------------------------------------------------------
 // host listing portfolios
+
+describe('co-hosts', () => {
+  const cabins = [1, 2, 3].map((n) => makeListing(n, `Cabin ${n}`));
+  const rachel = { hostId: '100', hostCard: card() };
+  const bob = { hostId: '200', hostCard: card({ name: 'Bob' }) };
+  const cohosts = 'SELECT listing_id, cohost_no, name, host_id, is_active FROM listing_cohosts ORDER BY ALL';
+
+  /** Cabin 1 is Rachel's, with Ana's help; cabins 2 and 3 are Bob's, and Rachel and Ana help with cabin 2. */
+  const day = [
+    page('1', { ...rachel, cohosts: [{ id: '9', name: 'Ana' }] }),
+    page('2', { ...bob, cohosts: [{ id: profileId('100'), name: 'Rachel' }, { id: '9', name: 'Ana' }] }),
+    page('3', bob),
+  ];
+  async function observeWithHosts(db: Database, date: IsoDate, pages: TestPage[]) {
+    await observe(db, date, cabins, pages);
+    await recordHostObservations(db, date, collectHostCards(pageMap(pages)));
+  }
+
+  it('names each listing’s co-hosts in order, with the host_id of those who host too', async () => {
+    const { db } = await freshDb();
+    await observeWithHosts(db, '2026-08-01', day);
+
+    expect(await db.rows(cohosts)).toEqual([
+      { listing_id: '1', cohost_no: 1, name: 'Ana', host_id: null, is_active: true },
+      { listing_id: '2', cohost_no: 1, name: 'Rachel', host_id: '100', is_active: true },
+      { listing_id: '2', cohost_no: 2, name: 'Ana', host_id: null, is_active: true },
+    ]);
+  });
+
+  it('counts the listings each person hosts and co-hosts', async () => {
+    const { db } = await freshDb();
+    await observeWithHosts(db, '2026-08-01', day);
+
+    expect(
+      await db.rows('SELECT name, host_id, listings_hosted, listings_cohosted FROM host_profiles ORDER BY name'),
+    ).toEqual([
+      { name: 'Ana', host_id: null, listings_hosted: 0, listings_cohosted: 2 },
+      { name: 'Bob', host_id: '200', listings_hosted: 2, listings_cohosted: 0 },
+      { name: 'Rachel', host_id: '100', listings_hosted: 1, listings_cohosted: 1 },
+    ]);
+  });
+
+  it('sizes each listing by the largest of its host and co-hosts', async () => {
+    const { db } = await freshDb();
+    await observeWithHosts(db, '2026-08-01', [
+      ...day.slice(0, 2),
+      page('3', { ...rachel, cohosts: [] }),
+    ]);
+
+    // Rachel hosts 1 and 3 and co-hosts 2, which is Bob's only listing.
+    expect(
+      await db.rows('SELECT listing_id, host_name, host_listings_active, most_listings_managed FROM listings_active_with_host ORDER BY listing_id'),
+    ).toEqual([
+      { listing_id: '1', host_name: 'Rachel', host_listings_active: 2, most_listings_managed: 3 },
+      { listing_id: '2', host_name: 'Bob', host_listings_active: 1, most_listings_managed: 3 },
+      { listing_id: '3', host_name: 'Rachel', host_listings_active: 2, most_listings_managed: 3 },
+    ]);
+  });
+
+  it('tracks what each person manages by date, past failed pages and down to zero', async () => {
+    const { db } = await freshDb();
+    await observeWithHosts(db, '2026-08-01', day);
+    // Cabin 1's page fails, so Ana keeps it; Rachel and Ana leave cabin 2.
+    await observeWithHosts(db, '2026-08-02', [
+      page('1', { error: 'HttpError: HTTP 503' }),
+      page('2', { ...bob, cohosts: [] }),
+      page('3', bob),
+    ]);
+    // Ana leaves cabin 1.
+    await observeWithHosts(db, '2026-08-03', [page('1', { ...rachel, cohosts: [] }), page('2', bob), page('3', bob)]);
+
+    const portfolio = async (profile: string) =>
+      (await db.rows<{ counts: string }>(
+        `SELECT concat_ws(' ', listings_hosted, listings_cohosted, listings_managed) AS counts
+         FROM host_profile_portfolios WHERE host_profile_id = ${profile} ORDER BY scrape_date`,
+      )).map((row) => row.counts);
+    expect(await portfolio('9')).toEqual(['0 2 2', '0 1 1', '0 0 0']);
+    expect(await portfolio(profileId('100'))).toEqual(['1 1 2', '1 0 1', '1 0 1']);
+    expect(await portfolio(profileId('200'))).toEqual(['2 0 2', '2 0 2', '2 0 2']);
+    expect(
+      await db.rows(`SELECT host_profile_id FROM host_profiles p JOIN host_profile_portfolios d USING (host_profile_id)
+                     WHERE d.scrape_date = '2026-08-03' AND d.listings_managed <> p.listings_managed`),
+    ).toEqual([]);
+  });
+
+  it('keeps the co-hosts through a failed page, drops one who leaves, and opens no version', async () => {
+    const { db } = await freshDb();
+    await observeWithHosts(db, '2026-08-01', day);
+    await observeWithHosts(db, '2026-08-02', [
+      page('1', { error: 'HttpError: HTTP 503' }),
+      page('2', { ...bob, cohosts: [] }),
+      page('3', bob),
+    ]);
+
+    expect(await db.rows(cohosts)).toEqual([
+      { listing_id: '1', cohost_no: 1, name: 'Ana', host_id: null, is_active: true },
+    ]);
+    expect(await db.count('SELECT count(*) FROM listing_versions WHERE version_no > 1')).toBe(0);
+    expect(
+      await db.rows('SELECT listing_id, len(cohosts)::INT AS n FROM airbnb_listing_observations WHERE scrape_date = \'2026-08-02\' ORDER BY 1'),
+    ).toEqual([
+      { listing_id: '1', n: null },
+      { listing_id: '2', n: 0 },
+      { listing_id: '3', n: 0 },
+    ]);
+  });
+});
 
 describe('host_listing_portfolios', () => {
   it('counts a multi-listing host', async () => {
