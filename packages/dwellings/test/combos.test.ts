@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { Database } from '@anchorage-housing/db/database';
-import { airbnbCalendarStatus, airbnbListingObservations, airbnbScrapeRuns, curatedListingDwellings } from '@anchorage-housing/db/schema';
+import { airbnbCalendarStatus, airbnbListingObservations, airbnbScrapeRuns, curatedListingDwellings, curatedListingRegistrations } from '@anchorage-housing/db/schema';
 
 import { resolveDwellings } from '../src/resolve.ts';
 import { freshDb, parcel, register } from './seed.ts';
@@ -75,6 +75,18 @@ describe('a listing that follows smaller ones', () => {
       { rule: 'combo', address: '1 A ST #A' },
       { rule: 'combo', address: '1 A ST #B' },
     ]);
+  });
+
+  it('is only in the dwelling of the registration a reviewer matched it to', async () => {
+    const db = await duplex();
+    await sameCalendar(db, [
+      { id: 10n, bedrooms: 5, registrationId: null },
+      { id: 11n, bedrooms: 3, registrationId: 'STR1' },
+      { id: 12n, bedrooms: 2, registrationId: 'STR2' },
+    ]);
+    await db.appendRows(curatedListingRegistrations, [{ listingId: 10n, registrationId: 'STR1', verdict: 'is', decidedOn: TODAY, decidedBy: 'nick', note: 'why' }]);
+    await resolveDwellings(db);
+    expect(await placed(db, '10')).toEqual([{ rule: 'matched', address: '1 A ST #A' }]);
   });
 
   it('is a listing of the one dwelling they are all in', async () => {

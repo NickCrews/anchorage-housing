@@ -9,7 +9,8 @@
  *   dwlparcel<parcel_id>_<UNIT>       its parcel and unit
  *   dwlparcel<parcel_id>              the one dwelling of its parcel
  *   dwlregistration<registration_id>  the first registration at its address
- *   dwllisting<listing_id>            its listing
+ *   dwllisting<listing_id>            its listing, with _<parcel_id> when that
+ *                                     is on several parcels
  *
  * A reviewed fact outranks every rule. Without one, in order:
  *
@@ -22,7 +23,8 @@
  * - matched, shown: a listing is in the dwelling of the registration a
  *   reviewer found to cover it, else of the one it shows, unless a reviewer
  *   ruled that out.
- * - combo: an active listing that covers others (`listing_components`) is in
+ * - combo: an active listing that covers others (`listing_components`), and
+ *   that no reviewer matched to a registration, is in
  *   each of their dwellings when they are in two or more. When they are all in
  *   one, it is in the one its registration gives it, else theirs.
  * - alone: any other active listing is a dwelling of its own, unless it is in
@@ -118,6 +120,8 @@ SELECT f.listing_id, f.parcel_id,
        CASE WHEN f.unit IS NULL AND r.parcel_id = f.parcel_id THEN r.dwelling_id
             WHEN p.one_unit AND (f.unit IS NULL OR f.unit = p.unit) THEN 'dwlparcel' || f.parcel_id
             WHEN f.unit IS NOT NULL THEN ${unitId('f.parcel_id', 'f.unit')}
+            -- With facts on several parcels, each is a dwelling of its own.
+            WHEN count(DISTINCT f.parcel_id) OVER (PARTITION BY f.listing_id) > 1 THEN 'dwllisting' || f.listing_id || '_' || f.parcel_id
             ELSE 'dwllisting' || f.listing_id END AS dwelling_id,
        CASE WHEN f.unit IS NULL AND r.parcel_id = f.parcel_id THEN r.street ELSE ${labelStreet('f.unit')} END AS street,
        CASE WHEN f.unit IS NULL AND r.parcel_id = f.parcel_id THEN r.unit ELSE ${labelUnit('f.unit')} END AS unit,
@@ -153,7 +157,7 @@ SELECT c.combo_listing_id AS listing_id, d.dwelling_id,
        count(*) OVER (PARTITION BY c.combo_listing_id) AS dwellings
 FROM resolve_components c
 JOIN resolve_listings d ON d.listing_id = c.component_listing_id
-WHERE c.combo_listing_id NOT IN (SELECT listing_id FROM resolve_listings WHERE rule = 'reviewed')
+WHERE c.combo_listing_id NOT IN (SELECT listing_id FROM resolve_listings WHERE rule IN ('reviewed', 'matched'))
 GROUP BY c.combo_listing_id, d.dwelling_id;
 
 DELETE FROM resolve_listings WHERE listing_id IN (SELECT listing_id FROM resolve_combos WHERE dwellings > 1);
@@ -173,9 +177,11 @@ UNION ALL
 SELECT 'listing', listing_id::VARCHAR, dwelling_id, parcel_id, street, unit, room, rule, evidence, decided_on, decided_by, note
 FROM resolve_listings
 UNION ALL
-SELECT 'parcel', f.parcel_id, CASE WHEN f.unit IS NULL THEN 'dwlparcel' || f.parcel_id ELSE ${unitId('f.parcel_id', 'f.unit')} END,
+SELECT 'parcel', f.parcel_id, CASE WHEN f.unit IS NULL OR (p.one_unit AND f.unit = p.unit) THEN 'dwlparcel' || f.parcel_id
+            ELSE ${unitId('f.parcel_id', 'f.unit')} END,
        f.parcel_id, ${labelStreet('f.unit')}, ${labelUnit('f.unit')}, NULL, 'reviewed', NULL, f.decided_on, f.decided_by, f.note
-FROM curated_dwellings f;
+FROM curated_dwellings f
+LEFT JOIN resolve_parcels p USING (parcel_id);
 
 INSERT INTO resolve_links
 WITH known AS (

@@ -69,6 +69,16 @@ describe('parcels', () => {
   });
 });
 
+describe('recorded dwellings', () => {
+  it("with the unit of a parcel that is one dwelling are that dwelling", async () => {
+    const db = await freshDb();
+    await parcel(db, HOUSE, '100 A ST UNIT S', 1);
+    await db.appendRows(curatedDwellings, [{ ...by, parcelId: HOUSE, unit: 'S' }]);
+    await resolveDwellings(db);
+    expect(await links(db)).toEqual([link('parcel', `dwlparcel${HOUSE}`, 'reviewed')]);
+  });
+});
+
 describe('registrations', () => {
   it('are for the one dwelling of their parcel, else for the unit they give, whichever way it is written', async () => {
     const db = await town();
@@ -201,6 +211,17 @@ describe('listings', () => {
       link('13', `dwlparcel${DUPLEX}_B`, 'reviewed'),
     ]);
     expect((await addresses(db)).dwllisting12).toBe('200 B ST');
+  });
+
+  it('on several parcels have a dwelling on each', async () => {
+    const db = await town();
+    const other = '00300300000';
+    await parcel(db, other, '300 C ST', 3);
+    await list(db, TODAY, [{ listingId: 11n, registrationId: null }]);
+    await placeListing(db, 11n, DUPLEX, null);
+    await placeListing(db, 11n, other, null);
+    await resolveDwellings(db);
+    expect((await links(db)).slice(0, 2)).toEqual([link('11', `dwllisting11_${DUPLEX}`, 'reviewed'), link('11', `dwllisting11_${other}`, 'reviewed')]);
   });
 
   it('placed on a parcel without a unit take it from their registration there', async () => {
