@@ -28,10 +28,10 @@ END`;
  */
 const hostsSql = (month: string, col: string, where = 'true') => `
   g AS (
-    SELECT manager, name, listing_id, coalesce(m.${col}, 0) AS revenue
+    SELECT c.manager, c.name, listing_id, coalesce(m.${col}, 0) AS revenue
     FROM est_listing_months m
     JOIN est_listings l USING (listing_id)
-    JOIN est_listing_managers USING (listing_id)
+    JOIN est_listing_managers c USING (listing_id)
     WHERE m.month = DATE '${month}' AND ${where}
   ),
   h AS (
@@ -111,8 +111,8 @@ export const HostRevenue: FC = () => {
         </>,
         <>
           The hosts and co-hosts whose listings earned the most. The top one, <N>{s?.topHostName}</N>, ran{' '}
-          <N>{int(s?.topHostListings)}</N> listings that earned about <N>{money(s?.topHostRevenue)}</N> in the month,
-          some of it owed to the owners. Click a row to see that host month by month.
+          <N>{int(s?.topHostListings)}</N> listings that earned about <N>{money(s?.topHostRevenue)}</N> in the
+          month. Click a row to see that host month by month.
         </>,
         <>What one host's listings earned month by month. Faded months haven't happened yet.</>,
       ]}
