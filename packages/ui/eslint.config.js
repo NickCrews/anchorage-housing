@@ -29,4 +29,22 @@ export default defineConfig(
       ],
     },
   },
+  {
+    // The tests run these in Node, against a database of their own.
+    files: ['src/queries/**'],
+    rules: {
+      '@typescript-eslint/no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              regex: '^(react|zustand|apache-arrow|@sqlrooms|@tanstack)|/(store|lib|components)(/|$)|/records/(sql|labels|route)$',
+              allowTypeImports: true,
+              message: 'Queries do not depend on the page: put what needs it in a component or `lib/`.',
+            },
+          ],
+        },
+      ],
+    },
+  },
 );

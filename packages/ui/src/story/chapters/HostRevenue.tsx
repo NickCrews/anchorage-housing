@@ -5,44 +5,12 @@ import { useRow, useRows } from '../../lib/query';
 import { Chapter, ChapterGrid, useStepState } from '../Chapter';
 import { useStory } from '../context';
 import { useStartedMonths } from '../hooks';
-import { revenueCol } from '@anchorage-housing/booking-model/assumptions';
 import { axisProps, Caveat, CATEGORY, ChartBox, COLOR, N, Segmented, Select, tooltipProps } from '../ui';
-import { selectedListingsSql, useXf } from '../xf/context';
+import { hostMonthsSql, hostNameSql, hostSizesSql, hostSummarySql, topHostsSql } from '../../queries/story/hostRevenue';
+import { useXf } from '../xf/context';
 import { TABLE_COLUMNS } from '../xf/table';
 import { XfProvider } from '../xf/XfProvider';
 import { XfSide } from '../xf/XfSide';
-
-/** Anchorage host listing portfolio sizes, as bins. Where a casual host ends is the reader's call. */
-const SIZE_BIN = `CASE
-  WHEN listings = 1 THEN '1'
-  WHEN listings = 2 THEN '2'
-  WHEN listings <= 5 THEN '3–5'
-  WHEN listings <= 10 THEN '6–10'
-  ELSE '11+'
-END`;
-
-/**
- * CTEs for one month's listings with calendar data. `h` has the listings and
- * revenue of each host or co-host, so a listing counts for everyone who runs
- * it; `largest` has each listing once, with how many the largest of them runs.
- */
-const hostsSql = (month: string, col: string, where = 'true') => `
-  g AS (
-    SELECT c.manager, c.name, listing_id, coalesce(m.${col}, 0) AS revenue
-    FROM est_listing_months m
-    JOIN est_listings l USING (listing_id)
-    JOIN est_listing_managers c USING (listing_id)
-    WHERE m.month = DATE '${month}' AND ${where}
-  ),
-  h AS (
-    SELECT manager, any_value(name) AS name, count(*) AS listings, sum(revenue) AS revenue
-    FROM g GROUP BY manager
-  ),
-  largest AS (
-    SELECT listing_id, any_value(g.revenue) AS revenue, max(h.listings) AS listings
-    FROM g JOIN h USING (manager) GROUP BY listing_id
-  )
-`;
 
 type Top = 'sizes' | 'top' | 'host';
 interface VisualState {
@@ -55,36 +23,7 @@ export const HostRevenue: FC = () => {
   const focus = meta?.focusMonthSql ?? '';
   const [hostId, setHostId] = useState<string | null>(null);
 
-  const { row: s } = useRow<{
-    hosts: number;
-    singleShareHosts: number;
-    singleShareRevenue: number;
-    bigShareHosts: number;
-    bigShareRevenue: number;
-    topHostId: string;
-    topHostName: string;
-    topHostListings: number;
-    topHostRevenue: number;
-  }>(
-    `WITH ${hostsSql(focus, 'revenue')},
-     r AS (
-       SELECT sum(revenue) FILTER (WHERE listings = 1) / sum(revenue) AS single,
-              sum(revenue) FILTER (WHERE listings >= 6) / sum(revenue) AS big
-       FROM largest
-     )
-     SELECT
-       count(*)::INT AS hosts,
-       count(*) FILTER (WHERE listings = 1) / count(*) AS "singleShareHosts",
-       (SELECT single FROM r) AS "singleShareRevenue",
-       count(*) FILTER (WHERE listings >= 6) / count(*) AS "bigShareHosts",
-       (SELECT big FROM r) AS "bigShareRevenue",
-       arg_max(manager, revenue) AS "topHostId",
-       arg_max(coalesce(name, '(unnamed)'), revenue) AS "topHostName",
-       arg_max(listings, revenue)::INT AS "topHostListings",
-       max(revenue) AS "topHostRevenue"
-     FROM h`,
-    { enabled: !!focus },
-  );
+  const { row: s } = useRow(hostSummarySql(focus), { enabled: !!focus });
 
   return (
     <Chapter
@@ -185,16 +124,7 @@ const Visual: FC<{ step: number; focusMonth: string; hostId: string | null; onPi
 const Sizes: FC<{ state: VisualState }> = ({ state }) => {
   const xf = useXf();
   const { model } = useStory();
-  const { rows, isLoading, error } = useRows<{ size: string; hosts: number; listings: number; revenue: number }>(
-    `WITH ${hostsSql(state.month, revenueCol(model), selectedListingsSql(xf, 'l'))},
-     people AS (SELECT ${SIZE_BIN} AS size, min(listings) AS smallest, count(*) AS n FROM h GROUP BY size),
-     run AS (SELECT ${SIZE_BIN} AS size, count(*) AS n, sum(revenue) AS revenue FROM largest GROUP BY size)
-     SELECT size,
-       people.n / sum(people.n) OVER () AS hosts,
-       coalesce(run.n, 0) / sum(run.n) OVER () AS listings,
-       coalesce(run.revenue, 0) / nullif(sum(run.revenue) OVER (), 0) AS revenue
-     FROM people LEFT JOIN run USING (size) ORDER BY smallest`,
-  );
+  const { rows, isLoading, error } = useRows(hostSizesSql(state.month, model, xf));
   return (
     <ChartBox isLoading={isLoading} error={error}>
       <ResponsiveContainer width="100%" height="100%">
@@ -216,13 +146,7 @@ const Sizes: FC<{ state: VisualState }> = ({ state }) => {
 const TopHosts: FC<{ state: VisualState; onPick: (id: string) => void }> = ({ state, onPick }) => {
   const xf = useXf();
   const { model } = useStory();
-  const { rows, isLoading, error } = useRows<{ hostId: string; hostName: string; listings: number; revenue: number; share: number }>(
-    `WITH ${hostsSql(state.month, revenueCol(model), selectedListingsSql(xf, 'l'))}
-     SELECT manager AS "hostId", coalesce(name, '(unnamed)') AS "hostName", listings::INT AS listings, revenue,
-       revenue / nullif((SELECT sum(revenue) FROM largest), 0) AS share
-     FROM h
-     ORDER BY revenue DESC LIMIT 40`,
-  );
+  const { rows, isLoading, error } = useRows(topHostsSql(state.month, model, xf));
   return (
     <ChartBox isLoading={isLoading} error={error}>
       <div className="h-full overflow-auto">
@@ -266,24 +190,8 @@ const TopHosts: FC<{ state: VisualState; onPick: (id: string) => void }> = ({ st
 
 const OneHost: FC<{ hostId: string | null }> = ({ hostId }) => {
   const { model } = useStory();
-  const col = revenueCol(model);
-  const id = `'${(hostId ?? '').replaceAll("'", "''")}'`;
-  const { row: info } = useRow<{ name: string | null }>(`SELECT any_value(name) AS name FROM est_listing_managers WHERE manager = ${id}`, {
-    enabled: hostId != null,
-  });
-  const { rows, isLoading, error } = useRows<{ month: number; listingName: string; revenue: number; isPast: boolean }>(
-    `WITH m AS (
-       SELECT m.month, l.listing_id, l.name, coalesce(m.${col}, 0) AS revenue, m.is_past
-       FROM est_listing_months m JOIN est_listings l USING (listing_id)
-       WHERE l.listing_id IN (SELECT listing_id FROM est_listing_managers WHERE manager = ${id})
-     ),
-     top AS (SELECT listing_id FROM m GROUP BY listing_id ORDER BY sum(revenue) DESC LIMIT 7)
-     SELECT month,
-       CASE WHEN listing_id IN (SELECT listing_id FROM top) THEN name ELSE 'Other listings' END AS "listingName",
-       sum(revenue) AS revenue, bool_and(is_past) AS "isPast"
-     FROM m GROUP BY ALL ORDER BY month`,
-    { enabled: hostId != null },
-  );
+  const { row: info } = useRow(hostNameSql(hostId ?? ''), { enabled: hostId != null });
+  const { rows, isLoading, error } = useRows(hostMonthsSql(hostId ?? '', model), { enabled: hostId != null });
   const { data, names } = useMemo(() => {
     const byMonth = new Map<number, Record<string, number | string>>();
     const names: string[] = [];

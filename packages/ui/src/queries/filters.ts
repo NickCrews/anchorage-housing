@@ -4,10 +4,11 @@
  * legend set it, so a chart of a column can leave that column's own filter
  * out and keep every bar clickable.
  */
-import { labelType } from '../records/labels';
+import { sqlLiteral } from '@anchorage-housing/utils/sql';
+
 import { int, mediumDate, money } from '../format';
 import type { LinkedFrom } from '../records/route';
-import { RECORDS, type Column } from '../records/types';
+import { labelType, RECORDS, type Column } from '../records/types';
 
 export type Filter =
   /** The value is one of these; null stands for empty. For a list column, any of its values is. */
@@ -28,7 +29,6 @@ export interface Bounds {
 }
 
 export const ident = (name: string) => `"${name.replaceAll('"', '""')}"`;
-const literal = (value: string) => `'${value.replaceAll("'", "''")}'`;
 
 const isList = (c: Column) => c.kind === 'tags' || c.kind === 'links';
 export const isLinked = (c: Column): c is Column & { kind: 'link' | 'links' } => c.kind === 'link' || c.kind === 'links';
@@ -64,7 +64,7 @@ export function filterSql(column: Column, filter: Filter): string {
   const col = ident(column.key);
   switch (filter.op) {
     case 'in': {
-      const values = filter.values.filter((v) => v !== null).map(literal);
+      const values = filter.values.filter((v) => v !== null).map(sqlLiteral);
       const parts: string[] = [];
       if (values.length) {
         parts.push(isList(column) ? `list_has_any(${col}, [${values.join(', ')}])` : `${valueSql(column)} IN (${values.join(', ')})`);
@@ -73,17 +73,17 @@ export function filterSql(column: Column, filter: Filter): string {
       return parts.length ? `(${parts.join(' OR ')})` : 'false';
     }
     case 'contains': {
-      const like = literal(`%${filter.text}%`);
+      const like = sqlLiteral(`%${filter.text}%`);
       if (column.labelKey) return `${ident(column.labelKey)} ILIKE ${like}`;
       if (isLinked(column)) {
-        const ids = `(SELECT id FROM records_labels WHERE type = ${literal(labelType(column.to))} AND label ILIKE ${like})`;
+        const ids = `(SELECT id FROM records_labels WHERE type = ${sqlLiteral(labelType(column.to))} AND label ILIKE ${like})`;
         const linked = column.kind === 'link' ? `${col} IN ${ids}` : `list_has_any(${col}, (SELECT coalesce(list(id), []) FROM ${ids}))`;
         return column.unlinked ? `(${linked} OR coalesce(${ident(column.unlinked.name)} ILIKE ${like}, false))` : linked;
       }
       return `${valueSql(column)} ILIKE ${like}`;
     }
     case 'range': {
-      const bound = (v: number | string) => (column.kind === 'date' ? `DATE ${literal(String(v))}` : String(Number(v)));
+      const bound = (v: number | string) => (column.kind === 'date' ? `DATE ${sqlLiteral(String(v))}` : String(Number(v)));
       const parts: string[] = [];
       if (filter.min !== null) parts.push(`${measureSql(column)} >= ${bound(filter.min)}`);
       if (filter.max !== null) parts.push(`${measureSql(column)} <= ${bound(filter.max)}`);
@@ -96,7 +96,7 @@ export function filterSql(column: Column, filter: Filter): string {
 
 /** A search over the id, the label and every text-like column. */
 function searchSql(columns: Column[], search: string, idKey: string, labelKey: string): string {
-  const like = literal(`%${search}%`);
+  const like = sqlLiteral(`%${search}%`);
   const searched = columns
     .filter((c) => !isNumeric(c) && c.kind !== 'date' && c.kind !== 'bool' && c.kind !== 'url')
     .map((c) => (c.labelKey ? ident(c.labelKey) : isList(c) ? `array_to_string(${ident(c.key)}, ' ')` : valueSql(c)));
@@ -130,7 +130,7 @@ export function predicateSql(
     return column && key !== except.column ? [filterSql(column, filter)] : [];
   });
   if (linked) {
-    const from = `SELECT unnest(${ident(linked.via)}) FROM records_${RECORDS[linked.type].plural} WHERE id = ${literal(linked.id)}`;
+    const from = `SELECT unnest(${ident(linked.via)}) FROM records_${RECORDS[linked.type].plural} WHERE id = ${sqlLiteral(linked.id)}`;
     parts.push(`${ident(source.idKey)} IN (${from})`);
   }
   if (search.trim()) parts.push(searchSql(source.columns, search.trim(), source.idKey, source.labelKey));

@@ -4,9 +4,9 @@ import { int, monthName, shortDate } from '../../format';
 import { useRow, useRows } from '../../lib/query';
 import { Chapter, ChapterGrid, useStepState } from '../Chapter';
 import { useStory } from '../context';
-import { bookedNightCol } from '@anchorage-housing/booking-model/assumptions';
 import { axisProps, Caveat, ChartBox, COLOR, N, Segmented, tooltipProps } from '../ui';
-import { selectedListingsSql, useXf } from '../xf/context';
+import { guestsByNightSql, visitorSummarySql } from '../../queries/story/tourism';
+import { useXf } from '../xf/context';
 import { TABLE_COLUMNS } from '../xf/table';
 import { XfProvider } from '../xf/XfProvider';
 import { XfSide } from '../xf/XfSide';
@@ -16,19 +16,7 @@ type View = 'guests' | 'needed';
 export const Tourism: FC = () => {
   const { meta } = useStory();
   const focus = meta?.focusMonthSql ?? '';
-  const { row: s } = useRow<{ listingNights: number; guestCapacityNights: number; peakNight: number; peakListings: number }>(
-    `WITH n AS (
-       SELECT n.night_date, l.guest_capacity, n.booked
-       FROM est_nights n JOIN est_listings l USING (listing_id)
-       WHERE n.month = DATE '${focus}' AND n.booked > 0
-     ),
-     per_night AS (SELECT night_date, sum(booked) AS listings FROM n GROUP BY night_date)
-     SELECT (SELECT sum(booked) FROM n)::INT AS "listingNights",
-       (SELECT sum(guest_capacity * booked) FROM n)::INT AS "guestCapacityNights",
-       arg_max(night_date, listings) AS "peakNight", max(listings)::INT AS "peakListings"
-     FROM per_night`,
-    { enabled: !!focus },
-  );
+  const { row: s } = useRow(visitorSummarySql(focus), { enabled: !!focus });
   const month = meta ? monthName(meta.focusMonth) : '…';
   return (
     <Chapter
@@ -102,13 +90,7 @@ const Visual: FC<{ step: number; focusMonth: string }> = ({ step, focusMonth }) 
 const Guests: FC = () => {
   const xf = useXf();
   const { model } = useStory();
-  const { rows, isLoading, error } = useRows<{ night: number; listings: number; capacity: number }>(
-    `SELECT n.night_date AS night, sum(n.${bookedNightCol(model)})::INT AS listings, sum(l.guest_capacity * n.${bookedNightCol(model)})::INT AS capacity
-     FROM est_nights n JOIN est_listings l USING (listing_id)
-     WHERE n.${bookedNightCol(model)} > 0 AND ${selectedListingsSql(xf, 'n')}
-       AND n.night_date < (SELECT latest_run_date + INTERVAL 90 DAY FROM est_run_dates)
-     GROUP BY ALL ORDER BY night`,
-  );
+  const { rows, isLoading, error } = useRows(guestsByNightSql(model, xf));
   return (
     <ChartBox isLoading={isLoading} error={error}>
       <ResponsiveContainer width="100%" height="100%">

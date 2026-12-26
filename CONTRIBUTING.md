@@ -30,7 +30,7 @@ The workspace packages share the compiler options in `tsconfig.base.json`:
 | `packages/facebook-parser` | reads offers from post text: regex rules, optionally with Clef-Flash and Clairic-Flash run locally | `utils`, `@mlx-node/lm` |
 | `packages/facebook-import` | the Facebook import: validates bundles, parses, strips personal information, checks, geocodes, replaces the `facebook_` tables | `db`, `facebook-export`, `facebook-parser`, `muni-gis-client`, `utils` |
 | `packages/price-model` | rent and sale estimates from Facebook, HUD and parcels, with every setting changeable at runtime; runs in Node and the browser | `db` |
-| `packages/booking-model` | estimates of bookings, occupancy, earnings and FREHM from Airbnb calendars, as SQL, and their backtest; runs in Node and the browser | `utils` |
+| `packages/booking-model` | estimates of bookings, occupancy, earnings and FREHM from Airbnb calendars, and what a listing's records say of its registration and owner, as SQL, and their backtest; runs in Node and the browser | `utils` |
 | `packages/db` | the DuckDB schema (Drizzle), its migrations, the views, and the connection | `utils`, `@duckdb/node-api`, `drizzle-orm`, `@duckdbfan/drizzle-duckdb` |
 | `packages/licenses-client` | fetches and parses the Muni's CityView license pages, and finds the newest license id | `utils` |
 | `packages/permits-client` | lists Development Services' monthly building permit reports and parses each PDF | `utils`, `pdfjs-dist` |

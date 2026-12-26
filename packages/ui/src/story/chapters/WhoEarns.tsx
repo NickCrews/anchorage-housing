@@ -5,10 +5,9 @@ import { useRow, useRows } from '../../lib/query';
 import { Chapter, ChapterGrid, useStepState } from '../Chapter';
 import { useStory } from '../context';
 import { useStartedMonths } from '../hooks';
-import { listingMonthsSql } from '../sql';
-import { revenueCol } from '@anchorage-housing/booking-model/assumptions';
 import { axisProps, Caveat, ChartBox, N, Segmented, Select, tooltipProps } from '../ui';
-import { selectedListingsSql, useXf } from '../xf/context';
+import { ownerGroupsSql, ownerSummarySql, topOwnersSql, type OwnerMetric } from '../../queries/story/whoEarns';
+import { useXf } from '../xf/context';
 import { TABLE_COLUMNS, valueFill } from '../xf/table';
 import { XfProvider } from '../xf/XfProvider';
 import { XfSide } from '../xf/XfSide';
@@ -19,32 +18,13 @@ type View = 'groups' | 'owners';
 interface VisualState {
   view: View;
   month: string;
-  metric: 'listings' | 'revenue';
+  metric: OwnerMetric;
 }
 
 export const WhoEarns: FC = () => {
   const { meta } = useStory();
   const focus = meta?.focusMonthSql ?? '';
-  const { row: s } = useRow<{
-    listings: number;
-    matched: number;
-    muniIndividual: number;
-    company: number;
-    companyRevenue: number;
-    outside: number;
-    outsideRevenue: number;
-  }>(
-    `WITH m AS (${listingMonthsSql(focus)}),
-     k AS (SELECT * FROM m WHERE owner_kind <> 'Unknown')
-     SELECT (SELECT count(*) FROM m)::INT AS listings, count(*)::INT AS matched,
-       count(*) FILTER (WHERE owner_kind = 'Individual' AND owner_mailing = 'In the Muni') / count(*) AS "muniIndividual",
-       count(*) FILTER (WHERE owner_kind = 'Company') / count(*) AS company,
-       sum(revenue) FILTER (WHERE owner_kind = 'Company') / sum(revenue) AS "companyRevenue",
-       count(*) FILTER (WHERE owner_mailing <> 'In the Muni') / count(*) AS outside,
-       sum(revenue) FILTER (WHERE owner_mailing <> 'In the Muni') / sum(revenue) AS "outsideRevenue"
-     FROM k`,
-    { enabled: !!focus },
-  );
+  const { row: s } = useRow(ownerSummarySql(focus), { enabled: !!focus });
   const month = meta ? monthName(meta.focusMonth) : '…';
   return (
     <Chapter
@@ -150,13 +130,7 @@ interface PanelProps {
 const Groups: FC<PanelProps> = ({ state }) => {
   const xf = useXf();
   const { model } = useStory();
-  const col = revenueCol(model);
-  const value = state.metric === 'listings' ? 'count(*)' : `coalesce(sum(${col}), 0)`;
-  const { rows, isLoading, error } = useRows<{ kind: string; mailing: string; v: number }>(
-    `SELECT owner_kind AS kind, owner_mailing AS mailing, ${value} AS v
-     FROM (${listingMonthsSql(state.month, `l.listing_id IN (SELECT listing_id::BIGINT FROM ${xf.table} WHERE ${xf.view.predicateWithout({ column: 'owner type' })})`)})
-     WHERE owner_kind <> 'Unknown' GROUP BY ALL`,
-  );
+  const { rows, isLoading, error } = useRows(ownerGroupsSql(state.metric, state.month, model, { table: xf.table, predicate: xf.view.predicateWithout({ column: 'owner type' }) }));
   const data = useMemo(
     () =>
       ['Individual', 'Trust', 'Company'].map((kind) => {
@@ -202,13 +176,7 @@ const Groups: FC<PanelProps> = ({ state }) => {
 const Owners: FC<PanelProps> = ({ state }) => {
   const xf = useXf();
   const { model } = useStory();
-  const col = revenueCol(model);
-  const { rows, isLoading, error } = useRows<{ owner: string; kind: string; mailing: string; listings: number; parcels: number; revenue: number }>(
-    `SELECT owner_name AS owner, any_value(owner_kind) AS kind, any_value(owner_city || ', ' || owner_state) AS mailing,
-       count(*)::INT AS listings, count(DISTINCT parcel_id)::INT AS parcels, coalesce(sum(${col}), 0) AS revenue
-     FROM (${listingMonthsSql(state.month, selectedListingsSql(xf, 'l'))}) WHERE owner_name IS NOT NULL
-     GROUP BY owner_name ORDER BY listings DESC, revenue DESC LIMIT 40`,
-  );
+  const { rows, isLoading, error } = useRows(topOwnersSql(state.month, model, xf));
   return (
     <ChartBox isLoading={isLoading} error={error}>
       <div className="h-full overflow-auto">

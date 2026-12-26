@@ -1,20 +1,15 @@
-import type { DuckDbConnector } from '@sqlrooms/duckdb';
-
 import { bookedNightCol, MODEL_COLUMNS, type Assumptions } from '@anchorage-housing/booking-model/assumptions';
 import { LAST_MONTH_SQL } from '@anchorage-housing/booking-model/estimates';
-import { LIVES_THERE_SQL, REGISTRATION_SQL } from '@anchorage-housing/booking-model/listings';
+import { claimsHomeSql, LIVES_THERE_SQL, REGISTRATION_SQL } from '@anchorage-housing/booking-model/listings';
 import { COMPANY_WORDS } from '@anchorage-housing/booking-model/nameKind';
 import { dwellingUseStatement } from '@anchorage-housing/booking-model/use';
-import { createTable, materialize } from '../lib/keptTables';
-import { ensureNames } from '../linkage/prepare';
-import type { LinkTarget } from './types';
-
-const ATTACHED_SCHEMA = 'str';
+import type { LinkTarget } from '../records/types';
+import { rebind, type SiteDatabase } from './database';
 
 /**
  * The dwelling views of the attached database, in dependency order. Each is
  * recreated in the main schema from its own SQL, so it reads the name
- * tables `ensureNames` computed; those in MATERIALIZED are then kept as
+ * tables `prepareNames` computed; those in MATERIALIZED are then kept as
  * tables.
  */
 const DWELLING_VIEWS = [
@@ -44,8 +39,7 @@ const PLACES = {
   license_mail_in: 'license_mail',
 };
 
-/** Whether a parcel `p` has a tax exemption for its owner's primary residence. Seniors have one of their own. */
-const CLAIMED_AS_HOME = `coalesce(p.exemption_types_all ILIKE '%PRIMARY RESI%', false)`;
+const CLAIMED_AS_HOME = claimsHomeSql('p.exemption_types_all');
 
 /** How far apart the map draws records at one spot, and how far from it at most: a big building's are closer together. */
 const SPREAD_METERS = 5;
@@ -80,7 +74,7 @@ const filedAddress = (kind: 'physical' | 'mailing') =>
  * Every id is VARCHAR. `listings` and `hosts` hold a row per version; the
  * current one has no `valid_to`.
  */
-export const RECORD_TABLES: [name: string, sql: string][] = [
+const RECORD_TABLES: [name: string, sql: string][] = [
   // Who the State's filings name behind the company that owns a parcel: nearest to the owner first, then those with a share.
   [
     'records_owner_officials',
@@ -533,50 +527,29 @@ const LABELS: Record<Exclude<LinkTarget, 'person' | 'company'>, string> = {
   voter: `label AS badge, NULL AS detail, true AS active, NULL AS kind, [] AS members, [] AS member_roles, [] AS member_notes FROM records_voters`,
 };
 
-async function viewSql(connector: DuckDbConnector, view: string): Promise<string> {
-  const result = await connector.query(
-    `SELECT sql FROM duckdb_views() WHERE database_name = '${ATTACHED_SCHEMA}' AND view_name = '${view}'`,
-  );
-  const sql = result.getChild('sql')?.get(0) as string | undefined;
-  if (!sql) throw new Error(`The database has no ${view} view; it predates the dwelling views.`);
-  return sql.replace(/^CREATE VIEW/, 'CREATE OR REPLACE VIEW');
-}
-
 /**
- * Readies the main schema for the explorer, dashboards and record dialogs: the name
- * tables (`ensureNames`), the dwelling views rebound to them, one table per
- * record type, and `records_labels`, what a badge says of every record.
+ * Readies the main schema for the explorer, dashboards and record dialogs, after
+ * `prepareNames`: the dwelling views, one table per record type, and
+ * `records_labels`, what a badge says of every record.
  */
-async function prepareRecords(connector: DuckDbConnector, assumptions: Assumptions): Promise<void> {
-  await ensureNames(connector);
-  for (const view of DWELLING_VIEWS) {
-    await connector.execute(await viewSql(connector, view)).result;
-    if (MATERIALIZED.has(view)) await materialize(connector, view);
-  }
-  for (const [name, sql] of RECORD_TABLES) {
-    await createTable(connector, name, `CREATE OR REPLACE TABLE ${name} AS ${sql}`);
-  }
-  await createTable(
-    connector,
+export async function prepareRecords(db: SiteDatabase, assumptions: Assumptions): Promise<void> {
+  await rebind(db, DWELLING_VIEWS, MATERIALIZED);
+  for (const [name, sql] of RECORD_TABLES) await db.createTable(name, `CREATE OR REPLACE TABLE ${name} AS ${sql}`);
+  await db.createTable(
     'records_registrations',
     `CREATE OR REPLACE TABLE records_registrations AS SELECT r.* REPLACE (s.lng AS lng, s.lat AS lat) FROM registration_records r LEFT JOIN records_spots s ON s.type = 'registration' AND s.id = r.id`,
   );
   // Condo units share their lot's outline, so the map draws it once. A lot is
   // named by the first of its parcels.
-  await createTable(
-    connector,
-    'parcel_lots',
-    `CREATE OR REPLACE TABLE parcel_lots AS SELECT parcel_id, min(parcel_id) OVER (PARTITION BY geom) AS lot FROM parcel_shapes`,
-  );
-  await createTable(
-    connector,
+  await db.createTable('parcel_lots', `CREATE OR REPLACE TABLE parcel_lots AS SELECT parcel_id, min(parcel_id) OVER (PARTITION BY geom) AS lot FROM parcel_shapes`);
+  await db.createTable(
     'records_labels',
     `CREATE OR REPLACE TABLE records_labels AS ` +
       Object.entries(LABELS)
         .map(([type, rest]) => `SELECT '${type}' AS type, id, label, ${rest}`)
         .join(' UNION ALL '),
   );
-  await createEstimates(connector, assumptions);
+  await buildRecordEstimates(db, assumptions);
 }
 
 /**
@@ -619,20 +592,7 @@ function estimateStatements({ model }: Assumptions): string[] {
   ];
 }
 
-async function createEstimates(connector: DuckDbConnector, assumptions: Assumptions): Promise<void> {
-  for (const sql of estimateStatements(assumptions)) await connector.execute(sql).result;
-}
-
-let prepared: Promise<void> | null = null;
-
-export function ensureRecords(connector: DuckDbConnector, assumptions: Assumptions): Promise<void> {
-  prepared ??= prepareRecords(connector, assumptions);
-  return prepared;
-}
-
-/** Brings the records' estimates up to date with `est_listing_months`, if the records have been built. */
-export async function rebuildRecordEstimates(connector: DuckDbConnector, assumptions: Assumptions): Promise<void> {
-  if (!prepared) return;
-  await prepared;
-  await createEstimates(connector, assumptions);
+/** Brings the records' estimates up to date with `est_listing_months`. */
+export async function buildRecordEstimates(db: SiteDatabase, assumptions: Assumptions): Promise<void> {
+  for (const sql of estimateStatements(assumptions)) await db.run(sql);
 }

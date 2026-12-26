@@ -1,11 +1,12 @@
+import { sqlLiteral } from '@anchorage-housing/utils/sql';
 import { useEffect, useState, type FC, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 
 import { int } from '../format';
 import { recordName, renderValue, TypeIcon } from '../records/Badge';
 import { CardContent } from '../records/Linked';
-import { sqlString, useQuery, type Row } from '../records/sql';
-import { ident } from './filters';
+import { useQuery, type Row } from '../records/sql';
+import { ident } from '../queries/filters';
 import { RECORD_SOURCES } from './sources';
 import { columnOf, type Source } from './view';
 
@@ -92,7 +93,7 @@ const RowContent: FC<{ mark: Mark }> = ({ mark: { source, id, name, count } }) =
   const { type } = source;
   // Another table of a type's records, such as a report's, may lack columns that the type's card shows.
   const [table, idKey, needs] = type ? [RECORD_SOURCES[type].table, 'id', 'records' as const] : [source.table, source.idKey, source.needs];
-  const { rows } = useQuery(rested ? `SELECT * FROM ${table} WHERE ${ident(idKey)} = ${sqlString(id)}` : null, needs);
+  const { rows } = useQuery(rested ? `SELECT * FROM ${table} WHERE ${ident(idKey)} = ${sqlLiteral(id)}` : null, needs);
   const row = rows[0];
   return (
     <>

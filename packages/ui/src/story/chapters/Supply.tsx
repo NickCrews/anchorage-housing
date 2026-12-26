@@ -5,7 +5,8 @@ import { useRow, useRows } from '../../lib/query';
 import { Chapter, ChapterGrid, useStepState } from '../Chapter';
 import { useStory } from '../context';
 import { axisProps, Caveat, ChartBox, COLOR, N, Segmented, tooltipProps } from '../ui';
-import { selectedListingsSql, useXf } from '../xf/context';
+import { listingsByAreaSql, listingsByDaySql, registrationCountsSql, SUPPLY_SUMMARY_SQL } from '../../queries/story/supply';
+import { useXf } from '../xf/context';
 import { REGISTRATION_VALUES } from '@anchorage-housing/booking-model/listings';
 import { TABLE_COLUMNS, valueFill } from '../xf/table';
 import { XfProvider } from '../xf/XfProvider';
@@ -14,19 +15,7 @@ import { XfSide } from '../xf/XfSide';
 type Top = 'trend' | 'registration' | 'mix';
 
 export const Supply: FC = () => {
-  const { row: s } = useRow<{ active: number; entire: number; registered: number; noId: number; exempt: number; lodging: number; matched: number; registrations: number; regsNotOnAirbnb: number }>(
-    `SELECT
-       count(*)::INT AS active,
-       count(*) FILTER (WHERE listing_kind = 'Entire home')::INT AS entire,
-       count(*) FILTER (WHERE registration_is_active)::INT AS registered,
-       count(*) FILTER (WHERE registration_id IS NULL AND claims_exempt IS NOT TRUE AND NOT (registration_id IS NULL AND lodging_kind IS NOT NULL AND matched_registration_is_active IS NOT TRUE))::INT AS "noId",
-       count(*) FILTER (WHERE claims_exempt AND NOT (registration_id IS NULL AND lodging_kind IS NOT NULL AND matched_registration_is_active IS NOT TRUE))::INT AS exempt,
-       count(*) FILTER (WHERE (registration_id IS NULL AND lodging_kind IS NOT NULL AND matched_registration_is_active IS NOT TRUE))::INT AS lodging,
-       count(*) FILTER (WHERE matched_registration_is_active)::INT AS matched,
-       (SELECT count(*) FROM registrations_active)::INT AS registrations,
-       (SELECT count(*) FROM registrations_active WHERE airbnb_listings_active = 0)::INT AS "regsNotOnAirbnb"
-     FROM est_listings l WHERE is_active`,
-  );
+  const { row: s } = useRow(SUPPLY_SUMMARY_SQL);
   const { meta } = useStory();
   return (
     <Chapter
@@ -105,13 +94,7 @@ const Visual: FC<{ step: number; focusMonth: string }> = ({ step, focusMonth }) 
 
 const Trend: FC = () => {
   const xf = useXf();
-  const { rows, isLoading, error } = useRows<{ day: number; listings: number; entire: number }>(
-    `SELECT o.scrape_date AS day, count(*)::INT AS listings,
-       count(*) FILTER (WHERE l.listing_kind = 'Entire home')::INT AS entire
-     FROM airbnb_listing_observations o JOIN est_listings l USING (listing_id)
-     WHERE ${selectedListingsSql(xf, 'l')}
-     GROUP BY ALL ORDER BY day`,
-  );
+  const { rows, isLoading, error } = useRows(listingsByDaySql(xf));
   return (
     <ChartBox isLoading={isLoading} error={error}>
       <ResponsiveContainer width="100%" height="100%">
@@ -129,16 +112,14 @@ const Trend: FC = () => {
   );
 };
 
-const REGISTRATION_STATUSES = REGISTRATION_VALUES;
-
 /** Listings by registration status; clicking a bar filters the chapter to it. */
 const Registration: FC = () => {
   const xf = useXf();
-  const { rows, isLoading, error } = useRows<{ status: string; n: number }>(
+  const { rows, isLoading, error } = useRows(
     // Its own filter is left out, so every bar stays clickable.
-    `SELECT registration AS status, count(*)::INT AS n FROM ${xf.table} WHERE ${xf.view.predicateWithout({ column: 'registration' })} GROUP BY ALL`,
+    registrationCountsSql({ table: xf.table, predicate: xf.view.predicateWithout({ column: 'registration' }) }),
   );
-  const data = REGISTRATION_STATUSES.map((status) => ({ status, n: rows.find((r) => r.status === status)?.n ?? 0 }));
+  const data = REGISTRATION_VALUES.map((status) => ({ status, n: rows.find((r) => r.status === status)?.n ?? 0 }));
   const picked = xf.view.picked('registration');
   return (
     <ChartBox isLoading={isLoading} error={error}>
@@ -167,14 +148,7 @@ const Registration: FC = () => {
 
 const Mix: FC = () => {
   const xf = useXf();
-  const { rows, isLoading, error } = useRows<{ area: string; entire: number; room: number; other: number }>(
-    `SELECT area,
-       count(*) FILTER (WHERE "type" = 'Entire home')::INT AS entire,
-       count(*) FILTER (WHERE "type" = 'Room')::INT AS room,
-       count(*) FILTER (WHERE "type" NOT IN ('Entire home', 'Room'))::INT AS other
-     FROM ${xf.table} WHERE ${xf.predicate}
-     GROUP BY area ORDER BY entire DESC`,
-  );
+  const { rows, isLoading, error } = useRows(listingsByAreaSql(xf));
   return (
     <ChartBox isLoading={isLoading} error={error}>
       <ResponsiveContainer width="100%" height="100%">

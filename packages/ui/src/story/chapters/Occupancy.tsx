@@ -23,11 +23,11 @@ import { useStory } from '../context';
 import { useStartedMonths } from '../hooks';
 import { ESTIMATES_PAGE } from '../../reports/paths';
 import { Link } from '@tanstack/react-router';
-import { listingMonthsSql } from '../sql';
-import { MODEL_COLUMNS } from '@anchorage-housing/booking-model/assumptions';
 import { axisProps, Caveat, ChartBox, COLOR, N, Segmented, Select, Swatch, tooltipProps } from '../ui';
-import { selectedListingsSql, useXf } from '../xf/context';
-import { FREHM_VALUES, TABLE_COLUMNS, valueFill } from '../xf/table';
+import { frehmCountsSql, FREHM_SUMMARY_SQL, NO_GUESTS_LATELY_SQL, nightsSql, occupancyByMonthSql, occupancySummarySql } from '../../queries/story/occupancy';
+import { FREHM_VALUES } from '../../queries/story/table';
+import { useXf } from '../xf/context';
+import { TABLE_COLUMNS, valueFill } from '../xf/table';
 import { XfHistogram } from '../xf/XfHistogram';
 import { XfProvider } from '../xf/XfProvider';
 import { XfSide } from '../xf/XfSide';
@@ -41,40 +41,11 @@ interface VisualState {
 export const Occupancy: FC = () => {
   const { meta } = useStory();
   const focus = meta?.focusMonthSql ?? '';
-  const { row: s } = useRow<{
-    listings: number;
-    p20: number;
-    p50: number;
-    p80: number;
-    p50Low: number;
-    p50High: number;
-    blockedShare: number;
-    mostlyBlocked: number;
-  }>(
-    `SELECT count(*)::INT AS listings,
-       quantile_cont(occupancy, 0.2) AS p20, quantile_cont(occupancy, 0.5) AS p50,
-       quantile_cont(occupancy, 0.8) AS p80,
-       quantile_cont(occupancy_low, 0.5) AS "p50Low", quantile_cont(occupancy_high, 0.5) AS "p50High",
-       sum(nights_blocked) / sum(nights) AS "blockedShare",
-       count(*) FILTER (WHERE nights_blocked > nights / 2)::INT AS "mostlyBlocked"
-     FROM (${listingMonthsSql(focus)})`,
-    { enabled: !!focus },
-  );
+  const { row: s } = useRow(occupancySummarySql(focus), { enabled: !!focus });
   const month = meta ? monthName(meta.focusMonth) : '…';
-  const { row: f } = useRow<{ entireHomes: number; nights: number; low: number; middle: number; high: number }>(
-    `SELECT count(*) FILTER (WHERE f.model = 'middle')::INT AS "entireHomes",
-       max(f.nights)::INT AS nights,
-       count(*) FILTER (WHERE f.model = 'low' AND f.is_frehm)::INT AS low,
-       count(*) FILTER (WHERE f.model = 'middle' AND f.is_frehm)::INT AS middle,
-       count(*) FILTER (WHERE f.model = 'high' AND f.is_frehm)::INT AS high
-     FROM est_listing_frehm f JOIN est_listings l USING (listing_id)
-     WHERE l.is_active AND f.is_entire_home`,
-  );
+  const { row: f } = useRow(FREHM_SUMMARY_SQL);
 
-  const { row: z } = useRow<{ closed: number; open: number }>(
-    `SELECT count(*) FILTER (WHERE u.status = 'Closed by host')::INT AS closed, count(*) FILTER (WHERE u.status = 'Open, no bookings')::INT AS open
-     FROM est_listing_use u JOIN est_listings l USING (listing_id) WHERE l.is_active`,
-  );
+  const { row: z } = useRow(NO_GUESTS_LATELY_SQL);
 
   return (
     <Chapter
@@ -212,17 +183,7 @@ const Visual: FC<{ step: number; focusMonth: string }> = ({ step, focusMonth }) 
 const Nights: FC = () => {
   const xf = useXf();
   const { meta } = useStory();
-  const { rows, isLoading, error } = useRows<{ night: number; booked: number; inferred: number; blocked: number; unsold: number; available: number }>(
-    `SELECT n.night_date AS night,
-       round(sum(booked_low))::INT AS booked,
-       round(sum(booked - booked_low))::INT AS inferred,
-       round(sum(1 - offered))::INT AS blocked,
-       round(coalesce(sum(offered - booked) FILTER (WHERE state <> 'available'), 0))::INT AS unsold,
-       round(coalesce(sum(offered - booked) FILTER (WHERE state = 'available'), 0))::INT AS available
-     FROM est_nights n
-     WHERE n.night_date < (SELECT latest_run_date + INTERVAL 120 DAY FROM est_run_dates) AND ${selectedListingsSql(xf, 'n')}
-     GROUP BY ALL ORDER BY night`,
-  );
+  const { rows, isLoading, error } = useRows(nightsSql(xf));
   return (
     <ChartBox isLoading={isLoading} error={error}>
       <ResponsiveContainer width="100%" height="100%">
@@ -246,16 +207,7 @@ const Nights: FC = () => {
 const ByMonth: FC = () => {
   const xf = useXf();
   const { model } = useStory();
-  const col = MODEL_COLUMNS[model].occupancy;
-  const { rows, isLoading, error } = useRows<{ month: number; p20: number; p50: number; p80: number; p50Low: number; p50High: number; isPast: boolean }>(
-    `SELECT m.month,
-       quantile_cont(${col}, 0.2) AS p20, quantile_cont(${col}, 0.5) AS p50, quantile_cont(${col}, 0.8) AS p80,
-       quantile_cont(occupancy_low, 0.5) AS "p50Low", quantile_cont(occupancy_high, 0.5) AS "p50High",
-       bool_and(m.is_past) AS "isPast"
-     FROM est_listing_months m
-     WHERE ${selectedListingsSql(xf, 'm')} AND m.month <= (SELECT latest_run_date + INTERVAL 300 DAY FROM est_run_dates)
-     GROUP BY m.month ORDER BY m.month`,
-  );
+  const { rows, isLoading, error } = useRows(occupancyByMonthSql(model, xf));
   const data = rows.map((r) => ({ ...r, label: monthLabel(r.month) + (r.isPast ? '' : '*'), band: [r.p20, r.p80] as [number, number] }));
   return (
     <ChartBox isLoading={isLoading} error={error}>
@@ -278,9 +230,9 @@ const ByMonth: FC = () => {
 /** Listings by FREHM; clicking a bar filters the chapter to it. */
 const Frehm: FC = () => {
   const xf = useXf();
-  const { rows, isLoading, error } = useRows<{ value: string; n: number }>(
+  const { rows, isLoading, error } = useRows(
     // Its own filter is left out, so every bar stays clickable.
-    `SELECT "FREHM?" AS value, count(*)::INT AS n FROM ${xf.table} WHERE ${xf.view.predicateWithout({ column: 'FREHM?' })} GROUP BY ALL`,
+    frehmCountsSql({ table: xf.table, predicate: xf.view.predicateWithout({ column: 'FREHM?' }) }),
   );
   const data = FREHM_VALUES.map((value) => ({ value, n: rows.find((r) => r.value === value)?.n ?? 0 }));
   const picked = xf.view.picked('FREHM?');

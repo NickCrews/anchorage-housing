@@ -2,10 +2,12 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle, Spinner } from '
 import { useEffect, useId, useState, type FC, type ReactNode } from 'react';
 
 import { int, longDate, money, monthName, pct1 } from '../format';
-import { DEFAULT_ASSUMPTIONS, isDefault, MODEL_COLUMNS, modelLabel, MODELS, type Assumptions } from '@anchorage-housing/booking-model/assumptions';
-import { LAST_MONTH_SQL, ROOM_TAX_RATE } from '@anchorage-housing/booking-model/estimates';
+import { DEFAULT_ASSUMPTIONS, isDefault, modelLabel, MODELS, type Assumptions } from '@anchorage-housing/booking-model/assumptions';
+import { ROOM_TAX_RATE } from '@anchorage-housing/booking-model/estimates';
 import { FREH_BOOKED_NIGHTS, FREH_OFFERED_NIGHTS, FREH_WINDOW_NIGHTS, FREHM_MIN_NIGHTS } from '@anchorage-housing/booking-model/freh';
-import { sqlString, useQuery } from '../records/sql';
+import { lastMonthOfSql, typicalSql, type Typical } from '../queries/estimates';
+import { RUN_DATES_SQL } from '../queries/story/months';
+import { useQuery } from '../records/sql';
 import { ESTIMATES_PAGE } from '../reports/paths';
 import { REPO_URL } from '../site/links';
 import { Link } from '@tanstack/react-router';
@@ -70,16 +72,7 @@ const useAssumptions = () => useRoomStore((s) => s.estimates.assumptions);
 /** The two sums, with one listing's numbers for the last full month. */
 const Sums: FC<{ listing: string | null }> = ({ listing }) => {
   const assumptions = useAssumptions();
-  const { booked, occupancy, revenue, offered: offeredCol } = MODEL_COLUMNS[assumptions.model];
-  const { previous, error } = useQuery(
-    listing === null
-      ? null
-      : `SELECT l.name, m.month, m.nights::INTEGER AS nights, m.nights_available::INTEGER AS open, m.${booked} AS booked, m.${offeredCol} AS offered, m.nightly_rate AS price,
-                m.rate_from_month, m.${occupancy} AS occupancy, m.${revenue} AS revenue
-         FROM est_listing_months m JOIN est_listings l USING (listing_id)
-         WHERE m.month = ${LAST_MONTH_SQL} AND m.listing_id = TRY_CAST(${sqlString(listing)} AS BIGINT)`,
-    'database',
-  );
+  const { previous, error } = useQuery(listing === null ? null : lastMonthOfSql(listing, assumptions.model), 'database');
   const row = previous[0];
   const n = (key: string) => (row?.[key] == null ? null : Number(row[key]));
   const [nights, open, taken, price] = [n('nights') ?? 0, n('open') ?? 0, n('booked') ?? 0, n('price')];
@@ -213,13 +206,6 @@ const Range: FC<{ name: Amount; label: string; unit: (n: number) => string; min:
   );
 };
 
-interface Typical {
-  month: number;
-  occupancy: number;
-  revenue: number;
-  total: number;
-}
-
 /** What the site's own assumptions give, read before a reader changes them. */
 let usual: Typical | null = null;
 
@@ -230,12 +216,7 @@ const Effect: FC = () => {
   const applying = useRoomStore((s) => s.estimates.applying);
   const error = useRoomStore((s) => s.estimates.error);
   const assume = useRoomStore((s) => s.estimates.assume);
-  const { occupancy, revenue } = MODEL_COLUMNS[assumptions.model];
-  const { rows, previous } = useQuery(
-    `SELECT any_value(month) AS month, median(${occupancy}) AS occupancy, median(${revenue}) AS revenue, sum(${revenue}) AS total
-     FROM est_listing_months WHERE month = ${LAST_MONTH_SQL}`,
-    'database',
-  );
+  const { rows, previous } = useQuery(typicalSql(assumptions.model), 'database');
   const loaded = rows[0] as unknown as Typical | undefined;
   useEffect(() => {
     if (loaded && version === 0 && isDefault(assumptions)) usual = loaded;
@@ -284,7 +265,7 @@ const Fold: FC<{ title: string; children: ReactNode }> = ({ title, children }) =
 );
 
 const More: FC = () => {
-  const { rows } = useQuery('SELECT first_run_date AS first, latest_run_date AS latest FROM est_run_dates', 'database');
+  const { rows } = useQuery(RUN_DATES_SQL, 'database');
   const { model } = useAssumptions();
   const date = (key: string) => (rows[0] ? longDate(Number(rows[0][key])) : '…');
   return (
@@ -293,7 +274,7 @@ const More: FC = () => {
         <p>
           Every day we look up every Airbnb listing in the Municipality of Anchorage and save its calendar and asking price. We
           match listings to the Muni's short-term rental registrations, and through those to the Muni's parcel records, which
-          name each parcel's owner. We started on {date('first')}. The latest look was on {date('latest')}.
+          name each parcel's owner. We started on {date('firstRunDate')}. The latest look was on {date('latestRunDate')}.
         </p>
         <p>
           A night counts by what its calendar showed the last time we looked before it, because Airbnb closes most nights on their

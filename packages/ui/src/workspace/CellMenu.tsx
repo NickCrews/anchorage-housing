@@ -7,7 +7,7 @@ import { useLabel } from '../records/labels';
 import { openRecord } from '../records/route';
 import type { Row } from '../records/sql';
 import type { Column } from '../records/types';
-import { isCategory, isNumeric, valueName, type Filter } from './filters';
+import { isCategory, isNumeric, valueName, type Filter } from '../queries/filters';
 import { columnOf, type View } from './view';
 
 /** Most values of one cell the menu lists. */

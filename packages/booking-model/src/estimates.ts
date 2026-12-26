@@ -3,6 +3,7 @@ import { sqlList, sqlLiteral } from '@anchorage-housing/utils/sql';
 
 import type { Assumptions } from './assumptions.ts';
 import { FREHM_STATEMENT } from './freh.ts';
+import { claimsHomeSql } from './listings.ts';
 import { COMPANY_WORDS, TRUST_WORDS } from './nameKind.ts';
 import { NIGHT_STATEMENTS } from './nights.ts';
 import { LISTING_USE_STATEMENT } from './use.ts';
@@ -39,7 +40,10 @@ const MUNI_CITIES = [
   'JBER',
   'ELMENDORF AFB',
   'FORT RICHARDSON',
+  'FT RICHARDSON',
+  'BIRD CREEK',
   'PETERS CREEK',
+  'EKLUTNA',
 ];
 
 const COUNCIL_AREA = `CASE
@@ -171,7 +175,7 @@ export const ESTIMATE_STATEMENTS: [table: string, sql: string][] = [
          WHEN upper(trim(owner_state)) = 'AK' THEN 'Elsewhere in Alaska'
          ELSE 'Outside Alaska'
        END AS owner_mailing,
-       coalesce(exemption_types_all ILIKE '%PRIMARY RES%', false) AS owner_occupied_exemption
+       ${claimsHomeSql('exemption_types_all')} AS owner_occupied_exemption
      FROM joined`,
   ],
 ];

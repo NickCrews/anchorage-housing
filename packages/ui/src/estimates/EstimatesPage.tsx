@@ -4,7 +4,8 @@ import { useEffect, useRef, useState, type FC, type ReactNode } from 'react';
 import { int, money, pct1 } from '../format';
 import { LONG_STAY_PRICES } from '@anchorage-housing/booking-model/nights';
 import { LISTING_STATUS } from '@anchorage-housing/booking-model/use';
-import { sqlString, useQuery } from '../records/sql';
+import { DWELLING_USE_SQL, STATUSES_SQL } from '../queries/estimates';
+import { useQuery } from '../records/sql';
 import { REPO_URL } from '../site/links';
 import { SiteHeader } from '../site/SiteHeader';
 import { useRoomStore } from '../store';
@@ -343,11 +344,7 @@ const ShareBar: FC<{ label: ReactNode; share: number; value: string; color: stri
 const STATUS_COLOR: Record<string, string> = { 'Has guests': COLOR.booked, 'Open, no bookings': COLOR.available, 'Closed by host': COLOR.blocked };
 
 const Statuses: FC = () => {
-  const { previous, error } = useQuery(
-    `SELECT u.status, count(*) AS n, avg((u.nights_booked_ahead > 0)::INT) AS ahead
-     FROM est_listing_use u JOIN est_listings l USING (listing_id) WHERE l.is_active AND u.status <> ${sqlString(LISTING_STATUS[3])} GROUP BY 1`,
-    'database',
-  );
+  const { previous, error } = useQuery(STATUSES_SQL, 'database');
   if (error) return <p className="text-destructive text-sm">{error}</p>;
   const total = previous.reduce((sum, r) => sum + Number(r.n), 0);
   return (
@@ -379,10 +376,7 @@ const WhenSeen: FC<{ children: ReactNode }> = ({ children }) => {
 };
 
 const Dwellings: FC = () => {
-  const { previous, error } = useQuery(
-    `SELECT count(*) AS n, avg(guest_share) / 100 AS guests, avg(unsold_share) / 100 AS unsold, avg(closed_share) / 100 AS closed, count(*) FILTER (WHERE dwelling_frehm = 'Yes') AS frehm
-     FROM records_dwellings WHERE use_nights >= 28`,
-  );
+  const { previous, error } = useQuery(DWELLING_USE_SQL);
   if (error) return <p className="text-destructive text-sm">{error}</p>;
   const r = previous[0];
   if (!r) return <p className="text-muted-foreground min-h-40 text-sm">Putting each dwelling's listings together…</p>;

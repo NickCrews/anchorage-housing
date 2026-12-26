@@ -6,7 +6,8 @@ import { RecordBadge } from './Badge';
 import { cutAtFilings, evidenceText } from './notes';
 import { useLabel } from './labels';
 import { STATE_SEARCH } from './stateSearch';
-import { sqlString, useQuery, type Row } from './sql';
+import { evidenceSql } from '../queries/profile';
+import { useQuery, type Row } from './sql';
 import type { RecordType } from './types';
 
 /** A State filing's number, as a badge that opens the filing if the site has it: the State's downloads leave out dissolved companies. */
@@ -30,10 +31,7 @@ const RECORDS_SHOWN = 6;
 
 /** Each name in the sources that is taken for this person or company, the records with it, and why. */
 export const NamesMatched: FC<{ id: string }> = ({ id }) => {
-  const { rows, error } = useQuery(
-    `SELECT source, name, coalesce(note, '') AS note, decided_by, max(decided_on) AS decided_on, list(DISTINCT record_key ORDER BY record_key) AS keys
-     FROM records_evidence WHERE linked_id = ${sqlString(id)} GROUP BY ALL ORDER BY source, name`,
-  );
+  const { rows, error } = useQuery(evidenceSql(id));
   if (rows.length === 0 && !error) return null;
   return (
     <section className="mt-6">

@@ -3,13 +3,11 @@ import { useState, type FC } from 'react';
 import { Loading } from '../components/Loading';
 import { mediumDate, shortDate } from '../format';
 import type { NightState } from '@anchorage-housing/booking-model/nights';
-import { sqlString, useQuery } from '../records/sql';
+import { TIMELINE_RUNS_SQL, timelineNightsSql, timelineOpenSql } from '../queries/estimates';
+import { useQuery } from '../records/sql';
 import { COLOR, Swatch } from '../story/ui';
 
 const DAY = 86_400_000;
-/** Nights each side of the latest run. */
-export const BEFORE = 45;
-export const AFTER = 15;
 
 export const STATE_LOOK: Record<NightState, { color: string; label: string }> = {
   booked_observed: { color: COLOR.booked, label: 'Likely booked' },
@@ -39,20 +37,9 @@ const stayed = (stay: Stay) => {
 /** One listing's calendar as we saw it: a column for each night, a row for each day we looked, and what the model makes of them. */
 export const Timeline: FC<{ id: string }> = ({ id }) => {
   const [over, setOver] = useState<{ night: number; run: number } | null>(null);
-  const between = `BETWEEN (SELECT latest_run_date - ${BEFORE} FROM est_run_dates) AND (SELECT latest_run_date + ${AFTER} FROM est_run_dates)`;
-  const { previous: nights, loading, error } = useQuery(
-    `SELECT night_date AS night, s.state, s.closed_on AS closed, s.closing_checkout AS ends, s.reviewed, s.shared, n.booked, c.checkout IS NOT NULL AS checkout, c.min_nights AS least, c.max_nights AS most, f.first_read
-      FROM est_night_states s JOIN est_nights n USING (listing_id, night_date) LEFT JOIN est_reviewed_stays c ON c.listing_id = s.listing_id AND c.checkout = s.night_date
-      LEFT JOIN (SELECT listing_id, night_date, min(valid_from) AS first_read FROM airbnb_calendar_status WHERE listing_id = TRY_CAST(${sqlString(id)} AS BIGINT) GROUP BY ALL) f ON f.listing_id = s.listing_id AND f.night_date = s.night_date
-      WHERE s.listing_id = TRY_CAST(${sqlString(id)} AS BIGINT) AND s.night_date ${between} ORDER BY s.night_date`,
-    'database',
-  );
-  const { previous: open } = useQuery(
-    `SELECT night_date AS night, valid_from AS "from", valid_to AS until FROM airbnb_calendar_status
-      WHERE listing_id = TRY_CAST(${sqlString(id)} AS BIGINT) AND available AND night_date ${between}`,
-    'database',
-  );
-  const { rows: runRows } = useQuery(`SELECT DISTINCT scrape_date AS run FROM airbnb_scrape_runs WHERE scrape_date >= (SELECT latest_run_date - ${BEFORE + 10} FROM est_run_dates) ORDER BY run`, 'database');
+  const { previous: nights, loading, error } = useQuery(timelineNightsSql(id), 'database');
+  const { previous: open } = useQuery(timelineOpenSql(id), 'database');
+  const { rows: runRows } = useQuery(TIMELINE_RUNS_SQL, 'database');
 
   if (error) return <p className="text-destructive text-sm">{error}</p>;
   if (!loading && nights.length === 0) return <p className="text-muted-foreground text-sm">No calendar was recorded for these weeks.</p>;
