@@ -8,7 +8,7 @@ import { classify } from '../src/problems.ts';
 import type { CaseRow, ListingOnRegistration, NearbyRegistration } from '../src/sql.ts';
 
 const row = {
-  base_problem: 'far',
+  problem: 'far',
   listing_id: '11',
   listing_name: 'Sunny place',
   host_name: 'Pat',
@@ -48,7 +48,7 @@ describe('placesOf', () => {
   });
 
   it('has no registered address or line when the registration is not mapped', () => {
-    const places = placesOf(classify({ ...row, base_problem: 'not-on-file', registered_lat: null, registered_lng: null, distance_m: null }));
+    const places = placesOf(classify({ ...row, problem: 'not-on-file', registered_lat: null, registered_lng: null, distance_m: null }));
     expect(places.registered).toEqual([]);
     expect(places.line).toEqual([]);
   });

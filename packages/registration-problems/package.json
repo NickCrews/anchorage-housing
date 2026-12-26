@@ -12,9 +12,6 @@
     "test": "vitest run",
     "typecheck": "tsc -p tsconfig.json"
   },
-  "dependencies": {
-    "@anchorage-housing/utils": "workspace:*"
-  },
   "devDependencies": {
     "@anchorage-housing/db": "workspace:*",
     "@types/node": "^24.0.0",

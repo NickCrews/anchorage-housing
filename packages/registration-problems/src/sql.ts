@@ -2,7 +2,7 @@
  * The queries behind the registration problems: one row per active
  * listing with a registration problem, with the other listings that show its
  * id and the registrations near it; the listings left out and why; and the
- * counts the text quotes. `problems.ts` sorts the rows into problems.
+ * dates of the data. `problems.ts` explains the rows.
  *
  * A listing is a case only when nothing in the data explains it innocently.
  */
@@ -29,8 +29,7 @@ const PARCEL_ID_RE = String.raw`\d{3}-?\d{3}-?\d{2}-?\d{3}`;
  *   cannot read a parcel id.
  * - `geocoder`: the Muni geocoder's match for the license's address.
  * - `layer`: the geocoder found no match, so the place is the one the Muni's
- *   archived registration map layer last gave, for the address in
- *   `layer_address` as of `layer_date`.
+ *   archived registration map layer last gave.
  */
 const REGISTRATION_PLACE = `
   SELECT
@@ -44,20 +43,12 @@ const REGISTRATION_PLACE = `
     CASE WHEN pp.parcel_id IS NOT NULL THEN pp.parcel_address ELSE r.geocoded_address END AS place_address,
     coalesce(pp.centroid_lat, r.geocoded_lat) AS place_lat,
     coalesce(pp.centroid_lon, r.geocoded_lng) AS place_lng,
-    pp.parcel_id AS place_parcel_id,
-    pp.land_use AS place_parcel_land_use,
-    lay.registered_address AS layer_address,
-    lay.scrape_date AS layer_date
+    pp.parcel_id AS place_parcel_id
   FROM registrations r
   LEFT JOIN property_parcels pp
     ON regexp_full_match(trim(r.registered_address), '${PARCEL_ID_RE}')
    AND pp.parcel_id = regexp_replace(r.registered_address, '[^0-9]', '', 'g')
-  LEFT JOIN muni_address_geocodes g ON g.address = r.registered_address AND g.matched_address IS NOT NULL
-  LEFT JOIN (
-    SELECT registration_id, registered_address, scrape_date
-    FROM muni_str_registration_observations
-    QUALIFY row_number() OVER (PARTITION BY registration_id ORDER BY scrape_date DESC) = 1
-  ) lay USING (registration_id)`;
+  LEFT JOIN muni_address_geocodes g ON g.address = r.registered_address AND g.matched_address IS NOT NULL`;
 
 /**
  * A listing farther than this from its registration is somewhere else, and a
@@ -95,7 +86,7 @@ const MAYBE_LODGING_TYPES = ['HOTEL', 'BOUTIQUE_HOTEL', 'HOSTEL', 'SERVICED_APAR
 
 /**
  * Every active listing with what decides whether it is a case. `outcome` is
- * a base problem, a reason it was left out (`LEFT_OUT`), or NULL when nothing
+ * a problem, a reason it was left out (`LEFT_OUT`), or NULL when nothing
  * is wrong. The tests run in order, so a listing has one outcome.
  */
 const LISTING_OUTCOMES = `
@@ -274,16 +265,16 @@ export const SETUP_SQL = [
   `CREATE OR REPLACE TABLE listing_outcomes AS ${LISTING_OUTCOMES}`,
 ];
 
-export type BaseProblem = 'not-shown' | 'no-id' | 'doubtful-exemption' | 'not-on-file' | 'lapsed' | 'far';
-const BASE_PROBLEMS: BaseProblem[] = ['not-shown', 'no-id', 'doubtful-exemption', 'not-on-file', 'lapsed', 'far'];
+export type Problem = 'not-shown' | 'no-id' | 'doubtful-exemption' | 'not-on-file' | 'lapsed' | 'far';
+const PROBLEM_KEYS: Problem[] = ['not-shown', 'no-id', 'doubtful-exemption', 'not-on-file', 'lapsed', 'far'];
 
 /** Why a listing that does not plainly match a registration is not a case, in the order the page lists them. */
 export type LeftOut = 'lodging' | 'maybe-lodging' | 'not-a-home' | 'pin-moved' | 'other-street' | 'hidden-page' | 'unmapped' | 'maybe-near' | 'long-stay' | 'unread';
 
 /** Every case. Airbnb listing and host ids exceed 2^53, so they are text. */
 export const CASES_SQL = `
-WITH problem AS (
-  SELECT *, outcome AS base_problem FROM listing_outcomes WHERE outcome IN (${BASE_PROBLEMS.map((p) => `'${p}'`).join(', ')})
+WITH cases AS (
+  SELECT *, outcome AS problem FROM listing_outcomes WHERE outcome IN (${PROBLEM_KEYS.map((p) => `'${p}'`).join(', ')})
 ),
 geocoded AS (
   SELECT
@@ -293,13 +284,10 @@ geocoded AS (
   WHERE is_active AND place_lat IS NOT NULL
 )
 SELECT
-  p.base_problem,
+  p.problem,
   p.listing_id::VARCHAR AS listing_id,
   p.name AS listing_name,
   p.url AS listing_url,
-  p.listing_type,
-  p.bedrooms,
-  p.guest_capacity,
   p.lat AS listing_lat,
   p.lng AS listing_lng,
   coalesce(p.pin_is_exact, false) AS listing_pin_is_exact,
@@ -319,7 +307,7 @@ SELECT
       'building_type': o.building_type
     } ORDER BY o.listing_id <> p.listing_id, o.claims_exempt DESC NULLS LAST, o.name)
     FROM listing_outcomes o
-    WHERE p.base_problem = 'doubtful-exemption' AND o.host_id = p.host_id
+    WHERE p.problem = 'doubtful-exemption' AND o.host_id = p.host_id
   ) AS host_listings,
   -- The names on the registrations the host's other listings show.
   (
@@ -328,7 +316,6 @@ SELECT
     JOIN checked_registrations hr ON hr.registration_id = o.registration_id
     WHERE o.host_id = p.host_id AND o.listing_id <> p.listing_id AND hr.business_name IS NOT NULL
   ) AS host_business_names,
-  p.page_seen_date AS listing_seen_date,
   ph.photo_urls[1] AS photo_url,
   round(p.meters)::INT AS distance_m,
   p.registration_id,
@@ -341,14 +328,8 @@ SELECT
   r.place_source,
   r.place_address,
   r.place_parcel_id,
-  r.place_parcel_land_use,
-  r.layer_address,
-  r.layer_date,
   r.place_lat AS registered_lat,
   r.place_lng AS registered_lng,
-  -- The council comes from the geocode, so it does not describe a parcel's place.
-  CASE WHEN r.place_source = 'parcel' THEN NULL ELSE r.community_council END AS community_council,
-  r.issued_date,
   r.status_url AS license_url,
   (
     SELECT list({
@@ -381,64 +362,29 @@ SELECT
       AND abs(g.geocoded_lat - p.lat) < 0.01
       AND ${metersSql('p.lat', 'p.lng', 'g.geocoded_lat', 'g.geocoded_lng')} < ${NEAR_METERS}
   ) AS registrations_near_listing
-FROM problem p
+FROM cases p
 LEFT JOIN checked_registrations r USING (registration_id)
 LEFT JOIN listing_photos_current ph USING (listing_id)
 ORDER BY p.registration_id NULLS LAST, p.meters DESC, p.name
 `;
 
-/** How far each linked listing is from its registration, and the dates of both sources. */
+/** How many listings were checked, and the dates of both sources. */
 export const SUMMARY_SQL = `
-WITH linked AS (
-  SELECT ${metersSql('l.location_lat', 'l.location_lng', 'r.place_lat', 'r.place_lng')} AS meters
-  FROM checked_listings l
-  JOIN checked_registrations r USING (registration_id)
-  WHERE r.is_active AND r.place_lat IS NOT NULL AND l.location_lat IS NOT NULL
-)
 SELECT
   (SELECT count(*) FROM checked_listings)::INT AS active,
-  (SELECT count(*) FROM checked_listings WHERE registration_id IS NOT NULL)::INT AS showing_id,
-  count(*)::INT AS compared,
-  count(*) FILTER (WHERE meters <= ${NEAR_METERS})::INT AS within_200_m,
-  count(*) FILTER (WHERE meters > ${NEAR_METERS} AND meters <= ${FAR_METERS})::INT AS from_200_to_500_m,
-  count(*) FILTER (WHERE meters > ${FAR_METERS} AND meters <= 1000)::INT AS from_500_m_to_1_km,
-  count(*) FILTER (WHERE meters > 1000)::INT AS over_1_km,
   (SELECT last_success_date FROM source_freshness WHERE source = 'airbnb') AS listing_date,
   (SELECT last_success_date FROM source_freshness WHERE source = 'muni_licenses') AS license_date
-FROM linked
 `;
 
 /** How many listings each `LeftOut` reason keeps off the page. */
 export const LEFT_OUT_SQL = `
 SELECT outcome AS reason, count(*)::INT AS listings
 FROM listing_outcomes
-WHERE outcome IS NOT NULL AND outcome NOT IN (${BASE_PROBLEMS.map((p) => `'${p}'`).join(', ')})
+WHERE outcome IS NOT NULL AND outcome NOT IN (${PROBLEM_KEYS.map((p) => `'${p}'`).join(', ')})
 GROUP BY outcome
 `;
 
 export type LeftOutRow = { reason: LeftOut; listings: number };
-
-/** The lodgings whose listings show no id, with the parcel each is on. A NULL name is lodging by Airbnb's type alone. */
-export const LODGINGS_SQL = `
-SELECT
-  g.lodging_name, g.lodging_kind, g.parcel_id, g.parcel_address, g.parcel_land_use, g.evidence,
-  count(*)::INT AS listings
-FROM listing_lodgings g
-JOIN checked_listings l USING (listing_id)
-WHERE l.registration_id IS NULL
-GROUP BY ALL
-ORDER BY g.lodging_name NULLS LAST, g.lodging_kind
-`;
-
-export type LodgingRow = {
-  lodging_name: string | null;
-  lodging_kind: string;
-  parcel_id: string | null;
-  parcel_address: string | null;
-  parcel_land_use: string | null;
-  evidence: string | null;
-  listings: number;
-};
 
 export type ListingOnRegistration = {
   listing_id: string;
@@ -474,13 +420,10 @@ export type NearbyRegistration = {
 };
 
 export type CaseRow = {
-  base_problem: BaseProblem;
+  problem: Problem;
   listing_id: string;
   listing_name: string | null;
   listing_url: string | null;
-  listing_type: string | null;
-  bedrooms: string | null;
-  guest_capacity: number | null;
   listing_lat: number;
   listing_lng: number;
   listing_pin_is_exact: boolean;
@@ -493,7 +436,6 @@ export type CaseRow = {
   /** For a doubtful exemption claim only; see the query. */
   host_listings: HostListing[] | null;
   host_business_names: string[] | null;
-  listing_seen_date: number | null;
   photo_url: string | null;
   distance_m: number | null;
   registration_id: string | null;
@@ -509,13 +451,8 @@ export type CaseRow = {
   /** The parcel's address, or the geocoder's or the layer's match. */
   place_address: string | null;
   place_parcel_id: string | null;
-  place_parcel_land_use: string | null;
-  layer_address: string | null;
-  layer_date: number | null;
   registered_lat: number | null;
   registered_lng: number | null;
-  community_council: string | null;
-  issued_date: number | null;
   license_url: string | null;
   listings_on_registration: ListingOnRegistration[] | null;
   registrations_near_listing: NearbyRegistration[] | null;
@@ -523,12 +460,6 @@ export type CaseRow = {
 
 export type SummaryRow = {
   active: number;
-  showing_id: number;
-  compared: number;
-  within_200_m: number;
-  from_200_to_500_m: number;
-  from_500_m_to_1_km: number;
-  over_1_km: number;
   listing_date: number | null;
   license_date: number | null;
 };

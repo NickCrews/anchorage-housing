@@ -47,6 +47,8 @@ interface LayerMapProps {
   legend?: boolean;
   /** Makes the legend the map's controls: it can hide, show and restyle each layer. */
   onLayer?: OnLayer;
+  /** Called with a clicked mark's id, in place of opening its record. */
+  onPick?: (id: string) => void;
 }
 
 /** A layer's rows as arrays, in the order they are drawn. */
@@ -311,7 +313,7 @@ export const LayerMap: FC<LayerMapProps> = (props) => {
   );
 };
 
-const DrawnMap: FC<LayerMapProps & { start: ViewState }> = ({ layers: all, fit, legend = true, onLayer, start }) => {
+const DrawnMap: FC<LayerMapProps & { start: ViewState }> = ({ layers: all, fit, legend = true, onLayer, onPick, start }) => {
   const layers = all.filter((l) => l.visible !== false);
   const [map, setMap] = useState<MapInstance | null>(null);
   const fitKey = JSON.stringify(fit ?? null);
@@ -332,8 +334,8 @@ const DrawnMap: FC<LayerMapProps & { start: ViewState }> = ({ layers: all, fit, 
   useEffect(() => () => clearHovered('map'), []);
   const { data, errors, keys } = useLayers(layers);
   const drawn = keys.filter((k) => data[k]);
-  const live = useRef({ data, drawn, layers });
-  live.current = { data, drawn, layers };
+  const live = useRef({ data, drawn, layers, onPick });
+  live.current = { data, drawn, layers, onPick };
 
   // An empty table must not reach deck: GeoArrow fails on it and keeps the old points.
   const cache = useRef(new WeakMap<LayerData, Table>());
@@ -467,6 +469,7 @@ const DrawnMap: FC<LayerMapProps & { start: ViewState }> = ({ layers: all, fit, 
         setMark(null);
         if (!hit?.id) return;
         if (hit.layer.style.shape === 'councils') hit.layer.view.toggle('community_council', hit.id);
+        else if (live.current.onPick) live.current.onPick(hit.id);
         else if (hit.layer.view.source.type) openRecord(hit.layer.view.source.type, hit.id);
         // A mark with no record to open has only its card to show.
         else if (touching.current) setMark(markOf(hit));

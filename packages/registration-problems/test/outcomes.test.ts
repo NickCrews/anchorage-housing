@@ -97,10 +97,10 @@ async function list(listing: Listing = {}, on = TODAY): Promise<void> {
 /** The listing's case, or why it was left out, or null when nothing is wrong. */
 async function outcome(): Promise<string | null> {
   for (const statement of SETUP_SQL) await db.run(statement);
-  const cases = await db.rows<{ base_problem: string }>(CASES_SQL);
+  const cases = await db.rows<{ problem: string }>(CASES_SQL);
   const left = await db.rows<{ reason: string }>(LEFT_OUT_SQL);
   expect(cases.length + left.length).toBeLessThanOrEqual(1);
-  return cases[0]?.base_problem ?? left[0]?.reason ?? null;
+  return cases[0]?.problem ?? left[0]?.reason ?? null;
 }
 
 describe('a listing with no id', () => {

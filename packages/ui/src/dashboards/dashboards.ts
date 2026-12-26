@@ -8,12 +8,13 @@ export interface Dashboard {
   summary: string;
   /** Its picture on the homepage, under `public/previews/`. */
   preview: string;
-  preset: Preset;
+  /** What its workspace starts with. A dashboard without one has a page of its own. */
+  preset?: Preset;
 }
 
 export const dashboardPage = (slug: string) => `/dashboards/${slug}`;
 
-/** Has a page of its own, `registrations/RegistrationsPage.tsx`, with its preset in a second tab. */
+/** Its page is `registrations/RegistrationsPage.tsx`. */
 export const REGISTRATIONS_SLUG = 'registrations';
 
 /** Every dashboard, in the order the homepage and the header's Dashboards menu list them. */
@@ -42,29 +43,9 @@ export const DASHBOARDS: Dashboard[] = [
   },
   {
     slug: REGISTRATIONS_SLUG,
-    title: 'Registrations on listings',
-    summary: "Listings whose registration doesn't line up with the Muni's records, each a lead to check, and what every listing shows for a registration.",
+    title: 'Registrations to check',
+    summary: "Airbnb listings whose short-term rental registration doesn't line up with the Muni's records.",
     preview: 'dashboard-registration.jpg',
-    preset: {
-      showCharts: true,
-      tables: ['listing', 'registration', 'host'],
-      layers: { listing: { colorBy: 'registration' } },
-      charts: {
-        listing: ['registration', 'community_council', 'listing_kind', 'host_listings', 'first_seen_date'],
-        registration: ['issued_date', 'expires_date', 'status', 'community_council'],
-      },
-      stats: [
-        { type: 'listing', label: 'Listings', sql: 'count(*)', format: int },
-        { type: 'listing', label: 'Show an active registration', sql: "avg((registration = 'Registered')::INTEGER)", format: pct1 },
-        { type: 'listing', label: 'Hotels, hostels and similar', sql: "count(*) FILTER (WHERE registration = 'Hotel or hostel')", format: int },
-        { type: 'listing', label: 'Show none', sql: "count(*) FILTER (WHERE registration_id IS NULL AND claims_exempt IS NOT TRUE AND registration <> 'Hotel or hostel')", format: int },
-        { type: 'listing', label: 'Lapsed or not on file', sql: "count(*) FILTER (WHERE registration IN ('Lapsed', 'Id not on file') OR (matched_registration_id IS NOT NULL AND registration_id IS NOT NULL))", format: int },
-        { type: 'listing', label: 'Claim an exemption', sql: "count(*) FILTER (WHERE claims_exempt AND registration <> 'Hotel or hostel')", format: int },
-        { type: 'listing', label: 'Registered, but don’t show it', sql: "count(*) FILTER (WHERE registration = 'Registered, not shown')", format: int },
-        { type: 'registration', label: 'Registrations', sql: 'count(*)', format: int },
-        { type: 'registration', label: 'With no Airbnb listing', sql: 'count(*) FILTER (WHERE len(listing_ids) = 0)', format: int },
-      ],
-    },
   },
   {
     slug: 'owners',

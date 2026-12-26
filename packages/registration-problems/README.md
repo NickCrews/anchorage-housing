@@ -15,13 +15,10 @@ that a host broke a rule, and what is left out is counted, with the reason.
   and views. Run `SETUP_SQL` once first: it creates the tables the others
   share. `LISTING_OUTCOMES` gives each active listing one outcome: a kind of
   case, a reason it was left out, or nothing wrong.
-- [`src/problems.ts`](src/problems.ts) sorts the rows into problems, finds
-  nearby registrations that may be the listing's, and writes each case's
-  explanation. `PROBLEMS` has the kinds and their tests, and `LEFT_OUT` the
-  reasons.
+- [`src/problems.ts`](src/problems.ts) finds nearby registrations that may be
+  the listing's, and writes each case's explanation, step by step
+  (`walkthrough`). `PROBLEMS` explains the kinds, and `LEFT_OUT` the reasons.
 - [`src/places.ts`](src/places.ts) says where a case's records go on its map.
-- [`src/export.ts`](src/export.ts) filters the cases and writes them as rows
-  for a spreadsheet.
 
 `classify` takes a row of `CASES_SQL` as plain values: lists as arrays, structs
 as objects and dates as epoch milliseconds.
@@ -37,4 +34,4 @@ Dwellings in [CONTRIBUTING.md](../../CONTRIBUTING.md#dwellings).
 
 [`test/`](test) runs the queries on small databases, one per way a listing can
 be a case or be left out, and checks how nearby registrations are matched, what
-the map shows and what the export holds.
+a case's steps say and what its map shows.

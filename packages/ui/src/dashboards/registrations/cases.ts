@@ -3,24 +3,21 @@ import { classify, sortCases, type Case } from '@anchorage-housing/registration-
 import {
   CASES_SQL,
   LEFT_OUT_SQL,
-  LODGINGS_SQL,
   SETUP_SQL,
   SUMMARY_SQL,
   type CaseRow,
   type LeftOutRow,
-  type LodgingRow,
   type SummaryRow,
 } from '@anchorage-housing/registration-problems/sql';
 import { useEffect, useState } from 'react';
 import { queryRows } from '../../records/sql';
 import { roomStore } from '../../store';
 
-/** Every case, what was left out, and the counts the text quotes. */
+/** Every case, what was left out, and the dates of the data. */
 export interface Checked {
   cases: Case[];
   summary: SummaryRow;
   leftOut: LeftOutRow[];
-  lodgings: LodgingRow[];
 }
 
 async function setUp(connector: DuckDbConnector): Promise<void> {
@@ -38,7 +35,6 @@ async function check(): Promise<Checked> {
     cases: sortCases(cases.map(classify)),
     summary: summary!,
     leftOut: await rows<LeftOutRow>(LEFT_OUT_SQL),
-    lodgings: await rows<LodgingRow>(LODGINGS_SQL),
   };
 }
 
