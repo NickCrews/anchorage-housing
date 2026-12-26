@@ -1,8 +1,4 @@
-import type { DuckDbConnector } from '@sqlrooms/duckdb';
-
-import { createTable, materialize } from '../lib/keptTables';
-
-const ATTACHED_SCHEMA = 'str';
+import { ATTACHED_SCHEMA, rebind, type SiteDatabase } from './database';
 
 /** Computed once from the attached database and kept as a table. */
 const BASE = 'name_mentions';
@@ -32,19 +28,6 @@ const REVIEW_VIEWS = [
  */
 const MATERIALIZED = new Set(['linked_names', 'name_mentions_resolved', 'people_and_orgs', 'state_company_names', 'org_filings', 'parcel_owner_officials', 'person_voters', 'linked_places', 'parcel_owner_voters', 'unlinked_names', 'name_link_proposals']);
 
-/** Recreates each of `views` in the main schema from its own SQL in the attached database. */
-async function rebind(connector: DuckDbConnector, views: string[]): Promise<void> {
-  for (const view of views) {
-    const result = await connector.query(
-      `SELECT sql FROM duckdb_views() WHERE database_name = '${ATTACHED_SCHEMA}' AND view_name = '${view}'`,
-    );
-    const sql = result.getChild('sql')?.get(0) as string | undefined;
-    if (!sql) throw new Error(`The database has no ${view} view; it predates it.`);
-    await connector.execute(sql.replace(/^CREATE VIEW/, 'CREATE OR REPLACE VIEW')).result;
-    if (MATERIALIZED.has(view)) await materialize(connector, view);
-  }
-}
-
 /**
  * Readies the views of names and who they are in the main schema. DuckDB-WASM runs out of
  * memory when every query recomputes them from the raw sources,
@@ -53,33 +36,27 @@ async function rebind(connector: DuckDbConnector, views: string[]): Promise<void
  * attached database gets a main-schema view of the same name, so the rebound
  * views' unqualified names resolve; a view that no longer binds is skipped.
  */
-async function prepareNames(connector: DuckDbConnector): Promise<void> {
+export async function prepareNames(db: SiteDatabase): Promise<void> {
   const own = new Set([BASE, ...NAME_VIEWS, ...REVIEW_VIEWS]);
-  const missing = await connector.query(`
-    SELECT table_name FROM duckdb_tables() WHERE database_name = '${ATTACHED_SCHEMA}' AND schema_name = 'main'
+  const missing = await db.rows<{ name: string }>(`
+    SELECT table_name AS name FROM duckdb_tables() WHERE database_name = '${ATTACHED_SCHEMA}' AND schema_name = 'main'
     UNION
     SELECT view_name FROM duckdb_views() WHERE database_name = '${ATTACHED_SCHEMA}' AND schema_name = 'main'
     EXCEPT
     SELECT table_name FROM duckdb_tables() WHERE database_name = current_database() AND schema_name = 'main'
     EXCEPT
     SELECT view_name FROM duckdb_views() WHERE database_name = current_database() AND schema_name = 'main'`);
-  for (const name of missing.getChild('table_name')?.toArray() ?? []) {
+  for (const { name } of missing) {
     if (own.has(name)) continue;
     try {
-      await connector.execute(`CREATE OR REPLACE VIEW "${name}" AS SELECT * FROM ${ATTACHED_SCHEMA}."${name}"`).result;
+      await db.run(`CREATE OR REPLACE VIEW "${name}" AS SELECT * FROM ${ATTACHED_SCHEMA}."${name}"`);
     } catch {
       // A view left from an older schema that no longer binds; nothing here reads it.
     }
   }
-  await createTable(connector, BASE, `CREATE OR REPLACE TABLE ${BASE} AS SELECT * FROM ${ATTACHED_SCHEMA}.${BASE}`);
-  await rebind(connector, NAME_VIEWS);
+  await db.createTable(BASE, `CREATE OR REPLACE TABLE ${BASE} AS SELECT * FROM ${ATTACHED_SCHEMA}.${BASE}`);
+  await rebind(db, NAME_VIEWS, MATERIALIZED);
 }
 
-let names: Promise<void> | null = null;
-let review: Promise<void> | null = null;
-
-/** Those views, readied once per page load however many callers ask. */
-export const ensureNames = (connector: DuckDbConnector): Promise<void> => (names ??= prepareNames(connector));
-
-/** Those, and the views of what is left to link, for the linkage page. */
-export const ensureLinkage = (connector: DuckDbConnector): Promise<void> => (review ??= ensureNames(connector).then(() => rebind(connector, REVIEW_VIEWS)));
+/** Readies what a reviewer has left to link, after `prepareNames`. */
+export const prepareReview = (db: SiteDatabase): Promise<void> => rebind(db, REVIEW_VIEWS, MATERIALIZED);

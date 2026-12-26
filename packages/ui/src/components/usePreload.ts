@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { keepTables } from '../lib/keptTables';
-import { ensureRecords } from '../records/prepare';
+import { ensureRecords } from '../lib/siteDatabase';
 import { roomStore } from '../store';
 
 /**

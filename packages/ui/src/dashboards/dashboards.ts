@@ -1,3 +1,5 @@
+import { REGISTRATION_COUNTS } from '@anchorage-housing/booking-model/listings';
+
 import { int, money, pct1 } from '../format';
 import type { Preset } from '../workspace/Workspace';
 
@@ -52,12 +54,12 @@ export const DASHBOARDS: Dashboard[] = [
       },
       stats: [
         { type: 'listing', label: 'Listings', sql: 'count(*)', format: int },
-        { type: 'listing', label: 'Show an active registration', sql: "avg((registration = 'Registered')::INTEGER)", format: pct1 },
-        { type: 'listing', label: 'Hotels, hostels and similar', sql: "count(*) FILTER (WHERE registration = 'Hotel or hostel')", format: int },
-        { type: 'listing', label: 'Show none', sql: "count(*) FILTER (WHERE registration_id IS NULL AND claims_exempt IS NOT TRUE AND registration <> 'Hotel or hostel')", format: int },
+        { type: 'listing', label: 'Show an active registration', sql: `avg((${REGISTRATION_COUNTS.registered})::INTEGER)`, format: pct1 },
+        { type: 'listing', label: 'Hotels, hostels and similar', sql: `count(*) FILTER (WHERE ${REGISTRATION_COUNTS.lodging})`, format: int },
+        { type: 'listing', label: 'Show none', sql: `count(*) FILTER (WHERE ${REGISTRATION_COUNTS.showsNone})`, format: int },
         { type: 'listing', label: 'Lapsed or not on file', sql: "count(*) FILTER (WHERE registration IN ('Lapsed', 'Id not on file') OR (matched_registration_id IS NOT NULL AND registration_id IS NOT NULL))", format: int },
-        { type: 'listing', label: 'Claim an exemption', sql: "count(*) FILTER (WHERE claims_exempt AND registration <> 'Hotel or hostel')", format: int },
-        { type: 'listing', label: 'Registered, but don’t show it', sql: "count(*) FILTER (WHERE registration = 'Registered, not shown')", format: int },
+        { type: 'listing', label: 'Claim an exemption', sql: `count(*) FILTER (WHERE ${REGISTRATION_COUNTS.exempt})`, format: int },
+        { type: 'listing', label: 'Registered, but don’t show it', sql: `count(*) FILTER (WHERE ${REGISTRATION_COUNTS.notShown})`, format: int },
         { type: 'registration', label: 'Registrations', sql: 'count(*)', format: int },
         { type: 'registration', label: 'With no Airbnb listing', sql: 'count(*) FILTER (WHERE len(listing_ids) = 0)', format: int },
       ],

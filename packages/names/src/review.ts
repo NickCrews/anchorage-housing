@@ -2,6 +2,7 @@
 
 import type { Database } from '@anchorage-housing/db/database';
 import { ID_PREFIXES, votersKeyedSql } from '@anchorage-housing/db/nameViews';
+import { HOMEOWNER_EXEMPTION } from '@anchorage-housing/db/views';
 import { sqlLiteral } from '@anchorage-housing/utils/sql';
 
 export interface Proposal {
@@ -218,7 +219,7 @@ export async function voterProposalGroups(db: Database, filter: VoterProposalFil
   );
   const parcels = await db.rows<{ linked_id: string; parcel_id: string; address: string | null; primary_residence_exemption: boolean }>(
     `SELECT DISTINCT l.linked_id, p.parcel_id, p.parcel_address AS address,
-       coalesce(p.exemption_types_all ILIKE '%PRIMARY RES%', false) AS primary_residence_exemption
+       coalesce(p.exemption_types_all ILIKE '%${HOMEOWNER_EXEMPTION}%', false) AS primary_residence_exemption
      FROM name_links l JOIN property_parcels p ON p.parcel_id = l.record_key
      WHERE l.source = 'property_parcels' AND l.linked_id IN (${list})
      ORDER BY p.parcel_id`,

@@ -1370,7 +1370,7 @@ SELECT
             concat_ws(' ', "p"."owner_state", nullif(rtrim(trim("p"."owner_zip"), '-'), ''))) AS "owner_mailing_address",
   "p"."parcel_id" IS NOT NULL
             AND upper(trim("p"."owner_state")) IS DISTINCT FROM 'AK' AS "owner_mail_outside_alaska",
-  coalesce("p"."exemption_types_all" ILIKE '%OWNERS PRIMARY RESIDENCE%', false) AS "has_homeowner_exemption",
+  coalesce("p"."exemption_types_all" ILIKE '%PRIMARY RES%', false) AS "has_homeowner_exemption",
   coalesce("linked_ids"."owned_by", []) AS "owned_by",
   coalesce("linked_ids"."registered_by", []) AS "registered_by",
   coalesce("linked_ids"."hosted_by", []) AS "hosted_by",
@@ -1400,7 +1400,7 @@ SELECT
   "p"."community_council" AS "community_council",
   CASE WHEN "p"."total_living_units" > 2 AND "p"."land_use" IN ('Condo (Fee simple)', 'Residential 1 Family')
     THEN 1 ELSE "p"."total_living_units" END AS "living_units",
-  coalesce("p"."exemption_types_all" ILIKE '%OWNERS PRIMARY RESIDENCE%', false) AS "has_homeowner_exemption",
+  coalesce("p"."exemption_types_all" ILIKE '%PRIMARY RES%', false) AS "has_homeowner_exemption",
   greatest(coalesce(CASE WHEN "p"."total_living_units" > 2 AND "p"."land_use" IN ('Condo (Fee simple)', 'Residential 1 Family')
     THEN 1 ELSE "p"."total_living_units" END, 0), coalesce("d"."identified", 0)) AS "dwellings",
   coalesce("d"."identified", 0) AS "dwellings_identified",

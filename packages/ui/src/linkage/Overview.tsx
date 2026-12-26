@@ -5,6 +5,7 @@ import { Bar, BarChart, CartesianGrid, Legend, Line, LineChart, ResponsiveContai
 import { anchorAt, ChartTip, TipRow, type TipAnchor } from '../components/ChartTip';
 import { int, mediumDate, pct1, shortDate } from '../format';
 import { useRow, useRows } from '../lib/query';
+import { coverageSql, HEALTH_SQL, REVIEWED_SQL, type Coverage } from '../queries/linkage';
 import { axisProps, ChartBox, tooltipProps } from '../story/ui';
 import { Section } from './Section';
 
@@ -22,7 +23,6 @@ const LINKS: { key: string; label: string; to: string; help: string }[] = [
   { key: 'org_people', label: 'Company or trust', to: 'person behind it', help: 'Those with a person recorded as a member, trustee or manager. The State’s filings name officials for many of the rest.' },
 ];
 
-type Coverage = { day: number; link: string; reviewed: number; by_rule: number; conflict: number; unlinked: number; not_applicable: number };
 type Scope = 'str' | 'all';
 
 const PARTS = [
@@ -38,7 +38,7 @@ const linkedShare = (r: Coverage) => (total(r) ? (r.reviewed + r.by_rule) / tota
 /** How the linking is doing, from what each run records: it needs none of the name views, so it shows at once. */
 export const Overview: FC = () => {
   const [scope, setScope] = useState<Scope>('str');
-  const { rows, isLoading, error } = useRows<Coverage>(`SELECT * EXCLUDE (scope) FROM str.linkage_history WHERE scope = '${scope}' ORDER BY day`);
+  const { rows, isLoading, error } = useRows(coverageSql(scope));
   const latest = rows.at(-1)?.day;
   return (
     <>
@@ -183,14 +183,7 @@ const DAY_MS = 86_400_000;
 
 /** What reviewers have recorded, by the day they last changed it. */
 const Reviewing: FC = () => {
-  const from = (tables: string[]) => tables.map((t) => `SELECT decided_on FROM str.${t}`).join(' UNION ALL ');
-  const { rows, isLoading, error } = useRows<{ day: number; names: number; dwellings: number }>(`
-    SELECT decided_on AS day, count(*) FILTER (kind = 'names')::INT AS names, count(*) FILTER (kind = 'dwellings')::INT AS dwellings
-    FROM (
-      SELECT 'names' AS kind, decided_on FROM (${from(['curated_people', 'curated_orgs', 'curated_host_links', 'curated_cohost_links', 'curated_name_links', 'curated_ignored_names', 'curated_org_relations', 'curated_mail_drops'])})
-      UNION ALL
-      SELECT 'dwellings', decided_on FROM (${from(['curated_dwellings', 'curated_listing_dwellings', 'curated_registration_dwellings', 'curated_listing_registrations', 'curated_lodging_decisions'])})
-    ) WHERE decided_on IS NOT NULL GROUP BY 1 ORDER BY 1`);
+  const { rows, isLoading, error } = useRows(REVIEWED_SQL);
   // Days nobody reviewed are gaps, not left out.
   const byDay = new Map(rows.map((r) => [r.day, r]));
   const days = rows.length ? Array.from({ length: (rows.at(-1)!.day - rows[0]!.day) / DAY_MS + 1 }, (_, i) => rows[0]!.day + i * DAY_MS) : [];
@@ -237,31 +230,7 @@ const Check: FC<{ status: keyof typeof ICONS; label: string; children: ReactNode
 const ago = (days: number) => (days < 1 ? 'today' : days < 2 ? 'yesterday' : `${Math.floor(days)} days ago`);
 
 const Health: FC = () => {
-  const { row, error } = useRow<{
-    names_days: number | null;
-    names_facts: number | null;
-    dwellings_days: number | null;
-    dwellings_error: string | null;
-    dwellings: number | null;
-    conflicts: number;
-    missing: number;
-    unresolved: number;
-  }>(`
-    WITH known AS (SELECT person_id AS id FROM str.curated_people UNION SELECT org_id FROM str.curated_orgs
-      UNION SELECT linked_id FROM str.curated_name_links WHERE verdict <> 'is_not' UNION SELECT linked_id FROM str.curated_host_links WHERE verdict <> 'is_not'
-      UNION SELECT linked_id FROM str.curated_cohost_links WHERE verdict <> 'is_not')
-    SELECT
-      (SELECT date_diff('hour', max(loaded_at), now()::TIMESTAMP) / 24 FROM str.curated_name_load_runs) AS names_days,
-      (SELECT arg_max(facts, loaded_at) FROM str.curated_name_load_runs) AS names_facts,
-      (SELECT date_diff('hour', max(run_finished_at) FILTER (error_summary IS NULL), now()::TIMESTAMP) / 24 FROM str.dwelling_resolve_runs) AS dwellings_days,
-      (SELECT arg_max(coalesce(error_summary, ''), run_finished_at) FROM str.dwelling_resolve_runs) AS dwellings_error,
-      (SELECT count(DISTINCT dwelling_id) FROM str.dwelling_links)::INT AS dwellings,
-      (SELECT coalesce(sum(conflict), 0) FROM str.linkage_history WHERE scope = 'all' AND day = (SELECT max(day) FROM str.linkage_history))::INT AS conflicts,
-      (SELECT count(*) FROM known WHERE (starts_with(id, 'psnvoter')
-          AND id[9:] NOT IN (SELECT voter_id FROM str.state_voters UNION ALL SELECT voter_id FROM str.former_state_voters))
-        OR (starts_with(id, 'orgstate')
-          AND id[9:] NOT IN (SELECT entity_number FROM str.state_entities UNION ALL SELECT entity_number FROM str.former_state_entities)))::INT AS missing,
-      (SELECT count(*) FROM str.curated_former_ids f WHERE f.linked_id NOT IN (SELECT linked_id FROM str.linked_names))::INT AS unresolved`);
+  const { row, error } = useRow(HEALTH_SQL);
   if (error) return <Section title="Health"><p className="text-destructive">{error.message}</p></Section>;
   if (!row) return <Section title="Health"><p className="text-muted-foreground">Checking…</p></Section>;
   const fresh = (days: number | null) => (days !== null && days <= STALE_DAYS ? 'good' : 'bad');

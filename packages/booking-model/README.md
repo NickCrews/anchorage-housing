@@ -16,6 +16,10 @@ would have seen, the stories that fit it, and what the estimate counts. The site
 page on how we estimate draws them, and a test runs each through the SQL. A new kind
 of trouble gets a case.
 
+[`src/listings.ts`](src/listings.ts) is where what a listing's records say about it
+is defined: whether it is registered, and whether its owner claims to live there.
+Count listings with its SQL, not with conditions of your own.
+
 ## Tables
 
 `ESTIMATE_STATEMENTS`, then `assumedStatements(assumptions)`, both in

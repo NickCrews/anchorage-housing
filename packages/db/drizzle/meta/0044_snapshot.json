@@ -1,5 +1,5 @@
 {
-  "id": "a6d53f6a-ead3-462e-b823-4c8d6dc17a9c",
+  "id": "37dd7121-a4fa-456f-ac0f-968d55df384c",
   "prevId": "c4200f81-93be-494e-81e7-0aa2f144e941",
   "version": "7",
   "dialect": "postgresql",
@@ -1539,23 +1539,16 @@
           "type": "varchar",
           "primaryKey": false,
           "notNull": true
-        },
-        "unlinked_people": {
-          "name": "unlinked_people",
-          "type": "VARCHAR[]",
-          "primaryKey": false,
-          "notNull": false
         }
       },
       "indexes": {},
       "foreignKeys": {},
       "compositePrimaryKeys": {
-        "derived_name_links_name_key_address_key_linked_id_pk": {
-          "name": "derived_name_links_name_key_address_key_linked_id_pk",
+        "derived_name_links_name_key_address_key_pk": {
+          "name": "derived_name_links_name_key_address_key_pk",
           "columns": [
             "name_key",
-            "address_key",
-            "linked_id"
+            "address_key"
           ]
         }
       },
@@ -3585,39 +3578,6 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.nicknames": {
-      "name": "nicknames",
-      "schema": "",
-      "columns": {
-        "name": {
-          "name": "name",
-          "type": "varchar",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "nickname": {
-          "name": "nickname",
-          "type": "varchar",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {
-        "nicknames_name_nickname_pk": {
-          "name": "nicknames_name_nickname_pk",
-          "columns": [
-            "name",
-            "nickname"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
     "public.property_parcel_scrape_runs": {
       "name": "property_parcel_scrape_runs",
       "schema": "",
@@ -4505,10 +4465,10 @@
   },
   "enums": {},
   "schemas": {},
+  "views": {},
   "sequences": {},
   "roles": {},
   "policies": {},
-  "views": {},
   "_meta": {
     "columns": {},
     "schemas": {},

@@ -1,4 +1,5 @@
 import { useState, type FC } from 'react';
+import { OFFERS_SQL } from '../queries/offers';
 import { COUNCIL } from '../records/values';
 import { ColumnChart } from '../workspace/charts';
 import { Grid } from '../workspace/Grid';
@@ -8,18 +9,7 @@ import { useView, type Source } from '../workspace/view';
 
 /** The offers the model learns from: one row per place advertised in a post, with its asking price. */
 const OFFERS: Source = {
-  table: `(SELECT o.post_occurrence_id || '-' || o.offer_index AS id,
-      coalesce(o.address, o.place_hint, o.group_place_hint, 'No address given') AS label,
-      CASE o.offer_kind WHEN 'for_rent' THEN 'For rent' ELSE 'For sale' END AS offer,
-      o.building_kind, o.bedrooms, o.bathrooms, o.sqft, o.community_council, o.parcel_id,
-      p.rent, p.sale, coalesce(o.posted_at, o.fetched_at)::DATE AS posted_on, o.url,
-      o.geocoded_lng AS lng, o.geocoded_lat AS lat
-    FROM facebook_offers_located o
-    LEFT JOIN (SELECT post_occurrence_id, offer_index,
-                 max(amount) FILTER (WHERE role = 'rent' AND period = 'month') AS rent,
-                 max(amount) FILTER (WHERE role = 'sale') AS sale
-               FROM facebook_offer_prices GROUP BY ALL) p USING (post_occurrence_id, offer_index)
-    WHERE o.offer_kind IN ('for_rent', 'for_sale')) AS offers`,
+  table: OFFERS_SQL,
   needs: 'database',
   noun: 'offers',
   idKey: 'id',

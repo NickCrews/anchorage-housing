@@ -5,12 +5,13 @@ import { useLabel } from '../records/labels';
 import { openRecord, type LinkedFrom } from '../records/route';
 import { useQuery } from '../records/sql';
 import { RECORDS, type Column, type LinkTarget } from '../records/types';
-import { describeFilter, type Filter } from './filters';
+import { countSql } from '../queries/charts';
+import { describeFilter, type Filter } from '../queries/filters';
 import { columnOf, type View } from './view';
 
 /** How many rows the view keeps, null until counted. */
 export function useCount(view: View): number | null {
-  const { previous } = useQuery(`SELECT count(*)::INTEGER AS n FROM ${view.source.table} WHERE ${view.predicate}`, view.source.needs);
+  const { previous } = useQuery(countSql({ table: view.source.table, predicate: view.predicate }), view.source.needs);
   return previous[0] ? Number(previous[0].n) : null;
 }
 

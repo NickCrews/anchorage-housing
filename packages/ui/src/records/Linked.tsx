@@ -10,7 +10,8 @@ import { NamesMatched } from './Evidence';
 import { RecordBadge, recordName, renderValue, Tag, TypeIcon } from './Badge';
 import { Proof } from './Proof';
 import { openRecord, searchOf, type OpenRecord } from './route';
-import { sqlString, useQuery, type Row } from './sql';
+import { cardCountsSql, isIn, nearby, PARCELS, placedWhere, recordsTable } from '../queries/profile';
+import { useQuery, type Row } from './sql';
 import { isPersonOrOrg, RECORDS, typesOf, type Column, type RecordType } from './types';
 
 /** How many cards a section shows at first, and how many more each time the reader asks. */
@@ -202,7 +203,6 @@ const ORDER: Record<RecordType, string> = {
 };
 
 const list = (value: unknown): string[] => (Array.isArray(value) ? value.map(String) : value == null ? [] : [String(value)]);
-const isIn = (column: string, ids: string[]) => (ids.length ? `coalesce(${column} IN (${ids.map(sqlString).join(', ')}), false)` : 'false');
 const columnOf = (type: RecordType, key: string): Column | undefined => [...RECORDS[type].columns, ...RECORDS[type].details].find((c) => c.key === key);
 
 /** The reason a field gives for being empty, as the table shows it. */
@@ -279,20 +279,19 @@ function sectionsOf(type: RecordType, id: string, row: Row): Section[] {
   const neighbors = (dwellings: string[], parcels: string, linked: Partial<Record<RecordType, string[]>>): Section[] => {
     const others = (to: 'dwelling' | 'listing' | 'registration', where: string): Cards => {
       const shown = [...(linked[to] ?? []), ...(to === type ? [id] : [])];
-      return { type: to, where: `id IN (SELECT id FROM records_places WHERE type = '${to}' AND ${where}) AND NOT ${isIn('id', shown)}` };
+      return { type: to, where: `${placedWhere(to, where)} AND NOT ${isIn('id', shown)}` };
     };
-    const here = isIn('dwelling_id', dwellings);
-    const elsewhere = `parcel_id IN (${parcels}) AND NOT ${here}`;
+    const { sameDwelling, sameParcel } = nearby(dwellings, parcels);
     return [
       {
         title: 'Also at this dwelling',
         help: 'Other Airbnb listings and registrations of the same dwelling, such as one for each bedroom.',
-        cards: [others('listing', here), others('registration', here)],
+        cards: [others('listing', sameDwelling), others('registration', sameDwelling)],
       },
       {
         title: 'Also at this parcel',
         help: 'Other dwellings known on the same parcel, and the listings and registrations there that are not of this dwelling.',
-        cards: [others('dwelling', elsewhere), others('listing', elsewhere), others('registration', elsewhere)],
+        cards: [others('dwelling', sameParcel), others('listing', sameParcel), others('registration', sameParcel)],
       },
     ];
   };
@@ -304,7 +303,7 @@ function sectionsOf(type: RecordType, id: string, row: Row): Section[] {
       const match = list(row.matched_registration_id);
       const registrations = [...registration, ...match];
       // A decision can place a listing somewhere other than its registration, so that is only a fallback.
-      const parcels = `SELECT parcel_id FROM records_places WHERE ${dwellings.length ? `type = 'dwelling' AND ${isIn('id', dwellings)}` : `type = 'registration' AND ${isIn('id', registrations)}`}`;
+      const parcels = dwellings.length ? PARCELS.of('dwelling', dwellings) : PARCELS.of('registration', registrations);
       return [
         {
           ...field('registration_id'),
@@ -325,7 +324,7 @@ function sectionsOf(type: RecordType, id: string, row: Row): Section[] {
     }
     case 'registration': {
       const dwellings = list(row.dwelling_ids);
-      const parcels = `SELECT parcel_id FROM records_places WHERE type = 'registration' AND id = ${sqlString(id)}`;
+      const parcels = PARCELS.of('registration', [id]);
       return [
         field('listing_ids'),
         field('dwelling_ids'),
@@ -341,7 +340,7 @@ function sectionsOf(type: RecordType, id: string, row: Row): Section[] {
     }
     case 'dwelling': {
       const linked = { listing: list(row.listing_ids), registration: list(row.registration_ids) };
-      const others = neighbors([id], row.parcel_id == null ? 'NULL' : sqlString(String(row.parcel_id)), linked);
+      const others = neighbors([id], PARCELS.one(text(row.parcel_id)), linked);
       return [
         matched('owned_by'),
         field('listing_ids'),
@@ -352,7 +351,7 @@ function sectionsOf(type: RecordType, id: string, row: Row): Section[] {
       ];
     }
     case 'parcel': {
-      const here = (to: RecordType) => `id IN (SELECT id FROM records_places WHERE type = '${to}' AND parcel_id = ${sqlString(id)})`;
+      const here = (to: RecordType) => placedWhere(to, isIn('parcel_id', [id]));
       return [
         matched('owned_by'),
         field('filing_ids', { optional: true }),
@@ -408,9 +407,7 @@ export const Linked: FC<{ type: RecordType; id: string; row: Row }> = ({ type, i
 
 const LinkedSection: FC<{ section: Section; self: OpenRecord; row: Row }> = ({ section, self, row }) => {
   const { title, help, cards, empty, rest } = section;
-  const { rows, loading, error } = useQuery(
-    cards.map(({ type, where }) => `SELECT '${type}' AS type, count(*)::INTEGER AS n FROM records_${RECORDS[type].plural} WHERE ${where}`).join(' UNION ALL '),
-  );
+  const { rows, loading, error } = useQuery(cardCountsSql(cards));
   const found = cards.flatMap((c) => {
     const n = Number(rows.find((r) => r.type === c.type)?.n ?? 0);
     return n > 0 ? [{ ...c, n }] : [];
@@ -481,7 +478,7 @@ const CardGrid: FC<{
   const { type, where, roles = [], says } = cards;
   const [shown, setShown] = useState(SHOWN);
   // `previous` keeps the cards on screen while a longer list loads.
-  const { previous, error } = useQuery(`SELECT * FROM records_${RECORDS[type].plural} WHERE ${where} ORDER BY ${ORDER[type]} LIMIT ${shown}`);
+  const { previous, error } = useQuery(`SELECT * FROM ${recordsTable(type)} WHERE ${where} ORDER BY ${ORDER[type]} LIMIT ${shown}`);
   const more = Math.min(MORE, count - shown);
   return (
     <div>

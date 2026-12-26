@@ -6,24 +6,14 @@ import { Chapter, ChapterGrid, useStepState } from '../Chapter';
 import { useStory } from '../context';
 import { useStartedMonths } from '../hooks';
 import { axisProps, Caveat, ChartBox, COLOR, N, Segmented, Select, tooltipProps } from '../ui';
-import { selectedListingsSql, useXf } from '../xf/context';
+import { rateByAreaSql, rateByBedroomsSql, rateGroupsSql, rateSummarySql, type RateGroup } from '../../queries/story/nightlyRates';
+import { useXf } from '../xf/context';
 import { RATE_CAP, TABLE_COLUMNS } from '../xf/table';
 import { XfHistogram } from '../xf/XfHistogram';
 import { XfProvider } from '../xf/XfProvider';
 import { XfSide } from '../xf/XfSide';
 
-type Top = 'distribution' | 'month' | 'bedrooms' | 'area' | 'kind';
-
-/** The SQL key and sort for each grouping of `est_quotes` joined to `est_listings`. */
-const GROUP_SQL: Record<Exclude<Top, 'distribution'>, { key: string; sort: string }> = {
-  month: { key: "strftime(q.month, '%Y-%m-%d')", sort: 'min(q.month)' },
-  bedrooms: {
-    key: "CASE WHEN l.bedrooms ILIKE 'studio%' THEN 'Studio' WHEN l.bedroom_count IS NULL THEN 'Not listed' WHEN l.bedroom_count >= 5 THEN '5+' ELSE l.bedroom_count::VARCHAR END",
-    sort: "min(CASE WHEN l.bedrooms ILIKE 'studio%' THEN 0 ELSE coalesce(least(l.bedroom_count, 5), 99) END)",
-  },
-  area: { key: 'l.area', sort: 'l.area' },
-  kind: { key: 'l.listing_kind', sort: 'l.listing_kind' },
-};
+type Top = 'distribution' | RateGroup;
 
 interface VisualState {
   top: Top;
@@ -33,30 +23,9 @@ interface VisualState {
 export const NightlyRates: FC = () => {
   const { meta } = useStory();
   const focus = meta?.focusMonthSql ?? '';
-  const { row: s } = useRow<{ p20: number; p50: number; p80: number; mean: number }>(
-    `SELECT quantile_cont(quoted_nightly, 0.2) AS p20, quantile_cont(quoted_nightly, 0.5) AS p50,
-       quantile_cont(quoted_nightly, 0.8) AS p80, avg(quoted_nightly) AS mean
-     FROM est_quotes q WHERE q.month = DATE '${focus}'`,
-    { enabled: !!focus },
-  );
-  const { row: beds } = useRow<{ studio: number; two: number; four: number }>(
-    `SELECT
-       median(quoted_nightly) FILTER (WHERE l.bedrooms ILIKE 'studio%' OR l.bedroom_count = 1) AS studio,
-       median(quoted_nightly) FILTER (WHERE l.bedroom_count = 2) AS two,
-       median(quoted_nightly) FILTER (WHERE l.bedroom_count >= 4) AS four
-     FROM est_quotes q JOIN est_listings l USING (listing_id)
-     WHERE q.month = DATE '${focus}' AND l.listing_kind = 'Entire home'`,
-    { enabled: !!focus },
-  );
-  const { row: areas } = useRow<{ girdwood: number; bowl: number; eagle: number }>(
-    `SELECT
-       median(quoted_nightly) FILTER (WHERE l.area = 'Girdwood') AS girdwood,
-       median(quoted_nightly) FILTER (WHERE l.area = 'Anchorage Bowl') AS bowl,
-       median(quoted_nightly) FILTER (WHERE l.area = 'Eagle River–Chugiak') AS eagle
-     FROM est_quotes q JOIN est_listings l USING (listing_id)
-     WHERE q.month = DATE '${focus}'`,
-    { enabled: !!focus },
-  );
+  const { row: s } = useRow(rateSummarySql(focus), { enabled: !!focus });
+  const { row: beds } = useRow(rateByBedroomsSql(focus), { enabled: !!focus });
+  const { row: areas } = useRow(rateByAreaSql(focus), { enabled: !!focus });
   const month = meta ? monthName(meta.focusMonth) : '…';
 
   return (
@@ -153,18 +122,9 @@ const Visual: FC<{ step: number; focusMonth: string }> = ({ step, focusMonth }) 
   );
 };
 
-const Percentiles: FC<{ top: Exclude<Top, 'distribution'>; month: string }> = ({ top, month }) => {
+const Percentiles: FC<{ top: RateGroup; month: string }> = ({ top, month }) => {
   const xf = useXf();
-  const g = GROUP_SQL[top];
-  const monthFilter = top === 'month' ? 'true' : `q.month = DATE '${month}'`;
-  const { rows, isLoading, error } = useRows<{ key: string; listings: number; p20: number; p50: number; p80: number; mean: number }>(
-    `SELECT ${g.key} AS key, count(*)::INT AS listings,
-       quantile_cont(quoted_nightly, 0.2) AS p20, quantile_cont(quoted_nightly, 0.5) AS p50,
-       quantile_cont(quoted_nightly, 0.8) AS p80, avg(quoted_nightly) AS mean
-     FROM est_quotes q JOIN est_listings l USING (listing_id)
-     WHERE ${monthFilter} AND ${selectedListingsSql(xf, 'l')}
-     GROUP BY key ORDER BY ${g.sort}`,
-  );
+  const { rows, isLoading, error } = useRows(rateGroupsSql(top, month, xf));
   const data = rows.map((r) => ({
     ...r,
     label: top === 'month' ? monthLabel(Date.parse(r.key)) : r.key,

@@ -8,6 +8,7 @@ import { FMR_ROWS_SQL, OFFER_ROWS_SQL, type FmrRow, type OfferRow } from '@ancho
 import { fitSale } from '@anchorage-housing/price-model/sale';
 import { DEFAULT_SETTINGS, type ModelSettings } from '@anchorage-housing/price-model/settings';
 
+import { presentSql } from '../queries/offers';
 import { useRow, useRows } from '../lib/query';
 import { Loading } from '../components/Loading';
 import { SiteHeader } from '../site/SiteHeader';
@@ -35,10 +36,6 @@ const FEATURE_LABELS: Record<keyof ModelSettings['features'], string> = {
   utilitiesIncluded: 'Utilities included',
   postedYear: 'Year posted',
 };
-
-const present = (name: string) =>
-  `SELECT count(*)::INT AS n FROM (SELECT view_name AS name FROM duckdb_views() UNION ALL SELECT table_name FROM duckdb_tables())
-   WHERE name = '${name}'`;
 
 function Field({ label, children, note }: { label: string; children: React.ReactNode; note?: string }) {
   return (
@@ -69,11 +66,11 @@ function toggle<T>(list: readonly T[], value: T): T[] {
 }
 
 export function PricesPage() {
-  const { row: offersPresent } = useRow<{ n: number }>(present('facebook_offers_located'));
-  const { row: fmrPresent } = useRow<{ n: number }>(present('hud_fair_market_rents'));
+  const { row: offersPresent } = useRow(presentSql('facebook_offers_located'));
+  const { row: fmrPresent } = useRow(presentSql('hud_fair_market_rents'));
   const haveOffers = (offersPresent?.n ?? 0) > 0;
-  const { rows: offers, isLoading, error } = useRows<OfferRow & Record<string, unknown>>(OFFER_ROWS_SQL, { enabled: haveOffers });
-  const { rows: fmr } = useRows<FmrRow & Record<string, unknown>>(FMR_ROWS_SQL, { enabled: (fmrPresent?.n ?? 0) > 0 });
+  const { rows: offers, isLoading, error } = useRows<OfferRow>(OFFER_ROWS_SQL, { enabled: haveOffers });
+  const { rows: fmr } = useRows<FmrRow>(FMR_ROWS_SQL, { enabled: (fmrPresent?.n ?? 0) > 0 });
 
   const [settings, setSettings] = useState<ModelSettings>(DEFAULT_SETTINGS);
   const set = <K extends keyof ModelSettings>(key: K, value: ModelSettings[K]) => setSettings((s) => ({ ...s, [key]: value }));

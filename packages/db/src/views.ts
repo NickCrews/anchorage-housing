@@ -73,6 +73,13 @@ import {
 } from './schema.ts';
 
 /**
+ * In a parcel's `exemption_types_all` when its owner claims to live there:
+ * part of both `OWNERS PRIMARY RESIDENCE` and `SENIOR SELF: PRIMARY RESI`,
+ * either of which a parcel can have without the other.
+ */
+export const HOMEOWNER_EXEMPTION = 'PRIMARY RES';
+
+/**
  * A parcel's living units. The Muni's records of some condos and single-family
  * houses carry the count of their whole development (80 on each of 70 houses),
  * so 3 or more on one of those is read as 1. A house with 2 can have an

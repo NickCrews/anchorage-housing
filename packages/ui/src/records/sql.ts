@@ -2,9 +2,9 @@ import type { DuckDbConnector } from '@sqlrooms/duckdb';
 import { Vector, type Table } from 'apache-arrow';
 import { useEffect, useState } from 'react';
 
+import { ensureRecords } from '../lib/siteDatabase';
 import { stamped } from '../lib/stamp';
 import { roomStore, useRoomStore } from '../store';
-import { ensureRecords } from './prepare';
 
 export type Row = Record<string, unknown>;
 
@@ -13,9 +13,6 @@ export type Row = Record<string, unknown>;
  * `records_*` tables too, which take longer to build.
  */
 export type Needs = 'database' | 'records';
-
-/** A SQL string literal. */
-export const sqlString = (value: string) => `'${value.replaceAll("'", "''")}'`;
 
 /** Arrow values as plain JS: lists as arrays, structs as objects, 64-bit integers as numbers. */
 function plain(value: unknown): unknown {

@@ -1,5 +1,5 @@
 import type { FC, ReactNode } from 'react';
-import { isCategory, isNumeric } from './filters';
+import { isCategory, isNumeric } from '../queries/filters';
 import { isMarked, shapesOf, type LayerShape, type LayerState, type LayerStyle, type MapLayer } from './layerStyle';
 import type { Rgb } from './palette';
 

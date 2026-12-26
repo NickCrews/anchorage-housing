@@ -1,6 +1,6 @@
 /**
  * The record types the explorer and dashboards show, and their columns. Each type's
- * rows come from a table `prepare.ts` builds, `records_<plural>`, with an
+ * rows come from a table `queries/records.ts` builds, `records_<plural>`, with an
  * `id` and a `label` (what the record is called) and the columns below.
  */
 import { STATE_SEARCH } from './stateSearch';
@@ -17,6 +17,8 @@ export type RecordType = (typeof RECORD_TYPES)[number];
 export type LinkTarget = RecordType | 'person_or_org';
 const PERSON_OR_ORG: readonly RecordType[] = ['person', 'company'];
 export const isPersonOrOrg = (type: LinkTarget): boolean => type === 'person_or_org' || PERSON_OR_ORG.includes(type);
+/** The type a record has in `records_labels` and `records_links`, which hold people and companies as one type. */
+export const labelType = (type: LinkTarget): LinkTarget => (isPersonOrOrg(type) ? 'person_or_org' : type);
 /** The types of record a link can lead to. */
 export const typesOf = (to: LinkTarget): readonly RecordType[] => (to === 'person_or_org' ? PERSON_OR_ORG : [to]);
 /** The type of the record that a link to `id` opens. A trust is with the companies: both hold property for the people behind them. */

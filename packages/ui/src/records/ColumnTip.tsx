@@ -1,7 +1,7 @@
 import type { FC } from 'react';
 import { InfoTip } from '../components/InfoTip';
 import { int } from '../format';
-import { isCategory, valueCountsSql, valueName } from '../workspace/filters';
+import { isCategory, valueCountsSql, valueName } from '../queries/filters';
 import { Tag } from './Badge';
 import { useRoomStore } from '../store';
 import { useQuery, type Needs } from './sql';
