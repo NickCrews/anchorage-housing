@@ -1,5 +1,5 @@
 {
-  "id": "ae9fd7eb-dfad-4528-90c8-799a25775ace",
+  "id": "a6d53f6a-ead3-462e-b823-4c8d6dc17a9c",
   "prevId": "c4200f81-93be-494e-81e7-0aa2f144e941",
   "version": "7",
   "dialect": "postgresql",
@@ -1539,6 +1539,12 @@
           "type": "varchar",
           "primaryKey": false,
           "notNull": true
+        },
+        "unlinked_people": {
+          "name": "unlinked_people",
+          "type": "VARCHAR[]",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {},
@@ -3574,6 +3580,39 @@
       "indexes": {},
       "foreignKeys": {},
       "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.nicknames": {
+      "name": "nicknames",
+      "schema": "",
+      "columns": {
+        "name": {
+          "name": "name",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "nickname": {
+          "name": "nickname",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {
+        "nicknames_name_nickname_pk": {
+          "name": "nicknames_name_nickname_pk",
+          "columns": [
+            "name",
+            "nickname"
+          ]
+        }
+      },
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
