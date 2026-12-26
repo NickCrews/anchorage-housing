@@ -68,9 +68,9 @@ const Section: FC<{ title: string; about: string; children: ReactNode }> = ({ ti
   </section>
 );
 
-const Card: FC<{ page: string; preview?: string; topic?: string; title: string; summary: string }> = ({ page, preview, topic, title, summary }) => (
+const Card: FC<{ page: string; preview: string; topic?: string; title: string; summary: string }> = ({ page, preview, topic, title, summary }) => (
   <Link to={page} className="group hover:border-foreground/40 flex flex-col overflow-hidden rounded-lg border">
-    {preview && <Preview file={preview} />}
+    <Preview file={preview} />
     <div className="p-5">
       {topic && <p className="text-muted-foreground text-sm">{topic}</p>}
       <h3 className="text-lg font-semibold tracking-tight text-balance group-hover:underline">{title}</h3>

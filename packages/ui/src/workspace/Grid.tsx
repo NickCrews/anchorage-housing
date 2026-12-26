@@ -98,6 +98,10 @@ export const Grid: FC<{ view: View; /** The columns to show, by key, in order; e
   const visible: { index: number; row: Row | undefined }[] = [];
   if (total !== null) for (let i = first; i < last; i++) visible.push({ index: i, row: pages.rows.get(Math.floor(i / PAGE))?.[i % PAGE] });
   const type = source.type;
+  const openRow = (row: Row) => {
+    const record = source.opens?.(row) ?? (type && { type, id: String(row[source.idKey]) });
+    if (record) openRecord(record.type, record.id);
+  };
 
   let edge = NUMBER_WIDTH;
   const inSight = columns.map((c, i) => {
@@ -181,9 +185,9 @@ export const Grid: FC<{ view: View; /** The columns to show, by key, in order; e
             return (
               <div
                 key={index}
-                onClick={() => row && type && openRecord(type, String(row[source.idKey]))}
+                onClick={() => row && openRow(row)}
                 onPointerEnter={() => row && type && setHovered({ on: 'table', type, id: String(row[source.idKey]), row, source })}
-                className={`group absolute left-0 flex border-b hover:bg-blue-50 ${tint} ${type ? 'cursor-pointer' : ''}`}
+                className={`group absolute left-0 flex border-b hover:bg-blue-50 ${tint} ${type || source.opens ? 'cursor-pointer' : ''}`}
                 style={{ top: HEADER_HEIGHT + ROW_HEIGHT * index, height: ROW_HEIGHT, width }}
               >
                 <div

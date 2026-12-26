@@ -2,7 +2,7 @@ import type { DuckDbConnector } from '@sqlrooms/duckdb';
 import { Vector, type Table } from 'apache-arrow';
 import { useEffect, useState } from 'react';
 
-import { ensureRecords } from '../lib/siteDatabase';
+import { ensureOwners, ensureRecords } from '../lib/siteDatabase';
 import { stamped } from '../lib/stamp';
 import { roomStore, useRoomStore } from '../store';
 
@@ -10,9 +10,10 @@ export type Row = Record<string, unknown>;
 
 /**
  * What a query reads: the attached database and the `est_*` tables, or the
- * `records_*` tables too, which take longer to build.
+ * `records_*` tables too, which take longer to build, or also the owners
+ * report's `who_*` tables, built from those.
  */
-export type Needs = 'database' | 'records';
+export type Needs = 'database' | 'records' | 'owners';
 
 /** Arrow values as plain JS: lists as arrays, structs as objects, 64-bit integers as numbers. */
 function plain(value: unknown): unknown {
@@ -33,7 +34,8 @@ async function connectorWith(needs: Needs): Promise<DuckDbConnector> {
   const { dataInit, db } = roomStore.getState();
   await dataInit.load();
   const connector = await db.getConnector();
-  if (needs === 'records') await ensureRecords(connector, roomStore.getState().estimates.assumptions);
+  if (needs !== 'database') await ensureRecords(connector, roomStore.getState().estimates.assumptions);
+  if (needs === 'owners') await ensureOwners(connector);
   return connector;
 }
 

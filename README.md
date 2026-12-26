@@ -176,7 +176,13 @@ community council in the Muni or a city elsewhere, and for a confidential voter
 not where they vote, get voter mail or claim a primary residence. Its table of voter records holds only the
 voters matched to a person on the site, with their name as listed, their
 ascension number (the Division's number for a voter) and registration date, and
-leaves out party, gender and voting history. A company's State filing is shown with
+leaves out party, gender and voting history. The owners and operators report also
+matches owners to voters by name and address, without a reviewer, and lists each
+owner by name with where they likely live: at the dwelling, in the Muni,
+elsewhere in Alaska or outside it, and whether the match was checked. For an owner
+whose voter record has a private address, it uses the precinct on that record
+only to say whether they live in the Muni; any closer place comes from their
+property records. A company's State filing is shown with
 its addresses as filed, which for a small company can be an owner's home. All
 of these addresses are in the downloadable database.
 

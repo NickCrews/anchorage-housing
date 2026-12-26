@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from 'react';
-import { dropLinked, type LinkedFrom } from '../records/route';
-import type { Needs } from '../records/sql';
+import { dropLinked, type LinkedFrom, type OpenRecord } from '../records/route';
+import type { Needs, Row } from '../records/sql';
 import type { Column, RecordType } from '../records/types';
 import { predicateSql, toggled, type Bounds, type Except, type Filter, type Filters } from '../queries/filters';
 
@@ -13,6 +13,8 @@ export interface Source {
   noun: string;
   /** The record type a row opens; none leaves rows unclickable. */
   type?: RecordType;
+  /** The record a row opens, where rows of one table open records of several types. */
+  opens?: (row: Row) => OpenRecord;
   idKey: string;
   labelKey: string;
   columns: Column[];

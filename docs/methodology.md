@@ -255,7 +255,11 @@ company when exactly one at the State has it, and the voter when exactly one wit
 that name lives or gets mail at the address, unless their residence is
 confidential. `name_link_proposals` suggests
 links from shared names, shared addresses that are not mail drops, and the
-owners of a host's listings.
+owners of a host's listings. The
+owners and operators report goes further on its own: it also matches owners to
+voters by name and address, lists where each likely lives and whether a
+reviewer checked the match, and joins a small company to a person its State
+filing names by name and mailing address.
 
 A person on the State's voter list goes by the voter's id, and a company by its
 State filing's; everyone else has an id made for them.
