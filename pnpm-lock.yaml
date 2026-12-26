@@ -505,6 +505,9 @@ importers:
       '@anchorage-housing/price-model':
         specifier: workspace:*
         version: link:../price-model
+      '@anchorage-housing/utils':
+        specifier: workspace:*
+        version: link:../utils
       '@sqlrooms/deck':
         specifier: 0.29.0-rc.10
         version: 0.29.0-rc.10(f366475c39232bebd030f6fc885375ec)
