@@ -181,6 +181,27 @@ describe('scrapeVoters', () => {
     expect(await scrapeVoters({ dbPath, sourcePath: file, listDate: '2026-04-08', minVoters: MIN_VOTERS })).toBe(true);
   });
 
+  it('keeps voters who leave the list, until they are on it again', async () => {
+    const dir = await tempDir();
+    const dbPath = join(dir, 'db.duckdb');
+    const lists = ['20260408', '20260508', '20260608', '20260708'].map((date) => join(dir, `voterlist${date}.csv`));
+    const db = await opened(dbPath);
+    const voters = [VOTERS, VOTERS - 1, VOTERS - 1, VOTERS];
+    for (const [i, file] of lists.entries()) await writeFile(db, file, { voters: voters[i] });
+    open.pop()?.close();
+
+    const former: unknown[] = [];
+    for (const sourcePath of lists) {
+      expect(await scrapeVoters({ dbPath, sourcePath, minVoters: MIN_VOTERS })).toBe(true);
+      const after = await opened(dbPath);
+      former.push(await after.rows('SELECT voter_id, last_name, list_date::VARCHAR AS list_date FROM former_state_voters'));
+      expect(await after.count('SELECT count(*) FROM state_voters')).toBe(voters[former.length - 1]);
+      open.pop()?.close();
+    }
+    const gone = [{ voter_id: String(1000000 + VOTERS - 1), last_name: `VOTER${VOTERS - 1}`, list_date: '2026-04-08' }];
+    expect(former).toEqual([[], gone, gone, []]);
+  });
+
   it('refuses a list older than the one loaded', async () => {
     const dir = await tempDir();
     const dbPath = join(dir, 'db.duckdb');

@@ -239,6 +239,13 @@
       "when": 1798244106305,
       "tag": "0033_shown_registration_elsewhere",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1798244642122,
+      "tag": "0034_keep_departed",
+      "breakpoints": true
     }
   ]
 }

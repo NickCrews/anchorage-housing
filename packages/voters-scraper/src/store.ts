@@ -142,7 +142,8 @@ export async function readSource(db: Database, path: string, listDate?: IsoDate)
 
 /**
  * Replace every row of `state_voters` with the staged voters. Returns how
- * many were written. Dropped and recreated from its own DDL, as
+ * many were written. Voters the file no longer has move to
+ * `former_state_voters`, and those it has again leave it. Dropped and recreated from its own DDL, as
  * `property_parcels` is, so the old primary-key blocks do not stay in the file.
  */
 export async function replaceVoters(db: Database): Promise<number> {
@@ -151,6 +152,8 @@ export async function replaceVoters(db: Database): Promise<number> {
       "WHERE database_name = current_database() AND schema_name = 'main' AND table_name = 'state_voters'",
   );
   if (typeof ddl !== 'string') throw new Error('state_voters does not exist');
+  await db.run(`INSERT INTO former_state_voters BY NAME SELECT * FROM state_voters ANTI JOIN ${STAGED_VOTERS} USING (voter_id)`);
+  await db.run(`DELETE FROM former_state_voters WHERE voter_id IN (SELECT voter_id FROM ${STAGED_VOTERS})`);
   await db.run('DROP TABLE state_voters');
   await db.run(ddl);
   await db.run(`INSERT INTO state_voters BY NAME SELECT * FROM ${STAGED_VOTERS}`);

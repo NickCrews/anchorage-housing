@@ -273,6 +273,9 @@ database downloads, each replaced whole by every scrape. No history.
   `parent_entity_number` (joins `state_entities.entity_number`),
   `official_last_or_entity_name`, `official_first_name`, and
   `official_entity_number` for some officials that are themselves entities.
+- `former_state_entities`, `former_state_entity_officials`: the last rows of
+  each entity that has left the Division's file, as a dissolved one does, and of its
+  officials. `scrape_date` is when they were last in it.
 - `state_scrape_runs`: one row per scrape, with
   `newest_license_issue_date`, the best sign of how current the downloads
   are.
@@ -286,6 +289,8 @@ From the Division of Elections:
   mailing address, `gender`, `vote_history` (a list, most recent first) and
   `list_date`. See
   [`packages/voters-scraper/README.md`](../packages/voters-scraper/README.md).
+- `former_state_voters`: the last row of each voter who has left the list;
+  `list_date` is the last list with them.
 - `state_voter_list_loads`: one row per load, with the file name and list
   date.
 

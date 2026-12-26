@@ -664,14 +664,7 @@ export const stateBusinessLicenses = pgTable('state_business_licenses', {
   scrapeDate: day('scrape_date').notNull(),
 });
 
-/**
- * One row per entity registered with the Division (corporations, LLCs,
- * partnerships, nonprofits, business name registrations), from its
- * `CorporationsDownload` CSV, as of the last scrape, which replaces every
- * row. The file lists entities in good standing, non-compliant ones and
- * active name registrations; not dissolved ones.
- */
-export const stateEntities = pgTable('state_entities', {
+const stateEntitiesColumns = {
   // The Division's entity number: '10029243', '50D', '237PD'.
   entityNumber: varchar('entity_number').primaryKey(),
   // 'Limited Liability Company', 'Business Corporation', ...
@@ -715,17 +708,21 @@ export const stateEntities = pgTable('state_entities', {
   agentPhysicalZip: varchar('agent_physical_zip'),
   agentPhysicalCountry: varchar('agent_physical_country'),
   scrapeDate: day('scrape_date').notNull(),
-});
+};
 
 /**
- * One row per official of an entity: its members, managers, officers,
- * directors, partners and shareholders from the Division's
- * `OfficialsDownload` CSV, and its registered agents from
- * `AgentsDownload`, as of the last scrape, which replaces every row. No
- * key: the files repeat a few rows exactly, and a person holding several
- * titles has a row for each.
+ * One row per entity registered with the Division (corporations, LLCs,
+ * partnerships, nonprofits, business name registrations), from its
+ * `CorporationsDownload` CSV, as of the last scrape, which replaces every
+ * row. The file lists entities in good standing, non-compliant ones and
+ * active name registrations; not dissolved ones.
  */
-export const stateEntityOfficials = pgTable('state_entity_officials', {
+export const stateEntities = pgTable('state_entities', stateEntitiesColumns);
+
+/** The last row of each entity that has left the Division's file, `scrape_date` being when it was last there. One that comes back leaves this table. */
+export const formerStateEntities = pgTable('former_state_entities', stateEntitiesColumns);
+
+const stateEntityOfficialsColumns = {
   // The entity the official serves; usually in `state_entities`. Officials
   // of a trademark or service mark have a parent that is not.
   parentEntityNumber: varchar('parent_entity_number'),
@@ -741,7 +738,20 @@ export const stateEntityOfficials = pgTable('state_entity_officials', {
   // 'Member', 'Manager', 'President', 'Registered Agent', ...
   officialTitle: varchar('official_title'),
   scrapeDate: day('scrape_date').notNull(),
-});
+};
+
+/**
+ * One row per official of an entity: its members, managers, officers,
+ * directors, partners and shareholders from the Division's
+ * `OfficialsDownload` CSV, and its registered agents from
+ * `AgentsDownload`, as of the last scrape, which replaces every row. No
+ * key: the files repeat a few rows exactly, and a person holding several
+ * titles has a row for each.
+ */
+export const stateEntityOfficials = pgTable('state_entity_officials', stateEntityOfficialsColumns);
+
+/** The last officials of each entity in `former_state_entities`. */
+export const formerStateEntityOfficials = pgTable('former_state_entity_officials', stateEntityOfficialsColumns);
 
 /**
  * Counts are NULL on a failed scrape, which left the state_ tables as they
@@ -839,14 +849,7 @@ export const muniPermitScrapeRuns = pgTable('muni_permit_scrape_runs', {
   errorSummary: varchar('error_summary'),
 });
 
-/**
- * One row per registered voter in the State of Alaska's statewide voter
- * list, as the Division of Elections provides it (a CSV, on request, for a
- * fee), as of the last load, which replaces every row. Every column of the
- * file is kept. Text is trimmed at both ends and '' is NULL; dates are the
- * file's MM/DD/YYYY as dates.
- */
-export const stateVoters = pgTable('state_voters', {
+const stateVotersColumns = {
   // ASCENSION: the Division's voter number, one per voter: '1172993'.
   voterId: varchar('voter_id').primaryKey(),
   // UN: '*' or '?' on some voters; the file does not say what it marks.
@@ -882,7 +885,19 @@ export const stateVoters = pgTable('state_voters', {
   voteHistory: varcharList('vote_history'),
   // The date the Division produced the list.
   listDate: day('list_date').notNull(),
-});
+};
+
+/**
+ * One row per registered voter in the State of Alaska's statewide voter
+ * list, as the Division of Elections provides it (a CSV, on request, for a
+ * fee), as of the last load, which replaces every row. Every column of the
+ * file is kept. Text is trimmed at both ends and '' is NULL; dates are the
+ * file's MM/DD/YYYY as dates.
+ */
+export const stateVoters = pgTable('state_voters', stateVotersColumns);
+
+/** The last row of each voter who has left the Division's list, `list_date` being the last list with them. One who comes back leaves this table. */
+export const formerStateVoters = pgTable('former_state_voters', stateVotersColumns);
 
 /** Counts are NULL on a failed load, which left state_voters as it was. */
 export const stateVoterListLoads = pgTable('state_voter_list_loads', {

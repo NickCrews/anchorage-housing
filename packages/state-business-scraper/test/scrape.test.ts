@@ -210,6 +210,32 @@ describe('scrapeStateBusiness', () => {
     }
   });
 
+  it('keeps entities that leave the file, with their officials, until they are in it again', async () => {
+    const path = await dbPath();
+    const last = MIN_ROWS.entities;
+    const agents = { agents: Math.max(MIN_ROWS.agents, last + 1) };
+    const former: unknown[] = [];
+    for (const [i, entities] of [last + 1, last, last, last + 1].entries()) {
+      const download = fakeDownloads({ rows: { ...agents, entities } });
+      expect(await scrapeStateBusiness({ dbPath: path, scrapeDate: `2026-12-1${i}`, download })).toBe(true);
+      const db = await connect(path);
+      try {
+        former.push([
+          ...(await db.rows('SELECT entity_number, scrape_date::VARCHAR AS last_seen FROM former_state_entities')),
+          ...(await db.rows('SELECT official_title, parent_entity_number, scrape_date::VARCHAR AS last_seen FROM former_state_entity_officials')),
+        ]);
+      } finally {
+        db.close();
+      }
+    }
+    const number = String(10_000_000 + last);
+    const gone = [
+      { entity_number: number, last_seen: '2026-12-10' },
+      { official_title: 'Registered Agent', parent_entity_number: number, last_seen: '2026-12-10' },
+    ];
+    expect(former).toEqual([[], gone, gone, []]);
+  });
+
   it('leaves the tables as they were when a download fails a check', async () => {
     const path = await dbPath();
     expect(await scrapeStateBusiness({ dbPath: path, scrapeDate: '2026-12-14', download: fakeDownloads() })).toBe(true);

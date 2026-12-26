@@ -235,8 +235,22 @@ async function replaceTable(db: Database, table: OutputTable, scrapeDate: IsoDat
   return db.count(`SELECT count(*) FROM ${table}`);
 }
 
+/**
+ * Move the entities the staged file no longer has, and their officials, to the
+ * former_ tables, and drop from those the entities it has again.
+ */
+async function keepDeparted(db: Database): Promise<void> {
+  const staged = stagedTable('state_entities');
+  const gone = `SELECT entity_number FROM state_entities ANTI JOIN ${staged} USING (entity_number)`;
+  await db.run(`INSERT INTO former_state_entity_officials BY NAME SELECT * FROM state_entity_officials WHERE parent_entity_number IN (${gone})`);
+  await db.run(`INSERT INTO former_state_entities BY NAME SELECT * FROM state_entities WHERE entity_number IN (${gone})`);
+  await db.run(`DELETE FROM former_state_entity_officials WHERE parent_entity_number IN (SELECT entity_number FROM ${staged})`);
+  await db.run(`DELETE FROM former_state_entities WHERE entity_number IN (SELECT entity_number FROM ${staged})`);
+}
+
 /** Replace every output table with its staged rows; the count written to each. */
 export async function replaceTables(db: Database, scrapeDate: IsoDate): Promise<Record<OutputTable, number>> {
+  await keepDeparted(db);
   const written = {} as Record<OutputTable, number>;
   for (const { table } of OUTPUTS) written[table] = await replaceTable(db, table, scrapeDate);
   return written;
