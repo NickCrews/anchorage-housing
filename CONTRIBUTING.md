@@ -555,6 +555,9 @@ pnpm typecheck
 pnpm lint
 ```
 
+`pnpm lint` also fails if there is a `CLAUDE.md`: guidance for agents belongs in
+this file, with everyone else's.
+
 Open a database in a test with `connectTest`, not `connect`: it copies a
 migrated empty one instead of applying every migration again.
 
