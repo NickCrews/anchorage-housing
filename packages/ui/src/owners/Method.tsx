@@ -59,7 +59,7 @@ const RULES: { basis: Basis; title: ReactNode; place: string; strength: string; 
     title: 'The owner votes, and keeps their address private',
     place: 'In the Muni, or elsewhere in Alaska',
     strength: 'Document, for the area only',
-    text: 'The voter list gives a precinct even for a voter who keeps their address private. When such a voter is matched to the owner, the precinct tells us whether the owner lives in the Muni, but not where, because each precinct has thousands of voters. We count these owners as living somewhere other than the dwelling, though a few may live there. If our records link the owner to such a voter, this rule comes before all the others, so that a tax record doesn\'t show where they live. If the tax bill goes outside Alaska, we also require that they voted in 2024 or later.',
+    text: 'The voter list gives a precinct even for a voter who keeps their address private. When such a voter is matched to the owner, the precinct tells us whether the owner lives in the Muni, but not where, because each precinct has thousands of voters. We count these owners as living somewhere other than the dwelling. If our records link the owner to such a voter, this rule comes before all the others, so that a tax record doesn\'t show where they live. Some of them do claim the dwelling as their home, so the number of owners who live on the property is a little higher than we show. If the tax bill goes outside Alaska, we also require that they voted in 2024 or later.',
   },
   {
     basis: 'bill_elsewhere',

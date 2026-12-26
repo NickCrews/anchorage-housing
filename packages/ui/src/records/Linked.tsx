@@ -67,13 +67,13 @@ const CARDS: Record<RecordType, Card> = {
   parcel: {
     subtitle: (row) => line(text(row.community_council), text(row.land_use), 'Parcel ' + String(row.id)),
     tags: ['owner_lives_there'],
-    about: ['owned_by', 'owner_city'],
+    about: ['owned_by', 'owners_not_matched', 'owner_city'],
     stats: ['appraised_total_value', 'living_units', 'zoning_district'],
   },
   dwelling: {
     subtitle: (row) => line(row.address == null ? 'Address not known' : row.unit_unknown ? 'Unit not known' : null, text(row.dwelling_type), bedrooms(row.bedrooms), text(row.community_council)),
     tags: ['owner_lives_there', 'str_status'],
-    about: ['owned_by'],
+    about: ['owned_by', 'owners_not_matched'],
     // What its listings earn is theirs, and is set apart (`FromListings`).
     stats: [],
   },
@@ -164,6 +164,7 @@ const LIVES: Record<string, string> = {
   'Owner lives there': 'Lives here',
   'Owner lives here': 'Lives here',
   'Owner lives on the parcel': 'Lives on the parcel',
+  'Owner votes elsewhere': 'Votes elsewhere',
   'Owner may live elsewhere': 'May live elsewhere',
 };
 
@@ -177,8 +178,10 @@ const LivesHere: FC<{ type: 'parcel' | 'dwelling'; row: Row }> = ({ type, row })
       <InfoTip
         label="How we know"
         text={
-          value !== 'Owner may live elsewhere'
-            ? "The parcel has the Muni's property tax exemption for an owner's primary residence. It is the owner's claim, and with several owners it can be one owner's."
+          value === 'Owner votes elsewhere'
+            ? "Every owner we know of is registered to vote at another address, and none claims the Muni's property tax exemption for a primary residence here. A registration can be out of date."
+            : value !== 'Owner may live elsewhere'
+            ? "An owner is registered to vote here, or claims the Muni's property tax exemption for a primary residence. Both are the owner's word, and with several owners it can be one owner's."
             : "No owner claims the Muni's property tax exemption for a primary residence here. Someone who lives here may never have applied."
         }
       />

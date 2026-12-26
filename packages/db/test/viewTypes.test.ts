@@ -56,6 +56,7 @@ describe('renaming a column', { timeout: 60_000 }, () => {
       'ownerGroupHoldings',
       'personVoterProposals',
       'linkedPlaces',
+      'parcelOwnerVoters',
       'registrationAddresses',
       'parcelAddresses',
       'parcelDwellings',

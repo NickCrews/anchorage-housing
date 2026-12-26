@@ -252,8 +252,11 @@ reviewer, a person or an agent, says that a key is someone, includes them among
 others (a couple on one deed), or is not them, and that applies to every mention
 with the key, including ones a later scrape adds. Where no reviewer has said, a name is the
 company when exactly one at the State has it, and the voter when exactly one with
-that name lives or gets mail at the address, unless their residence is
-confidential. `name_link_proposals` suggests
+that name lives or gets mail at the address. A couple on a deed is two voters, or
+the one that is found. A registrant is the parcel's owner when they give that owner's name
+or trade under theirs at the State, and a host or co-host is the one person of
+their first name, or a nickname of it, behind their listings. A voter whose residence is confidential
+is matched by mailing address only. `name_link_proposals` suggests
 links from shared names, shared addresses that are not mail drops, and the
 owners of a host's listings. The
 owners and operators report goes further on its own: it also matches owners to

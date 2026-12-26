@@ -5,6 +5,8 @@
  * problem leaves the tables as they were.
  */
 
+import { defaultNamesData } from 'nicknames-curated';
+
 import type { Database } from '@anchorage-housing/db/database';
 import { recordCoverageSql } from '@anchorage-housing/db/linkageViews';
 import { linkNamesSql } from '@anchorage-housing/db/nameViews';
@@ -19,12 +21,24 @@ import {
   curatedOrgRelations,
   curatedOrgs,
   curatedPeople,
+  nicknames,
 } from '@anchorage-housing/db/schema';
 import { blank } from '@anchorage-housing/utils/csv';
 import { todayUtc, toSqlTimestamp } from '@anchorage-housing/utils/dates';
 import { gitCommit } from '@anchorage-housing/utils/git';
 
 import { checkFiles, NameFilesError, readFiles, type NameFiles } from './files.ts';
+
+/** Every pair of a first name and a nickname, each way. */
+function nicknamePairs(): { name: string; nickname: string }[] {
+  const pairs = new Map<string, { name: string; nickname: string }>();
+  for (const [a, , b] of defaultNamesData()) {
+    for (const [name, nickname] of [[a, b], [b, a]].map((pair) => pair.map((n) => n!.toUpperCase()))) {
+      if (name !== nickname) pairs.set(`${name}=${nickname}`, { name: name!, nickname: nickname! });
+    }
+  }
+  return [...pairs.values()];
+}
 
 /** Read, check and load the files in `dir`. Throws `NameFilesError` if they have problems. */
 export async function loadNames(db: Database, dir: string): Promise<NameFiles> {
@@ -43,6 +57,7 @@ export async function loadNames(db: Database, dir: string): Promise<NameFiles> {
       'curated_org_relations',
       'curated_mail_drops',
       'curated_former_ids',
+      'nicknames',
     ]) {
       await db.run(`DELETE FROM ${table}`);
     }
@@ -59,6 +74,7 @@ export async function loadNames(db: Database, dir: string): Promise<NameFiles> {
     await db.appendRows(curatedOrgRelations, files.orgRelations.map(noted));
     await db.appendRows(curatedMailDrops, files.mailDrops.map(noted));
     await db.appendRows(curatedFormerIds, files.formerIds);
+    await db.appendRows(nicknames, nicknamePairs());
     await db.run(linkNamesSql());
     await db.orm.insert(curatedNameLoadRuns).values({
       loadedAt: toSqlTimestamp(new Date()),

@@ -250,9 +250,6 @@ const Health: FC = () => {
         <Check status={row.conflicts ? 'look' : 'good'} label="Conflicts between reviewers’ links">
           {row.conflicts ? `${int(row.conflicts)} names are linked to several at once. See Conflicts below.` : 'None.'}
         </Check>
-        <Check status={row.private_linked ? 'bad' : 'good'} label="Confidential voters">
-          {row.private_linked ? `${int(row.private_linked)} links by rule name one. None should.` : 'No rule links one.'}
-        </Check>
         <Check status={row.missing ? 'bad' : 'good'} label="Ids the State has">
           {row.missing ? `${int(row.missing)} people or companies in the files are not in the State’s, current or former.` : 'Every voter and company in the files is in the State’s.'}
         </Check>

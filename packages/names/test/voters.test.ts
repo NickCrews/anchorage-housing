@@ -67,7 +67,7 @@ function voter(v: VoterParts) {
     voterId: v.voterId,
     un: null,
     party: 'N',
-    districtPrecinct: null,
+    districtPrecinct: '09-600',
     lastName: v.last,
     firstName: v.first,
     middleName: v.middle ?? null,
@@ -265,13 +265,33 @@ describe('linked_places', () => {
     expect(residence(await places('psnvoter1'))).toMatchObject({ place: 'Homer, AK', community_council: null });
   });
 
-  it('gives a confidential voter no residence, no voter mail and no council', async () => {
+  it('gives a confidential voter their House district, no voter mail and no council', async () => {
     await db.run(`UPDATE property_parcels SET owner_address = '1 ALYESKA HWY' WHERE parcel_id = '1'`);
     await write(dir, { nameLinks: [link('A DOE JANE', '1 ALYESKA HWY 99587', 'psnvoter3')] });
     await loadNames(db, dir);
     expect(await places('psnvoter3')).toEqual([
       { basis: 'owner_mail', place: 'Girdwood, AK', community_council: null, confidential: false },
-      { basis: 'voter_residence', place: null, community_council: null, confidential: true },
+      { basis: 'voter_residence', place: 'House District 9, Anchorage', community_council: null, confidential: true },
     ]);
+  });
+});
+
+describe('parcel_owner_voters', () => {
+  it('says whether an owner votes at the parcel, and nothing where the list does not settle it', async () => {
+    const at = (n: string, address: string) => parcel(n, address, 'ROE BOB', 'PO BOX 1');
+    await db.appendRows(propertyParcels, [at('11', '5 TANADA LOOP'), at('12', '9 FAR RD'), at('13', '5 TANADA CIR'), at('14', 'TRACT A')]);
+    await db.run(`UPDATE state_voters SET residence_address = '5 TANADA LP # 2' WHERE voter_id = '5'`);
+    await db.run(`DELETE FROM property_parcels WHERE parcel_id IN ('1', '2')`);
+    await write(dir, { nameLinks: [link('BOB ROE', '', 'psnvoter5')] });
+    await loadNames(db, dir);
+    const votes = () => db.rows("SELECT parcel_id, votes_here FROM parcel_owner_voters ORDER BY 1");
+    expect(await votes()).toEqual([{ parcel_id: '11', votes_here: true }, { parcel_id: '12', votes_here: false }, { parcel_id: '13', votes_here: null }]);
+    // Two units of one building: the list's unit is one of them, and the parcels do not say which.
+    await db.appendRows(propertyParcels, [at('15', '5 TANADA LOOP')]);
+    await loadNames(db, dir);
+    expect((await votes()).filter((r) => ['11', '15'].includes(r.parcel_id as string))).toEqual([{ parcel_id: '11', votes_here: null }, { parcel_id: '15', votes_here: null }]);
+    await db.run(`UPDATE state_voters SET residence_address = 'PRIVATE' WHERE voter_id = '5'`);
+    await loadNames(db, dir);
+    expect(await votes()).toEqual([]);
   });
 });
