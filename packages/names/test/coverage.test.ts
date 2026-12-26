@@ -31,7 +31,7 @@ it('counts links by a reviewer, by a rule and those left, once a day', async () 
     );
     const none = { day: todayUtc(), reviewed: 0, by_rule: 0, conflict: 0, unlinked: 0, not_applicable: 0 };
     expect(counted).toEqual([
-      { ...none, link: 'company_filing', by_rule: 1 },
+      { ...none, link: 'company_filing', reviewed: 1 },
       { ...none, link: 'org_people', reviewed: 1 },
       { ...none, link: 'owner_name', reviewed: 1, by_rule: 1, unlinked: 2 },
       { ...none, link: 'person_voter', unlinked: 1 },
