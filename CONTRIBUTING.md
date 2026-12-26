@@ -263,6 +263,8 @@ person or an organization.
   write it, `Nathan & Wendy Tueller Revocable Trust`, without the trustees the
   Muni's owner name adds: they are people of their own, with `trustee_of`.
 - `host_links.csv`: `host_id,linked_id,verdict`. Who a host is.
+- `cohost_links.csv`: `host_profile_id,linked_id,verdict`. Who a co-host with no
+  `host_id` is. It covers their host account too, once they have one.
 - `name_links.csv`: `name_key,address_key,linked_id,verdict,example_name,example_address`.
   Who a name in any other source is. It is about an evidence key, not a record,
   so it covers every mention with that key, including those later scrapes add.

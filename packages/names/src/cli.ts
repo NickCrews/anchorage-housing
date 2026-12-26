@@ -138,11 +138,13 @@ function addNew(files: NameFiles, kind: Kind, name: string, review: Review): str
   return orgId;
 }
 
-/** Record each link, in the file for host accounts or the one for other names. */
+/** Record each link, in the file for host accounts, for co-hosts or for other names. */
 function setLinks(files: NameFiles, links: readonly Link[], examples: Awaited<ReturnType<typeof exampleMentions>> | undefined): void {
   links.forEach(({ nameKey, addressKey, linkedId, verdict, review }, i) => {
     const hostId = /^AIRBNB HOST (\d+)$/.exec(nameKey)?.[1];
+    const hostProfileId = /^AIRBNB COHOST (\d+)$/.exec(nameKey)?.[1];
     if (hostId !== undefined) setFact(files, 'hostLinks', { hostId, linkedId, verdict, ...review });
+    else if (hostProfileId !== undefined) setFact(files, 'cohostLinks', { hostProfileId, linkedId, verdict, ...review });
     else {
       setFact(files, 'nameLinks', {
         nameKey, addressKey, linkedId, verdict,
@@ -227,7 +229,7 @@ export async function namesMain(argv: string[], defaults: NamesPaths): Promise<n
       case 'load': {
         const files = await withDb(() => readFiles(dir));
         process.stdout.write(
-          `loaded ${files.people.length} people, ${files.orgs.length} organizations, ${files.hostLinks.length} host links, ` +
+          `loaded ${files.people.length} people, ${files.orgs.length} organizations, ${files.hostLinks.length} host links, ${files.cohostLinks.length} co-host links, ` +
             `${files.nameLinks.length} name links, ${files.orgRelations.length} relations\n`,
         );
         return 0;

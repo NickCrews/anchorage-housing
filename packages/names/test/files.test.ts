@@ -40,7 +40,8 @@ describe('the names files', () => {
     const bad = await files({
       people: [{ ...person(1, 'x'), personId: 'E000001' }, person(2, ' ')],
       orgs: [{ ...company(1, 'y'), kind: 'corporation' as never }],
-      nameLinks: [{ ...link('X', '', id('org', 9), 'maybe' as never), decidedOn: '12/14/2026', decidedBy: '' }, link('AIRBNB HOST 5', '', 'psnvoter1')],
+      nameLinks: [{ ...link('X', '', id('org', 9), 'maybe' as never), decidedOn: '12/14/2026', decidedBy: '' }, link('AIRBNB HOST 5', '', 'psnvoter1'), link('AIRBNB COHOST 5', '', 'psnvoter1')],
+      cohostLinks: [{ hostProfileId: 'x', linkedId: 'psnvoter1', verdict: 'is', ...REVIEW }],
       orgRelations: [relation(id('org', 1), 'member_of', 'psnvoter1')],
     });
     expect(checkFiles(bad)).toEqual([
@@ -49,12 +50,14 @@ describe('the names files', () => {
       'people.csv line 2: person_id "E000001" is not a person\'s id',
       'people.csv line 3: no name',
       'orgs.csv line 2: kind "corporation" is not one of company, trust, government, nonprofit',
+      'cohost_links.csv line 2: host_profile_id "x" is not a number',
       `name_links.csv line 2: linked_id ${id('org', 9)} is not in orgs.csv`,
       'name_links.csv line 2: verdict "maybe" is not one of is, includes, is_not',
       'name_links.csv line 3: a host account goes in host_links.csv',
+      'name_links.csv line 4: a co-host goes in cohost_links.csv',
       'org_relations.csv line 2: org_id "psnvoter1" is not an organization\'s id',
     ]);
-    await expect(writeFiles(dir, bad)).rejects.toThrow('the names files have 9 problem(s)');
+    await expect(writeFiles(dir, bad)).rejects.toThrow('the names files have 11 problem(s)');
     expect((await readFiles(dir)).people).toEqual([]);
   });
 
@@ -81,6 +84,7 @@ describe('merging', () => {
       people: [person(1, 'Jane Doe')],
       orgs: [company(1, 'Acme LLC')],
       hostLinks: [{ hostId: '5', linkedId: id('psn', 1), verdict: 'is', ...REVIEW }],
+      cohostLinks: [{ hostProfileId: '6', linkedId: id('psn', 1), verdict: 'is', ...REVIEW }],
       nameLinks: [link('DOE JANE', '', id('psn', 1)), { ...link('DOE JANE', '', 'psnvoter7'), note: 'its own' }],
       orgRelations: [relation(id('psn', 1), 'member_of', id('org', 1))],
       formerIds: [{ formerId: 'E000009', linkedId: id('psn', 1) }],
@@ -89,6 +93,7 @@ describe('merging', () => {
     expect(merged).toMatchObject({
       people: [{ personId: 'psnvoter7', name: '', note: 'same mailing address' }],
       hostLinks: [{ hostId: '5', linkedId: 'psnvoter7' }],
+      cohostLinks: [{ hostProfileId: '6', linkedId: 'psnvoter7' }],
       nameLinks: [{ nameKey: 'DOE JANE', linkedId: 'psnvoter7', note: 'its own' }],
       orgRelations: [{ linkedId: 'psnvoter7', orgId: id('org', 1) }],
       formerIds: [

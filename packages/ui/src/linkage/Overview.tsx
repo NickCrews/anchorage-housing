@@ -16,6 +16,7 @@ const LINKS: { key: string; label: string; to: string; help: string }[] = [
   { key: 'owner_name', label: 'Parcel owner', to: 'person or org', help: 'The owner of record’s name.' },
   { key: 'registrant_name', label: 'Registrant', to: 'person or org', help: 'The business name on the registration, which has no mailing address to go by.' },
   { key: 'host_name', label: 'Host', to: 'person or org', help: 'An Airbnb account. No rule can tell: most give a first name only.' },
+  { key: 'cohost_name', label: 'Co-host', to: 'person or org', help: 'Someone a listing names as helping run it, known by a first name. One who is also a host is linked with that account.' },
   { key: 'person_voter', label: 'Person', to: 'voter', help: 'People linked above. Some live elsewhere or are not registered, so this never reaches 100%.' },
   { key: 'company_filing', label: 'Company', to: 'State filing', help: 'Companies linked above.' },
   { key: 'org_people', label: 'Company or trust', to: 'person behind it', help: 'Those with a person recorded as a member, trustee or manager. The State’s filings name officials for many of the rest.' },
@@ -186,7 +187,7 @@ const Reviewing: FC = () => {
   const { rows, isLoading, error } = useRows<{ day: number; names: number; dwellings: number }>(`
     SELECT decided_on AS day, count(*) FILTER (kind = 'names')::INT AS names, count(*) FILTER (kind = 'dwellings')::INT AS dwellings
     FROM (
-      SELECT 'names' AS kind, decided_on FROM (${from(['curated_people', 'curated_orgs', 'curated_host_links', 'curated_name_links', 'curated_ignored_names', 'curated_org_relations', 'curated_mail_drops'])})
+      SELECT 'names' AS kind, decided_on FROM (${from(['curated_people', 'curated_orgs', 'curated_host_links', 'curated_cohost_links', 'curated_name_links', 'curated_ignored_names', 'curated_org_relations', 'curated_mail_drops'])})
       UNION ALL
       SELECT 'dwellings', decided_on FROM (${from(['curated_dwellings', 'curated_listing_dwellings', 'curated_registration_dwellings', 'curated_listing_registrations', 'curated_lodging_decisions'])})
     ) WHERE decided_on IS NOT NULL GROUP BY 1 ORDER BY 1`);
@@ -248,7 +249,8 @@ const Health: FC = () => {
     unresolved: number;
   }>(`
     WITH known AS (SELECT person_id AS id FROM str.curated_people UNION SELECT org_id FROM str.curated_orgs
-      UNION SELECT linked_id FROM str.curated_name_links WHERE verdict <> 'is_not' UNION SELECT linked_id FROM str.curated_host_links WHERE verdict <> 'is_not')
+      UNION SELECT linked_id FROM str.curated_name_links WHERE verdict <> 'is_not' UNION SELECT linked_id FROM str.curated_host_links WHERE verdict <> 'is_not'
+      UNION SELECT linked_id FROM str.curated_cohost_links WHERE verdict <> 'is_not')
     SELECT
       (SELECT date_diff('hour', max(loaded_at), now()::TIMESTAMP) / 24 FROM str.curated_name_load_runs) AS names_days,
       (SELECT arg_max(facts, loaded_at) FROM str.curated_name_load_runs) AS names_facts,

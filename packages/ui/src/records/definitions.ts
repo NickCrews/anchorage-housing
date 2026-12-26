@@ -73,7 +73,7 @@ export const DEFINITIONS: Record<RecordType, Definition> = {
       { type: 'dwelling', text: 'are tied to a host through the listings that rent them out, alone or together with others.' },
       { type: 'person', text: 'or a company is behind each account, where a reviewer could tell.' },
     ],
-    caution: 'Shows only the name on the account, often just a first name, and only listings in the Muni. Someone who only co-hosts has no record here: their name is on the listing.',
+    caution: 'Shows only the name on the account, often just a first name, and only listings in the Muni. Someone who only co-hosts has no record here: their name is on the listing, and on the person or company a reviewer matched them to.',
   },
   person: {
     about: 'One real person, matched to the names found in different sources by a reviewer, or by a rule where only one voter fits the name and address. It gathers everything under one record, however each source spells the name.',

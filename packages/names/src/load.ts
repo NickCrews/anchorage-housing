@@ -11,6 +11,7 @@ import type { Database } from '@anchorage-housing/db/database';
 import { recordCoverageSql } from '@anchorage-housing/db/linkageViews';
 import { linkNamesSql } from '@anchorage-housing/db/nameViews';
 import {
+  curatedCohostLinks,
   curatedFormerIds,
   curatedHostLinks,
   curatedIgnoredNames,
@@ -47,6 +48,7 @@ export async function loadNames(db: Database, dir: string): Promise<NameFiles> {
       'curated_people',
       'curated_orgs',
       'curated_host_links',
+      'curated_cohost_links',
       'curated_name_links',
       'curated_ignored_names',
       'curated_org_relations',
@@ -59,6 +61,7 @@ export async function loadNames(db: Database, dir: string): Promise<NameFiles> {
     await db.appendRows(curatedPeople, files.people.map((p) => ({ ...noted(p), name: blank(p.name) })));
     await db.appendRows(curatedOrgs, files.orgs.map((o) => ({ ...noted(o), kind: blank(o.kind), name: blank(o.name) })));
     await db.appendRows(curatedHostLinks, files.hostLinks.map((l) => ({ ...noted(l), hostId: BigInt(l.hostId) })));
+    await db.appendRows(curatedCohostLinks, files.cohostLinks.map((l) => ({ ...noted(l), hostProfileId: BigInt(l.hostProfileId) })));
     await db.appendRows(
       curatedNameLinks,
       files.nameLinks.map((l) => ({ ...noted(l), exampleName: blank(l.exampleName), exampleAddress: blank(l.exampleAddress) })),

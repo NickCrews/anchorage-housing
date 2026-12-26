@@ -17,11 +17,12 @@ export const EvidenceText: FC<{ note: string }> = ({ note }) =>
   cutAtFilings(evidenceText(note)).map((part, i) => (part.filing ? <FilingRef key={i} number={part.filing} /> : <span key={i}>{part.text}</span>));
 
 /** Each source a name can be from, and the record type its keys open. */
-const SOURCE: Record<string, { name: string; type?: RecordType }> = {
+const SOURCE: Record<string, { name: string; type?: RecordType; /** Where its keys lead when no record has them. */ href?: (key: string) => string }> = {
   property_parcels: { name: "The Muni's parcel records", type: 'parcel' },
   registrations: { name: 'Short-term rental registrations', type: 'registration' },
   licenses: { name: "The Muni's business licenses" },
   hosts: { name: 'Hosts', type: 'host' },
+  cohosts: { name: 'Co-hosts on Airbnb', href: (key) => `https://www.airbnb.com/users/profile/${encodeURIComponent(key)}` },
   state_business_licenses: { name: "The State's business licenses" },
   state_voters: { name: "The State's voter list", type: 'voter' },
 };
@@ -52,7 +53,7 @@ export const NamesMatched: FC<{ id: string }> = ({ id }) => {
 
 const NameMatched: FC<{ row: Row }> = ({ row }) => {
   const [open, setOpen] = useState(false);
-  const { name, type } = SOURCE[String(row.source)] ?? { name: String(row.source) };
+  const { name, type, href } = SOURCE[String(row.source)] ?? { name: String(row.source) };
   const keys = row.keys as string[];
   const shown = open ? keys : keys.slice(0, RECORDS_SHOWN);
   return (
@@ -62,7 +63,17 @@ const NameMatched: FC<{ row: Row }> = ({ row }) => {
         <span className="font-medium">{String(row.name)}</span>
       </p>
       <p className="flex flex-wrap items-center gap-1">
-        {type ? shown.map((key) => <RecordBadge key={key} type={type} id={key} />) : <Licenses numbers={shown} source={String(row.source)} />}
+        {type ? (
+          shown.map((key) => <RecordBadge key={key} type={type} id={key} />)
+        ) : href ? (
+          shown.map((key) => (
+            <a key={key} href={href(key)} target="_blank" rel="noreferrer" className="text-primary underline">
+              Open profile on Airbnb
+            </a>
+          ))
+        ) : (
+          <Licenses numbers={shown} source={String(row.source)} />
+        )}
         {shown.length < keys.length && (
           <button type="button" onClick={() => setOpen(true)} className="text-muted-foreground hover:text-foreground underline">
             +{int(keys.length - shown.length)} more

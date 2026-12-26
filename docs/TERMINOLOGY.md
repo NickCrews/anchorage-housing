@@ -206,7 +206,8 @@ Someone other than the **host** whom a listing's page names as running it too.
 As good evidence of managing the listing as being its host: which of them is
 the host is a setting. Often a hired manager, a spouse or an employee, and
 sometimes the owner. Identified by `host_profile_id`, not `host_id`, which
-Airbnb gives only for a host.
+Airbnb gives only for a host. The listings a person or organization hosts,
+`hosted_by` on a listing or dwelling, include those they co-host.
 _Avoid_: secondary host, helper, property manager
 
 **Host profile**:
@@ -275,14 +276,16 @@ _Avoid_: entity, party, owner (for one who owns nothing); organization (in UI co
 **Mention**:
 One appearance of a name in a source, in a role: a parcel's owner of record,
 a registration's registrant, a license's licensee, a state business license's
-licensee or trade name, an Airbnb host. `name_mentions` holds them all.
+licensee or trade name, an Airbnb host or co-host. `name_mentions` holds them all.
 
 **Evidence key**:
 A mention's `(name_key, address_key)`: the name and mailing address
 normalized so that spellings of the same text compare equal. Word order,
 punctuation, apostrophes, `L.L.C.`/`LLC` and street suffixes do not matter. A
-registrant and a host have an empty `address_key`, because a registration's
-address is the rental's and a host has none.
+registrant, a host and a co-host have an empty `address_key`, because a
+registration's address is the rental's and a host has none. A host's `name_key`
+is their account, not their name. A co-host's is the same if they have an
+account, and otherwise their profile.
 
 **Link**, **verdict**:
 What a reviewer recorded about an evidence key and a person or organization, in

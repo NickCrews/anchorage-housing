@@ -20,6 +20,7 @@ export const LINKS = [
   'owner_name',
   'registrant_name',
   'host_name',
+  'cohost_name',
   'person_voter',
   'company_filing',
   'org_people',
@@ -41,7 +42,7 @@ const state = (is: State): SQL => sql.raw(`'${is}'`);
  *                        (by_rule), unless a reviewer said it is another's, or
  *                        one a reviewer found
  * registration_dwelling  a registration to a dwelling whose parcel is known
- * owner_name, registrant_name, host_name
+ * owner_name, registrant_name, host_name, cohost_name
  *                        a name in the source to a person or organization
  * person_voter           a person to a voter. Some are not registered in Alaska.
  * company_filing         a company to its filing at the State
@@ -141,7 +142,7 @@ export const linkageCoverage = defineView(
           sql`coalesce(${placed.state}, ${state('unlinked')})`,
           sql`FROM ${r} LEFT JOIN ${placed} ON ${placed.source} = 'registration' AND ${placed.sourceId} = ${r.registrationId}`,
         ),
-        ...(['owner', 'registrant', 'host'] as const).map((role) =>
+        ...(['owner', 'registrant', 'host', 'cohost'] as const).map((role) =>
           item(
             `${role}_name`,
             m.strActive,

@@ -1,5 +1,5 @@
 {
-  "id": "4596c4a7-6b92-465e-a23d-fb0e1ece2def",
+  "id": "5c17b0f6-061d-44f3-9de1-a4dbfe9a4f76",
   "prevId": "6ae0a919-1971-49ca-b4ec-86fd042cda10",
   "version": "7",
   "dialect": "postgresql",
@@ -615,6 +615,63 @@
       "indexes": {},
       "foreignKeys": {},
       "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.curated_cohost_links": {
+      "name": "curated_cohost_links",
+      "schema": "",
+      "columns": {
+        "host_profile_id": {
+          "name": "host_profile_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "linked_id": {
+          "name": "linked_id",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "verdict": {
+          "name": "verdict",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "decided_on": {
+          "name": "decided_on",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "decided_by": {
+          "name": "decided_by",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "note": {
+          "name": "note",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {
+        "curated_cohost_links_host_profile_id_linked_id_pk": {
+          "name": "curated_cohost_links_host_profile_id_linked_id_pk",
+          "columns": [
+            "host_profile_id",
+            "linked_id"
+          ]
+        }
+      },
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},

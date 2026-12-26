@@ -213,7 +213,7 @@ const share = (part: number, whole: number) => (whole ? pct1(part / whole) : '')
 const SourceStats: FC = () => (
   <Section
     title="Names by source"
-    note="A mention is one appearance of a name in a source. STR mentions are those on a parcel, registration or host with an active STR."
+    note="A mention is one appearance of a name in a source. STR mentions are those on a parcel, registration, host or co-host with an active STR."
   >
     <Table<StatRow>
       query={`SELECT * FROM name_link_stats ORDER BY source, role`}
@@ -324,7 +324,7 @@ const Proposals: FC<{ council: string; choose: ReactNode }> = ({ council, choose
       <>
         Unlinked evidence keys and who they might be, STR mentions first. <code>same_name</code> and{' '}
         <code>same_address</code> point at someone already linked to the same name or address;{' '}
-        <code>owner_of_hosted</code> at the owner of a host&apos;s listings; <code>new</code> means nobody known fits. Click
+        <code>owner_of_hosted</code> at the owner of a host&apos;s or co-host&apos;s listings; <code>new</code> means nobody known fits. Click
         a command to copy it.
       </>
     }

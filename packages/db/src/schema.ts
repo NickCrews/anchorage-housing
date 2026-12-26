@@ -1214,6 +1214,22 @@ export const curatedHostLinks = pgTable(
 );
 
 /**
+ * `curated/names/cohost_links.csv`: who an Airbnb co-host is, by the only id
+ * Airbnb gives for one. It holds for their host account too, if they have one.
+ */
+export const curatedCohostLinks = pgTable(
+  'curated_cohost_links',
+  {
+    hostProfileId: id('host_profile_id').notNull(),
+    linkedId: varchar('linked_id').notNull(),
+    // VERDICTS.
+    verdict: varchar('verdict').notNull(),
+    ...reviewColumns,
+  },
+  (t) => [primaryKey({ columns: [t.hostProfileId, t.linkedId] })],
+);
+
+/**
  * `curated/names/name_links.csv`: who a name in the sources is. Every mention
  * with that evidence key, in any source and from any later scrape, follows it.
  */

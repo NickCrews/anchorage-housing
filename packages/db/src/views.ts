@@ -816,7 +816,7 @@ const hostsLastRead = () => {
 };
 
 /** The `host_id` each primary host's profile was last seen with. */
-const accountOfProfile = () => {
+export const accountOfProfile = () => {
   const o = aliased(airbnbListingObservations, 'o');
   return select(
     { hostProfileId: o.hostProfileId, hostId: sql<bigint>`arg_max(${o.hostId}, ${o.scrapeDate})` },

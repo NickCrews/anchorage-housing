@@ -394,6 +394,7 @@ The files are the record; see
   `nonprofit`; NULL for a State filing), `name` (NULL for the filing's).
 - `curated_host_links`: `host_id`, `linked_id`, `verdict` (`is`, `includes` or
   `is_not`).
+- `curated_cohost_links`: `host_profile_id`, `linked_id`, `verdict`.
 - `curated_name_links`: `name_key` and `address_key`, the evidence key (an empty
   `address_key`: the name at any address), `linked_id`, `verdict`, and an example
   of the raw name and address.
@@ -413,8 +414,9 @@ The files are the record; see
 ## People and organizations
 
 - `name_mentions` *(view)*: one row per name in a source: `source`,
-  `record_key` (the parcel, registration, license or host id), `role`
-  (`owner`, `registrant`, `licensee`, `trade_name`, `host`), the raw `name`
+  `record_key` (the parcel, registration, license or host id, or a co-host's
+  `host_profile_id`), `role` (`owner`, `registrant`, `licensee`, `trade_name`,
+  `host`, `cohost`), the raw `name`
   and `address`, `name_key`, `address_key`, `str_active` (the record has an
   active STR), `community_council`, `parcel_id`.
 - `name_mentions_resolved` *(view)*: `name_mentions` with `status`
@@ -424,8 +426,8 @@ The files are the record; see
   `one_voter`.
 - `name_links` *(view)*: one row per mention and `linked_id` it is linked to,
   with `ids_named`, how many the mention names.
-- `name_facts` *(view)*: what reviewers recorded about each evidence key, hosts
-  and ignored names included. An ignored name's `linked_id` is `nobody`.
+- `name_facts` *(view)*: what reviewers recorded about each evidence key, hosts,
+  co-hosts and ignored names included. An ignored name's `linked_id` is `nobody`.
 - `name_facts_unmatched` *(view)*: those no mention or voter has the key of.
 - `linked_names` *(view)*: everyone recorded or linked, `linked_id`, `kind`
   (`person` or an organization's), the `name` to show and `note`.
@@ -438,13 +440,14 @@ The files are the record; see
   `linked_names`, and `people_and_orgs`, both together: name, group, mention counts,
   roles, example names, mailing places, whether any mail goes outside
   Alaska, parcels and living units owned, STR parcels, homeowner-exemption
-  addresses, listings on owned parcels, listings hosted, owners
-  hosted for, active registrations, state business licenses. A parcel owned
+  addresses, listings on owned parcels, listings hosted or co-hosted, owners
+  hosted or co-hosted for, active registrations, state business licenses. A parcel owned
   by a couple counts for each of them.
 - `owner_group_holdings` *(view)*: the same totals by owner group, each
   parcel and listing counted once.
 - `listings_active_with_names` *(view)*: each active listing with its
-  host, registrant and parcel owners, as lists of `linked_id`s.
+  host and co-hosts together (`hosted_by`), registrant and parcel owners, as
+  lists of `linked_id`s.
 - `state_company_names` *(view)*: the `entity_number` of the one company in
   `state_entities` with each `name_key`.
 - `org_filings` *(view)*: the `entity_number` of each organization with a State

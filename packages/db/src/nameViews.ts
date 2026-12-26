@@ -3,8 +3,8 @@
  * licensees.
  *
  * A **mention** is one appearance of a name in a source: a parcel's owner of
- * record, a registration's registrant, an Airbnb host account, a license's
- * licensee. Its **evidence key** is its normalized name and address
+ * record, a registration's registrant, an Airbnb host account or co-host, a
+ * license's licensee. Its **evidence key** is its normalized name and address
  * (`name_key`, `address_key`). Reviewers say who an evidence key is, not who a
  * mention is, so a new mention with a known key (the same company at the same
  * address, on a parcel bought yesterday) is linked without anyone looking
@@ -37,6 +37,7 @@ import {
   select,
   selectDistinct,
   sqlText,
+  subquery,
   union,
   unionAll,
   unnest,
@@ -44,6 +45,7 @@ import {
   type Query,
 } from './query.ts';
 import {
+  curatedCohostLinks,
   curatedHostLinks,
   curatedIgnoredNames,
   curatedMailDrops,
@@ -63,8 +65,10 @@ import {
   stateVoters,
 } from './schema.ts';
 import {
+  accountOfProfile,
   hosts,
   licenses,
+  listingCohosts,
   listingsActiveWithRegistration,
   livingUnits,
   registrations,
@@ -506,10 +510,42 @@ export const nameMentions = defineView(
       },
       sql`FROM ${h} LEFT JOIN ${hostCouncils} ON ${hostCouncils.hostId} = ${h.hostId} WHERE ${h.validTo} IS NULL`,
     );
+    const c = aliased(listingCohosts, 'c');
+    const cl = aliased(listingsActiveWithRegistration, 'cl');
+    const cohosts = cte(
+      'cohosts',
+      select(
+        {
+          hostProfileId: c.hostProfileId,
+          hostId: sql`any_value(${c.hostId})`,
+          name: sql`arg_max(${c.name}, ${c.readDate})`,
+          strActive: sql`count(${cl.listingId}) > 0`,
+          communityCouncil: sql`min(${cl.registrationCommunityCouncil})`,
+        },
+        sql`FROM ${c} LEFT JOIN ${cl} ON ${cl.listingId} = ${c.listingId} GROUP BY ${c.hostProfileId}`,
+      ),
+    );
+    const cohostMentions = select(
+      {
+        source: sql`'cohosts'`,
+        recordKey: sql`${cohosts.hostProfileId}::VARCHAR`,
+        role: sql`'cohost'`,
+        name: cohosts.name,
+        address: NULL,
+        city: NULL,
+        state: NULL,
+        nameKey: cohostNameKey(cohosts.hostProfileId, cohosts.hostId),
+        addressKey: sql`''`,
+        strActive: cohosts.strActive,
+        communityCouncil: cohosts.communityCouncil,
+        parcelId: NULL,
+      },
+      sql`FROM ${cohosts}`,
+    );
     const [first, ...rest] = MENTION_SOURCES.map(mentionsOf);
-    const m = cte('raw', unionAll(first!, ...rest, hostMentions));
+    const m = cte('raw', unionAll(first!, ...rest, hostMentions, cohostMentions));
     return withCtes(
-      [strParcels, hostCouncils, m],
+      [strParcels, hostCouncils, cohosts, m],
       select(
         columnsOf(m),
         // A trade name that is the licensee's own name adds nothing.
@@ -522,13 +558,21 @@ export const nameMentions = defineView(
   },
   {
     comment:
-      'One row per appearance of a person or organization in a source (owner of record, registrant, licensee, Airbnb host, state business licensee or trade name), with its evidence key (name_key, address_key).',
+      'One row per appearance of a person or organization in a source (owner of record, registrant, licensee, Airbnb host or co-host, state business licensee or trade name), with its evidence key (name_key, address_key).',
   },
 );
 
 /** The evidence key of a host account. */
 function hostNameKey(hostId: SQLWrapper): SQL {
   return sql`('AIRBNB HOST ' || ${hostId}::VARCHAR)`;
+}
+
+/**
+ * The evidence key of a co-host: that of their host account if they have one,
+ * so what is known of either holds for both, else of their profile.
+ */
+function cohostNameKey(hostProfileId: SQLWrapper, hostId: SQLWrapper): SQL {
+  return sql`coalesce(${hostNameKey(hostId)}, 'AIRBNB COHOST ' || ${hostProfileId}::VARCHAR)`;
 }
 
 const factColumns = {
@@ -543,7 +587,7 @@ const factColumns = {
   note: varchar('note'),
 };
 
-/** The reviewed facts about who a name or host account is, each under its evidence key. */
+/** The reviewed facts about who a name, host account or co-host is, each under its evidence key. */
 export const nameFacts = defineView(
   'name_facts',
   factColumns,
@@ -551,6 +595,8 @@ export const nameFacts = defineView(
     const n = aliased(curatedNameLinks, 'n');
     const h = aliased(curatedHostLinks, 'h');
     const i = aliased(curatedIgnoredNames, 'i');
+    const c = aliased(curatedCohostLinks, 'c');
+    const account = subquery('account', accountOfProfile());
     return unionAll(
       select(
         {
@@ -579,6 +625,20 @@ export const nameFacts = defineView(
           note: h.note,
         },
         sql`FROM ${h}`,
+      ),
+      select(
+        {
+          nameKey: cohostNameKey(c.hostProfileId, account.hostId),
+          addressKey: sql`''`,
+          verdict: c.verdict,
+          linkedId: c.linkedId,
+          exampleName: NULL,
+          exampleAddress: NULL,
+          decidedOn: c.decidedOn,
+          decidedBy: c.decidedBy,
+          note: c.note,
+        },
+        sql`FROM ${c} LEFT JOIN ${account} ON ${account.hostProfileId} = ${c.hostProfileId}`,
       ),
       select(
         {
@@ -1337,9 +1397,9 @@ const allMentionLinks = (name: string) =>
   cte(name, select(columnsOf(nameLinks), sql`FROM ${nameLinks}`));
 
 /**
- * CTEs ending in `listing_links`: one row per active listing, role ('host' or
- * 'owner') and linked id, from the CTE `links` of name_links
- * rows. Built from that CTE, not from listings_active_with_names, so a view
+ * CTEs ending in `listing_links`: a row for each active listing, role ('host',
+ * for its host and co-hosts, or 'owner') and linked id, from the CTE `links` of
+ * name_links rows. One can repeat. Built from that CTE, not from listings_active_with_names, so a view
  * reads name_links once.
  */
 function listingLinksCtes(links: ReturnType<typeof allMentionLinks>) {
@@ -1351,6 +1411,7 @@ function listingLinksCtes(links: ReturnType<typeof allMentionLinks>) {
       sql`FROM ${l}`,
     ),
   );
+  const c = aliased(listingCohosts, 'c');
   const listingLinks = cte(
     'listing_links',
     unionAll(
@@ -1358,6 +1419,12 @@ function listingLinksCtes(links: ReturnType<typeof allMentionLinks>) {
         { listingId: activeListings.listingId, role: sql`'host'`, linkedId: links.linkedId },
         sql`FROM ${activeListings} JOIN ${links}
           ON ${links.source} = 'hosts' AND ${links.recordKey} = ${activeListings.hostId}::VARCHAR`,
+      ),
+      select(
+        { listingId: activeListings.listingId, role: sql`'host'`, linkedId: links.linkedId },
+        sql`FROM ${activeListings}
+          JOIN ${c} ON ${c.listingId} = ${activeListings.listingId}
+          JOIN ${links} ON ${links.source} = 'cohosts' AND ${links.recordKey} = ${c.hostProfileId}::VARCHAR`,
       ),
       select(
         { listingId: activeListings.listingId, role: sql`'owner'`, linkedId: links.linkedId },
@@ -1370,7 +1437,7 @@ function listingLinksCtes(links: ReturnType<typeof allMentionLinks>) {
 }
 
 /**
- * Each active listing with who is behind it: its host, and through the
+ * Each active listing with who is behind it: its host and co-hosts, and through the
  * registration it shows, its registrant and its parcel's owners. Each is a
  * list, empty where the mention is not linked: a parcel owned by a couple has
  * two owners.
@@ -1396,15 +1463,24 @@ export const listingsActiveWithNames = defineView(
       select(
         { source: m.source, recordKey: m.recordKey, linkedIds: m.linkedIds },
         sql`FROM ${m}
-          WHERE ${m.source} IN ('hosts', 'registrations', 'property_parcels') AND ${m.status} = 'linked'`,
+          WHERE ${m.source} IN ('hosts', 'cohosts', 'registrations', 'property_parcels') AND ${m.status} = 'linked'`,
       ),
     );
     const l = aliased(listingsActiveWithRegistration, 'l');
     const h = aliased(ids, 'h');
     const r = aliased(ids, 'r');
     const o = aliased(ids, 'o');
+    const c = aliased(listingCohosts, 'c');
+    const cohosts = cte(
+      'cohosts',
+      select(
+        { listingId: c.listingId, linkedIds: sql`flatten(list(${ids.linkedIds}))` },
+        sql`FROM ${c} JOIN ${ids} ON ${ids.source} = 'cohosts' AND ${ids.recordKey} = ${c.hostProfileId}::VARCHAR
+          GROUP BY ${c.listingId}`,
+      ),
+    );
     return withCtes(
-      [ids],
+      [ids, cohosts],
       select(
         {
           listingId: l.listingId,
@@ -1414,12 +1490,13 @@ export const listingsActiveWithNames = defineView(
           registrationId: l.registrationId,
           parcelId: l.registrationParcelId,
           communityCouncil: l.registrationCommunityCouncil,
-          hostedBy: sql`coalesce(${h.linkedIds}, [])`,
+          hostedBy: sql`list_sort(list_distinct(list_concat(coalesce(${h.linkedIds}, []), coalesce(${cohosts.linkedIds}, []))))`,
           registeredBy: sql`coalesce(${r.linkedIds}, [])`,
           ownedBy: sql`coalesce(${o.linkedIds}, [])`,
         },
         sql`FROM ${l}
           LEFT JOIN ${h} ON ${h.source} = 'hosts' AND ${h.recordKey} = ${l.hostId}::VARCHAR
+          LEFT JOIN ${cohosts} ON ${cohosts.listingId} = ${l.listingId}
           LEFT JOIN ${r} ON ${r.source} = 'registrations' AND ${r.recordKey} = ${l.registrationId}
           LEFT JOIN ${o} ON ${o.source} = 'property_parcels' AND ${o.recordKey} = ${l.registrationParcelId}`,
       ),
@@ -1427,7 +1504,7 @@ export const listingsActiveWithNames = defineView(
   },
   {
     comment:
-      "Active listings with the people and organizations linked to their host, to the registrant of the registration they show, and to the owners of record of that registration's parcel, as lists, empty where a mention is not linked.",
+      "Active listings with the people and organizations linked to their host and co-hosts, to the registrant of the registration they show, and to the owners of record of that registration's parcel, as lists, empty where a mention is not linked.",
   },
 );
 
@@ -1480,7 +1557,7 @@ const holdingColumns = {
 /**
  * One row per person or organization, with what the sources say they hold, and
  * their group (owner_groups). Counts, not labels: owners_hosted_for is how many
- * other owners' listings they host, and where a host becomes a manager is drawn
+ * other owners' listings they host or co-host, and where a host becomes a manager is drawn
  * downstream. `people` and `orgs` have the same rows, apart.
  */
 export const peopleAndOrgs = defineView(
@@ -1591,7 +1668,7 @@ export const peopleAndOrgs = defineView(
   },
   {
     comment:
-      'One row per person or organization in linked_names, with what their linked mentions hold: parcels, living units, homeowner-exempt addresses, listings hosted, owners hosted for, registrations, mailing places. The views people and orgs have the same rows, apart.',
+      'One row per person or organization in linked_names, with what their linked mentions hold: parcels, living units, homeowner-exempt addresses, listings hosted or co-hosted, owners hosted for, registrations, mailing places. The views people and orgs have the same rows, apart.',
   },
 );
 
@@ -1825,8 +1902,8 @@ export const unlinkedNames = defineView(
  * same_address     a linked key at the same address (not a mail drop) with
  *                  another name; shares_word says whether the names share a
  *                  distinctive word
- * owner_of_hosted  for a host account: one who owns the parcel of one
- *                  of the host's active listings; shares_word says whether
+ * owner_of_hosted  for a host or co-host: one who owns the parcel of one
+ *                  of the active listings they run; shares_word says whether
  *                  the host's name is a word of the owner's
  * new              nobody known fits: record someone new. related_keys lists
  *                  other unlinked keys with the same name or address, which
@@ -1912,19 +1989,30 @@ export const nameLinkProposals = defineView(
     );
 
     const l = aliased(listingsActiveWithRegistration, 'l');
+    const lc = aliased(listingCohosts, 'lc');
+    const run = cte(
+      'run_listings',
+      union(
+        select({ nameKey: hostNameKey(l.hostId), parcelId: l.registrationParcelId }, sql`FROM ${l}`),
+        select(
+          { nameKey: cohostNameKey(lc.hostProfileId, lc.hostId), parcelId: l.registrationParcelId },
+          sql`FROM ${l} JOIN ${lc} ON ${lc.listingId} = ${l.listingId}`,
+        ),
+      ),
+    );
     const hostListings = cte(
       'host_listings',
       selectDistinct(
-        { nameKey: hostNameKey(l.hostId), linkedId: mentionLinks.linkedId },
-        sql`FROM ${l} JOIN ${mentionLinks}
-          ON ${mentionLinks.source} = 'property_parcels' AND ${mentionLinks.recordKey} = ${l.registrationParcelId}`,
+        { nameKey: run.nameKey, linkedId: mentionLinks.linkedId },
+        sql`FROM ${run} JOIN ${mentionLinks}
+          ON ${mentionLinks.source} = 'property_parcels' AND ${mentionLinks.recordKey} = ${run.parcelId}`,
       ),
     );
     const hostWords = cte(
       'host_words',
       selectDistinct(
         { nameKey: r.nameKey, words: significantWordsSql(nameKeySql(r.name)) },
-        sql`FROM ${r} WHERE ${r.source} = 'hosts'`,
+        sql`FROM ${r} WHERE ${r.source} IN ('hosts', 'cohosts')`,
       ),
     );
     const ownerWords = cte(
@@ -2018,7 +2106,7 @@ export const nameLinkProposals = defineView(
     const e = aliased(linkedNames, 'e');
     return withCtes(
       [
-        r, u, mentionLinks, linked, sameName, sameAddress, hostListings, hostWords, ownerWords, ownerOfHosted, c,
+        r, u, mentionLinks, linked, sameName, sameAddress, run, hostListings, hostWords, ownerWords, ownerOfHosted, c,
         rejected, kept, relatedPairs, related,
       ],
       select(
