@@ -18,7 +18,7 @@ run in the browser with
 | `/reports/prices` | the prices report: rent and sale estimates from [`packages/price-model`](../price-model/README.md), then the offers behind them |
 | `/about` | the sources, how to use the database with an AI agent (`/about#ai`), what is estimated, privacy and contact |
 | `/how-we-estimate` | how bookings and earnings are estimated and tested, with interactive figures |
-| `/linkage` | the admin linkage page; nothing on the site links to it |
+| `/admin/linkage` | how much of each kind of link is made, whether the runs that make them work, and what is left to review; nothing on the site links to it |
 
 `src/router.tsx` maps these paths to pages with TanStack Router. The site is
 static files, so whatever serves it must return `index.html` for any path that

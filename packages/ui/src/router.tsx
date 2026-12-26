@@ -1,4 +1,4 @@
-import { createRootRoute, createRoute, createRouter, Link, Outlet } from '@tanstack/react-router';
+import { createRootRoute, createRoute, createRouter, Link, Outlet, redirect } from '@tanstack/react-router';
 import type { FC } from 'react';
 import { DASHBOARDS } from './dashboards/dashboards';
 import { DashboardPage } from './dashboards/DashboardPage';
@@ -61,7 +61,14 @@ const routeTree = root.addChildren([
   createRoute({ getParentRoute: () => root, path: '/explore/{-$type}', component: Explorer }),
   createRoute({ getParentRoute: () => root, path: '/about', component: About }),
   createRoute({ getParentRoute: () => root, path: ESTIMATES_PAGE, component: EstimatesPage }),
-  createRoute({ getParentRoute: () => root, path: '/linkage', component: Linkage }),
+  createRoute({ getParentRoute: () => root, path: '/admin/linkage', component: Linkage }),
+  createRoute({
+    getParentRoute: () => root,
+    path: '/linkage',
+    beforeLoad: () => {
+      throw redirect({ to: '/admin/linkage' });
+    },
+  }),
   createRoute({ getParentRoute: () => root, path: STR_REPORT_PAGE, component: Story }),
   createRoute({ getParentRoute: () => root, path: PRICES_REPORT_PAGE, component: PricesPage }),
   dashboard,
