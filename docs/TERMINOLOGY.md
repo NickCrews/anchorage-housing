@@ -9,9 +9,10 @@ identifiers, comments, docs and UI copy. When a word here has an `_Avoid_`
 list, the alternatives are not synonyms to reach for on a second mention —
 they are wrong. Adding a concept means adding it here first.
 
-A source whose words reach no other source keeps them in its package's own
+A source or model whose words reach no other keeps them in its package's own
 TERMINOLOGY.md, which extends this one, and a package that uses them says
-so: [Facebook](../packages/facebook-parser/TERMINOLOGY.md).
+so: [Facebook](../packages/facebook-parser/TERMINOLOGY.md),
+[booking model](../packages/booking-model/TERMINOLOGY.md).
 
 One exception: a source's own label, quoted as the source writes it, stays
 verbatim — the ArcGIS field `RegistrationNumber`, the license page's
@@ -735,23 +736,10 @@ figure derived from it.
 _Avoid_: for available — open, free, vacant, unbooked; for booked — reserved,
 occupied, sold
 
-**Closing**:
-Consecutive nights of a listing that went from available to not available
-between the same two runs, so probably for one reason. Nights not available when
-first read are one closing for each unbroken stretch. The site's estimates
-judge a closing, not a night.
-_Avoid_: run (an execution of a scrape), block (a host's closing only), stretch
-(nights in a row that are not available, whenever they closed)
-
-**Stay chance**:
-The estimated chance that a closing was a stay, not the host's. Each of its
-nights counts as that much of a booked night, `stay_chance` on `est_night_states`.
-_Avoid_: probability (in UI copy), confidence, score
-
 **Unsold**:
 Of a night: offered to guests and, as far as the estimates tell, not booked. It
-includes nights that closed in a closing shorter than the listing's minimum stay
-or at its cutoff for late bookings. Probably empty, unless booked another way.
+includes nights that closed because too few were left for the listing's minimum stay,
+or on reaching its cutoff for bookings. Probably empty, unless booked another way.
 _Avoid_: vacant, empty
 
 **Listing status**:

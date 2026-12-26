@@ -9,7 +9,9 @@ import { REPO_URL } from '../site/links';
 import { SiteHeader } from '../site/SiteHeader';
 import { useRoomStore } from '../store';
 import { COLOR, Segmented, Swatch } from '../story/ui';
+import { Cases } from './Cases';
 import { Decide, Slider } from './Decide';
+import { BlindSpot, ChanceByLength, HidingTest } from './Diagrams';
 import { DOUBLE_COUNTED, EVIDENCE_DATES, LONG_STAY_LABELS } from './evidence';
 import { HiddenTest, ReviewTest, RuleTest } from './Tests';
 import { Watched } from './Watched';
@@ -41,7 +43,17 @@ export const EstimatesPage: FC = () => {
           </Figure>
         </Part>
 
-        <Part n={3} title="Guest or host?">
+        <Part n={3} title="Why it's hard to tell">
+          <p>
+            Most nights are easy. The cases below are not. Each is a made-up listing: what we would have seen, day by day, and the <em>stories</em> that
+            fit it. When more than one fits, no amount of cleverness finds the true one. Press Play to watch a month go by.
+          </p>
+          <Figure>
+            <Cases />
+          </Figure>
+        </Part>
+
+        <Part n={4} title="Guest or host?">
           <p>
             A review settles it: Airbnb dates it by the day the guest left, and often says how long they stayed. Most guests never write
             one. Then the closing's length, the listing's minimum stay and when it closed say how likely a guest is. Try some.
@@ -56,7 +68,7 @@ export const EstimatesPage: FC = () => {
           </p>
         </Part>
 
-        <Part n={4} title="How we know: guests leave reviews, hosts don't">
+        <Part n={5} title="How we know: guests leave reviews, hosts don't">
           <p>
             About a third of guests write a review, and a host closing the calendar leaves none. So the more often a kind of closing ends with
             one, the more of them were guests:
@@ -69,20 +81,30 @@ export const EstimatesPage: FC = () => {
             often, so about half were guests. They really were long stays: of {LONG_STAY_LABELS.labelled} reviews that say how long the guest
             stayed, {LONG_STAY_LABELS.overAWeek} said over a week. And some nights still open the day before got a review, so someone booked at the last minute.
           </p>
+          <Figure>
+            <ChanceByLength />
+          </Figure>
           <p>
-            But the model now reads reviews, so they can't also be its test. Instead we hid half of them, estimated from the rest, and asked how
-            likely each hidden one was. Each idea we added made them easier to predict:
+            But the model reads reviews too, so they can't also be its test. Instead we hid half of them, estimated from the rest, and asked how likely each hidden one was.
           </p>
+          <Figure>
+            <HidingTest />
+          </Figure>
+          <p>Each idea we added made the hidden reviews easier to predict:</p>
           <Figure>
             <RuleTest />
           </Figure>
         </Part>
 
-        <Part n={5} title="Filling in the days we didn't look">
+        <Part n={6} title="Filling in the days we didn't look">
           <p>
             Some days our look fails, and bookings made after the last look before a night are never seen, except when that guest writes
-            a review. We hid days on purpose to see how much that matters.
+            a review.
           </p>
+          <Figure>
+            <BlindSpot />
+          </Figure>
+          <p>We hid days on purpose to see how much that matters:</p>
           <Figure>
             <HiddenTest />
           </Figure>
@@ -93,7 +115,7 @@ export const EstimatesPage: FC = () => {
           </p>
         </Part>
 
-        <Part n={6} title="From nights to occupancy and earnings">
+        <Part n={7} title="From nights to occupancy and earnings">
           <Arithmetic />
           <p>
             The price is the middle one Airbnb asked for that month's stays, before cleaning fees and taxes. Prices asked just before
@@ -102,7 +124,7 @@ export const EstimatesPage: FC = () => {
           </p>
         </Part>
 
-        <Part n={7} title="What 0% means">
+        <Part n={8} title="What 0% means">
           <p>
             Occupancy asks how well a listing sells the nights it offers. When it is zero, it can't say why. So each listing also has a
             status, from its last 90 nights:
@@ -131,7 +153,7 @@ export const EstimatesPage: FC = () => {
           </p>
         </Part>
 
-        <Part n={8} title="What could still be wrong">
+        <Part n={9} title="What could still be wrong">
           <ul className="list-disc space-y-2 pl-5">
             <li>
               <B>All of it may read a little high.</B> We take every ordinary closing of up to a week to be a guest, and the other chances are
@@ -175,7 +197,7 @@ export const EstimatesPage: FC = () => {
             The full test, with code
           </a>
         </div>
-        <p className="text-muted-foreground mt-4 text-xs">Tests in parts 4, 5 and 8 used our looks from {EVIDENCE_DATES}. Parts 2 and 7 show the latest data.</p>
+        <p className="text-muted-foreground mt-4 text-xs">Tests in parts 5, 6 and 9 used our looks from {EVIDENCE_DATES}. Parts 2 and 8 show the latest data.</p>
       </article>
     </main>
   );

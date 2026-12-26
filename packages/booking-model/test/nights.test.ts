@@ -1,62 +1,27 @@
-import {DuckDBInstance, type DuckDBConnection} from '@duckdb/node-api';
+import type {DuckDBConnection} from '@duckdb/node-api';
 import {afterEach, beforeEach, expect, test} from 'vitest';
 
-import {exampleChances, LATE_STATEMENTS, LONG_NIGHTS, LONGEST_NIGHTS, NIGHT_STATEMENTS, NIGHTS_VIEW, SHORT_NIGHTS, STATES_VIEW, STAY_CHANCE} from '../src/nights.ts';
-
-const DAY = 86_400_000;
-const START = Date.UTC(2026, 0, 1);
-const date = (day: number) => new Date(START + day * DAY).toISOString().slice(0, 10);
+import {exampleChances, LONG_NIGHTS, LONGEST_NIGHTS, SHORT_NIGHTS, STAY_CHANCE} from '../src/nights.ts';
+import {addListing, addReviews, addRuns, date, emptyCalendars, estimate} from './calendar.ts';
 
 let con: DuckDBConnection;
 beforeEach(async () => {
-  con = await (await DuckDBInstance.create(':memory:')).connect();
-  await con.run(`
-    CREATE TABLE airbnb_scrape_runs (scrape_date DATE);
-    CREATE TABLE airbnb_calendar_status (listing_id BIGINT, night_date DATE, available BOOLEAN, min_nights INTEGER, valid_from DATE, valid_to DATE);
-    CREATE TABLE airbnb_reviews (review_id BIGINT, listing_id BIGINT, created_at TIMESTAMP, stay_length VARCHAR);
-    CREATE TABLE airbnb_review_reads (listing_id BIGINT, scrape_date DATE, review_count INTEGER);
-    CREATE VIEW calendar_current AS SELECT DISTINCT listing_id, night_date FROM airbnb_calendar_status;`);
+  con = await emptyCalendars();
 });
 afterEach(() => con.closeSync());
 
-/** Runs on `days`, counted from the first. */
-async function runs(days: number[]) {
-  for (const d of days) await con.run(`INSERT INTO airbnb_scrape_runs VALUES (DATE '${date(d)}')`);
-  await con.run(`CREATE TABLE est_run_dates AS SELECT min(scrape_date) AS first_run_date, max(scrape_date) AS latest_run_date FROM airbnb_scrape_runs`);
-}
-
-/** A listing's nights 1 to `nights`, open but for those `closed` says closed from a run's day on. */
-async function listing(id: number, nights: number, minNights: number, closed: Record<number, number>) {
-  for (let night = 1; night <= nights; night++) {
-    const on = closed[night];
-    const row = (available: boolean, from: number, to: number | null) =>
-      con.run(`INSERT INTO airbnb_calendar_status VALUES (${id}, DATE '${date(night)}', ${available}, ${minNights}, DATE '${date(from)}', ${to === null ? 'NULL' : `DATE '${date(to)}'`})`);
-    if (on === undefined) await row(true, 0, null);
-    else {
-      if (on > 0) await row(true, 0, on);
-      await row(false, on, null);
-    }
-  }
-}
+const runs = (days: number[]) => addRuns(con, days);
+const listing = (id: number, nights: number, minNights: number, closed: Record<number, number>) => addListing(con, id, nights, minNights, closed);
+const states = (id: number) => estimate(con, id);
 
 /** A listing's reviews, by the day each was posted, all read on day `readOn`. */
 async function reviews(id: number, readOn: number, posted: Record<number, string | null>) {
-  const days = Object.entries(posted);
-  // 20:00 UTC is still the same day in Anchorage.
-  for (const [day, length] of days) await con.run(`INSERT INTO airbnb_reviews VALUES (${id * 1000 + Number(day)}, ${id}, TIMESTAMP '${date(Number(day))} 20:00', ${length === null ? 'NULL' : `'${length}'`})`);
+  const days = Object.entries(posted).map(([day, length]): [number, string | null] => [Number(day), length]);
+  await addReviews(con, id, days);
   await con.run(`INSERT INTO airbnb_review_reads VALUES (${id}, DATE '${date(readOn)}', ${days.length})`);
 }
 
 const span = (from: number, to: number, on: number) => Object.fromEntries(Array.from({length: to - from + 1}, (_, i) => [from + i, on]));
-
-async function states(id: number) {
-  for (const [, sql] of NIGHT_STATEMENTS) await con.run(sql);
-  await con.run(STATES_VIEW);
-  for (const [, sql] of LATE_STATEMENTS) await con.run(sql);
-  await con.run(NIGHTS_VIEW);
-  const rows = (await con.runAndReadAll(`SELECT (night_date - DATE '${date(0)}')::INTEGER AS night, state, booked, booked_low, booked_high, offered, price_share FROM est_nights WHERE listing_id = ${id} ORDER BY night`)).getRowObjects();
-  return Object.fromEntries(rows.map(r => [Number(r.night), {state: String(r.state), booked: Number(r.booked), low: Number(r.booked_low), high: Number(r.booked_high), offered: Number(r.offered), priceShare: Number(r.price_share)}]));
-}
 const daily = (n: number) => Array.from({length: n + 1}, (_, i) => i);
 
 test('back-to-back stays are bookings however long the calendar stays closed', async () => {

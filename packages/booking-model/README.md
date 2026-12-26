@@ -9,6 +9,13 @@ it can be seen, changed and measured.
 The estimates are SQL over the published tables. The site (`packages/ui`) runs it in
 the browser, and the backtest runs the same SQL in Node and Python.
 
+[TERMINOLOGY.md](TERMINOLOGY.md) defines the words used here.
+
+[`src/cases.ts`](src/cases.ts) holds made-up listings that are hard to judge: what we
+would have seen, the stories that fit it, and what the estimate counts. The site's
+page on how we estimate draws them, and a test runs each through the SQL. A new kind
+of trouble gets a case.
+
 ## Tables
 
 `ESTIMATE_STATEMENTS`, then `assumedStatements(assumptions)`, both in

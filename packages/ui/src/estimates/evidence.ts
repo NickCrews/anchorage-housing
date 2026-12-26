@@ -21,6 +21,13 @@ export const REVIEWED: Record<ClosingKind, { label: string; count: number; revie
   open: { label: 'Still open the day before', count: 38882, reviewed: 0.016 },
 };
 
+/** The chance the reviews gave each kind of closing, with its 95% range. Those of up to a week are taken to be 1. */
+export const STAY_CHANCES = {
+  long: { chance: 0.68, from: 0.58, to: 0.75 },
+  longest: { chance: 0.5, from: 0.4, to: 0.6 },
+  tooLong: { chance: 0.21, from: 0, to: 0.55 },
+};
+
 /** The share of a typical listing's stays that end with a review. */
 export const REVIEW_SHARE = 0.36;
 
