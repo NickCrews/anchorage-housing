@@ -8,7 +8,7 @@ import { getTableColumns, getTableName } from 'drizzle-orm';
 import type { PgTable } from 'drizzle-orm/pg-core';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { connect } from '@anchorage-housing/db/connect';
+import { connectTest } from '@anchorage-housing/db/testDatabase';
 import { stateBusinessLicenses, stateEntities, stateEntityOfficials } from '@anchorage-housing/db/schema';
 
 import { MIN_ROWS } from '../src/checks.ts';
@@ -159,7 +159,7 @@ describe('scrapeStateBusiness', () => {
     // A second scrape replaces rather than appends.
     const more = fakeDownloads({ rows: { licenses: MIN_ROWS.licenses + 1 } });
     expect(await scrapeStateBusiness({ dbPath: path, scrapeDate: '2026-12-15', download: more })).toBe(true);
-    const db = await connect(path);
+    const db = await connectTest(path);
     try {
       expect(await db.count('SELECT count(*) FROM state_business_licenses')).toBe(MIN_ROWS.licenses + 1);
       expect(await db.count('SELECT count(*) FROM state_entities')).toBe(MIN_ROWS.entities);
@@ -218,7 +218,7 @@ describe('scrapeStateBusiness', () => {
     for (const [i, entities] of [last + 1, last, last, last + 1].entries()) {
       const download = fakeDownloads({ rows: { ...agents, entities } });
       expect(await scrapeStateBusiness({ dbPath: path, scrapeDate: `2026-12-1${i}`, download })).toBe(true);
-      const db = await connect(path);
+      const db = await connectTest(path);
       try {
         former.push([
           ...(await db.rows('SELECT entity_number, scrape_date::VARCHAR AS last_seen FROM former_state_entities')),
@@ -248,7 +248,7 @@ describe('scrapeStateBusiness', () => {
     for (const [label, download] of failing) {
       expect(await scrapeStateBusiness({ dbPath: path, scrapeDate: '2026-12-15', download }), label).toBe(false);
     }
-    const db = await connect(path);
+    const db = await connectTest(path);
     try {
       for (const table of ['state_business_licenses', 'state_entities', 'state_entity_officials']) {
         expect(await db.count(`SELECT count(*) FROM ${table} WHERE scrape_date <> '2026-12-14'`), table).toBe(0);
@@ -274,7 +274,7 @@ describe('scrapeStateBusiness', () => {
       throw new Error('boom');
     };
     expect(await scrapeStateBusiness({ dbPath: path, scrapeDate: '2026-12-14', download: failing })).toBe(false);
-    const db = await connect(path);
+    const db = await connectTest(path);
     try {
       const [run] = await db.rows<{ error_summary: string }>('SELECT error_summary FROM state_scrape_runs');
       expect(run?.error_summary).toContain('boom');
@@ -287,7 +287,7 @@ describe('scrapeStateBusiness', () => {
     const path = await dbPath();
     const html: Download = async (_url, file) => writeFile(file, '<html><body>Access denied</body></html>');
     expect(await scrapeStateBusiness({ dbPath: path, scrapeDate: '2026-12-14', download: html })).toBe(false);
-    const db = await connect(path);
+    const db = await connectTest(path);
     try {
       const [run] = await db.rows<{ error_summary: string | null }>('SELECT error_summary FROM state_scrape_runs');
       expect(run?.error_summary).toBeTruthy();

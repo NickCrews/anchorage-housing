@@ -14,7 +14,7 @@ import { join } from 'node:path';
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { connect } from '@anchorage-housing/db/connect';
+import { connectTest } from '@anchorage-housing/db/testDatabase';
 import type { Database } from '@anchorage-housing/db/database';
 
 import { addDays, todayUtc } from '@anchorage-housing/utils/dates';
@@ -29,7 +29,7 @@ beforeAll(async () => {
   dir = await mkdtemp(join(tmpdir(), 'anchorage-housing-state-business-live-'));
   const dbPath = join(dir, 'db.duckdb');
   passed = await scrapeStateBusiness({ dbPath });
-  db = await connect(dbPath);
+  db = await connectTest(dbPath);
 }, 600_000);
 
 afterAll(async () => {

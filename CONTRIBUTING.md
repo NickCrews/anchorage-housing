@@ -517,6 +517,9 @@ pnpm typecheck
 pnpm lint
 ```
 
+Open a database in a test with `connectTest`, not `connect`: it copies a
+migrated empty one instead of applying every migration again.
+
 `pnpm test` runs one package at a time: each package's vitest already runs
 its files in parallel, and the DuckDB tests are CPU-bound, so running
 packages side by side only makes each test slower, past vitest's 5 s limit.

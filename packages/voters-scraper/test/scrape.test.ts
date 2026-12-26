@@ -9,7 +9,7 @@ import { join } from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { connect } from '@anchorage-housing/db/connect';
+import { connectTest } from '@anchorage-housing/db/testDatabase';
 import type { Database } from '@anchorage-housing/db/database';
 
 /** The files here are small; one test keeps the real minimum. */
@@ -33,7 +33,7 @@ async function tempDir(): Promise<string> {
 }
 
 async function opened(path: string): Promise<Database> {
-  const db = await connect(path);
+  const db = await connectTest(path);
   open.push(db);
   return db;
 }

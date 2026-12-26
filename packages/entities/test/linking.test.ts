@@ -9,7 +9,7 @@ import { join } from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { connect } from '@anchorage-housing/db/connect';
+import { connectTest } from '@anchorage-housing/db/testDatabase';
 import type { Database } from '@anchorage-housing/db/database';
 import { propertyParcels, stateBusinessLicenses } from '@anchorage-housing/db/schema';
 
@@ -22,7 +22,7 @@ let db: Database;
 
 beforeEach(async () => {
   dir = await mkdtemp(join(tmpdir(), 'anchorage-housing-linking-'));
-  db = await connect(join(dir, 'db.duckdb'));
+  db = await connectTest(join(dir, 'db.duckdb'));
   await initFiles(dir);
 });
 
@@ -94,7 +94,7 @@ describe('evidence keys', () => {
     // Computed inline above; reopening caches them, and the cached keys are the same.
     const inline = await db.rows('SELECT record_key, name_key, address_key FROM entity_mentions ORDER BY record_key');
     db.close();
-    db = await connect(join(dir, 'db.duckdb'));
+    db = await connectTest(join(dir, 'db.duckdb'));
     expect(await db.count('SELECT count(*) FROM derived_name_keys')).toBe(6);
     expect(await db.count('SELECT count(*) FROM derived_address_keys')).toBe(5);
     expect(await db.rows('SELECT record_key, name_key, address_key FROM entity_mentions ORDER BY record_key')).toEqual(inline);
