@@ -69,11 +69,11 @@ export const DEFINITIONS: Record<RecordType, Definition> = {
     examples: ['A homeowner renting out a spare room', 'A management company running dozens of dwellings for their owners'],
     counterexamples: ['The parcel’s owner. A manager’s account can be the host of dwellings that other people own.', 'A person. One person can have two accounts, and a company or couple can share one.'],
     related: [
-      { type: 'listing', text: 'belong to one host each. A host can have many.' },
+      { type: 'listing', text: 'belong to one host each, who can have co-hosts. A host can have many.' },
       { type: 'dwelling', text: 'are tied to a host through the listings that rent them out, alone or together with others.' },
       { type: 'person', text: 'or a company is behind each account, where a reviewer could tell.' },
     ],
-    caution: 'Shows only the name on the account, often just a first name, and only listings in the Muni. Co-hosts are not recorded.',
+    caution: 'Shows only the name on the account, often just a first name, and only listings in the Muni. Someone who only co-hosts has no record here: their name is on the listing.',
   },
   person: {
     about: 'One real person whom a reviewer has matched to the names found in different sources. It gathers everything under one record, however each source spells the name.',

@@ -368,7 +368,7 @@ function sectionsOf(type: RecordType, id: string, row: Row): Section[] {
       ];
     }
     case 'host':
-      return [field('host_entity_ids'), field('listing_ids'), field('dwelling_ids')];
+      return [field('host_entity_ids'), field('listing_ids'), field('cohosted_listing_ids', { optional: true }), field('dwelling_ids')];
     case 'person':
     case 'company':
       return [

@@ -31,6 +31,7 @@ function emptyPageStats(): PageFetchStats {
     exactLocated: 0,
     registered: 0,
     withHostId: 0,
+    withCohosts: 0,
     withListingType: 0,
     withBeds: 0,
     withBedrooms: 0,
@@ -358,6 +359,16 @@ it('warns, without failing the run, when host cards stop being read', async () =
     expect(byName[name]!.passed).toBe(false);
     expect(byName[name]!.severity).toBe('warn');
   }
+  expect(report(all)).toBe(true);
+});
+
+it('warns when an account goes with two profile ids', async () => {
+  const [floor] = PLAUSIBLE_LISTING_COUNT;
+  const db = await seedMinimal(pagesRead(floor, (i) => (i < 2 ? { hostId: '1', hostProfileId: String(50 + i) } : {})));
+
+  const { byName, all } = await check(db);
+  expect(byName['host_profile_id_stable']!.passed).toBe(false);
+  expect(byName['host_profile_id_stable']!.detail).toContain('2 pairs');
   expect(report(all)).toBe(true);
 });
 

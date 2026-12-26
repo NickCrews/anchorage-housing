@@ -211,6 +211,20 @@
       "when": 1798237060264,
       "tag": "0029_airbnb_reviews",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1798243848130,
+      "tag": "0030_airbnb_cohosts",
+      "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1798243920201,
+      "tag": "0031_cohost_views",
+      "breakpoints": true
     }
   ]
 }

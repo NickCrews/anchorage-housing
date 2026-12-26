@@ -21,8 +21,12 @@ columns:
   the listing.
 - `host_id`: the primary host's Airbnb user id, stable for the life of the
   host account. It is on `listings`; a listing changing hands opens a new
-  version. Co-hosts are not recorded. `hosts` keeps each host's name and
+  version. `hosts` keeps each host's name and
   bio, for matching a host to a person elsewhere.
+- `host_profile_id`: the id in a host's or co-host's Airbnb profile address
+  (`airbnb.com/users/profile/<host_profile_id>`), on `listing_cohosts` and
+  `host_profiles`. A different number from the same person's `host_id`, and
+  the only one Airbnb gives for a co-host. `host_profiles` maps one to the other.
 - `registration_id`: the Muni's STR registration id, on `registrations` and
   on every listing that shows one.
 - `parcel_id`: the Muni's 11-digit Parcel_ID, on `registrations`,
@@ -79,7 +83,8 @@ columns:
   observations. `listings_active` filters to `is_active`. `host_id` is the
   primary host's Airbnb user id (`airbnb.com/users/show/<host_id>`), stable
   for the life of the host account; a change of host opens a new version.
-  Co-hosts are not recorded. `first_available_date_est` is the earlier of
+  Co-hosts are in `listing_cohosts`; a change of them opens no version.
+  `first_available_date_est` is the earlier of
   `first_review_date` and `first_seen_date`: the listing existed on or before
   it. It is an estimate that can only be late: a listing with no reviews from
   before `first_seen_date` looks as new as the day it was first scraped.
@@ -114,6 +119,14 @@ columns:
   where a casual host ends and a commercial one begins is stored.
 - `listings_active_with_host` *(view)*: `listings_active` plus the host's
   name, years hosting, and portfolio counts as of the latest run
+- `listing_cohosts` *(view)*: one row per listing and co-host, as the listing's
+  page last named them: `host_profile_id`, `name`, and their `host_id` if they
+  are also a listing's primary host. Earlier days' co-hosts are in
+  `airbnb_listing_observations.cohosts`, which is `[]` for a listing with none
+  and NULL where they were not read.
+- `host_profiles` *(view)*: one row per host or co-host, with how many active
+  listings they are the primary host of (`listings_hosted`) and co-host
+  (`listings_cohosted`). `host_listing_portfolios` counts only the first.
 - `calendar_current` *(view)*: the current version of each night. Use this
   instead of `airbnb_calendar_status` for "how many listings had calendar
   data that night, and how many of those were available"; it drops the frozen

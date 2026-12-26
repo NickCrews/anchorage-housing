@@ -94,7 +94,7 @@ export async function scrapeAndCheck(options: ScrapeAirbnbOptions): Promise<Chec
       `listing pages: ${pageStats.attempted} fetched, ${pageStats.failed} failed, ` +
         `${pageStats.exactLocated} with an exact coordinate, ${pageStats.registered} with an ` +
         `STR registration id, ${pageStats.withHostId} with a host id, ` +
-        `${pageStats.withListingType} with a listing type, ` +
+        `${pageStats.withCohosts} with co-hosts, ${pageStats.withListingType} with a listing type, ` +
         `${pageStats.withBeds} with beds, ${pageStats.withBedrooms} with ` +
         `bedrooms, ${pageStats.withBathrooms} with bathrooms, ${pageStats.withPhotos} with photos`,
     );

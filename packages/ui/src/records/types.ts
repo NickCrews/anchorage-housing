@@ -286,7 +286,8 @@ export const RECORDS: Record<RecordType, RecordTypeInfo> = {
     external: (_, row) => (row.url ? { label: 'Open on Airbnb', href: String(row.url) } : null),
     columns: [
       { key: 'label', label: 'Name', kind: 'text', width: 260, help: "The listing's title on Airbnb, written by the host." },
-      { key: 'host_id', label: 'Host', kind: 'link', to: 'host', width: 190, help: 'The Airbnb account the listing runs from. Often a property manager rather than the owner. Co-hosts are not recorded.', empty: 'Airbnb did not show the host when the listing was read.' },
+      { key: 'host_id', label: 'Host', kind: 'link', to: 'host', width: 190, help: 'The Airbnb account the listing runs from. Often a property manager rather than the owner.', empty: 'Airbnb did not show the host when the listing was read.' },
+      { key: 'cohosts', label: 'Co-hosts', kind: 'tags', width: 170, help: 'Others the listing names as helping the host run it, such as a partner or a property manager. Airbnb gives only a first name or a business name.', empty: (row) => (row.cohosts_read ? 'The listing names no co-host.' : 'The listing has not been read since we began recording co-hosts.') },
       { key: 'dwelling_ids', label: 'Dwellings', kind: 'links', to: 'dwelling', width: 220, help: 'What the listing rents out: usually one dwelling or a room in it, or several dwellings together, such as a whole triplex. Found mainly through its registration id.', empty: (row) => (row.registration === 'Hotel or hostel' ? 'The listing is in a hotel, hostel or similar lodging, which is not a dwelling.' : row.is_active ? 'It could not be traced to a dwelling.' : 'Only active listings are traced to a dwelling.') },
       owner,
       ...EARNINGS,
@@ -352,6 +353,7 @@ export const RECORDS: Record<RecordType, RecordTypeInfo> = {
       { key: 'host_entity_ids', label: 'Person, company or trust', kind: 'links', to: 'entity', width: 320, help: 'Who a reviewer matched the host to.', empty: 'No reviewer has matched this host to a person, company or trust yet. A host often gives only a first name.' },
       { key: 'active_listings', label: 'Active listings', kind: 'int', width: 130, tableOnly: true, help: 'Active listings in the Muni. Listings elsewhere are not counted.', zero: 'None of its listings in the Muni was found in the latest daily search.' },
       { key: 'listing_ids', label: 'Listings', kind: 'links', to: 'listing', width: 260, help: "The host's listings in the Muni, active ones first.", empty: 'No listing now names this host. It may have been handed to another account.' },
+      { key: 'cohosted_listing_ids', label: 'Co-hosted listings', kind: 'links', to: 'listing', width: 230, help: 'Listings in the Muni that another account hosts and this one helps run, active ones first.', empty: 'No listing we have read names this host as a co-host.' },
       { key: 'dwelling_ids', label: 'Dwellings', kind: 'links', to: 'dwelling', width: 260, help: "The dwellings the host's active listings rent out, alone or together with others.", empty: 'The host has no active listing traced to a dwelling.' },
       { key: 'hosting_started_year', label: 'Hosting since', kind: 'year', width: 130, help: 'The year on the Airbnb profile, which may have begun with a listing somewhere else.', empty: 'The Airbnb profile did not say when it was read.' },
       { key: 'is_active', label: 'Active', kind: 'bool', width: 110, help: 'Whether the host has a listing in the Muni that the latest daily search found.' },

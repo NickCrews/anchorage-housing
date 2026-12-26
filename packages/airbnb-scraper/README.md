@@ -59,7 +59,7 @@ Every run fetches each listing's own page for fields the search response
 lacks or reports unreliably: whether `location_lat`/`location_lng` is the
 real position or jittered, the text under the map and whether Airbnb marks
 the location verified, the municipal STR registration id, the primary host's
-user id, listing type, building type, guest, bed, bedroom and bathroom
+user id and profile id, the co-hosts, listing type, building type, guest, bed, bedroom and bathroom
 counts, and photos. All but photos are stored on the same `airbnb_listing_observations`
 row as the search fields. When a page fetch fails, the `listings` view
 carries the previous values forward.
@@ -125,6 +125,17 @@ the run's pages to one card per distinct host (about 2 listings per host),
 taking the lowest listing id's reading when they differ, so a re-run records
 the same thing. `recordHostObservations` writes a row for every host with a
 listing observed that day, including hosts whose only page failed.
+
+## Co-hosts
+
+Each page names the listing's co-hosts, with a first or business name and a
+profile id, stored on the day's row as `cohosts`. They are not in the version
+key. Airbnb gives no account id for a co-host, and an account's profile id is a
+different number, so the row also stores the primary host's `host_profile_id`:
+it is how `listing_cohosts` finds the `host_id` of a co-host who hosts other
+listings. `host_id` stays the key for hosts, because the entity and lodging
+decisions are made about it. The `host_profile_id_stable` check warns if the
+two ids stop matching one to one.
 
 ## Request budget
 

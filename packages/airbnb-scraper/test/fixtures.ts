@@ -1,6 +1,6 @@
 /** Builders for airbnb-dlp results, in the shapes `store.ts` takes. */
 
-import type { Calendar, CalendarDay, LineItem, Listing, ListingId, Price, RoomType, SearchListing } from 'airbnb-dlp';
+import type { Calendar, CalendarDay, Cohost, LineItem, Listing, ListingId, Price, RoomType, SearchListing } from 'airbnb-dlp';
 import type { IsoDate } from '@anchorage-housing/utils/dates';
 
 import type { HostCard, StayQuote } from '../src/airbnb.ts';
@@ -52,6 +52,9 @@ export interface TestPage {
   registration?: string | null;
   /** The host's account id. */
   hostId?: string | null;
+  /** Default: `profileId(hostId)`. */
+  hostProfileId?: string;
+  cohosts?: Cohost[];
   /** Null: the page names its host but shows no card. */
   hostCard?: HostCard | null;
   listingType?: RoomType | null;
@@ -96,7 +99,7 @@ function toListing(p: TestPage): Listing {
     bathrooms: p.bathrooms == null ? null : { count: null, access: null, text: p.bathrooms },
     registration: p.registration ?? null,
     host: {
-      id: profileId(hostId ?? '0'),
+      id: p.hostProfileId ?? profileId(hostId ?? '0'),
       accountId: hostId,
       name: card?.name ?? null,
       about: card?.about ?? null,
@@ -105,7 +108,7 @@ function toListing(p: TestPage): Listing {
           ? { years: card.timeAsHostYears, months: card.timeAsHostMonths }
           : null,
     },
-    cohosts: [],
+    cohosts: p.cohosts ?? [],
     photoUrls: p.photoUrls ?? [],
     amenities: null,
   };

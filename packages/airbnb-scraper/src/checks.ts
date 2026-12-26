@@ -408,6 +408,23 @@ export async function runChecks(
         : ''),
   );
 
+  // Co-hosts are matched to hosts by profile id, so an account must keep one
+  // profile and a profile one account.
+  const ambiguous = await db.count(`
+    SELECT count(*) FROM (
+        SELECT host_id, host_profile_id FROM airbnb_listing_observations
+        WHERE host_id IS NOT NULL AND host_profile_id IS NOT NULL
+        GROUP BY host_id, host_profile_id
+        QUALIFY count(*) OVER (PARTITION BY host_id) > 1 OR count(*) OVER (PARTITION BY host_profile_id) > 1
+    )
+  `);
+  check(
+    'host_profile_id_stable',
+    'warn',
+    ambiguous === 0,
+    `${ambiguous} pairs of host_id and host_profile_id where one id goes with several of the other`,
+  );
+
   // Airbnb emits exact coordinates at 4 decimal places and jittered ones at
   // 5+ (41/41 measured; see docs/research/airbnb/pdp-location-payload.md).
   // This is undocumented, so a mismatch warns rather than fails.

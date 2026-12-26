@@ -212,7 +212,10 @@ names no parcel, or several, gets none.
 
 **Host → listing: one-to-many.** Every listing has one primary host. On
 2026-11-16, 1,120 hosts ran the 2,270 active listings; 331 had 2 or more and
-22 had 10 or more. Co-hosts are not recorded.
+22 had 10 or more.
+
+**Co-host ↔ listing: many-to-many.** A listing can name several co-hosts, and a
+co-host can be the host of other listings. `host_profiles` counts both for each.
 
 **Host ↔ registration: many-to-many, through listings.** A host with many
 listings cites many ids, and 17 ids were cited by listings from more than one
@@ -396,6 +399,8 @@ browser, from the published tables:
     combo listings covering 66 dwellings.
 - **Host portfolios count Anchorage only.** A host with 2 listings here and
   40 elsewhere reads as 2.
+- **What a co-host does is not known.** A property manager and a spouse look the
+  same, so `listings_cohosted` is not a count of listings managed.
 - **Relisting is not detected.** A host who deletes a listing and relists it
   gets a new `listing_id`.
 - **`first_available_date_est` can only be late.** It is the earlier of the

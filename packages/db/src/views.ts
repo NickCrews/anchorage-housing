@@ -831,6 +831,176 @@ export const listingsActiveWithHost = defineView(
   },
 );
 
+/**
+ * Each listing's hosts as its latest page read since co-hosts were stored
+ * named them. A CTE's query, for the two views below.
+ */
+const hostsLastRead = () => {
+  const o = aliased(airbnbListingObservations, 'o');
+  return select(
+    {
+      listingId: o.listingId,
+      scrapeDate: o.scrapeDate,
+      hostProfileId: o.hostProfileId,
+      cohosts: o.cohosts,
+    },
+    sql`FROM ${o} WHERE ${o.cohosts} IS NOT NULL
+      QUALIFY row_number() OVER (PARTITION BY ${o.listingId} ORDER BY ${o.scrapeDate} DESC) = 1`,
+  );
+};
+
+/** The `host_id` each primary host's profile was last seen with. */
+const accountOfProfile = () => {
+  const o = aliased(airbnbListingObservations, 'o');
+  return select(
+    { hostProfileId: o.hostProfileId, hostId: sql<bigint>`arg_max(${o.hostId}, ${o.scrapeDate})` },
+    sql`FROM ${o} WHERE ${o.hostProfileId} IS NOT NULL AND ${o.hostId} IS NOT NULL GROUP BY ${o.hostProfileId}`,
+  );
+};
+
+/** One row per listing and co-host. The primary host is `listings.host_id`. */
+export const listingCohosts = defineView(
+  'listing_cohosts',
+  {
+    listingId: id('listing_id'),
+    cohostNo: integer('cohost_no'),
+    hostProfileId: id('host_profile_id'),
+    name: varchar('name'),
+    hostId: id('host_id'),
+    readDate: day('read_date'),
+    isActive: boolean('is_active'),
+  },
+  () => {
+    const read = cte('read', hostsLastRead());
+    const account = cte('account', accountOfProfile());
+    const each = cte(
+      'each',
+      select(
+        {
+          listingId: read.listingId,
+          scrapeDate: read.scrapeDate,
+          cohostNo: sql`generate_subscripts(${read.cohosts}, 1)::INTEGER`,
+          cohost: unnest(read.cohosts),
+        },
+        sql`FROM ${read}`,
+      ),
+    );
+    const a = aliased(listingActivity, 'a');
+    return withCtes(
+      [read, account, each],
+      select(
+        {
+          listingId: each.listingId,
+          cohostNo: each.cohostNo,
+          hostProfileId: sql`${each.cohost}.host_profile_id`,
+          name: sql`${each.cohost}.name`,
+          hostId: account.hostId,
+          readDate: each.scrapeDate,
+          isActive: a.isActive,
+        },
+        sql`FROM ${each}
+          JOIN ${a} ON ${a.listingId} = ${each.listingId}
+          LEFT JOIN ${account} ON ${account.hostProfileId} = ${each.cohost}.host_profile_id`,
+      ),
+    );
+  },
+  {
+    comment:
+      "One row per listing and co-host, as the listing's page last named them. A listing with no row has no co-host, or its page has not been read since co-hosts were stored: airbnb_listing_observations.cohosts is [] for the first and NULL for the second.",
+    columnComments: {
+      cohostNo: "The co-host's place in Airbnb's order, from 1.",
+      hostProfileId: 'airbnb.com/users/profile/<host_profile_id>. The same for a person on every listing they host or co-host.',
+      hostId: 'Their host_id, when they are also the primary host of a listing we have read. NULL otherwise: Airbnb gives a co-host no account id.',
+      readDate: 'When the page was last read.',
+      isActive: 'Whether the listing is active.',
+    },
+  },
+);
+
+/**
+ * Everyone who hosts or co-hosts, and how many active listings they do each
+ * for. `host_listing_portfolios` counts only the listings an account is the
+ * primary host of, so a manager whom owners add as a co-host is missing there.
+ */
+export const hostProfiles = defineView(
+  'host_profiles',
+  {
+    hostProfileId: id('host_profile_id'),
+    hostId: id('host_id'),
+    name: varchar('name'),
+    listingsHosted: integer('listings_hosted'),
+    listingsCohosted: integer('listings_cohosted'),
+  },
+  () => {
+    const read = cte('read', hostsLastRead());
+    const account = cte('account', accountOfProfile());
+    const a = aliased(listingActivity, 'a');
+    const c = aliased(listingCohosts, 'c');
+    const h = aliased(hosts, 'h');
+    const roles = cte(
+      'roles',
+      unionAll(
+        select(
+          {
+            hostProfileId: read.hostProfileId,
+            cohostName: sql<string>`NULL::VARCHAR`,
+            readDate: read.scrapeDate,
+            isActive: a.isActive,
+            isCohost: sql<boolean>`false`,
+          },
+          sql`FROM ${read} JOIN ${a} ON ${a.listingId} = ${read.listingId} WHERE ${read.hostProfileId} IS NOT NULL`,
+        ),
+        select(
+          {
+            hostProfileId: c.hostProfileId,
+            cohostName: c.name,
+            readDate: c.readDate,
+            isActive: c.isActive,
+            isCohost: sql<boolean>`true`,
+          },
+          sql`FROM ${c}`,
+        ),
+      ),
+    );
+    const counts = cte(
+      'counts',
+      select(
+        {
+          hostProfileId: roles.hostProfileId,
+          cohostName: sql`arg_max(${roles.cohostName}, ${roles.readDate})`,
+          listingsHosted: sql`count(*) FILTER (WHERE ${roles.isActive} AND NOT ${roles.isCohost})::INTEGER`,
+          listingsCohosted: sql`count(*) FILTER (WHERE ${roles.isActive} AND ${roles.isCohost})::INTEGER`,
+        },
+        sql`FROM ${roles} GROUP BY ${roles.hostProfileId}`,
+      ),
+    );
+    return withCtes(
+      [read, account, roles, counts],
+      select(
+        {
+          hostProfileId: counts.hostProfileId,
+          hostId: account.hostId,
+          name: sql`coalesce(${h.name}, ${counts.cohostName})`,
+          listingsHosted: counts.listingsHosted,
+          listingsCohosted: counts.listingsCohosted,
+        },
+        sql`FROM ${counts}
+          LEFT JOIN ${account} ON ${account.hostProfileId} = ${counts.hostProfileId}
+          LEFT JOIN ${h} ON ${h.hostId} = ${account.hostId} AND ${h.validTo} IS NULL`,
+      ),
+    );
+  },
+  {
+    comment:
+      'One row per Airbnb host or co-host of a listing whose page was read since co-hosts were stored. Counts cover only listings inside the Muni. Nobody is both host and co-host of one listing, so the two counts add up to the listings a person has a hand in; adding them across people counts a listing once for each.',
+    columnComments: {
+      hostId: 'NULL for someone who only co-hosts.',
+      listingsHosted: 'Active listings they are the primary host of.',
+      listingsCohosted: 'Active listings they co-host.',
+    },
+  },
+);
+
 // --------------------------------------------------------------------------
 // Licenses and registrations
 

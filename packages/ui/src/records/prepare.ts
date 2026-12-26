@@ -155,6 +155,7 @@ export const RECORD_TABLES: [name: string, sql: string][] = [
         -- Airbnb moves the pin of a listing whose host hides the spot. A registered address is exact.
         x.geocoded_lat IS NULL AND l.location_is_exact IS NOT TRUE AS location_is_approximate,
         l.guest_capacity, l.beds, l.bathrooms, l.building_type,
+        coalesce(c.cohosts, []) AS cohosts, r.listing_id IS NOT NULL AS cohosts_read,
         m.room, coalesce(m.address, x.registered_address) AS address
      FROM listings l
      LEFT JOIN (SELECT l.*, ${REGISTRATION_SQL} AS registration, ${LIVES_THERE_SQL} AS owner_lives_there FROM est_listings l) x USING (listing_id)
@@ -172,6 +173,8 @@ export const RECORD_TABLES: [name: string, sql: string][] = [
         FROM dwelling_listings JOIN dwelling_records d ON d.id = dwelling_id
         GROUP BY 1
      ) m USING (listing_id)
+     LEFT JOIN (SELECT listing_id, list(coalesce(name, 'Name not given') ORDER BY cohost_no) AS cohosts FROM listing_cohosts GROUP BY 1) c USING (listing_id)
+     LEFT JOIN (SELECT DISTINCT listing_id FROM airbnb_listing_observations WHERE cohosts IS NOT NULL) r USING (listing_id)
      WHERE l.valid_to IS NULL`,
   ],
   [
@@ -234,6 +237,7 @@ export const RECORD_TABLES: [name: string, sql: string][] = [
         h.is_active,
         coalesce(l.active_listings, 0) AS active_listings,
         coalesce(l.listing_ids, []) AS listing_ids,
+        coalesce(c.listing_ids, []) AS cohosted_listing_ids,
         coalesce(d.dwelling_ids, []) AS dwelling_ids,
         coalesce(e.entity_ids, []) AS host_entity_ids,
         h.hosting_started_year, h.about, h.first_seen_date, h.last_seen_date
@@ -241,6 +245,8 @@ export const RECORD_TABLES: [name: string, sql: string][] = [
      LEFT JOIN (SELECT host_id, count(*) FILTER (WHERE is_active)::INTEGER AS active_listings,
                        list(listing_id::VARCHAR ORDER BY is_active DESC, listing_id) AS listing_ids
                 FROM listings WHERE valid_to IS NULL GROUP BY 1) l USING (host_id)
+     LEFT JOIN (SELECT host_id, list(listing_id::VARCHAR ORDER BY is_active DESC, listing_id) AS listing_ids
+                FROM listing_cohosts WHERE host_id IS NOT NULL GROUP BY 1) c USING (host_id)
      LEFT JOIN (SELECT h.host_id, list(DISTINCT d.id ORDER BY d.id) AS dwelling_ids
                 FROM dwelling_records d, unnest(d.host_ids) AS h(host_id) GROUP BY 1) d ON d.host_id = h.host_id::VARCHAR
      LEFT JOIN (SELECT record_key, list(DISTINCT entity_id ORDER BY entity_id) AS entity_ids FROM entity_mention_links
@@ -408,6 +414,8 @@ export const RECORD_TABLES: [name: string, sql: string][] = [
      FROM listing_registration_matches
      UNION ALL
      SELECT 'listing', id, 'host', host_id, 'names_host', NULL, NULL, NULL, NULL FROM listing_records WHERE host_id IS NOT NULL
+     UNION ALL
+     SELECT 'listing', listing_id::VARCHAR, 'host', host_id::VARCHAR, 'names_cohost', NULL, NULL, NULL, NULL FROM listing_cohosts WHERE host_id IS NOT NULL
      UNION ALL
      SELECT source, source_id, 'dwelling', dwelling_id, CASE WHEN rule = 'combo@2' AND record_dwellings = 1 THEN 'same_dwelling' ELSE rule END, CASE WHEN rule <> 'decision' THEN evidence END,
             CASE WHEN rule = 'decision' THEN evidence END, decided_by, CASE WHEN rule = 'decision' THEN since END

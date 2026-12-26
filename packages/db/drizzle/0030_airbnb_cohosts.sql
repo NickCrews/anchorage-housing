@@ -1,0 +1,2 @@
+ALTER TABLE "airbnb_listing_observations" ADD COLUMN "host_profile_id" bigint;--> statement-breakpoint
+ALTER TABLE "airbnb_listing_observations" ADD COLUMN "cohosts" STRUCT(host_profile_id BIGINT, name VARCHAR)[];

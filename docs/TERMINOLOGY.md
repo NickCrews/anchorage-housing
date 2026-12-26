@@ -194,9 +194,21 @@ one it was merged into, so links to it still work.
 The Airbnb account a listing is run from, identified by `host_id` and stable
 for the life of the account. The operator: often a property manager or rental
 company listing for many owners, so a host is not necessarily an owner,
-though they may be the same person. Co-hosts are not recorded.
+though they may be the same person. Airbnb calls it the primary host.
 The site's Hosts are these, on a person's or company's profile too.
 _Avoid_: operator, owner, property manager, landlord, account, profile, user
+
+**Co-host**:
+Someone other than the **host** whom a listing's page names as helping run it.
+What they do is not said: a spouse, an employee or a property manager can be
+one. Identified by `host_profile_id`, not `host_id`, which Airbnb gives only
+for a host.
+_Avoid_: secondary host, helper, manager
+
+**Host profile**:
+A person or business that hosts or co-hosts, identified by `host_profile_id`,
+the same on every listing they have a part in. A host has a `host_id` and a
+`host_profile_id`, which are different numbers.
 
 **Owner**:
 The legal owner of a dwelling or room. What this database has is the

@@ -101,6 +101,8 @@ const Because: FC<{ link: Link; brief: boolean }> = ({ link, brief }) => {
         return <>{a} does not show the id of {b}, but seems to be the place it registers. {sentence(note)}</>;
       case 'names_host':
         return <>Airbnb names {b} as the host of {a}.</>;
+      case 'names_cohost':
+        return <>Airbnb names {b} as a co-host of {a}.</>;
       case 'printed_id@1':
         return <>{a} shows the id of {badge('registration', detail.registration_id)}, which is for {b}.</>;
       case 'matched_id@1':
