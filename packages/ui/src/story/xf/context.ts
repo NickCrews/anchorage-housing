@@ -22,12 +22,3 @@ export function useXf(): XfContextValue {
   if (!value) throw new Error('useXf before the chapter table is built');
   return value;
 }
-
-/**
- * SQL restricting `alias.listing_id` to the listings the chapter's filters
- * keep, for charts that query other tables.
- */
-export const selectedListingsSql = (xf: Pick<XfContextValue, 'table' | 'predicate'>, alias: string) =>
-  xf.predicate === 'true'
-    ? `${alias}.listing_id IN (SELECT listing_id::BIGINT FROM ${xf.table})`
-    : `${alias}.listing_id IN (SELECT listing_id::BIGINT FROM ${xf.table} WHERE ${xf.predicate})`;

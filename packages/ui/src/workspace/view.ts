@@ -2,7 +2,7 @@ import { useCallback, useMemo, useState } from 'react';
 import { dropLinked, type LinkedFrom } from '../records/route';
 import type { Needs } from '../records/sql';
 import type { Column, RecordType } from '../records/types';
-import { predicateSql, toggled, type Bounds, type Except, type Filter, type Filters } from './filters';
+import { predicateSql, toggled, type Bounds, type Except, type Filter, type Filters } from '../queries/filters';
 
 /** A table a workspace shows: where its rows are and what its columns mean. */
 export interface Source {

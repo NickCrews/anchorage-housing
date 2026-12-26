@@ -5,7 +5,7 @@ import { Tag } from '../records/Badge';
 import { ColumnTip } from '../records/ColumnTip';
 import { useQuery } from '../records/sql';
 import type { Column } from '../records/types';
-import { isCategory, isLinked, isNumeric, valueCountsSql, valueName, type Filter } from './filters';
+import { isCategory, isLinked, isNumeric, valueCountsSql, valueName, type Filter } from '../queries/filters';
 import type { ColumnLayout } from './columnLayout';
 import { ResizeHandle } from './ResizeHandle';
 import type { useColumnDrag } from './useColumnDrag';

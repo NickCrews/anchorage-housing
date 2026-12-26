@@ -4,7 +4,8 @@ import { Loading } from '../components/Loading';
 import { int, isoDate, money, monthLabel, longDate } from '../format';
 import { useQuery } from '../records/sql';
 import type { Column } from '../records/types';
-import { filterSql, ident, isCategory, isLinked, isNumeric, measureSql, numberLabel, valueName, valueSql } from './filters';
+import { binsOf, extentSql, filledSql, histogramSql, topValuesSql, type Extent } from '../queries/charts';
+import { isCategory, isLinked, isNumeric, numberLabel, valueName } from '../queries/filters';
 import { css, softColor, valueColor } from './palette';
 import { columnOf, type View } from './view';
 
@@ -25,11 +26,8 @@ const BARS = 12;
 
 /** Rows per value of a category, the most common first, under every filter but the column's own, so each value stays clickable. */
 function useValueCounts(view: View, column: Column) {
-  const from = `${view.source.table} WHERE ${view.predicateWithout({ column: column.key })}`;
-  const values = column.kind === 'tags' ? `SELECT unnest(${ident(column.key)}) AS v FROM ${from}` : `SELECT ${valueSql(column)} AS v FROM ${from}`;
   const { previous, loading, error } = useQuery(
-    `SELECT v, count(*)::INTEGER AS n, (count(*) OVER ())::INTEGER AS kinds, (sum(count(*)) OVER ())::INTEGER AS total
-     FROM (${values}) GROUP BY v ORDER BY n DESC, v LIMIT ${BARS}`,
+    topValuesSql(column, { table: view.source.table, predicate: view.predicateWithout({ column: column.key }) }, BARS),
     view.source.needs,
   );
   return { rows: previous.map((r) => ({ value: r.v as string | null, n: Number(r.n), kinds: Number(r.kinds), total: Number(r.total) })), loading, error };
@@ -159,9 +157,8 @@ const ValueRibbon: FC<{ view: View; column: Column }> = ({ view, column }) => {
 };
 
 const FilledRibbon: FC<{ view: View; column: Column }> = ({ view, column }) => {
-  const filled = filterSql(column, { op: 'filled', filled: true });
   const { previous } = useQuery(
-    `SELECT count(*) FILTER (WHERE ${filled})::INTEGER AS n, count(*)::INTEGER AS total FROM ${view.source.table} WHERE ${view.predicateWithout({ column: column.key })}`,
+    filledSql(column, { table: view.source.table, predicate: view.predicateWithout({ column: column.key }) }),
     view.source.needs,
   );
   const total = Number(previous[0]?.total ?? 0);
@@ -181,12 +178,6 @@ const FilledRibbon: FC<{ view: View; column: Column }> = ({ view, column }) => {
   const segments = [part(true, 'Filled in', n, '#94a3b8'), part(false, 'Empty', total - n, '#e2e8f0')];
   return <Ribbon title={column.label} segments={segments.filter((s) => s.n > 0)} total={total} />;
 };
-
-/** The smallest of 1, 2, 5, 10, 20, 50… that is at least `x`. */
-function niceStep(x: number): number {
-  const power = 10 ** Math.floor(Math.log10(Math.max(x, 1)));
-  return power * ([1, 2, 5, 10].find((m) => m * power >= x) ?? 10);
-}
 
 interface HistogramProps {
   view: View;
@@ -210,28 +201,13 @@ export const Histogram: FC<HistogramProps> = ({ view, column, cap, bins = 30, la
   const { table, needs } = view.source;
   const isDate = column.kind === 'date';
   const counts = isLinked(column);
-  // Days since 1970 for a date, so both kinds bin alike.
-  const x = isDate ? `(${ident(column.key)} - DATE '1970-01-01')` : `${measureSql(column)}::DOUBLE`;
-  const { rows: extent, error: extentError } = useQuery(
-    `SELECT min(${x})::DOUBLE AS lo, max(${x})::DOUBLE AS hi, quantile_cont(${x}, 0.98)::DOUBLE AS most FROM ${table}`,
-    needs,
-  );
-  const e = extent[0];
-  const hiAll = Number(e?.hi ?? 0);
-  // Most rows link to no more than a few records, so counts are never merged but in the last bar.
-  const hi = counts ? Math.min(hiAll, bins - 1) : cap !== undefined ? Math.min(cap, hiAll) : !isDate && hiAll > 1.5 * Number(e?.most) ? Number(e?.most) : hiAll;
-  const step = counts ? 1 : niceStep((hi - Number(e?.lo ?? 0)) / bins);
-  const lo = counts ? 0 : Math.floor(Number(e?.lo ?? 0) / step) * step;
-  const count = Math.max(1, Math.floor((hi - lo) / step) + 1);
+  const { rows: extent, error: extentError } = useQuery(extentSql(column, table), needs);
+  const e = extent[0] as unknown as Extent | undefined;
+  const { lo, step, count, capped } = binsOf(column, e, bins, cap);
   const kept = view.predicateWithout({ column: column.key });
   const own = view.predicate;
   const { previous: rows, error } = useQuery(
-    e && e.lo !== null
-      ? `SELECT least(greatest(floor((${x} - ${lo}) / ${step}), 0), ${count - 1})::INTEGER AS bin, count(*)::INTEGER AS every,
-           count(*) FILTER (WHERE ${kept})::INTEGER AS kept,
-           (SELECT median(${x})::DOUBLE FROM ${table} WHERE ${own}) AS middle
-         FROM ${table} WHERE ${x} IS NOT NULL GROUP BY 1`
-      : null,
+    e && e.lo !== null ? histogramSql(column, table, { lo, step, count }, { kept, own }) : null,
     needs,
   );
 
@@ -298,7 +274,7 @@ export const Histogram: FC<HistogramProps> = ({ view, column, cap, bins = 30, la
   const from = exact(lo + first * step);
   // A whole-number or date bar one unit wide holds a single value.
   const to = exact(lo + (last + 1) * step - (isDate || column.kind === 'int' || column.kind === 'year' || counts ? 1 : 0));
-  const values = last === count - 1 && hi < hiAll ? `${from} or more` : from === to ? from : `${from} to ${to}`;
+  const values = last === count - 1 && capped ? `${from} or more` : from === to ? from : `${from} to ${to}`;
   const span = counts ? `${values} linked` : values;
 
   return (
@@ -356,7 +332,7 @@ export const Histogram: FC<HistogramProps> = ({ view, column, cap, bins = 30, la
           {!mini && [...new Set(ticks)].map((bin) => (
             <text key={bin} x={left + bin * barWidth} y={top + plotHeight + 12} textAnchor={bin === count - 1 ? 'end' : 'middle'} fontSize={10} className="fill-muted-foreground">
               {tick(lo + bin * step)}
-              {bin === count - 1 && hi < hiAll ? '+' : ''}
+              {bin === count - 1 && capped ? '+' : ''}
             </text>
           ))}
           {label && (

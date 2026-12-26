@@ -259,7 +259,8 @@ The tables are empty until a permit scrape gets past muni.org's
   `zoning_district`, the parcel's centroid, `valid_from`, when
   anchorage-property last saw it change, the owner of record and mailing
   address (`owner_name`, `owner_address`, `owner_city`, `owner_state`,
-  `owner_zip`), `exemption_types_all` (`OWNERS PRIMARY RESIDENCE`, ...),
+  `owner_zip`), `exemption_types_all` (`OWNERS PRIMARY RESIDENCE`,
+  `SENIOR SELF: PRIMARY RESI`, ...),
   `appraised_total_value`, `community_council`, the council whose polygon
   holds the centroid (NULL for the few parcels outside every council), and
   `geom_wkb`, the parcel's outline as WKB in EPSG:4326 (read it with the

@@ -30,14 +30,14 @@ The workspace packages share the compiler options in `tsconfig.base.json`:
 | `packages/facebook-parser` | reads offers from post text: regex rules, optionally with Clef-Flash and Clairic-Flash run locally | `utils`, `@mlx-node/lm` |
 | `packages/facebook-import` | the Facebook import: validates bundles, parses, strips personal information, checks, geocodes, replaces the `facebook_` tables | `db`, `facebook-export`, `facebook-parser`, `muni-gis-client`, `utils` |
 | `packages/price-model` | rent and sale estimates from Facebook, HUD and parcels, with every setting changeable at runtime; runs in Node and the browser | `db` |
-| `packages/booking-model` | estimates of bookings, occupancy, earnings and FREHM from Airbnb calendars, as SQL, and their backtest; runs in Node and the browser | `utils` |
+| `packages/booking-model` | estimates of bookings, occupancy, earnings and FREHM from Airbnb calendars, and what a listing's records say of its registration and owner, as SQL, and their backtest; runs in Node and the browser | `utils` |
 | `packages/registration-problems` | which active listings have a registration problem and why, as SQL and rules; runs in Node and the browser | none |
 | `packages/db` | the DuckDB schema (Drizzle), its migrations, the views, and the connection | `utils`, `@duckdb/node-api`, `drizzle-orm`, `@duckdbfan/drizzle-duckdb` |
 | `packages/licenses-client` | fetches and parses the Muni's CityView license pages, and finds the newest license id | `utils` |
 | `packages/permits-client` | lists Development Services' monthly building permit reports and parses each PDF | `utils`, `pdfjs-dist` |
 | `packages/muni-gis-client` | queries the Muni's ArcGIS services: feature layers, the address geocoder, community councils | `utils` |
 | `packages/utils` | dates, CSV, the git commit, logging, check results, concurrency, request pacing and retries, `fetch`, the Muni's boundary | none |
-| `packages/ui` | the site at anchoragehousing.info: the map explorer, dashboards, and the reports on short-term rentals and prices | `booking-model`, `price-model`, `registration-problems`, SQLRooms (DuckDB-WASM, deck.gl), Recharts, React |
+| `packages/ui` | the site at anchoragehousing.info: the map explorer, dashboards, and the reports on short-term rentals and prices | `utils`, `booking-model`, `price-model`, `registration-problems`, SQLRooms (DuckDB-WASM, deck.gl), Recharts, React |
 | `packages/worker` | the Cloudflare Worker at anchoragehousing.info: the site, the database file, and the SQL MCP server at mcp.anchoragehousing.info | `sql-server`, MCP TypeScript SDK, Wrangler |
 | `packages/sql-server` | read-only DuckDB query service that runs in a Cloudflare Container behind the MCP server | DuckDB |
 

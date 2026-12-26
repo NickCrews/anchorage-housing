@@ -6,7 +6,8 @@ import { useView } from '../../workspace/view';
 import { useStory } from '../context';
 import { useChapterNear } from '../near';
 import { useXfMaybe, XfContext, type XfContextValue } from './context';
-import { buildXfTableSql, xfSource, xfTableName } from './table';
+import { buildXfTableSql, xfTableName } from '../../queries/story/table';
+import { xfSource } from './table';
 
 /**
  * Builds a chapter's cross-filter table for `month` and provides one view of

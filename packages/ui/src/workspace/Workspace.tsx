@@ -9,7 +9,8 @@ import { ColumnTip } from '../records/ColumnTip';
 import { TypeTip } from '../records/TypeTip';
 import { RECORD_TYPES, RECORDS, type RecordType } from '../records/types';
 import { ColumnChart, isCharted } from './charts';
-import type { Bounds, Filters } from './filters';
+import { extentOnMapSql, figureSql } from '../queries/charts';
+import type { Bounds, Filters } from '../queries/filters';
 import { Grid } from './Grid';
 import { LayerMap } from './LayerMap';
 import type { LayerState, LayerStyle } from './layerStyle';
@@ -55,7 +56,7 @@ const useWide = () =>
 /** The part of the map a view's rows cover, null when none has a place. */
 export async function boundsOf(view: View): Promise<Bounds | null> {
   const [row] = await queryRows(
-    `SELECT min(lng)::DOUBLE AS west, min(lat)::DOUBLE AS south, max(lng)::DOUBLE AS east, max(lat)::DOUBLE AS north FROM ${view.source.table} WHERE ${view.predicate}`,
+    extentOnMapSql({ table: view.source.table, predicate: view.predicate }),
     view.source.needs,
   );
   return row?.west == null ? null : (row as unknown as Bounds);
@@ -262,7 +263,7 @@ const Stats: FC<{ stats: Stat[]; views: Record<RecordType, View> }> = ({ stats, 
 );
 
 const StatNumber: FC<{ stat: Stat; view: View }> = ({ stat, view }) => {
-  const { previous } = useQuery(`SELECT (${stat.sql})::DOUBLE AS n FROM ${view.source.table} WHERE ${view.predicate}`, view.source.needs);
+  const { previous } = useQuery(figureSql(stat.sql, { table: view.source.table, predicate: view.predicate }), view.source.needs);
   const n = previous[0]?.n;
   return (
     <div className="flex shrink-0 flex-col-reverse">

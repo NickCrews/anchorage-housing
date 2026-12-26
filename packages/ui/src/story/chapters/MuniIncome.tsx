@@ -14,14 +14,13 @@ import {
 } from 'recharts';
 import { int, money, monthLabel, monthName, pct1 } from '../../format';
 import { useRow, useRows } from '../../lib/query';
-import { NO_GUESTS_SQL, ROOM_TAX_RATE } from '@anchorage-housing/booking-model/estimates';
+import { ROOM_TAX_RATE } from '@anchorage-housing/booking-model/estimates';
 import { Chapter, ChapterGrid, useStepState } from '../Chapter';
 import { useStory } from '../context';
 import { useStartedMonths } from '../hooks';
-import { listingMonthsSql } from '../sql';
-import { revenueCol } from '@anchorage-housing/booking-model/assumptions';
 import { axisProps, Caveat, ChartBox, COLOR, N, Segmented, Select, tooltipProps } from '../ui';
-import { selectedListingsSql, useXf } from '../xf/context';
+import { decilesSql, lorenzCurve, revenuesSql, taxByMonthSql, taxSummarySql } from '../../queries/story/muniIncome';
+import { useXf } from '../xf/context';
 import { TABLE_COLUMNS } from '../xf/table';
 import { XfProvider } from '../xf/XfProvider';
 import { XfSide } from '../xf/XfSide';
@@ -35,17 +34,7 @@ interface VisualState {
 export const MuniIncome: FC = () => {
   const { meta } = useStory();
   const focus = meta?.focusMonthSql ?? '';
-  const { row: s } = useRow<{ listings: number; tax: number; taxLow: number; taxHigh: number; top20: number; bottom50: number; zero: number }>(
-    `WITH m AS (${listingMonthsSql(focus)}),
-     r AS (SELECT *, ntile(100) OVER (ORDER BY coalesce(revenue, 0) DESC) AS pctile FROM m)
-     SELECT count(*)::INT AS listings,
-       ${ROOM_TAX_RATE} * sum(revenue) AS tax, ${ROOM_TAX_RATE} * sum(revenue_low) AS "taxLow", ${ROOM_TAX_RATE} * sum(revenue_high) AS "taxHigh",
-       sum(revenue) FILTER (WHERE pctile <= 20) / sum(revenue) AS top20,
-       sum(revenue) FILTER (WHERE pctile > 50) / sum(revenue) AS bottom50,
-       count(*) FILTER (WHERE ${NO_GUESTS_SQL})::INT AS zero
-     FROM r`,
-    { enabled: !!focus },
-  );
+  const { row: s } = useRow(taxSummarySql(focus), { enabled: !!focus });
   const month = meta ? monthName(meta.focusMonth) : '…';
   return (
     <Chapter
@@ -135,24 +124,8 @@ interface PanelProps {
 const Lorenz: FC<PanelProps> = ({ state }) => {
   const xf = useXf();
   const { model } = useStory();
-  const col = revenueCol(model);
-  const { rows, isLoading, error } = useRows<{ v: number }>(
-    `SELECT coalesce(${col}, 0) AS v FROM (${listingMonthsSql(state.month, selectedListingsSql(xf, 'l'))}) ORDER BY v DESC`,
-  );
-  const data = useMemo(() => {
-    const total = rows.reduce((a, r) => a + r.v, 0) || 1;
-    const out = [{ listings: 0, revenue: 0, even: 0 }];
-    let cum = 0;
-    const step = Math.max(1, Math.floor(rows.length / 200));
-    rows.forEach((r, i) => {
-      cum += r.v;
-      if ((i + 1) % step === 0 || i === rows.length - 1) {
-        const x = (i + 1) / rows.length;
-        out.push({ listings: x, revenue: cum / total, even: x });
-      }
-    });
-    return out;
-  }, [rows]);
+  const { rows, isLoading, error } = useRows(revenuesSql(state.month, model, xf));
+  const data = useMemo(() => lorenzCurve(rows.map((r) => r.v)), [rows]);
   return (
     <ChartBox isLoading={isLoading} error={error}>
       <ResponsiveContainer width="100%" height="100%">
@@ -183,16 +156,7 @@ const Lorenz: FC<PanelProps> = ({ state }) => {
 const Deciles: FC<PanelProps> = ({ state }) => {
   const xf = useXf();
   const { model } = useStory();
-  const col = revenueCol(model);
-  const { rows, isLoading, error } = useRows<{ decile: number; listings: number; revenue: number; share: number; tax: number; nights: number }>(
-    `WITH r AS (
-       SELECT coalesce(${col}, 0) AS v, nights_booked, ntile(10) OVER (ORDER BY coalesce(${col}, 0) DESC) AS decile
-       FROM (${listingMonthsSql(state.month, selectedListingsSql(xf, 'l'))})
-     )
-     SELECT decile, count(*)::INT AS listings, sum(v) AS revenue, sum(v) / sum(sum(v)) OVER () AS share,
-       ${ROOM_TAX_RATE} * sum(v) AS tax, avg(nights_booked) AS nights
-     FROM r GROUP BY decile ORDER BY decile`,
-  );
+  const { rows, isLoading, error } = useRows(decilesSql(state.month, model, xf));
   return (
     <ChartBox isLoading={isLoading} error={error}>
       <div className="h-full overflow-auto">
@@ -233,13 +197,7 @@ const Deciles: FC<PanelProps> = ({ state }) => {
 const TaxByMonth: FC = () => {
   const xf = useXf();
   const { model } = useStory();
-  const { rows, isLoading, error } = useRows<{ month: number; tax: number; low: number; high: number; isPast: boolean }>(
-    `SELECT m.month, ${ROOM_TAX_RATE} * sum(${revenueCol(model)}) AS tax, ${ROOM_TAX_RATE} * sum(revenue_low) AS low,
-       ${ROOM_TAX_RATE} * sum(revenue_high) AS high, bool_and(m.is_past) AS "isPast"
-     FROM est_listing_months m JOIN est_listings l USING (listing_id)
-     WHERE ${selectedListingsSql(xf, 'm')} AND m.month < (SELECT latest_run_date + INTERVAL 180 DAY FROM est_run_dates)
-     GROUP BY m.month ORDER BY m.month`,
-  );
+  const { rows, isLoading, error } = useRows(taxByMonthSql(model, xf));
   const data = rows.map((r) => ({ ...r, label: monthLabel(r.month) + (r.isPast ? '' : '*'), err: r.high > r.low ? [r.tax - r.low, r.high - r.tax] : null }));
   return (
     <ChartBox isLoading={isLoading} error={error}>

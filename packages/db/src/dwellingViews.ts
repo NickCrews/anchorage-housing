@@ -34,7 +34,7 @@ import {
   muniStrRegistrationObservations,
   propertyParcels,
 } from './schema.ts';
-import { calendarCurrent, latestScrapeDate, listingCohosts, listingsActive, livingUnits, registrations } from './views.ts';
+import { calendarCurrent, HOMEOWNER_EXEMPTION, latestScrapeDate, listingCohosts, listingsActive, livingUnits, registrations } from './views.ts';
 
 /** The kinds of record linked to a dwelling. */
 export const DWELLING_SOURCES = ['parcel', 'registration', 'listing'] as const;
@@ -56,9 +56,6 @@ export type DwellingRule = (typeof DWELLING_RULES)[number];
 /** What a fact says of a listing and a registration. */
 export const FACT_VERDICTS = ['is', 'is_not'] as const;
 export type FactVerdict = (typeof FACT_VERDICTS)[number];
-
-/** The homeowner exemption: the owner says the parcel is their primary residence. */
-export const HOMEOWNER_EXEMPTION = 'OWNERS PRIMARY RESIDENCE';
 
 /**
  * Rewrites applied in order to an upper-cased address, so the ways it is

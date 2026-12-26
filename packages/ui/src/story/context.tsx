@@ -1,14 +1,11 @@
 import { createContext, useContext, useMemo, type FC, type ReactNode } from 'react';
 import { isoDate } from '../format';
 import { useRow } from '../lib/query';
+import { RUN_DATES_SQL, type RunDates } from '../queries/story/months';
 import type { Assumptions, Model } from '@anchorage-housing/booking-model/assumptions';
 import { useRoomStore } from '../store';
 
-export interface Meta {
-  firstRunDate: number;
-  latestRunDate: number;
-  /** The latest month whose every night is before the latest run: the month the story quotes. */
-  focusMonth: number;
+export interface Meta extends RunDates {
   /** `focusMonth` as `YYYY-MM-DD`, for SQL. */
   focusMonthSql: string;
 }
@@ -25,18 +22,7 @@ const StoryContext = createContext<StoryContextValue | null>(null);
 
 export const StoryProvider: FC<{ children: ReactNode }> = ({ children }) => {
   const assumptions = useRoomStore((s) => s.estimates.assumptions);
-  const { row } = useRow<{ firstRunDate: number; latestRunDate: number; focusMonth: number }>(`
-    SELECT
-      first_run_date AS "firstRunDate",
-      latest_run_date AS "latestRunDate",
-      -- The month before the latest run's month is the latest one complete,
-      -- unless collection started inside it.
-      greatest(
-        CAST(date_trunc('month', latest_run_date) - INTERVAL 1 MONTH AS DATE),
-        CAST(date_trunc('month', first_run_date) AS DATE)
-      ) AS "focusMonth"
-    FROM est_run_dates
-  `);
+  const { row } = useRow(RUN_DATES_SQL);
   const meta = useMemo<Meta | undefined>(
     () => (row ? { ...row, focusMonthSql: isoDate(row.focusMonth) } : undefined),
     [row],

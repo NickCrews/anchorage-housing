@@ -1,12 +1,13 @@
 import { Fragment, useEffect, useMemo, useState, type FC } from 'react';
 import { int } from '../format';
-import type { Bounds } from '../workspace/filters';
+import type { Bounds } from '../queries/filters';
+import { isIn } from '../queries/profile';
 import { LayerMap } from '../workspace/LayerMap';
 import type { MapLayer } from '../workspace/layerStyle';
 import { TYPE_COLOR } from '../workspace/palette';
 import { RECORD_SOURCES, type LayerType } from '../workspace/sources';
 import { fixedView } from '../workspace/view';
-import { queryRows, sqlString, type Row } from './sql';
+import { queryRows, type Row } from './sql';
 import { isPersonOrOrg, RECORDS, type RecordType } from './types';
 
 /** What a person or company is to the records on their map. The color of a mark is its type, and its fill is this. */
@@ -62,7 +63,7 @@ const nameOf = (g: Group) => `${RECORD_SOURCES[g.type].noun} ${g.role ?? ''}`;
 function layersOf(group: Group): MapLayer[] {
   const { type, ids, role } = group;
   const outline = type === 'parcel';
-  const chosen = `id IN (${ids.map(sqlString).join(', ')})`;
+  const chosen = isIn('id', ids);
   // A map tells its layers apart by their nouns.
   const source = { ...RECORD_SOURCES[type], noun: nameOf(group) };
   const color = TYPE_COLOR[type];

@@ -5,27 +5,11 @@
 
 import { useEffect, useSyncExternalStore } from 'react';
 
-import { queryRows, sqlString } from './sql';
-import { isPersonOrOrg, type LinkTarget } from './types';
+import { labelsSql, type Label } from '../queries/profile';
+import { queryRows } from './sql';
+import { labelType, type LinkTarget } from './types';
 
-export interface Label {
-  /** The record's name, as its dialog is titled. */
-  label: string;
-  /** The badge's main text: an address, a name or a registration id. */
-  badge: string;
-  /** A short fact after it: '2 bd', '4 units', '12 listings'. */
-  detail: string | null;
-  /** Whether a listing, registration or host is active; true for the types that always are. */
-  active: boolean;
-  /** A person or organization's kind, which picks its icon. */
-  kind: string | null;
-  /** The ids of a company or trust's owners, trustees and managers, in that order; empty for every other record. */
-  members: string[];
-  /** What each of `members` is to it: 'owner', 'trustee' or 'manager'. */
-  member_roles: string[];
-  /** Where each of those roles is from, such as a State filing. */
-  member_notes: string[];
-}
+export type { Label };
 
 const labels = new Map<string, Label | null>();
 const pending = new Set<string>();
@@ -33,8 +17,6 @@ const listeners = new Set<() => void>();
 let version = 0;
 let scheduled = false;
 
-/** The type a record has in `records_labels`, which holds people and companies as one type. */
-export const labelType = (type: LinkTarget) => (isPersonOrOrg(type) ? 'person_or_org' : type);
 const keyOf = (type: LinkTarget, id: string) => `${labelType(type)}:${id}`;
 
 function flush(): void {
@@ -42,7 +24,7 @@ function flush(): void {
   const keys = [...pending];
   pending.clear();
   if (keys.length === 0) return;
-  queryRows(`SELECT type || ':' || id AS key, label, badge, detail, active, kind, members, member_roles, member_notes FROM records_labels WHERE type || ':' || id IN (${keys.map(sqlString).join(', ')})`)
+  queryRows(labelsSql(keys))
     .then((rows) => {
       for (const key of keys) labels.set(key, null);
       for (const { key, ...label } of rows) labels.set(key as string, label as unknown as Label);

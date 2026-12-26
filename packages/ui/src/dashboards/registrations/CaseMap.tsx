@@ -6,7 +6,7 @@ import { LayerMap } from '../../workspace/LayerMap';
 import type { LayerStyle, MapLayer } from '../../workspace/layerStyle';
 import { css, EMPTY, TYPE_COLOR, type Rgb } from '../../workspace/palette';
 import type { LayerType } from '../../workspace/sources';
-import type { Bounds } from '../../workspace/filters';
+import type { Bounds } from '../../queries/filters';
 import { layerOf } from './parts';
 
 /** How each kind of mark is drawn. */

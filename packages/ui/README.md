@@ -41,7 +41,7 @@ in `src/workspace/`:
 
 - A **view** (`view.ts`) is a table with the reader's filters, search and
   sort. The map, grid and charts of a table share its view, so a filter set in
-  any of them applies to all. A column has one filter (`filters.ts`), which its
+  any of them applies to all. A column has one filter (`queries/filters.ts`), which its
   header menu, its chart and the map legend all set. A chart counts rows under
   every filter but its own column's, so its other bars stay clickable.
 - `LayerMap` draws views as layers: outlines (parcels only) or points colored
@@ -212,14 +212,50 @@ or the other.
 
 The choices are in `src/estimates/slice.ts` and last until the page is
 reloaded. A change rebuilds only the tables that follow from it
-(`assumedStatements`, and `estimateStatements` in `src/records/prepare.ts` for
+(`assumedStatements`, and `buildRecordEstimates` in `src/queries/` for
 the listing and dwelling records) and raises `version`, which reruns the
 queries that read them (`src/lib/stamp.ts`). The header says while they are in
 use. The nightly price is recorded, not estimated, and no choice changes it.
 
+## Queries
+
+Every query that works something out is in `src/queries/`, apart from the
+components that show its rows, and nothing there imports React or the browser's
+database. A module holds SQL as strings, or functions that return it, typed
+`Query<Row>` with the row it gives; `src/queries/story/` has one for each section
+of the short-term rentals report. A component passes the string to `useRow`,
+`useRows` or `useQuery`. The few selects left in components only fetch what is
+drawn, such as the places of a map's marks.
+
+What a word means is defined once: whether a listing is registered, whether
+an owner lives there or whether a listing-month had no guests are SQL in
+[`packages/booking-model`](../booking-model/README.md), and what is a fact of the
+records, such as which registrations are active, is a view in `packages/db`.
+A query builds on those instead of repeating their conditions.
+
+The setup of the page's database is there too, written against `SiteDatabase`
+(`database.ts`). The page runs it on DuckDB-WASM (`src/lib/siteDatabase.ts`)
+and the tests run it in Node.
+
+## Tests
+
+`pnpm --filter @anchorage-housing/ui test` checks what the queries return. No
+browser or network is needed. `openSite` (`test/site.ts`) fills a database made by the
+real migrations, attaches it and sets it up as the page does. Two sets of data
+are small enough to work out by hand:
+
+- `test/story/month.ts`: a few listings' months, put straight into the
+  `est_*` tables, for the report
+- `test/city.ts`: parcels, licenses, listings and a calendar as the scrapers
+  write them, linked by the real linking runs, for the records, filters,
+  charts, dashboards, estimates and linkage pages
+
+A new query gets a test of its values against one of them.
+
 ## Layout
 
 - `src/site/`: the homepage, the About page, the header and shared links
+- `src/queries/`: the site's SQL, above
 - `src/workspace/`: the shared map, grid, charts and filters, above
 - `src/explorer/`, `src/dashboards/`: the explorer page and the dashboards
 - `src/records/`: record types, their tables, badges and dialogs, and the
@@ -234,7 +270,7 @@ use. The nightly price is recorded, not estimated, and no choice changes it.
   view presets
 - `src/story/chapters/`: one file per chapter
 - `src/story/xf/`: what a section's chart, map and grid read. `XfProvider`
-  builds the section's table (`table.ts`: one row per listing for the chosen
+  builds the section's table (`src/queries/story/table.ts`: one row per listing for the chosen
   month and model) and provides a view of it; `XfSide` stacks the map over the
   grid. Charts that query other tables restrict them with
   `selectedListingsSql`.
@@ -265,8 +301,7 @@ pnpm --filter @anchorage-housing/ui dev
 ```
 
 Open the printed `localhost` URL. After a scrape, reload the page to see the
-new data. The "Rent long-term?", "Neighborhoods" and "Who earns" sections need `property_parcels`' owner columns; a
-database whose last parcel scrape predates them needs `pnpm scrape parcels` first.
+new data.
 
 ## Data loading
 
@@ -275,10 +310,9 @@ The `serveDatabase` plugin in [`vite.config.ts`](vite.config.ts) serves
 in production the Worker serves that path from R2.
 
 [`src/dataInitSlice.ts`](src/dataInitSlice.ts) opens the file, attaches it
-read-only, creates a view in the main schema for each name in `LAKE_TABLES`,
-and builds the estimate tables. The name views and `records_*` tables
-([`src/linkage/prepare.ts`](src/linkage/prepare.ts),
-[`src/records/prepare.ts`](src/records/prepare.ts)) follow. A component that
+read-only, creates a view in the main schema for each table the site reads,
+and builds the estimate tables. The name views and `records_*` tables follow
+when something needs them. The SQL for all of it is in `src/queries/`. A component that
 needs data starts the load by calling `useDatabase` or running a query, and
 shows the progress in its own space with
 [`Loading`](src/components/Loading.tsx).

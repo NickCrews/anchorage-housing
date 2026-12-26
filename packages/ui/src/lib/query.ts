@@ -1,6 +1,7 @@
 import { useSql } from '@sqlrooms/duckdb';
 import { useMemo } from 'react';
 import { useDatabase } from '../components/Loading';
+import type { Query } from '../queries/database';
 import { stamped } from './stamp';
 import { useRoomStore } from '../store';
 
@@ -14,8 +15,8 @@ function plain(value: unknown): unknown {
  * them if nothing has yet, and returns its rows as plain objects. DATE
  * columns arrive as epoch milliseconds.
  */
-export function useRows<Row extends Record<string, unknown>>(
-  query: string,
+export function useRows<Row extends object>(
+  query: Query<Row>,
   { enabled = true }: { enabled?: boolean } = {},
 ): { rows: Row[]; isLoading: boolean; error: Error | null } {
   const ready = useDatabase() === 'ready';
@@ -34,7 +35,7 @@ export function useRows<Row extends Record<string, unknown>>(
 }
 
 /** The first row of `query`, or undefined while it loads. */
-export function useRow<Row extends Record<string, unknown>>(query: string, options?: { enabled?: boolean }) {
+export function useRow<Row extends object>(query: Query<Row>, options?: { enabled?: boolean }) {
   const { rows, ...rest } = useRows<Row>(query, options);
   return { row: rows[0] as Row | undefined, ...rest };
 }
