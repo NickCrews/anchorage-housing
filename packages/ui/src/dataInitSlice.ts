@@ -84,7 +84,7 @@ const metered = () => {
  * Opens `anchorage_housing.duckdb` (`lib/databaseFile.ts`), which
  * `vite.config.ts` serves from the repo's `data/`, attaches it read-only, creates a main-schema view for
  * each name in `LAKE_TABLES`, then builds the `est_*` tables
- * (`model/estimates.ts`) in memory.
+ * (`packages/booking-model`) in memory.
  */
 export function createDataInitSlice(): StateCreator<
   RoomShellSliceState & DataInitSliceState,

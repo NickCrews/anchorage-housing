@@ -141,6 +141,15 @@ test('an open night can be booked by the day before or after it, but not both', 
   }
 });
 
+test('a reviewed stay does not split a closing that ended before it', async () => {
+  await runs(daily(60));
+  // The guest who left on 18 had the second closing. The label allows nights of the first too.
+  await listing(1, 60, 1, {...span(10, 13, 2), ...span(14, 17, 4)});
+  await addReviews(con, 1, [[18, 'few-nights']]);
+  const night = await states(1);
+  for (let n = 10; n <= 17; n++) expect(night[n]).toMatchObject({state: 'booked_observed', booked: 1});
+});
+
 test('a closing on two listings of one host counts for less on each', async () => {
   await runs(daily(40));
   await listing(1, 40, 1, {...span(10, 13, 2), ...span(20, 23, 5)});
@@ -185,10 +194,13 @@ test.each([
 ] as const)('the example gives $nights nights, reviewed "$review", the chances the statements do', async closing => {
   await runs(daily(110));
   const end = 20 + closing.nights;
-  await listing(1, 110, closing.minNights, span(20, end - 1, closing.closedDayBefore ? 19 : 2));
-  if (closing.review !== 'unknown') await reviews(1, 110, closing.review === 'none' ? {} : {[end]: closing.review === 'reviewed' ? null : closing.review});
+  await listing(1, 110, closing.minNights, {...span(4, 6, 1), ...span(11, 13, 1), ...span(20, end - 1, closing.closedDayBefore ? 19 : 2)});
+  // Two stays that were reviewed, so that a missing review says something.
+  if (closing.review === 'none') await reviews(1, 110, {7: null, 14: null});
+  else if (closing.review !== 'unknown') await reviews(1, 110, {[end]: closing.review === 'reviewed' ? null : closing.review});
   const night = await states(1);
   const share = (await con.runAndReadAll('SELECT max(review_share) FROM est_review_habit')).getRows()[0]![0];
+  if (closing.review === 'none') expect(Number(share)).toBeGreaterThan(0);
   const chances = exampleChances({...closing, reviewShare: Number(share ?? 0)});
   expect(chances).toHaveLength(closing.nights);
   chances.forEach((chance, i) => expect(night[20 + i]!.booked).toBeCloseTo(chance));

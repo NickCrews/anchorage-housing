@@ -87,7 +87,7 @@ describe('unsettled, so this only records what happens today:', () => {
     expect((await estimate(con, 1))[12]).toMatchObject({state: 'available', booked: 0});
   });
 
-  test('what a review leaves of a closing counts as probably another guest', async () => {
+  test('what a review leaves of a closing is as likely another guest as not', async () => {
     // Unsettled: it may be the host's, or the same guest's under a wrong stay length.
     await addRuns(con, days(0, 60));
     await addListing(con, 1, 60, 1, span(10, 21, 2));
@@ -95,6 +95,17 @@ describe('unsettled, so this only records what happens today:', () => {
     const night = await estimate(con, 1);
     expect(night[12]!.booked).toBe(STAY_CHANCE.rest);
     expect(night[17]!.booked).toBe(1);
+  });
+
+  test('a missing review lowers the chance of a late booking, but not on open nights before a review', async () => {
+    // Unsettled: no review came after either night. Counting that for both would be simpler, but it predicts reviews worse.
+    await addRuns(con, days(0, 60).filter(d => d < 20 || d > 26));
+    await addListing(con, 1, 60, 1, {...Object.fromEntries([3, 6, 9, 12, 15, 18].map(n => [n, n - 2])), 23: 19});
+    await addReviews(con, 1, [[4, 'one-night'], [7, 'one-night'], [26, 'one-night']]);
+    await con.run(`INSERT INTO airbnb_review_reads VALUES (1, DATE '${date(60)}', 3)`);
+    const night = await estimate(con, 1);
+    expect(night[24]!.state).toBe('available');
+    expect(night[24]!.booked).toBeGreaterThan(night[27]!.booked);
   });
 
   test('a review books nights that a stay of its length needs, though they were open the day before', async () => {

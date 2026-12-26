@@ -64,21 +64,21 @@ against evidence they do not use, and replace the parts that fail.
 The model reads reviews, so they cannot also be its test. Half of the reviews are
 hidden, everything is estimated from the rest, and each hidden one is
 scored by the chance the estimate gave that a stay ended that day (log likelihood). Then the
-halves swap. 6,004 hidden reviews of 2,189 listings fall on 158,020 nights from
-2026-09-25 to 2026-12-09.
+halves swap. 6,004 hidden reviews of 1,244 listings fall on 158,020 nights
+of 2,189 listings from 2026-09-25 to 2026-12-09.
 
 | Rule | Gain over the 7-night rule (± 2 SE) | Over the rule above |
 | --- | --- | --- |
-| no closing is a stay | −970 ± 165 | |
-| former rule | −427 ± 141 | +543 ± 113 |
-| up to 7 nights | 0 | +427 ± 141 |
-| up to 14 nights | +192 ± 67 | +192 ± 67 |
-| up to 60 nights | +148 ± 84 | −44 ± 64 |
-| a chance for each kind of closing | +319 ± 77 | +171 ± 42 |
-| less for closings shared with the host's other listings | +334 ± 79 | +15 ± 10 |
-| and late bookings | +876 ± 146 | +542 ± 122 |
-| and the dates of reviews | +1,077 ± 137 | +202 ± 65 |
-| **and stay lengths** (in use) | **+1,175 ± 142** | **+97 ± 23** |
+| no closing is a stay | −962 ± 165 | |
+| former rule | −429 ± 141 | +534 ± 112 |
+| up to 7 nights | 0 | +429 ± 141 |
+| up to 14 nights | +188 ± 67 | +188 ± 67 |
+| up to 60 nights | +141 ± 84 | −47 ± 64 |
+| a chance for each kind of closing | +311 ± 77 | +169 ± 42 |
+| less for closings shared with the host's other listings | +326 ± 78 | +15 ± 10 |
+| and late bookings | +867 ± 146 | +541 ± 122 |
+| and the dates of reviews | +1,074 ± 137 | +207 ± 68 |
+| **and stay lengths** (in use) | **+1,181 ± 143** | **+108 ± 24** |
 
 ### The chances
 
@@ -88,13 +88,13 @@ Fitted on all reviews:
 | --- | --- | --- | --- | --- |
 | up to 7 nights | 6,677 | 38.8% | 1 (by definition) | 1 |
 | the same, closed the day before it began | 1,844 | 30.6% | 0.76 (0.71–0.82) | 0.75 |
-| the same, shared with another listing of the host | 784 | 22.8% | 0.77 (0.65–0.86) | × 0.75 |
-| 8 to 14 | 887 | 25.5% | 0.67 (0.60–0.73) | 0.7 |
-| 15 to 60 | 551 | 18.9% | 0.50 (0.42–0.59) | 0.5 |
-| over 60 | 25 | 8.0% | 0.22 (0.00–0.62) | 0 |
+| the same, shared with another listing of the host | 784 | 22.8% | 0.78 (0.65–0.86) | × 0.75 |
+| 8 to 14 | 887 | 25.5% | 0.66 (0.60–0.73) | 0.7 |
+| 15 to 60 | 551 | 18.9% | 0.50 (0.42–0.58) | 0.5 |
+| over 60 | 25 | 8.0% | 0.22 (0.00–0.61) | 0 |
 | under the minimum stay | 2,424 | 5.7% | 0.15 (0.12–0.19) | 0.15 |
 | at the listing's notice cutoff | 460 | 0.2% | 0.01 (0.00–0.04) | 0 |
-| what a reviewed stay leaves of a closing | 1,053 | 21.1% | 0.77 (0.70–0.88) | 0.8 |
+| what a reviewed stay leaves of a closing | 587 | 11.4% | 0.48 (0.39–0.62) | 0.5 |
 
 Of nights still open the day before (39,084), 1.6% were followed by a review: 0.25
 (0.22–0.28) of a booking per unit of the listing's own booked share.
@@ -102,9 +102,16 @@ Of nights still open the day before (39,084), 1.6% were followed by a review: 0.
 Only the product of chance and review rate shows in the data. The chances take
 the surest kind to be stays always, and every kind of stay to be reviewed equally often.
 
-With these, the hidden reviews expected match those found for every kind of night. They do
-not for hotels and hostels (100 found, 158 ± 36 expected): either their guests review less on the
-day, or more of their closings are not Airbnb guests.
+With these, the hidden reviews expected match those found for every kind of night. They
+miss for some other groups:
+
+| Group | Found | Expected (± 2 SE) | Likely reason |
+| --- | --- | --- | --- |
+| hotels and hostels | 100 | 158 ± 37 | their guests review less on the day, or more of their closings are not Airbnb guests |
+| September | 631 | 542 ± 56 | not known: more guests, or guests who review more |
+| October | 2,718 | 2,558 ± 129 | the same |
+| November | 2,063 | 2,206 ± 112 | the same, the other way |
+| nights last read open 6 or more days before | 222 | 313 | late bookings are put a little high after long gaps, as in test 2 |
 
 ### Signals that were tried and left out †
 
@@ -113,6 +120,7 @@ day, or more of their closings are not Airbnb guests.
 | The listing's past stay lengths | no gain. Long closings of listings that often host long stays fit a factor of 0.85 (0.59–1.14) |
 | How far ahead a closing came, beyond the day before | no gain (−4.7 ± 11.5) |
 | Weekend or weekday, whole weeks, exactly the minimum stay | no gain |
+| No review came after an open night that a later review ends a stretch of | 30 worse if it lowers the chance of a late booking |
 | Four or more stretches closing between two daily runs | 51 closings, factor 0.16 (0–0.56), gain 4.2 ± 5.6: likely hosts editing calendars, but too few to use |
 | Ending at a month's end, over 7 nights | 139 closings, factor 0.43 (0.24–0.63), gain 4.7 ± 6.5: too few to use |
 
@@ -126,13 +134,13 @@ compared with the estimate that saw every run.
 
 | Hidden | Former rule | Without late bookings | With them |
 | --- | --- | --- | --- |
-| October, a run every 4 or 5 days | −9% | −7% | +1% |
+| October, a run every 4 or 5 days | −9% | −7% | 0% |
 | October, one 10-day gap | −27% | −14% | +3% |
 | December, a run every 4 or 5 days | −11% | −8% | +2% |
 | December, one 10-day gap | −30% | −18% | +7% |
 
 Late bookings fix totals. They make a single listing's error a little larger (0.45 to
-0.52 nights in October's gap), since they cannot say which listing got the guest.
+0.51 nights in October's gap), since they cannot say which listing got the guest.
 
 ## Test 3: prices
 
@@ -157,8 +165,8 @@ listing's minimum stay is that long and its own quotes already carry the discoun
 
 | Month | Low | Middle | High | Typical occupancy |
 | --- | --- | --- | --- | --- |
-| October | $3.18M | $5.50M | $6.88M | 45% |
-| November | $2.59M | $4.56M | $5.61M | 38% |
+| October | $3.17M | $5.46M | $6.86M | 45% |
+| November | $2.57M | $4.52M | $5.58M | 37% |
 
 The 7-night rule put November at $3.36M and 23%.
 
@@ -182,8 +190,8 @@ thresholds on that split:
 
 | Dwellings listed whole | Dwellings | Guests | Unsold | Closed |
 | --- | --- | --- | --- | --- |
-| mainly short-term rentals (FREHM) | 994 | 52% | 39% | 9% |
-| not | 785 | 9% | 50% | 40% |
+| mainly short-term rentals (FREHM) | 989 | 52% | 39% | 9% |
+| not | 790 | 9% | 50% | 40% |
 
 The 7-night rule gave 686 FREHM dwellings.
 
@@ -198,19 +206,19 @@ The 7-night rule gave 686 FREHM dwellings.
   counts as its chance, which is right over many and wrong for each.
 - **Listings closed all month.** A long closing adds the same chance to nights booked and
   nights offered, so a listing with nothing else reads 100% occupied: if it was a
-  stay, every night offered sold. 129 listings read over 95% in November,
+  stay, every night offered sold. About 130 listings read over 95% in November,
   some of them for this reason. Their earnings are not affected.
 - **Summer.** All of this is fall and early winter. Run it again after a summer.
 - **Hotels and hostels** read high if their closings are guests of other sites. Any
   Vrbo booking that closes the Airbnb calendar counts as an Airbnb booking.
-- **Double counting.** Entire-home listings show 55,402 booked nights, their
-  dwellings 53,316: 3.9% more, from combos and homes listed twice. Totals by
+- **Double counting.** Entire-home listings show 55,055 booked nights, their
+  dwellings 52,972: 3.9% more, from combos and homes listed twice. Totals by
   listing are not corrected.
 - **The total.** The only outside figure found is the Muni's estimate that a short-term
   rental tax would raise about $450,000 per 1%
   ([ADN, 2026-12-20](https://www.adn.com/alaska-news/anchorage/2026/12/20/while-anchorage-has-many-revenue-options-formal-proposals-have-been-slow-to-emerge/)),
   so about $45M a year of sales on all platforms, presumably with fees. October and November
-  alone come to $10.1M here, on Airbnb and without fees. Stays of 30 days or more, which
+  alone come to $10.0M here, on Airbnb and without fees. Stays of 30 days or more, which
   the room tax leaves out, explain some of it. If summer months are much larger, as is likely, a year
   would come out above $45M. That may be growth or untaxed sales, or it may mean
   these estimates are high.

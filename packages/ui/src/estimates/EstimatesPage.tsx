@@ -166,7 +166,7 @@ export const EstimatesPage: FC = () => {
             </li>
             <li>
               <B>A guest may come from another site.</B> A booking on Vrbo closes the Airbnb calendar too. Hotels sell most rooms elsewhere, and
-              their closings are reviewed half as often as we expect, so their Airbnb earnings read high.
+              their closings get a third fewer reviews than we expect, so their Airbnb earnings read high.
             </li>
             <li>
               <B>Totals count some stays twice.</B> A home listed twice, or alone and as part of a larger listing, closes on both.

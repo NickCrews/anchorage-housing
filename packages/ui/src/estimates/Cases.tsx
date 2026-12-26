@@ -119,7 +119,7 @@ export const Cases: FC = () => {
               return (
                 <li key={story.title} className="flex flex-wrap justify-between gap-x-4">
                   <span>
-                    Story {LETTERS[i]}, {story.title.replace(/^[A-Z]/, (first) => first.toLowerCase())}: {plural(real, 'night')} booked
+                    Story {LETTERS[i]}, {story.spans.some((s) => story.title.startsWith(`${s.name} `)) ? story.title : story.title.replace(/^[A-Z]/, (first) => first.toLowerCase())}: {plural(real, 'night')} booked
                   </span>
                   <span className="font-medium tabular-nums">
                     we count {Number(counted.toFixed(1))}

@@ -102,9 +102,9 @@ export const Occupancy: FC = () => {
         </>,
         <>
           Of the nights they offered in {month}, the typical listing was booked <N>{pct1(s?.p50)}</N> of the time.
-          Many listings with no bookings that month had some in other months, so a zero rarely means a listing is
+          Most were booked between <N>{pct1(s?.p20)}</N> and <N>{pct1(s?.p80)}</N> of the time. Many listings with no bookings that month had some in other months, so a zero rarely means a listing is
           abandoned. The <em>status</em> column looks at the last 90 nights instead: <N>{int(z?.closed)}</N> active listings
-          were mostly closed by their host, and <N>{int(z?.open)}</N> were open but nobody came. Most were booked between <N>{pct1(s?.p20)}</N> and <N>{pct1(s?.p80)}</N> of the time.
+          were mostly closed by their host, and <N>{int(z?.open)}</N> were open but nobody came.
           <Caveat>
             Counting only short bookings we saw happen and stays guests reviewed, the typical listing was booked {pct1(s?.p50Low)} of the time;
             counting every closing of up to 60 nights as a guest, {pct1(s?.p50High)}. <Estimated>See how to choose</Estimated>.

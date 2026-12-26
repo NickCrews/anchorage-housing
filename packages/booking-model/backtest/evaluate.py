@@ -222,7 +222,7 @@ def main():
     use = data["dates and lengths"]
     habit = made["dates and lengths", ALL][1].set_index("listing_id").review_share
     everything = made["calendar", 2][0].assign(habit=lambda n: n.listing_id.map(habit).fillna(habit.mean()))
-    print(f"{int(use.found.sum()):,} hidden reviews of {use.listing_id.nunique():,} listings, over {len(use) // 2:,} nights from {use.night_date.min():%Y-%m-%d} to {use.night_date.max():%Y-%m-%d}")
+    print(f"{int(use.found.sum()):,} hidden reviews of {use[use.found].listing_id.nunique():,} listings, over {len(use) // 2:,} nights of {use.listing_id.nunique():,} listings from {use.night_date.min():%Y-%m-%d} to {use.night_date.max():%Y-%m-%d}")
     compare(data)
     chances("Chance that each kind of closing was a stay, on all reviews", everything)
     chances("The same for closings no shown review ended, with the shown ones splitting closings", use)

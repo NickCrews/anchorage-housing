@@ -41,7 +41,7 @@ export const STAY_CHANCE = {
   /** Up to `LONGEST_NIGHTS`. */
   longest: 0.5,
   /** Up to `SHORT_NIGHTS` left of a closing that a reviewed stay had the rest of. */
-  rest: 0.8,
+  rest: 0.5,
 } as const;
 /**
  * What is left of the chance of a closing of up to `SHORT_NIGHTS` when another listing of the host closed for
@@ -160,16 +160,22 @@ const HISTORY_STATEMENTS: [table: string, sql: string][] = [
      -- A reviewed stay's checkout starts a new part of a closing, and so does the earliest night it can have begun,
      -- unless the reviewed guest before was still there.
      cuts AS (
-       SELECT listing_id, checkout AS night_date FROM est_reviewed_stays
-       UNION
-       SELECT listing_id, checkout - max_nights
+       SELECT listing_id, checkout AS night_date, checkout FROM est_reviewed_stays
+       UNION ALL
+       SELECT listing_id, checkout - max_nights, checkout
        FROM (SELECT *, lag(checkout, 1, DATE '1970-01-01') OVER (PARTITION BY listing_id ORDER BY checkout) AS before FROM est_reviewed_stays)
        WHERE checkout - max_nights > before
      ),
+     -- A stay that ended after the closing did was not in it, so it does not cut it.
+     cut_nights AS (
+       SELECT DISTINCT c.listing_id, c.night_date
+       FROM closings c JOIN cuts k ON k.listing_id = c.listing_id AND k.night_date = c.night_date
+       WHERE k.checkout <= c.whole_end + 1
+     ),
      parts AS (
-       SELECT c.*, k.night_date IS NOT NULL AS cut,
+       SELECT c.*,
          count(k.night_date) OVER (PARTITION BY c.listing_id, c.available, c.seen_open, c.closed_on, c.closing_key ORDER BY c.night_date) AS part
-       FROM closings c LEFT JOIN cuts k USING (listing_id, night_date)
+       FROM closings c LEFT JOIN cut_nights k USING (listing_id, night_date)
      ),
      split AS (
        SELECT *,
@@ -202,7 +208,8 @@ const HISTORY_STATEMENTS: [table: string, sql: string][] = [
        CASE WHEN NOT available THEN closing_nights < whole_nights END AS is_part,
        r.night_date IS NOT NULL OR (NOT available AND e.checkout IS NOT NULL) AS reviewed,
        -- Whether a stay that ended with the closing, or after the night if it was open, would show its review by now.
-       -- The end of a part just before a reviewed stay is a guess, so no review there means little.
+       -- The end of a part just before a reviewed stay is a guess, so no review there means little. Nor does one
+       -- on open nights that a later review ends a stretch of: hidden reviews are predicted worse if it counts.
        coalesce(closing_end = whole_end AND (CASE WHEN available THEN s.night_date ELSE closing_end END) + 1 BETWEEN w.known_from AND w.known_to, false) AS review_known,
        CASE WHEN NOT available THEN closing_min_nights END AS closing_min_nights,
        CAST(s.night_date - read_on AS INTEGER) AS days_unread

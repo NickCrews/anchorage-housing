@@ -14,7 +14,7 @@ export const AFTER = 15;
 export const STATE_LOOK: Record<NightState, { color: string; label: string }> = {
   booked_observed: { color: COLOR.booked, label: 'Likely booked' },
   booked_inferred: { color: COLOR.bookedInferred, label: 'Likely booked, though we did not see it close' },
-  unsold: { color: COLOR.unsold, label: 'Closed too briefly for a stay' },
+  unsold: { color: COLOR.unsold, label: "Too short to book, or at the host's cutoff" },
   long_closing: { color: COLOR.accent, label: 'Over a week: a long stay, or the host' },
   blocked: { color: COLOR.blocked, label: 'Over 60 nights: the host' },
   available: { color: COLOR.available, label: 'Open' },
@@ -41,9 +41,10 @@ export const Timeline: FC<{ id: string }> = ({ id }) => {
   const [over, setOver] = useState<{ night: number; run: number } | null>(null);
   const between = `BETWEEN (SELECT latest_run_date - ${BEFORE} FROM est_run_dates) AND (SELECT latest_run_date + ${AFTER} FROM est_run_dates)`;
   const { previous: nights, loading, error } = useQuery(
-    `SELECT night_date AS night, s.state, s.closed_on AS closed, s.closing_checkout AS ends, s.reviewed, s.shared, n.booked, c.checkout IS NOT NULL AS checkout, c.min_nights AS least, c.max_nights AS most
+    `SELECT night_date AS night, s.state, s.closed_on AS closed, s.closing_checkout AS ends, s.reviewed, s.shared, n.booked, c.checkout IS NOT NULL AS checkout, c.min_nights AS least, c.max_nights AS most, f.first_read
       FROM est_night_states s JOIN est_nights n USING (listing_id, night_date) LEFT JOIN est_reviewed_stays c ON c.listing_id = s.listing_id AND c.checkout = s.night_date
-      WHERE s.listing_id = TRY_CAST(${sqlString(id)} AS BIGINT) AND s.night_date ${between} ORDER BY night_date`,
+      LEFT JOIN (SELECT listing_id, night_date, min(valid_from) AS first_read FROM airbnb_calendar_status WHERE listing_id = TRY_CAST(${sqlString(id)} AS BIGINT) GROUP BY ALL) f ON f.listing_id = s.listing_id AND f.night_date = s.night_date
+      WHERE s.listing_id = TRY_CAST(${sqlString(id)} AS BIGINT) AND s.night_date ${between} ORDER BY s.night_date`,
     'database',
   );
   const { previous: open } = useQuery(
@@ -67,6 +68,13 @@ export const Timeline: FC<{ id: string }> = ({ id }) => {
   const y = (run: number) => top + ((run - start) / DAY) * 7;
   const last = Number(nights.at(-1)!.night);
   const bottom = y(runs.at(-1)!) + 8;
+  const width = Math.max(x(last) + cell + 4, 200);
+  /** Moves to the night before or after, for readers with no pointer. */
+  const step = (by: number) => {
+    const at = over ? nights.findIndex((n) => Number(n.night) === over.night) + by : by > 0 ? 0 : nights.length - 1;
+    const next = nights[at];
+    if (next) setOver({ night: Number(next.night), run: runs.at(-1)! });
+  };
   const seenOpen = (night: number, run: number) => open.some((o) => Number(o.night) === night && Number(o.from) <= run && (o.until == null || Number(o.until) > run));
   const hovered = over && nights.find((n) => Number(n.night) === over.night);
   const pointed = hovered ? (hovered.state as NightState) : null;
@@ -78,11 +86,18 @@ export const Timeline: FC<{ id: string }> = ({ id }) => {
     <div>
       <div className="overflow-x-auto">
         <svg
-          viewBox={`0 0 ${x(last) + cell + 4} ${bottom + 56}`}
-          className="block w-full min-w-[640px]"
-          role="img"
-          aria-label="A listing's calendar: nights across, the days we looked down, colored by whether each night was open or how it closed"
-          onPointerLeave={() => setOver(null)}
+          viewBox={`0 0 ${width} ${bottom + 56}`}
+          className="block w-full"
+          style={{ minWidth: Math.min(width, 640), maxWidth: width * 1.4 }}
+          role="group"
+          tabIndex={0}
+          onKeyDown={(e) => {
+            if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+            e.preventDefault();
+            step(e.key === 'ArrowRight' ? 1 : -1);
+          }}
+          aria-label="A listing's calendar: nights across, the days we looked down, colored by whether each night was open or how it closed. Left and right arrows move between nights."
+          onPointerLeave={(e) => e.pointerType === 'mouse' && setOver(null)}
         >
           <text x={left} y={10} fontSize={10} className="fill-muted-foreground">
             Nights →
@@ -92,7 +107,8 @@ export const Timeline: FC<{ id: string }> = ({ id }) => {
           {runs.map((run) =>
             nights.map((n) => {
               const night = Number(n.night);
-              if (night <= run) return null;
+              // Before the first reading we do not know what it was.
+              if (night <= run || run < Number(n.first_read)) return null;
               const isOpen = seenOpen(night, run);
               const same = pointed && pointed !== 'available' && n.closed === hovered!.closed && n.ends === hovered!.ends && n.state === hovered!.state;
               return (
@@ -158,7 +174,7 @@ export const Timeline: FC<{ id: string }> = ({ id }) => {
             {Boolean(hovered.shared) && !hovered.reviewed && " Another of the host's listings closed for the same nights."}
           </>
         ) : (
-          <span className="text-muted-foreground">Point at a night. Read down a column to follow one night as it got closer.</span>
+          <span className="text-muted-foreground">Point at a night, or tap it. Read down a column to follow one night as it got closer.</span>
         )}
       </p>
       <div className="text-muted-foreground mt-1 flex flex-wrap gap-x-4 gap-y-1 text-xs">

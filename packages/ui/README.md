@@ -182,9 +182,8 @@ tables after the database loads, with the SQL in
 table holds and how the rules are tested. `src/estimates/evidence.ts` has the test
 results `/how-we-estimate` shows; update it when they change.
 
-A reader can change what they assume: which closed nights count as booked, how
-many nights closed together can be one stay, and what guests pay compared
-with the asking price (`DEFAULT_ASSUMPTIONS`).
+A reader can change what they assume: which closed nights count as booked, and
+what guests pay compared with the asking price (`DEFAULT_ASSUMPTIONS`).
 One dialog, `src/estimates/EstimatesDialog.tsx`, explains the estimates, works
 them through for a listing and holds those choices, for the report and every
 other page. `Estimated` makes any words a button that opens it, and a column
