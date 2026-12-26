@@ -7,7 +7,7 @@ import { Estimated } from '../estimates/Estimated';
 import { int, mediumDate } from '../format';
 import { shortAddress, titleCaseAddress } from './address';
 import { NamesMatched } from './Evidence';
-import { RecordBadge, recordName, renderValue, Tag, TypeIcon } from './Badge';
+import { othersOf, RecordBadge, recordName, renderValue, Tag, TypeIcon } from './Badge';
 import { Proof } from './Proof';
 import { openRecord, searchOf, type OpenRecord } from './route';
 import { cardCountsSql, isIn, nearby, PARCELS, placedWhere, recordsTable } from '../queries/profile';
@@ -36,6 +36,8 @@ interface Section {
   title: string;
   help: string;
   cards: Cards[];
+  /** Names the source gives beside the linked records, matched to none. */
+  unmatched?: string[];
   /** Why it has no records; a section without a reason is left out when empty. */
   empty?: ReactNode;
   /** What the cards leave out. */
@@ -67,13 +69,13 @@ const CARDS: Record<RecordType, Card> = {
   parcel: {
     subtitle: (row) => line(text(row.community_council), text(row.land_use), 'Parcel ' + String(row.id)),
     tags: ['owner_lives_there'],
-    about: ['owned_by', 'owners_not_matched', 'owner_city'],
+    about: ['owned_by', 'owner_city'],
     stats: ['appraised_total_value', 'living_units', 'zoning_district'],
   },
   dwelling: {
     subtitle: (row) => line(row.address == null ? 'Address not known' : row.unit_unknown ? 'Unit not known' : null, text(row.dwelling_type), bedrooms(row.bedrooms), text(row.community_council)),
     tags: ['owner_lives_there', 'str_status'],
-    about: ['owned_by', 'owners_not_matched'],
+    about: ['owned_by'],
     // What its listings earn is theirs, and is set apart (`FromListings`).
     stats: [],
   },
@@ -233,6 +235,7 @@ function sectionsOf(type: RecordType, id: string, row: Row): Section[] {
     return {
       ...section,
       cards: section.cards.map((c) => ({ ...c, says })),
+      unmatched: othersOf(column, row),
       empty: name ? (
         <>
           <span className="mb-1.5 flex flex-wrap items-center gap-2 text-sm">
@@ -406,14 +409,14 @@ export const Linked: FC<{ type: RecordType; id: string; row: Row }> = ({ type, i
 };
 
 const LinkedSection: FC<{ section: Section; self: OpenRecord; row: Row }> = ({ section, self, row }) => {
-  const { title, help, cards, empty, rest } = section;
+  const { title, help, cards, unmatched = [], empty, rest } = section;
   const { rows, loading, error } = useQuery(cardCountsSql(cards));
   const found = cards.flatMap((c) => {
     const n = Number(rows.find((r) => r.type === c.type)?.n ?? 0);
     return n > 0 ? [{ ...c, n }] : [];
   });
   if (!error && found.length === 0 && (loading || !empty)) return null;
-  const total = found.reduce((sum, c) => sum + c.n, 0);
+  const total = found.reduce((sum, c) => sum + c.n, unmatched.length);
   return (
     <section className="mt-6">
       <h3 className="mb-2 flex items-center gap-1.5 border-b pb-1 font-semibold">
@@ -428,8 +431,8 @@ const LinkedSection: FC<{ section: Section; self: OpenRecord; row: Row }> = ({ s
         <div className="text-muted-foreground text-xs leading-relaxed">{empty}</div>
       ) : (
         <div className="space-y-3">
-          {found.map((c) => (
-            <CardGrid key={c.type} cards={c} count={c.n} self={self} hosts={isPersonOrOrg(self.type) ? list(row.host_ids) : []} titled={found.length > 1 || (cards.length > 1 && !isPersonOrOrg(c.type))} />
+          {found.map((c, i) => (
+            <CardGrid key={c.type} cards={c} count={c.n} unmatched={i === found.length - 1 ? unmatched : []} self={self} hosts={isPersonOrOrg(self.type) ? list(row.host_ids) : []} titled={found.length > 1 || (cards.length > 1 && !isPersonOrOrg(c.type))} />
           ))}
         </div>
       )}
@@ -469,12 +472,14 @@ const NamedOn: FC<{ row: Row }> = ({ row }) => {
 const CardGrid: FC<{
   cards: Cards;
   count: number;
+  /** Names to show after the cards, matched to no record. */
+  unmatched: string[];
   self: OpenRecord;
   /** The hosts matched to the person or company whose profile it is. */
   hosts: string[];
   /** Names the type, in a section of several. */
   titled: boolean;
-}> = ({ cards, count, self, hosts, titled }) => {
+}> = ({ cards, count, unmatched, self, hosts, titled }) => {
   const { type, where, roles = [], says } = cards;
   const [shown, setShown] = useState(SHOWN);
   // `previous` keeps the cards on screen while a longer list loads.
@@ -488,9 +493,15 @@ const CardGrid: FC<{
         </h4>
       )}
       {error && <p className="text-destructive text-xs">{error}</p>}
-      <ul className={`grid gap-2 ${count > 1 ? 'sm:grid-cols-2' : ''}`}>
+      <ul className={`grid gap-2 ${count + unmatched.length > 1 ? 'sm:grid-cols-2' : ''}`}>
         {previous.map((row) => (
           <RecordCard key={String(row.id)} type={type} row={row} self={self} hosts={hosts} says={says} roles={roles.filter((r) => r.ids.includes(String(row.id))).map((r) => r.name)} />
+        ))}
+        {unmatched.map((name, i) => (
+          <li key={`${i}:${name}`} className="min-w-0 rounded-md border border-dashed border-slate-400 p-3">
+            <p className="leading-5 break-words">{name}</p>
+            <p className="text-muted-foreground text-xs leading-5">As the Muni's records spell it. Not matched to a person, company or trust yet.</p>
+          </li>
         ))}
       </ul>
       {more > 0 && (
@@ -590,7 +601,7 @@ export const CardContent: FC<RecordCardProps> = ({ type, row, self, hosts = [], 
       // A link back to the profile's own record says nothing new.
       const known = !('to' in column) ? [] : self && typesOf(column.to).includes(self.type) ? [self.id] : column.to === 'host' ? hosts : [];
       const values = list(row[key]);
-      if (values.length > 0 && values.every((x) => known.includes(x))) return [];
+      if (values.length > 0 && values.every((x) => known.includes(x)) && othersOf(column, row).length === 0) return [];
       const same = SAME_AS[key];
       return same && placed(values) === placed(list(row[same])) ? [] : [column];
     });

@@ -48,8 +48,8 @@ export type Column = ColumnKind & {
   label: string;
   /** For a link: the column holding the linked record's label, when the row has it. */
   labelKey?: string;
-  /** For links a reviewer makes: the column with the name the source gives, shown until they do, and whether the row has the officials of that name's company (`owner_officials`). */
-  unlinked?: { name: string; officials?: true };
+  /** For links a reviewer makes: the column with the name the source gives, shown until they do, and whether the row has the officials of that name's company (`owner_officials`). `others`: the column listing whom that name includes besides those linked, shown after them. */
+  unlinked?: { name: string; officials?: true; others?: string };
   /** For links to people and companies: the row's list of what each link rests on. */
   notes?: string;
   /** For links to companies: leaves out the people behind them. */
@@ -115,14 +115,9 @@ const ownerName: Column = {
   empty: "No parcel is linked, and the owner's name comes from the parcel.",
 };
 const owner: Column = {
-  key: 'owned_by', label: 'Owner', kind: 'links', to: 'person_or_org', width: 320, unlinked: { name: 'owner_name', officials: true },
-  help: "Who owns it. A company or trust holds who owns it, its trustees and its managers. A manager or officer runs a company and may own none of it. A solid outline is a person or company matched to the owner of record in review, mostly for short-term rentals. A dashed outline is the name as the Muni's or the State's records give it. Point at a badge to see what its link rests on.",
+  key: 'owned_by', label: 'Owners', kind: 'links', to: 'person_or_org', width: 320, unlinked: { name: 'owner_name', officials: true, others: 'owners_not_matched' },
+  help: "Who owns it. A company or trust holds who owns it, its trustees and its managers. A manager or officer runs a company and may own none of it. A solid outline is a person or company matched to the owner of record in review, mostly for short-term rentals. A dashed outline is a name as the Muni's or the State's records give it, not matched to anyone yet. A parcel can have both. Point at a badge to see what its link rests on.",
   empty: (row) => (row.owner_name ? `The name is from the Muni's records${Array.isArray(row.owner_officials) && row.owner_officials.length ? ", and who is behind it from the company's filing with the State" : ''}. It is not matched to a person or company yet.` : "No parcel is linked, so the owner isn't known."),
-};
-const ownersNotMatched: Column = {
-  key: 'owners_not_matched', label: 'Other owners', kind: 'tags', width: 170,
-  help: "Whom else the owner of record names, as the Muni spells it, when only some of them were matched to a person.",
-  empty: 'Everyone the owner of record names was matched to a person or company, or nobody was. The owner of record has the names.',
 };
 const exemption: Column = {
   key: 'has_homeowner_exemption', label: 'Homeowner exemption', kind: 'bool', width: 130,
@@ -240,7 +235,6 @@ export const RECORDS: Record<RecordType, RecordTypeInfo> = {
     columns: [
       { key: 'label', label: 'Address', kind: 'text', width: 210, address: true, help: "The site address in the Muni's parcel records. Vacant land often has none, and then the parcel id is shown." },
       owner,
-      ownersNotMatched,
       { key: 'parcel_type', label: 'Type', kind: 'tag', width: 130, ...PARCEL_TYPE, help: "The Muni's appraisal grouping. Each condo unit is a parcel of its own; an apartment building is one parcel. See Land use for finer detail." },
       { key: 'living_units', label: 'Living units', kind: 'int', width: 120, help: parcelUnits, empty: noUnits, zero: noUnits },
       { key: 'appraised_total_value', label: 'Appraised value', kind: 'money', width: 130, help: "The Muni's appraised value of land and buildings together. Made for property tax: it can trail the market, and it is not a sale price.", empty: "The Muni's records give no value.", zero: 'The Muni puts no value on it. This is common for land a government or utility owns, or that several condos share.' },
@@ -276,7 +270,6 @@ export const RECORDS: Record<RecordType, RecordTypeInfo> = {
       { key: 'bedrooms', label: 'Bedrooms', kind: 'int', width: 110, appliesTo: (row) => row.bedrooms != null, help: 'As its Airbnb listing states. Known only for dwellings listed whole.', empty: 'Bedrooms come from an Airbnb listing of the whole dwelling, and it has none.', zero: 'A studio.' },
       { key: 'str_status', label: 'STR status', kind: 'tag', width: 150, ...STR_STATUS, help: 'Whether the dwelling is a short-term rental now: listed on Airbnb whole, listed by the room, or registered with no active Airbnb listing. It can still be one that is on another site or that could not be traced.' },
       owner,
-      ownersNotMatched,
       { key: 'listing_ids', label: 'Listings', kind: 'links', to: 'listing', width: 230, help: 'Active Airbnb listings of this dwelling, of rooms in it, or of it together with others, such as a whole triplex. One dwelling can have several, for example from two managers.', empty: (row) => (row.str_status === 'registered' ? 'It is registered as a short-term rental, but no active Airbnb listing shows its id. It may be listed on another site, or not rented now.' : 'No active Airbnb listing was traced to it.') },
       { key: 'registration_ids', label: 'Registrations', kind: 'links', to: 'registration', width: 200, help: 'Short-term rental registrations at this dwelling, active or not.', empty: 'No short-term rental registration was found at its address.' },
       { key: 'host_ids', label: 'Hosts', kind: 'links', to: 'host', width: 180, help: 'The Airbnb accounts its listings run from. Often a property manager rather than the owner.', empty: 'It has no active Airbnb listing, so no host.' },
