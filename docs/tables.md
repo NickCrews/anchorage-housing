@@ -406,7 +406,8 @@ The files are the record; see
 - `curated_name_load_runs`: one row per load, with the git commit of
   `curated/names/`.
 - `derived_name_links`: `name_key`, `address_key`, `linked_id` and `rule`
-  (`one_filing` or `one_voter`), the links made by rule. Read `name_links`.
+  (`one_filing`, `one_voter`, `each_voter`, `owner_registered` or
+  `host_first_name`), the links made by rule, one row per person a name lists. Read `name_links`.
 - `derived_name_keys`, `derived_address_keys`: the keys of every name and
   address in the sources, refreshed on each connection. The views compute
   any key missing from them, so a stale cache is slower, not wrong.
@@ -422,8 +423,8 @@ The files are the record; see
 - `name_mentions_resolved` *(view)*: `name_mentions` with `status`
   (`linked`, `conflict`, `ignored`, `unlinked`), `linked_ids` (one, or
   each that a name lists), `conflict_ids` and `rule`
-  that links it: `reviewed_at_address`, `reviewed_name`, `one_filing` or
-  `one_voter`.
+  that links it: `reviewed_at_address`, `reviewed_name`, or one of the
+  rules in `derived_name_links`.
 - `name_links` *(view)*: one row per mention and `linked_id` it is linked to,
   with `ids_named`, how many the mention names.
 - `name_facts` *(view)*: what reviewers recorded about each evidence key, hosts,

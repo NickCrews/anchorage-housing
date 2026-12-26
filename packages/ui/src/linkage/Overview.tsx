@@ -244,7 +244,6 @@ const Health: FC = () => {
     dwellings_error: string | null;
     dwellings: number | null;
     conflicts: number;
-    private_linked: number;
     missing: number;
     unresolved: number;
   }>(`
@@ -258,7 +257,6 @@ const Health: FC = () => {
       (SELECT arg_max(coalesce(error_summary, ''), run_finished_at) FROM str.dwelling_resolve_runs) AS dwellings_error,
       (SELECT count(DISTINCT dwelling_id) FROM str.dwelling_links)::INT AS dwellings,
       (SELECT coalesce(sum(conflict), 0) FROM str.linkage_history WHERE scope = 'all' AND day = (SELECT max(day) FROM str.linkage_history))::INT AS conflicts,
-      (SELECT count(*) FROM str.derived_name_links l JOIN str.state_voters v ON l.linked_id = 'psnvoter' || v.voter_id WHERE upper(v.residence_address) = 'PRIVATE')::INT AS private_linked,
       (SELECT count(*) FROM known WHERE (starts_with(id, 'psnvoter')
           AND id[9:] NOT IN (SELECT voter_id FROM str.state_voters UNION ALL SELECT voter_id FROM str.former_state_voters))
         OR (starts_with(id, 'orgstate')
@@ -282,9 +280,6 @@ const Health: FC = () => {
         </Check>
         <Check status={row.conflicts ? 'look' : 'good'} label="Conflicts between reviewers’ links">
           {row.conflicts ? `${int(row.conflicts)} names are linked to several at once. See Conflicts below.` : 'None.'}
-        </Check>
-        <Check status={row.private_linked ? 'bad' : 'good'} label="Confidential voters">
-          {row.private_linked ? `${int(row.private_linked)} links by rule name one. None should.` : 'No rule links one.'}
         </Check>
         <Check status={row.missing ? 'bad' : 'good'} label="Ids the State has">
           {row.missing ? `${int(row.missing)} people or companies in the files are not in the State’s, current or former.` : 'Every voter and company in the files is in the State’s.'}

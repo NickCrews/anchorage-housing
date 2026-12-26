@@ -294,12 +294,24 @@ Each `pnpm names load` works out `derived_name_links` afresh, after the files:
 - `one_voter`: exactly one voter has the name and lives or gets mail at the
   address. The name must hold their first name, surname and suffix, and nothing
   but those and their middle name or its initial.
+- `each_voter`: the same for each person in a name that lists several, such as a
+  couple on a deed. Unless all of them are found, none is linked.
+- `owner_registered`: a registrant is an owner of the parcel they registered. The
+  name they gave holds the owner's first name and surname, or is the trade name of
+  the one State licensee who is that owner. A trade name has to lead to the
+  owner of every parcel registered under it whose owner is known.
+- `host_first_name`: a host or co-host is the one person with their first name
+  among the owners and registrants behind their listings, or else a voter with an
+  owner's surname at the owner's mailing address. They have to be behind at least
+  half of the listings.
 
-Neither links a name that goes on to a second owner after an `&`.
+Each builds on the links before it, the reviewed ones included.
 
-What a reviewer recorded outranks both, `is_not` included. A mail drop is no
-evidence of a person. **No rule links a voter whose residence is `PRIVATE`**: a
-link to a dwelling could publish the address they asked to keep confidential.
+What a reviewer recorded outranks them all, `is_not` included. A mail drop is no
+evidence of a person. A voter whose residence is `PRIVATE` is matched by the
+mailing address the list gives, and **nothing infers where they live**: do not use
+their precinct or a parcel they own as evidence of a home, and do not say in a
+note, which is public, which address agrees.
 A voter or company known only from a State license is left out, as it has no
 known tie to housing here. `linkNamesSql` in `packages/db/src/nameViews.ts` has
 the rules, and the `rule` column of `name_links` says what made each link.
@@ -327,7 +339,9 @@ An agent reviewing proposals records itself in `--by`, so its links can
 be audited or reverted as a set. Prefer leaving a key unlinked to guessing:
 an unlinked key stays in the backlog, a wrong link hides there.
 [`docs/research/entities/review_girdwood.py`](docs/research/entities/review_girdwood.py)
-is the first such review, with its rules.
+is the first such review, with its rules, and
+[`review_accounts.ts`](docs/research/entities/review_accounts.ts) finds the voters
+behind hosts and co-hosts from licensees, company officials and addresses.
 
 ### Professional licenses
 

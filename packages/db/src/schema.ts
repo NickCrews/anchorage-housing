@@ -1323,7 +1323,7 @@ export const derivedAddressKeys = pgTable(
 
 /**
  * Who a name is, where a rule can tell and no reviewer has said: one row per
- * evidence key. Worked out afresh by each `names load`, from the sources and
+ * evidence key and person or organization it names. Worked out afresh by each `names load`, from the sources and
  * the reviewed facts (`linkNamesSql`).
  */
 export const derivedNameLinks = pgTable(
@@ -1335,7 +1335,7 @@ export const derivedNameLinks = pgTable(
     // NAME_RULES
     rule: varchar('rule').notNull(),
   },
-  (t) => [primaryKey({ columns: [t.nameKey, t.addressKey] })],
+  (t) => [primaryKey({ columns: [t.nameKey, t.addressKey, t.linkedId] })],
 );
 
 // --------------------------------------------------------------------------

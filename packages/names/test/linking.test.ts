@@ -10,7 +10,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { connect } from '@anchorage-housing/db/connect';
 import type { Database } from '@anchorage-housing/db/database';
-import { propertyParcels, stateBusinessLicenses, stateEntities, stateVoters } from '@anchorage-housing/db/schema';
+import { muniLicensePageReads, propertyParcels, stateBusinessLicenses, stateEntities, stateVoters } from '@anchorage-housing/db/schema';
 
 import { NameFilesError } from '../src/files.ts';
 import { loadNames } from '../src/load.ts';
@@ -244,17 +244,16 @@ describe('links by rule', () => {
     const linked = { status: 'linked', rule: 'one_voter', linked_ids: ['psnvoter1'] };
     expect(await statusOf('property_parcels', '1')).toMatchObject(linked);
     expect(await statusOf('property_parcels', '2')).toMatchObject(linked);
-    // Another address, another middle initial and a couple are left to a reviewer.
+    // Another address, another middle initial and a couple with one of them unknown are left to a reviewer.
     for (const other of ['3', '4', '5']) expect(await statusOf('property_parcels', other)).toMatchObject({ status: 'unlinked', rule: null });
     expect(await db.rows('SELECT person_id, name, parcels FROM people')).toEqual([{ person_id: 'psnvoter1', name: 'Jane Ann Doe', parcels: 2 }]);
   });
 
-  it('leave two voters it could be, one whose residence is confidential, and a mail drop', async () => {
+  it('leave two voters it could be and a mail drop, and match a confidential voter by mailing address alone', async () => {
     await db.appendRows(stateVoters, [
       voter('1', 'John', 'A', 'Roe', '1 ELM ST'),
       voter('2', 'John', 'B', 'Roe', '1 ELM ST'),
       voter('3', 'Ann', null, 'Poe', 'PRIVATE', 'PO BOX 7'),
-      // One of the two it could be is confidential.
       voter('4', 'Bea', 'C', 'Moe', 'PRIVATE', 'PO BOX 8'),
       voter('5', 'Bea', 'D', 'Moe', '8 ELM ST', 'PO BOX 8'),
       voter('6', 'Sam', null, 'Zoe', '6 ELM ST', '3705 ARCTIC BLVD'),
@@ -268,7 +267,76 @@ describe('links by rule', () => {
     ]);
     await write(dir, { mailDrops: [{ addressKey: '3705 ARCTIC BLVD 99587', ...REVIEW }] });
     await loadNames(db, dir);
-    expect(await db.rows('SELECT record_key, linked_id FROM name_links')).toEqual([{ record_key: '2', linked_id: 'psnvoter2' }]);
+    expect(await db.rows('SELECT record_key, linked_id FROM name_links ORDER BY 1')).toEqual([
+      { record_key: '2', linked_id: 'psnvoter2' },
+      { record_key: '3', linked_id: 'psnvoter3' },
+    ]);
+  });
+
+  it('make a name that lists several the voter each is, or link none of them', async () => {
+    await db.appendRows(stateVoters, [
+      voter('1', 'Jane', 'Ann', 'Doe', '1 ELM ST'),
+      voter('2', 'John', 'B', 'Doe', '1 ELM ST'),
+      voter('3', 'Kim', null, 'Lee', '1 ELM ST'),
+      voter('4', 'Alexandria', 'Marie', 'Roe', '2 ELM ST'),
+      voter('5', 'Bartholomew', null, 'Roe', '2 ELM ST'),
+      voter('6', 'Ann', null, 'Poe', '3 ELM ST'),
+      voter('7', 'Sam', 'A', 'Poe', '3 ELM ST'),
+      voter('8', 'Sam', 'B', 'Poe', '3 ELM ST'),
+    ]);
+    await db.appendRows(propertyParcels, [
+      parcel('1', 'DOE JANE A & JOHN', '1 ELM ST'),
+      parcel('2', 'DOE JANE 50% & LEE KIM 50%', '1 ELM ST'),
+      parcel('3', 'DOE JANE & JOHN & BOB', '1 ELM ST'),
+      // Cut at 30 characters.
+      parcel('4', 'ROE BARTHOLOMEW & ALEXANDRIA M', '2 ELM ST'),
+      parcel('5', 'ROE  BARTHOLOMEW  & ALEXANDRIA', '2 ELM ST'),
+      parcel('6', 'ROE   BARTHOLOMEW   & ALEXANDR', '2 ELM ST'),
+      parcel('7', 'POE ANN & SAM', '3 ELM ST'),
+      parcel('8', 'DOE JANE & JOHN', '9 FAR RD'),
+      parcel('9', 'DOE JANE & JOHN TRUST', '1 ELM ST'),
+    ]);
+    await loadNames(db, dir);
+    expect(await db.rows("SELECT record_key, rule, list(linked_id ORDER BY linked_id) AS ids FROM name_links GROUP BY ALL ORDER BY 1")).toEqual([
+      { record_key: '1', rule: 'each_voter', ids: ['psnvoter1', 'psnvoter2'] },
+      { record_key: '2', rule: 'each_voter', ids: ['psnvoter1', 'psnvoter3'] },
+      ...['4', '5', '6'].map((record_key) => ({ record_key, rule: 'each_voter', ids: ['psnvoter4', 'psnvoter5'] })),
+    ]);
+    // Ruling out one leaves nobody: the other would read as the whole couple.
+    await write(dir, { nameLinks: [link('A DOE JANE JOHN', '1 ELM ST 99587', 'psnvoter2', 'is_not')] });
+    await loadNames(db, dir);
+    expect(await statusOf('property_parcels', '1')).toMatchObject({ status: 'unlinked', linked_ids: null });
+  });
+
+  it('make a registrant the owner of the parcel they name, or trade as at the State', async () => {
+    await db.appendRows(stateVoters, [voter('1', 'Jane', 'Ann', 'Doe', '1 ELM ST'), voter('2', 'Ann', null, 'Poe', '2 ELM ST'), voter('3', 'Sam', null, 'Zoe', '3 ELM ST')]);
+    await db.appendRows(propertyParcels, [parcel('1', 'DOE JANE', '1 ELM ST'), parcel('2', 'POE ANN', '2 ELM ST'), parcel('3', 'ZOE SAM', '3 ELM ST')]);
+    await db.appendRows(stateBusinessLicenses, [
+      stateLicense('1', 'Ann Poe', 'Moose House', 'PO BOX 1'),
+      stateLicense('2', 'Ann Poe', 'Cozy Cabin', 'PO BOX 1'),
+      stateLicense('3', 'Ann Poe', 'True North', 'PO BOX 1'),
+      stateLicense('4', 'Bob Roe', 'True North', 'PO BOX 2'),
+    ]);
+    const registered = (n: number, businessName: string, parcelId: string) => ({
+      cityviewLicenseId: n, scrapeDate: '2026-12-01', licenseId: `LC${n}`, businessName, licenseType: 'Short-Term Rentals', status: 'Active', description: null,
+      locations: [{ label: 'Property', value: parcelId, link: null }],
+      issuances: [{ type: 'STR Certificate', issued_date: '2026-05-04', expires_date: '2027-04-30', status: 'Active', number: `STR${n}` }],
+      submittals: [],
+    });
+    await db.appendRows(muniLicensePageReads, [
+      registered(1, 'Jane Doe Rentals', '1'),
+      registered(2, 'Moose House', '2'),
+      // Another owner registered the same trade name.
+      registered(3, 'Cozy Cabin', '2'),
+      registered(4, 'Cozy Cabin', '3'),
+      // Two licensees at the State trade under it.
+      registered(5, 'True North', '2'),
+    ]);
+    await loadNames(db, dir);
+    expect(await db.rows("SELECT record_key, rule, linked_id FROM name_links WHERE role = 'registrant' ORDER BY 1")).toEqual([
+      { record_key: 'STR1', rule: 'owner_registered', linked_id: 'psnvoter1' },
+      { record_key: 'STR2', rule: 'owner_registered', linked_id: 'psnvoter2' },
+    ]);
   });
 
   it('leave a deed that names a second owner, and a name without the suffix its voter has', async () => {

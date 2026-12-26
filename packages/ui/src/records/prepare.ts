@@ -409,9 +409,12 @@ export const RECORD_TABLES: [name: string, sql: string][] = [
      UNION ALL
      SELECT source, record_key, linked_id, name,
             CASE rule WHEN 'one_filing' THEN 'It is the only company at the State with this name.'
-                      ELSE 'They are the only voter with this name who lives or gets mail at the address given.' END,
+                      WHEN 'one_voter' THEN 'They are the only voter with this name and an address that agrees.'
+                      WHEN 'each_voter' THEN 'Each person this name lists is the only voter with their name and an address that agrees.'
+                      WHEN 'owner_registered' THEN 'They own the parcel registered, and the registrant is their name or the name they trade under at the State.'
+                      WHEN 'host_first_name' THEN 'They are the only person with this first name behind the listings.' END,
             NULL, NULL
-     FROM name_links WHERE rule IN ('one_filing', 'one_voter')
+     FROM name_links WHERE NOT starts_with(rule, 'reviewed')
      UNION ALL
      SELECT 'state_voters', v.voter_id, v.person_id, v.voter_name, p.note, p.decided_by, p.decided_on
      FROM person_voters v LEFT JOIN curated_people p USING (person_id)`,

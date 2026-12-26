@@ -109,6 +109,45 @@ Its docstring gives the rules. Of 220 relations, 100 are now `member_of` or
 `trustee_of` with a source, 11 are `manages_for`, and 109 are
 `associated_with`: a shared address does not say that one owns the other.
 
+# The fifth review: voters, and the hosts no rule links
+
+[`review_accounts.ts`](review_accounts.ts) gives people already recorded their
+voter, and looks for who the hosts and co-hosts are that no rule links, by an
+agent (`decided_by` `claude`). Its docstring gives the rules. It was run on
+2026-12-26 against that day's published database, with the voter list of
+2026-04-08.
+
+- **Voters**: 357 people recorded without a voter are the one voter of their name
+  with an address that agrees.
+- **Hosts and co-hosts**: 167 of the 641 unlinked accounts behind active listings:
+
+| evidence | accounts |
+| --- | ---: |
+| a record gives their full name, and an address agrees | 54 |
+| a record gives their full name, or their surname and an address agrees | 71 |
+| an address alone | 31 |
+| a rare surname alone | 11 |
+
+## How far to trust it
+
+- **Chance.** With the accounts' names shuffled, four runs link 7, 5, 2 and 4
+  accounts, about 3 in 100 of the real ones. Most of those are names swapped
+  within one household.
+- **An address alone** can be a tenant or a relative of the owner who has the
+  host's first name. Each `note` says what the link rests on.
+
+The rules added with it were checked the same way, as of the same day:
+
+| rule | check | result |
+| --- | --- | --- |
+| `each_voter` | 208 names a reviewer had linked, with those links taken away | 191 the same people; in the other 17 the rule has a fuller or better spelled answer |
+| `owner_registered` | 39 the same way | 37 the same; in the other 2 it reads the name as written |
+| `host_first_name` | 659 reviewed hosts the same way | 658 the same; the other is one person spelled two ways |
+| `host_first_name` | host names shuffled, five runs | links 0 to 2 accounts, against 155 |
+
+The check of `host_first_name` is partly circular: the reviewed hosts were found from
+the same owners.
+
 # Girdwood, listing by listing
 
 Every active listing in Girdwood was then traced by hand to its host, its

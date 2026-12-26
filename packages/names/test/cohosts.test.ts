@@ -51,11 +51,31 @@ afterEach(async () => {
 });
 
 describe('a co-host with no host account', () => {
+  it('is linked to the one person of their first name behind the listings, unless a reviewer rules them out', async () => {
+    await loadNames(db, dir);
+    expect(await db.rows("SELECT rule, linked_id FROM name_links WHERE role = 'cohost'")).toEqual([{ rule: 'host_first_name', linked_id: id('psn', 1) }]);
+    await write(dir, { cohostLinks: [{ ...cohostLink(BEA, id('psn', 1)), verdict: 'is_not' as const }] });
+    await loadNames(db, dir);
+    expect(await mentions('cohost')).toMatchObject([{ status: 'unlinked', linked_ids: null }]);
+  });
+
+  it('is linked to an owner behind half their listings, not fewer', async () => {
+    const other = (day: string, listingId: bigint) => ({ ...read(day, listingId, 1n, [bea]), registrationId: 'STR9' });
+    await observe('2026-12-02', [read('2026-12-02', 10n, 1n, [bea]), other('2026-12-02', 12n)]);
+    await loadNames(db, dir);
+    expect(await mentions('cohost')).toMatchObject([{ status: 'linked' }]);
+    // Two of five: listing 11 is still active.
+    await observe('2026-12-03', [read('2026-12-03', 10n, 1n, [bea]), ...[12n, 13n, 14n].map((l) => other('2026-12-03', l))]);
+    await loadNames(db, dir);
+    expect(await mentions('cohost')).toMatchObject([{ status: 'unlinked' }]);
+  });
+
   it('is proposed to be the owner of a listing they help run', async () => {
+    await observe('2026-12-02', [10n, 11n].map((l) => read('2026-12-02', l, l - 9n, [{ ...bea, name: 'Doe Rentals' }])));
     await loadNames(db, dir);
     const found = await proposals(db, { all: true, limit: 50 });
     expect(found.filter((p) => p.roles.includes('cohost'))).toMatchObject([
-      { name_key: `AIRBNB COHOST ${BEA}`, example_name: 'Bea', rule: 'owner_of_hosted', linked_id: id('psn', 1), shares_word: true },
+      { name_key: `AIRBNB COHOST ${BEA}`, example_name: 'Doe Rentals', rule: 'owner_of_hosted', linked_id: id('psn', 1), shares_word: true },
     ]);
   });
 
