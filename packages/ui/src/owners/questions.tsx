@@ -30,7 +30,7 @@ import { DwellingTip, Example } from './Tips';
  */
 
 /** One row. */
-export interface Answer {
+interface Answer {
   key: string;
   label: string;
   /** What is true of those in the row, after "Of the 20 owners, 5% (1) ...". */
@@ -225,7 +225,7 @@ const HELP: Record<Help, Omit<Answer, 'key'>> = {
 };
 
 const RUNS: Record<Runs, Omit<Answer, 'key'>> = {
-  own: { label: 'Owners who run only their own', says: 'run only dwellings they own', meaning: 'They own every dwelling they run, or are close to the person who does.', example: 'Maria, who hosts her own cabin.' },
+  own: { label: 'Owners who run only their own', says: 'run only dwellings they own, or whose owner they are close to', meaning: 'They own every dwelling they run, or are close to the person who does.', example: 'Maria, who hosts her own cabin.' },
   both: { label: 'Owners who also run others’', says: 'run dwellings they own and dwellings that belong to someone else', meaning: 'They own some of the dwellings they run, and run others for someone else.', example: 'Maria hosts her own cabin, and co-hosts her neighbor’s.' },
   others: {
     label: 'Those who run only other people’s',

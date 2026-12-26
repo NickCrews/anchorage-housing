@@ -220,6 +220,7 @@ const TABLES: [name: string, sql: string][] = [
   ],
   // Owners matched to a voter whose address is private on the list, by a reviewer's or a rule's link or by the same first name, surname
   // and mailing address. The precinct they vote in says whether they live in the Muni, never where in it: it has thousands of voters.
+  // `place` is null where the precinct has no voter with a public address. `is_linked` is false for the report's own matches alone.
   [
     'who_precincts',
     `WITH names AS (
@@ -235,32 +236,20 @@ const TABLES: [name: string, sql: string][] = [
      voters AS (
         SELECT s.voter_id, ${words('s.last_name')} AS last_words, ${words('s.first_name')} AS first_words, ${addressKey('s.mailing_address1')} AS mail_key,
                p.place, ${VOTED_LATELY} AS voted_lately
-        FROM state_voters s JOIN precincts p USING (district_precinct)
+        FROM state_voters s LEFT JOIN precincts p USING (district_precinct)
         WHERE s.residence_address ILIKE 'PRIVATE%'
      ),
      matched AS (
-        SELECT n.owner_id, v.voter_id, false AS by_reviewer
+        SELECT n.owner_id, v.voter_id, false AS by_reviewer, false AS is_linked
         FROM name_word n JOIN voters v ON v.last_words[1] = n.word JOIN who_owner_parcels o ON o.owner_id = n.owner_id AND v.mail_key IN (o.mail_key, o.parcel_key)
         WHERE len(v.first_words) > 0 AND list_has_all(n.name_words, v.first_words)
           AND list_has_all(list_filter(n.name_words, lambda x: NOT list_contains(v.first_words, x)), v.last_words)
         UNION ALL
-        SELECT e.owner_id, p.voter_id, e.by_reviewer FROM who_owner_names e JOIN person_voters p ON p.person_id = e.linked_id WHERE p.residence_private
+        SELECT e.owner_id, p.voter_id, e.by_reviewer, true FROM who_owner_names e JOIN person_voters p ON p.person_id = e.linked_id WHERE p.residence_private
      ),
-     each AS (SELECT owner_id, voter_id, bool_or(by_reviewer) AS by_reviewer FROM matched GROUP BY 1, 2)
-     SELECT owner_id, arg_min(place, (NOT voted_lately)::INTEGER * 10 + (place <> 'muni')::INTEGER) AS place, bool_or(voted_lately) AS voted_lately, bool_and(by_reviewer) AS by_reviewer
+     each AS (SELECT owner_id, voter_id, bool_or(by_reviewer) AS by_reviewer, bool_or(is_linked) AS is_linked FROM matched GROUP BY 1, 2)
+     SELECT owner_id, arg_min(place, (NOT voted_lately)::INTEGER * 10 + (place <> 'muni')::INTEGER) AS place, bool_or(voted_lately) AS voted_lately, bool_and(by_reviewer) AS by_reviewer, bool_or(is_linked) AS is_linked
      FROM each JOIN voters USING (voter_id) GROUP BY 1`,
-  ],
-  // Owners whose name is one voter's alone, though no address agrees: the ones worth a reviewer's look.
-  [
-    'who_name_only',
-    `WITH person AS (SELECT DISTINCT owner_id, name_words FROM who_owner_parcels WHERE NOT is_company AND owner_id NOT IN (SELECT owner_id FROM who_voters)),
-     word AS (SELECT owner_id, name_words, unnest(name_words) AS word FROM person),
-     voters AS (SELECT voter_id, ${words('last_name')} AS last_words, ${words('first_name')} AS first_words FROM state_voters
-                WHERE split_part(regexp_replace(upper(last_name), '[^A-Z0-9]+', ' ', 'g'), ' ', 1) IN (SELECT word FROM word))
-     SELECT w.owner_id, count(DISTINCT v.voter_id)::INTEGER AS voters FROM word w JOIN voters v ON v.last_words[1] = w.word
-     WHERE len(v.first_words) > 0 AND list_has_all(w.name_words, v.first_words)
-       AND list_has_all(list_filter(w.name_words, lambda x: NOT list_contains(v.first_words, x)), v.last_words)
-     GROUP BY 1`,
   ],
   // Where the owner of each listed dwelling lives, by the first of the rules in \`Method.tsx\` that applies.
   [
@@ -289,7 +278,10 @@ const TABLES: [name: string, sql: string][] = [
      billed AS (SELECT owner_id, count(DISTINCT parcel_id) AS homes FROM parcels WHERE mail_key = parcel_key GROUP BY 1),
      ruled AS (
         SELECT p.*, e.place AS exempt_place, v.place AS voter_place, r.place AS precinct_place, r.by_reviewer AS precinct_reviewed,
-               CASE WHEN p.is_exempt THEN 'exemption_here'
+               -- The site never says that someone it links to a voter whose address is private lives at a dwelling, or claims one as their home.
+               CASE WHEN r.is_linked AND r.place IS NOT NULL AND (p.owner_state = 'AK' OR p.owner_state IS NULL OR r.voted_lately) THEN 'precinct'
+                    WHEN r.is_linked THEN CASE WHEN p.owner_state IS NOT NULL OR p.owner_city IS NOT NULL THEN 'bill_elsewhere' ELSE 'none' END
+                    WHEN p.is_exempt THEN 'exemption_here'
                     WHEN p.voter_here AND (p.owner_state = 'AK' OR p.owner_state IS NULL OR p.voted_here) THEN 'voter_here'
                     WHEN e.place IS NOT NULL THEN 'exemption_elsewhere'
                     -- A voter registered here whose tax bill leaves Alaska and who has not voted lately has probably moved.
@@ -306,7 +298,8 @@ const TABLES: [name: string, sql: string][] = [
                  WHEN basis = 'precinct' THEN CASE WHEN precinct_reviewed THEN 'voter_reviewed' ELSE 'voter_unchecked' END
                  WHEN basis LIKE 'bill%' THEN 'bill' END AS evidence,
             owner_type, is_company, is_exempt, coalesce(voter_here, false) AS voter_here, has_voter, mail_key = parcel_key AS billed_here,
-            CASE WHEN basis IN ('exemption_here', 'voter_here', 'bill_here') THEN 'property'
+            -- A company lives nowhere, so one whose parcel has an exemption is only in the Muni.
+            CASE WHEN basis IN ('exemption_here', 'voter_here', 'bill_here') THEN CASE WHEN owner_type = 'company' THEN 'muni' ELSE 'property' END
                  WHEN basis = 'exemption_elsewhere' THEN exempt_place
                  WHEN basis = 'voter_elsewhere' THEN voter_place
                  WHEN basis = 'precinct' THEN precinct_place
@@ -319,6 +312,8 @@ const TABLES: [name: string, sql: string][] = [
   [
     'who_ties',
     `WITH pairs AS (SELECT DISTINCT l.host_id, l.host_name, l.dwelling_id, l.parcel_id, h.owner_id FROM who_runs l JOIN who_homes h USING (parcel_id)),
+     -- Hosts with so many owners that one is likely to share a name with them by chance.
+     busy AS (SELECT host_id FROM pairs GROUP BY 1 HAVING count(DISTINCT owner_id) > 2),
      owner_words AS (SELECT owner_id, ${telling('list_distinct(flatten(list(name_words)))')} AS name_words FROM who_owner_parcels GROUP BY 1),
      official_words AS (SELECT owner_id, ${telling('list_distinct(flatten(list(name_words)))')} AS name_words FROM who_officials GROUP BY 1),
      host_names_linked AS (
@@ -334,10 +329,11 @@ const TABLES: [name: string, sql: string][] = [
         FROM pairs p JOIN host_names_linked h USING (host_id) JOIN owner_words w USING (owner_id) LEFT JOIN official_words f USING (owner_id)
         WHERE EXISTS (SELECT 1 FROM who_owner_names o WHERE o.owner_id = p.owner_id
                       AND (o.linked_id = h.linked_id OR EXISTS (SELECT 1 FROM related r WHERE r.linked_id = h.linked_id AND r.other_id = o.linked_id)))
-           OR CASE WHEN h.kind = 'person'
-                   THEN list_contains(w.name_words, h.name_words[-1]) OR len(list_intersect(${telling('h.name_words')}, w.name_words)) >= 2
-                        OR len(list_intersect(${telling('h.name_words')}, coalesce(f.name_words, []))) >= 2
-                   ELSE len(list_intersect(${telling('h.name_words')}, w.name_words)) >= 1 END
+           OR len(list_intersect(${telling('h.name_words')}, w.name_words)) >= 2
+           OR (h.kind = 'person' AND len(list_intersect(${telling('h.name_words')}, coalesce(f.name_words, []))) >= 2)
+           -- One word in common, such as a surname, says nothing of a host with many owners.
+           OR (p.host_id NOT IN (SELECT host_id FROM busy)
+               AND CASE WHEN h.kind = 'person' THEN list_contains(w.name_words, h.name_words[-1]) ELSE len(list_intersect(${telling('h.name_words')}, w.name_words)) = 1 END)
            OR h.home_key IN (SELECT o.mail_key FROM who_owner_parcels o WHERE o.owner_id = p.owner_id)
      ),
      nicknames(short, long) AS (VALUES ${NICKNAMES}),
@@ -349,8 +345,7 @@ const TABLES: [name: string, sql: string][] = [
         SELECT DISTINCT p.host_id, p.owner_id
         FROM pairs p JOIN host_names n USING (host_id) JOIN owner_words w USING (owner_id) LEFT JOIN official_words f USING (owner_id)
         WHERE (list_contains(w.name_words, n.word) OR list_contains(f.name_words, n.word))
-          -- A first name says nothing of a host with many owners: one of them will share it.
-          AND p.host_id NOT IN (SELECT host_id FROM pairs GROUP BY 1 HAVING count(DISTINCT owner_id) > 2)
+          AND p.host_id NOT IN (SELECT host_id FROM busy)
      )
      SELECT DISTINCT p.host_id, p.dwelling_id, p.owner_id, l.host_id IS NOT NULL OR n.host_id IS NOT NULL AS is_owner
      FROM pairs p LEFT JOIN linked l USING (host_id, owner_id) LEFT JOIN named n USING (host_id, owner_id)`,
@@ -421,7 +416,7 @@ const TABLES: [name: string, sql: string][] = [
      ),
      cohosts AS (SELECT dwelling_id, list(DISTINCT host_name) AS cohosts FROM who_hosting WHERE is_cohost AND host_name IS NOT NULL GROUP BY 1)
      SELECT l.*, h.owner_id, coalesce(h.place, 'unknown') AS place, coalesce(h.basis, 'none') AS basis, h.evidence,
-            coalesce(h.is_company, false) AS is_company, h.is_exempt, h.voter_here, h.has_voter, h.billed_here, n.voters AS name_only_voters,
+            coalesce(h.is_company, false) AS is_company, h.is_exempt, h.voter_here, h.has_voter, h.billed_here,
             CASE WHEN h.owner_id IS NULL THEN NULL WHEN h.owner_type = 'company' THEN 'company' WHEN h.is_company THEN 'small_company'
                  WHEN regexp_matches(replace(upper(p.owner_name), '.', ''), '${TRUST_WORDS}|\\b(TRU|TTEES?|LIV)\\b') THEN 'trust' ELSE 'person' END AS sort,
             coalesce(c.cohosts, []) AS cohosts, o.operator_ids, o.own_operator_ids,
@@ -429,7 +424,7 @@ const TABLES: [name: string, sql: string][] = [
               CASE WHEN o.by_owner THEN CASE WHEN o.other_fleet IS NULL THEN 'owner' WHEN o.other_fleet >= ${LARGE_OPERATOR} THEN 'owner_large' ELSE 'owner_small' END
                    WHEN o.other_fleet >= ${LARGE_OPERATOR} THEN 'large' ELSE 'small' END END AS operated_by
      FROM listed l JOIN operated o USING (dwelling_id) LEFT JOIN cohosts c USING (dwelling_id)
-     LEFT JOIN who_homes h USING (parcel_id) LEFT JOIN property_parcels p USING (parcel_id) LEFT JOIN who_name_only n USING (owner_id)`,
+     LEFT JOIN who_homes h USING (parcel_id) LEFT JOIN property_parcels p USING (parcel_id)`,
   ],
   // Every owner and operator, by the id the report counts them under, with the record that opens for each.
   [
@@ -453,7 +448,7 @@ const TABLES: [name: string, sql: string][] = [
      ),
      -- The nearest place, at a dwelling before any other.
      homes AS (
-        SELECT owner_id, arg_min(place, rank) AS place, arg_min(coalesce(evidence, ''), rank) AS evidence
+        SELECT owner_id, arg_min(place, rank) AS place, arg_min(evidence, (rank, list_position(['exemption', 'voter_reviewed', 'voter_unchecked', 'bill'], evidence))) AS evidence
         FROM (SELECT *, list_position(['property', 'muni', 'alaska', 'outside', 'unknown'], place) AS rank FROM who_homes) GROUP BY 1
      ),
      hosted AS (

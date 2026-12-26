@@ -238,7 +238,7 @@ they have in the Muni, so each is the same in every column.
 the record tables when the report opens, and `src/owners/figures.ts` counts
 them.
 
-Where an owner lives is the first of seven rules that applies, from a homeowner
+Where an owner lives is the first of seven rules that applies. They run from a homeowner
 exemption on the dwelling's parcel down to the city on the tax bill. The method dialog
 (`src/owners/Method.tsx`) explains each rule to readers with its live count and
 how often two kinds of evidence agree, so change it along with the SQL.
@@ -249,8 +249,8 @@ a match was not checked, so keep the two together. Do not use these matches in a
 profile, which shows only the voters in `person_voters`. A voter whose
 address is private on the list is matched by name and mailing address
 (`who_precincts`), and only their precinct is used, to say whether they live in
-the Muni. Never use it to place them at a dwelling: a precinct has thousands of
-voters, and they asked for the address to be private.
+the Muni. Never use it to place them at a dwelling. An owner whom `name_links` links to such a voter
+is not placed at a dwelling by a tax record either, as in the rest of the site.
 
 A listing's host and co-hosts all count as running it (`who_runs`), and profiles
 linked to the same person or company are one host. Airbnb identifies a co-host by

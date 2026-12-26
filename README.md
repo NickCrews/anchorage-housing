@@ -180,9 +180,10 @@ leaves out party, gender and voting history. The owners and operators report als
 matches owners to voters by name and address, without a reviewer, and lists each
 owner by name with where they likely live: at the dwelling, in the Muni,
 elsewhere in Alaska or outside it, and whether the match was checked. For an owner
-whose voter record has a private address, it uses the precinct on that record
-only to say whether they live in the Muni; any closer place comes from their
-property records. A company's State filing is shown with
+linked to a confidential voter, it says only whether they live in the Muni, never at a
+dwelling. Where the name and mailing address alone suggest such a voter, it uses the
+precinct on that record only to say whether they live in the Muni, and any closer
+place comes from their property records. A company's State filing is shown with
 its addresses as filed, which for a small company can be an owner's home. All
 of these addresses are in the downloadable database.
 

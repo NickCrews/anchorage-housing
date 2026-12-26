@@ -234,6 +234,8 @@ const ColumnControls: FC<{ column: number; value: Pick; places: string[]; onPick
           </option>
         ))}
         <optgroup label="Neighborhoods (community councils)">
+          {/* One from the URL that has too few dwellings to be offered. */}
+          {!places.includes(value.area) && !LARGE_AREAS.some((a) => a.id === value.area) && <option>{value.area}</option>}
           {places.map((p) => (
             <option key={p}>{p}</option>
           ))}

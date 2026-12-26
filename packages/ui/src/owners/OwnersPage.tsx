@@ -117,7 +117,7 @@ const Counted: FC = () => (
       Someone who both owns and runs dwellings is still counted once. The exception is an operator who is really an owner, but whose name on Airbnb we could not match, since we would count that person twice.
     </p>
     <p>
-      <b className="font-semibold">Unknown owners.</b> Some dwellings can't be matched to a property record, often because their listing shows no registration. We include them in the number of dwellings, but leave them out of every
+      <b className="font-semibold">Unknown owners.</b> Some dwellings can't be matched to a property record, often because the license behind their registration names no parcel. We include them in the number of dwellings, but leave them out of every
       share that depends on knowing the owner.
     </p>
     <p>

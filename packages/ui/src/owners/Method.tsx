@@ -24,7 +24,7 @@ const RULES: { basis: Basis; title: ReactNode; place: string; strength: string; 
     title: <>The <DwellingTip word="dwelling" /> has a homeowner exemption</>,
     place: 'On the property',
     strength: 'Document',
-    text: 'The Muni lowers the property tax on an owner\'s primary residence for owners who apply. If the parcel the dwelling is on has that exemption, we take it that the owner lives there, although an exemption can outlast a move until the Muni is told.',
+    text: 'The Muni lowers the property tax on an owner\'s primary residence for owners who apply. If the parcel the dwelling is on has that exemption, we take it that the owner lives there, unless the owner is a company, although an exemption can outlast a move until the Muni is told.',
   },
   {
     basis: 'voter_here',
@@ -59,7 +59,7 @@ const RULES: { basis: Basis; title: ReactNode; place: string; strength: string; 
     title: 'The owner votes, and keeps their address private',
     place: 'In the Muni, or elsewhere in Alaska',
     strength: 'Document, for the area only',
-    text: 'The voter list gives a precinct even for a voter who keeps their address private. When such a voter has the owner\'s name and mailing address, the precinct tells us whether the owner lives in the Muni, but not where, because each precinct has thousands of voters. We count these owners as living somewhere other than the dwelling, though a few may live there. If the tax bill goes outside Alaska, we also require that they voted in 2024 or later.',
+    text: 'The voter list gives a precinct even for a voter who keeps their address private. When such a voter is matched to the owner, the precinct tells us whether the owner lives in the Muni, but not where, because each precinct has thousands of voters. We count these owners as living somewhere other than the dwelling, though a few may live there. If our records link the owner to such a voter, this rule comes before all the others, so that a tax record doesn\'t show where they live. If the tax bill goes outside Alaska, we also require that they voted in 2024 or later.',
   },
   {
     basis: 'bill_elsewhere',
@@ -119,8 +119,8 @@ export const MethodDialog: FC<{ data: Data | null; open: boolean; onClose: () =>
                 <B>By hand.</B> A reviewer compared the records and linked them.
               </li>
               <li>
-                <B>By name and address.</B> The voter's first name and surname are both in the owner's name, and the voter lives or gets mail at the dwelling, at the
-                owner's mailing address, or at another parcel of the owner's.
+                <B>By name and address.</B> The voter's first name and surname are both in the owner's name, and the voter lives at the dwelling or another parcel of the owner's, or lives or gets mail
+                at the owner's mailing address.
               </li>
             </ul>
             <p>
@@ -179,7 +179,7 @@ export const MethodDialog: FC<{ data: Data | null; open: boolean; onClose: () =>
             </p>
             <p>
               We take an operator to be the owner, or someone close to them, if a reviewer linked the two, if their names match, if the owning company's
-              State filing names the operator, or if the operator votes where the owner gets mail. When all we have is a first name, it must appear in the owner's name, and the operator must not have more than two owners.
+              State filing names the operator, or if the operator votes where the owner gets mail. When all that matches is a first name, a surname or one word of a company's name, we use it only for an operator with one or two owners, because an operator with many is likely to share a name with one of them by chance.
             </p>
             <p>
               We count an operator who is tied to an owner as that owner, not as a second person. For anyone else, we can give a place only if we know who they are, and then we use where they vote or, failing that, the address on their business license or tax
@@ -204,7 +204,7 @@ export const MethodDialog: FC<{ data: Data | null; open: boolean; onClose: () =>
           <Section title="Privacy">
             <p>
               Clicking a number opens the records it counts, with each owner's name, where we think they live, and the evidence for it. We say only whether they live at the dwelling, elsewhere in the Muni, elsewhere in Alaska or outside it. These
-              places come from public records, and some are wrong, because many of our matches to the voter list have not been checked by a person. Each record says whether its match was checked. The voter list has no address for a voter who keeps it private, and we never use their record to say they live at a dwelling. The rules are in{' '}
+              places come from public records, and some are wrong, because many of our matches to the voter list have not been checked by a person. Each record says whether its match was checked. The voter list has no address for a voter who keeps it private, and we never say that an owner our records link to such a voter lives at a dwelling. The rules are in{' '}
               <a className="text-foreground underline" href={`${REPO_URL}/blob/main/packages/ui/src/queries/owners.ts`} target="_blank" rel="noreferrer">
                 the code
               </a>

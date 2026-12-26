@@ -10,8 +10,7 @@ export const PLACES = ['property', 'muni', 'alaska', 'outside'] as const;
 export type Place = (typeof PLACES)[number] | 'unknown';
 
 /** What an owner's place rests on: the rules of `who_homes` in `queries/owners.ts`, in order. */
-export const BASES = ['exemption_here', 'voter_here', 'exemption_elsewhere', 'voter_elsewhere', 'bill_here', 'precinct', 'bill_elsewhere'] as const;
-export type Basis = (typeof BASES)[number] | 'none';
+export type Basis = 'exemption_here' | 'voter_here' | 'exemption_elsewhere' | 'voter_elsewhere' | 'bill_here' | 'precinct' | 'bill_elsewhere' | 'none';
 export const isDocumented = (basis: Basis) => basis.startsWith('exemption') || basis.startsWith('voter') || basis === 'precinct';
 
 /** Whose name an owner holds a dwelling in. `small_company` is a company we traced to a few people, and `company` is any other. */
@@ -40,11 +39,11 @@ export interface Dwelling {
   voterHere: boolean;
   hasVoter: boolean;
   billedHere: boolean;
-  /** How many voters share the owner's name, where none also shares an address. */
-  nameOnlyVoters: number;
   listings: string[];
   /** Ids in `Data.people`. */
   operators: string[];
+  /** Those of them who are its owner, or close to them. */
+  ownOperators: string[];
   operatedBy: OperatedBy;
   /** Estimated earnings over the finished months on record. */
   revenue: number;
@@ -97,9 +96,9 @@ export function useOwners(): { data: Data | null; error: string | null } {
         voterHere: r.voter_here === true,
         hasVoter: r.has_voter === true,
         billedHere: r.billed_here === true,
-        nameOnlyVoters: Number(r.name_only_voters ?? 0),
         listings: r.listing_ids as string[],
         operators: r.operator_ids as string[],
+        ownOperators: r.own_operator_ids as string[],
         operatedBy: r.operated_by as OperatedBy,
         revenue: Number(earnedBy.get(String(r.dwelling_id))?.revenue ?? 0),
         booked: Number(earnedBy.get(String(r.dwelling_id))?.nights ?? 0) < 30 ? null : Number(earnedBy.get(String(r.dwelling_id))?.booked ?? 0),
@@ -201,11 +200,12 @@ export const neighborhoods = (data: Data): string[] => {
 export function parsePick(text: string | undefined): Pick | null {
   if (!text) return null;
   const [area, kind = ALL] = text.split('~') as [string, string?];
+  if (!area) return null;
   return { area, kind: kindOf(kind) ? kind : ALL };
 }
 export const formatPick = ({ area, kind }: Pick) => (kind === ALL ? area : `${area}~${kind}`);
 
-export function pickLabel({ area, kind }: Pick): string {
+function pickLabel({ area, kind }: Pick): string {
   const place = LARGE_AREAS.find((a) => a.id === area)?.label ?? area;
   if (area === ALL && kind !== ALL) return kindOf(kind)!.label;
   return kind === ALL ? place : `${place}: ${kindOf(kind)!.label.toLowerCase()}`;
@@ -285,7 +285,7 @@ export const sum = (items: Dwelling[], value: (d: Dwelling) => number) => items.
 
 const nearest = (places: Place[]): Place => PLACES.find((p) => places.includes(p)) ?? 'unknown';
 
-export const groupBy = <T>(items: T[], keys: (item: T) => (string | null)[]): Map<string, T[]> => {
+const groupBy = <T>(items: T[], keys: (item: T) => (string | null)[]): Map<string, T[]> => {
   const groups = new Map<string, T[]>();
   for (const item of items) {
     for (const key of keys(item)) {
@@ -316,7 +316,7 @@ export function helpOf({ here }: Owner): Help {
 export type Runs = 'own' | 'both' | 'others' | 'unknown';
 export function runsOf({ id, runs }: Operator): Runs {
   const known = runs.filter((d) => d.owner !== null);
-  const own = known.filter((d) => d.owner === id).length;
+  const own = known.filter((d) => d.ownOperators.includes(id)).length;
   return known.length === 0 ? 'unknown' : own === known.length ? 'own' : own ? 'both' : 'others';
 }
 

@@ -1,11 +1,13 @@
 /**
- * The owners report's tables, over the made-up city and four more owners with
+ * The owners report's tables, over the made-up city and five more owners with
  * listed dwellings. Host 5, who has no tie to any of them, hosts all of these
- * but Dana's, which it co-hosts, so it runs five.
+ * but Dana's, which it co-hosts, so it runs six.
  *
  * - Dana (parcel 4) is registered to vote at the dwelling, and hosts it.
  * - Sean (parcels 5 and 8) gets both tax bills in Seattle.
  * - Pat (parcel 6) votes in the Muni and keeps the address private.
+ * - Kit (parcel 9) does too, is linked to that voter by a reviewer, and claims
+ *   the dwelling as a primary residence.
  * - Lee (parcel 7) gets the tax bill at the dwelling.
  */
 import { beforeAll, describe, expect, it } from 'vitest';
@@ -13,6 +15,8 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { DEFAULT_ASSUMPTIONS } from '@anchorage-housing/booking-model/assumptions';
 import type { Database } from '@anchorage-housing/db/database';
 import { airbnbHostObservations, airbnbListingObservations, muniAddressGeocodes, muniLicensePageReads, propertyParcels, stateVoters } from '@anchorage-housing/db/schema';
+import { readFiles, writeFiles } from '@anchorage-housing/names/files';
+import { loadNames } from '@anchorage-housing/names/load';
 
 import { prepareNames } from '../src/queries/names';
 import { COUNCIL_DWELLINGS_SQL, dwellingEarningsSql, OWNED_DWELLINGS_SQL, OWNERS_AND_OPERATORS_SQL, prepareOwners } from '../src/queries/owners';
@@ -22,7 +26,7 @@ import { openSite, type Site } from './site';
 
 const id = (n: number) => `0010010${n}000`;
 const home = (n: number) => `dwlparcel${id(n)}`;
-const [DANA, SEAN, PAT, LEE, SEAN_2] = [4, 5, 6, 7, 8];
+const [DANA, SEAN, PAT, LEE, SEAN_2, KIT] = [4, 5, 6, 7, 8, 9];
 const LARGE = 500n;
 
 async function seedOwners(db: Database): Promise<void> {
@@ -33,6 +37,7 @@ async function seedOwners(db: Database): Promise<void> {
     { n: PAT, ownerName: 'POE PAT', ownerAddress: 'PO BOX 77', ownerCity: 'ANCHORAGE' },
     { n: LEE, ownerName: 'LANE LEE', ownerAddress: '7 MAIN ST', ownerCity: 'ANCHORAGE' },
     { n: SEAN_2, ownerName: 'KIM SEAN', ownerAddress: '1 PIKE ST', ownerCity: 'SEATTLE', ownerState: 'WA' },
+    { n: KIT, ownerName: 'ROSS KIT', ownerAddress: 'PO BOX 99', ownerCity: 'ANCHORAGE', exemptionTypesAll: 'OWNERS PRIMARY RESIDENCE' },
   ];
   await db.appendRows(propertyParcels, owners.map(({ n, ...owner }) => parcel(id(n), `${n} MAIN ST`, { exemptionTypesAll: null, ...owner })));
   await db.appendRows(muniLicensePageReads, owners.map(({ n }) => license(n, id(n), `${n} MAIN ST`)));
@@ -49,6 +54,7 @@ async function seedOwners(db: Database): Promise<void> {
   await db.appendRows(stateVoters, [
     { ...voter, voterId: '1', firstName: 'DANA', lastName: 'DOE', residenceAddress: '4  MAIN ST', residenceCity: 'ANCHORAGE', mailingAddress1: '9 PINE ST' },
     { ...voter, voterId: '2', firstName: 'PAT', lastName: 'POE', residenceAddress: 'PRIVATE', residenceCity: null, mailingAddress1: 'PO BOX 77' },
+    { ...voter, voterId: '3', firstName: 'KIT', lastName: 'ROSS', residenceAddress: 'PRIVATE', residenceCity: null, mailingAddress1: 'PO BOX 99' },
   ]);
 }
 
@@ -57,6 +63,10 @@ beforeAll(async () => {
   site = await openSite(async (db, dir) => {
     await seedOwners(db);
     await seedCity(db, dir);
+    const files = await readFiles(dir);
+    files.nameLinks.push({ nameKey: 'KIT ROSS', addressKey: '', linkedId: 'psnvoter3', verdict: 'is', exampleName: '', exampleAddress: '', decidedOn: '2026-12-01', decidedBy: 'tester', note: '' });
+    await writeFiles(dir, files);
+    await loadNames(db, dir);
   });
   await prepareNames(site);
   await prepareRecords(site, DEFAULT_ASSUMPTIONS);
@@ -76,7 +86,8 @@ describe('where an owner lives', () => {
     expect(await dwelling(home(DANA))).toMatchObject({ place: 'property', basis: 'voter_here', evidence: 'voter_unchecked' });
   });
 
-  it('is only in or out of the Muni for a voter whose address is private', async () => {
+  it('is only in or out of the Muni for a voter whose address is private, whatever the tax records say of one the site links', async () => {
+    expect(await dwelling(home(KIT))).toMatchObject({ place: 'muni', basis: 'precinct', evidence: 'voter_reviewed' });
     expect(await dwelling(home(PAT))).toMatchObject({ place: 'muni', basis: 'precinct', evidence: 'voter_unchecked' });
   });
 
@@ -109,10 +120,11 @@ describe('the people and companies', () => {
       { id: id(SEAN), sort: 'person', place: 'outside', owns: 2, runs: 0 },
       { id: id(PAT), sort: 'person', place: 'muni', owns: 1, runs: 0 },
       { id: id(LEE), sort: 'person', place: 'property', owns: 1, runs: 0 },
+      { id: id(KIT), sort: 'person', place: 'muni', owns: 1, runs: 0 },
       // Listing 21 leads to no registration, so it is a dwelling of its own.
       { id: 'host 2', sort: 'not_owner', place: 'unknown', owns: 0, runs: 2 },
       { id: 'host 3', sort: 'not_owner', place: 'unknown', owns: 0, runs: 1 },
-      { id: 'host 5', sort: 'not_owner', place: 'unknown', owns: 0, runs: 5 },
+      { id: 'host 5', sort: 'not_owner', place: 'unknown', owns: 0, runs: 6 },
     ]);
     expect(await site.read(OWNERS_AND_OPERATORS_SQL)).toEqual(people.map(({ id, sort, place }) => ({ id, sort, place })));
   });
@@ -124,7 +136,7 @@ describe('the people and companies', () => {
 
 describe('the figures of a group', () => {
   it('have every dwelling of a council, listed or not', async () => {
-    expect(await site.read(COUNCIL_DWELLINGS_SQL)).toEqual(expect.arrayContaining([{ community_council: 'Downtown', dwellings: 8 }]));
+    expect(await site.read(COUNCIL_DWELLINGS_SQL)).toEqual(expect.arrayContaining([{ community_council: 'Downtown', dwellings: 9 }]));
   });
 
   it("share a listing's earnings among its dwellings, without losing any", async () => {
