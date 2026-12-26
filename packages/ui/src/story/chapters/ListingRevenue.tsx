@@ -37,8 +37,8 @@ export const ListingRevenue: FC = () => {
           <Caveat>{int(s?.zero)} listings probably had no guests that month.</Caveat>
         </>,
         <>
-          A few listings earn most of the money. The top tenth took in <N>{pct1(s?.topShare)}</N> of all the
-          earnings. Drag across the right end of the chart to see where those listings are and who runs them.
+          Earnings vary widely. The top tenth of listings took in <N>{pct1(s?.topShare)}</N> of all earnings. Drag across
+          any part of the chart to see where those listings are.
         </>,
         <>
           These are estimates. Depending on how we count nights the calendar shows as closed, the typical listing

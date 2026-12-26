@@ -138,8 +138,11 @@ which name people.
 
 ## The short-term rentals report
 
-The report is a scrolling story written for the general public. A banner says
-it is a work in progress, not to be quoted, with a contact address. Its header
+The report is a scrolling story written for the general public, including the
+people who own and run short-term rentals. It describes what the records show and
+takes no side: no conclusions about effects the data doesn't measure, and no
+individual named in the narrative. A banner
+says it is a work in progress, not to be quoted, with a contact address. Its header
 holds the Methodology button and links to each section.
 
 The report asks one question per section. The left column holds the
@@ -162,17 +165,17 @@ low-to-high range where it matters.
 | Section | Question |
 | --- | --- |
 | Earnings | How much does a short-term rental earn? |
-| Hosts | Who runs them, and how much do they make? |
+| Hosts | Who runs them? |
 | Prices | What does a night cost? |
 | Occupancy | How often are they booked? |
-| How many | How many are there, and are they registered? |
-| Rent long-term? | Would owners earn more renting long-term? |
+| How many | How many are there, and what registrations do they show? |
+| Compared with rent | How do earnings compare with long-term rent? |
 | Visitors | How many visitors do they house? |
-| Neighborhoods | What do they take from neighborhoods? |
-| Room tax | What do they pay the Muni in room tax? |
-| Who earns | Who earns the money? |
+| Neighborhoods | Where are the entire-home listings, and do their owners live there? |
+| Room tax | How much room tax do their guests pay? |
+| Owners | Who owns them? |
 
-The long-term rents and running costs in "Rent long-term?" are editable.
+The long-term rents and running costs in "Compared with rent" are editable.
 "Visitors" lists the hotel and room-tax data it still needs.
 
 ## Estimates

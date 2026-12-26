@@ -62,7 +62,8 @@ export const Occupancy: FC = () => {
       steps={[
         <>
           Every night of every listing, colored by what its calendar showed the last time we looked before it. Nights
-          that close together are one event: a guest, or the host closing the calendar. The longer it is, the less likely a
+          that close together are one event: a guest, or the host closing the calendar. The longer it is, the less
+          likely a
           guest, unless one left a review. So each night counts by its chance of being booked.{' '}
           <Link to={ESTIMATES_PAGE} className="text-foreground underline">How we know</Link>.
         </>,
@@ -73,12 +74,16 @@ export const Occupancy: FC = () => {
         </>,
         <>
           Of the nights they offered in {month}, the typical listing was booked <N>{pct1(s?.p50)}</N> of the time.
-          Most were booked between <N>{pct1(s?.p20)}</N> and <N>{pct1(s?.p80)}</N> of the time. Many listings with no bookings that month had some in other months, so a zero rarely means a listing is
-          abandoned. The <em>status</em> column looks at the last 90 nights instead: <N>{int(z?.closed)}</N> active listings
-          were mostly closed by their host, and <N>{int(z?.open)}</N> were open but nobody came.
+          Most were booked between <N>{pct1(s?.p20)}</N> and <N>{pct1(s?.p80)}</N> of the time. Many listings with no
+          bookings that month had some in other months, so a zero rarely means a listing is
+          abandoned. The <em>status</em> column looks at the last 90 nights instead: <N>{int(z?.closed)}</N> active
+          listings
+          were mostly closed by their host, and <N>{int(z?.open)}</N> were open and had no bookings.
           <Caveat>
-            Counting only short bookings we saw happen and stays guests reviewed, the typical listing was booked {pct1(s?.p50Low)} of the time;
-            counting every closing of up to 60 nights as a guest, {pct1(s?.p50High)}. <Estimated>See how to choose</Estimated>.
+            Counting only short bookings we saw happen and stays guests reviewed, the typical listing was booked{' '}
+            {pct1(s?.p50Low)} of the time;
+            counting every closing of up to 60 nights as a guest, {pct1(s?.p50High)}. <Estimated>See how to
+            choose</Estimated>.
           </Caveat>
         </>,
         <>
@@ -86,13 +91,13 @@ export const Occupancy: FC = () => {
           the dates get closer. A full year of records will show the seasons.
         </>,
         <>
-          Which of these listings could become long-term housing? An entire home rented out most of the year is
-          probably being used mainly as a short-term rental, not as someone's home or long-term rental that is
-          only rented out now and then. Housing researchers call these <em>frequently rented entire homes</em>{' '}
-          (FREH): housing stock that is an opportunity for conversion to long-term housing. A listing is FREH if,
+          Some entire homes are rented to visitors most of the year, and others only now and then, such as while the
+          owner travels. Housing researchers call the first kind <em>frequently rented entire homes</em> (FREH), and use
+          them to estimate how many are mainly short-term rentals. A listing is FREH if,
           over a year, it was open or booked at least {FREH_OFFERED_NIGHTS} nights and booked at least{' '}
           {FREH_BOOKED_NIGHTS}. We don't have a year yet, only <N>{int(f?.nights)}</N> nights, so we use the same
-          test scaled down to the nights we have, and call it FREHM. By that test, <N>{int(f?.middle)}</N> of the <N>{int(f?.entireHomes)}</N> entire-home listings on
+          test scaled down to the nights we have, and call it FREHM. By that test, <N>{int(f?.middle)}</N> of the{' '}
+          <N>{int(f?.entireHomes)}</N> entire-home listings on
           Airbnb are FREHM. Click a bar to see them; each row of the table says why.
           <Caveat>
             Between {int(f?.low)} and {int(f?.high)} depending on how closed nights are counted. These are fall

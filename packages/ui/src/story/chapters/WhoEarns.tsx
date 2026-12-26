@@ -29,7 +29,7 @@ export const WhoEarns: FC = () => {
   return (
     <Chapter
       id="q10"
-      title="Who earns the money?"
+      title="Who owns them?"
       lede={
         <>
           The Muni's parcel records name each parcel's owner and the address where its tax bill is sent.
@@ -44,20 +44,22 @@ export const WhoEarns: FC = () => {
           Muni.
         </>,
         <>
-          Companies (LLCs, corporations, partnerships) own <N>{pct1(s?.company)}</N> of those listings and earned{' '}
-          <N>{pct1(s?.companyRevenue)}</N> of their money in <N>{month}</N>. Click a bar to see their listings.
+          Companies (LLCs, corporations, partnerships) own <N>{pct1(s?.company)}</N> of those listings, which took in{' '}
+          <N>{pct1(s?.companyRevenue)}</N> of the earnings in <N>{month}</N>. A company can be large, or one person
+          holding a single property in an LLC. Click a bar to see their listings.
         </>,
         <>
-          Owners whose tax bill goes outside the Muni hold <N>{pct1(s?.outside)}</N> of the listings and earned{' '}
-          <N>{pct1(s?.outsideRevenue)}</N> of the money. Much of what they earn likely leaves the local economy.
+          Owners whose tax bill goes outside the Muni hold <N>{pct1(s?.outside)}</N> of the listings, which took in{' '}
+          <N>{pct1(s?.outsideRevenue)}</N> of the earnings.
           <Caveat>
             A mailing address is where the tax bill goes, not proof of where someone lives: a local owner can use an
             out-of-state address, and an out-of-town owner can use a local manager's.
           </Caveat>
         </>,
         <>
-          The owners with the most listings. Names are as the Muni records them, so one owner may appear under
-          several spellings.
+          Owners in order of how many listings they have. Names are as the Muni records them, so one owner may appear
+          under several
+          spellings.
           <Caveat>
             The owner isn't always who runs the listing: a management company can run many owners' dwellings under
             one host.
@@ -88,7 +90,7 @@ const Visual: FC<{ step: number; focusMonth: string }> = ({ step, focusMonth }) 
               value={state.view}
               options={[
                 { value: 'groups', label: 'Kinds of owner' },
-                { value: 'owners', label: 'Biggest owners' },
+                { value: 'owners', label: 'By owner' },
               ]}
               onChange={(view) => update({ view })}
             />
