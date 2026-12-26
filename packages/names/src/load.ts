@@ -1,12 +1,14 @@
 /**
- * Loading the files into the database: check them, then replace the
- * `curated_` tables and log the load in one transaction. A file with a
+ * Loading the files into the database: check them, replace the `curated_`
+ * tables, link by rule the names they leave, and log the load, in one
+ * transaction. A file with a
  * problem leaves the tables as they were.
  */
 
 import { execFileSync } from 'node:child_process';
 
 import type { Database } from '@anchorage-housing/db/database';
+import { linkNamesSql } from '@anchorage-housing/db/nameViews';
 import {
   curatedFormerIds,
   curatedHostLinks,
@@ -64,6 +66,7 @@ export async function loadNames(db: Database, dir: string): Promise<NameFiles> {
     await db.appendRows(curatedOrgRelations, files.orgRelations.map(noted));
     await db.appendRows(curatedMailDrops, files.mailDrops.map(noted));
     await db.appendRows(curatedFormerIds, files.formerIds);
+    await db.run(linkNamesSql());
     await db.orm.insert(curatedNameLoadRuns).values({
       loadedAt: toSqlTimestamp(new Date()),
       gitCommit: gitCommit(dir),

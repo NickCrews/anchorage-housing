@@ -234,10 +234,10 @@ export async function namesMain(argv: string[], defaults: NamesPaths): Promise<n
       }
       case 'stats': {
         const rows = await withDb(linkageStats);
-        process.stdout.write('source\trole\tmentions\tlinked\tconflict\tignored\tunlinked\tstr_mentions\tstr_linked\tstr_unlinked\n');
+        process.stdout.write('source\trole\tmentions\tlinked\tlinked_by_rule\tconflict\tignored\tunlinked\tstr_mentions\tstr_linked\tstr_linked_by_rule\tstr_unlinked\n');
         for (const r of rows) {
           process.stdout.write(
-            [r.source, r.role, r.mentions, r.linked, r.conflict, r.ignored, r.unlinked, r.str_mentions, r.str_linked, r.str_unlinked].join('\t') + '\n',
+            [r.source, r.role, r.mentions, r.linked, r.linked_by_rule, r.conflict, r.ignored, r.unlinked, r.str_mentions, r.str_linked, r.str_linked_by_rule, r.str_unlinked].join('\t') + '\n',
           );
         }
         return 0;

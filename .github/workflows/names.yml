@@ -47,7 +47,7 @@ jobs:
           api-token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
 
       # Fails on any problem in the files, before anything is written.
-      - name: Check and load the names files
+      - name: Check and load the names files, then link
         run: node packages/cli/src/cli.ts names load --db "$DB_PATH"
 
       - name: Publish updated database

@@ -50,6 +50,11 @@ jobs:
           file=$(ls packages/voters-scraper/voter_lists/voterlist*.csv.gz | sort | tail -n 1)
           node packages/cli/src/cli.ts scrape voters --db "$DB_PATH" --source "$file" --verbose
 
+      # Links the names in the sources to people and companies; see
+      # "People and organizations" in CONTRIBUTING.md.
+      - name: Link the names
+        run: node packages/cli/src/cli.ts names load --db "$DB_PATH"
+
       # Reached only if the file passed its checks and the load wrote.
       - name: Publish updated database
         uses: ./.github/actions/publish-db

@@ -52,11 +52,13 @@ export interface LinkageStats {
   role: string;
   mentions: number;
   linked: number;
+  linked_by_rule: number;
   conflict: number;
   ignored: number;
   unlinked: number;
   str_mentions: number;
   str_linked: number;
+  str_linked_by_rule: number;
   str_unlinked: number;
 }
 
