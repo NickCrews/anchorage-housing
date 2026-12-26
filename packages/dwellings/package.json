@@ -15,7 +15,6 @@
   },
   "dependencies": {
     "@anchorage-housing/db": "workspace:*",
-    "@anchorage-housing/names": "workspace:*",
     "@anchorage-housing/utils": "workspace:*"
   },
   "devDependencies": {
