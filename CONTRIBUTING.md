@@ -233,9 +233,9 @@ pnpm model sale --parcel 00103211000
 
 The sources only name people and organizations (companies, trusts, governments,
 nonprofits): a parcel's owner of record, a registration's registrant, a
-license's licensee, a host. A reviewer, a person or an agent, records who each
-name is; the views apply that to every record, and the proposal views suggest
-who to look at next. Terms are in
+license's licensee, a host. Rules link the names that can be only one person or
+company, and a reviewer, a person or an agent, records who the others are. The
+proposal views suggest who to look at next. Terms are in
 [TERMINOLOGY.md](docs/TERMINOLOGY.md#who-is-involved), views in
 [tables.md](docs/tables.md#people-and-organizations).
 
@@ -277,11 +277,30 @@ person or an organization.
 `verdict` is `is` (this one alone), `includes` (this one among others, as
 `SMITH JOHN & JANE` names two people) or `is_not`.
 
-`pnpm names load` checks the files and copies them into the `curated_`
-tables; a file that fails a check changes nothing. Every command that reads
+`pnpm names load` checks the files, copies them into the `curated_`
+tables and applies the rules; a file that fails a check changes nothing. Every command that reads
 the database loads first. The key functions are `nameKeySql` and
 `addressKeySql` in `packages/db/src/nameViews.ts`. Changing them changes the
 keys in the files; `name_facts_unmatched` lists the rows left without a mention.
+
+### The rules
+
+Each `pnpm names load` works out `derived_name_links` afresh, after the files:
+
+- `one_filing`: exactly one company at the State has the name. Alaska requires
+  distinguishable names.
+- `one_voter`: exactly one voter has the name and lives or gets mail at the
+  address. The name must hold their first name, surname and suffix, and nothing
+  but those and their middle name or its initial.
+
+Neither links a name that goes on to a second owner after an `&`.
+
+What a reviewer recorded outranks both, `is_not` included. A mail drop is no
+evidence of a person. **No rule links a voter whose residence is `PRIVATE`**: a
+link to a dwelling could publish the address they asked to keep confidential.
+A voter or company known only from a State license is left out, as it has no
+known tie to housing here. `linkNamesSql` in `packages/db/src/nameViews.ts` has
+the rules, and the `rule` column of `name_links` says what made each link.
 
 ### Reviewing
 

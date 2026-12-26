@@ -181,13 +181,13 @@ const HAS_SHARE = /\b(Member|Shareholder|Partner|Owner)\b/;
 const roleOf = (titles: string) => (HAS_SHARE.test(titles.split(' of ')[0]!) ? 'owner' : titles.startsWith('Manager') ? 'manager' : 'officer');
 
 const NAME_ICON: Record<string, LucideIcon> = { ...KIND_ICON, person: UserRound };
-/** The icon of a name no reviewer has matched; none when the name does not say what it is. */
+/** The icon of a name that is not matched; none when the name does not say what it is. */
 const NameIcon: FC<{ kind: string | null }> = ({ kind }) => {
   const Icon = kind && NAME_ICON[kind];
   return Icon ? <Icon className="h-3 w-3 shrink-0 text-slate-500" aria-hidden /> : null;
 };
 
-/** An owner or registrant no reviewer has matched to a record: the name as the source spells it, holding whom its filing names. */
+/** An owner or registrant not matched to a record: the name as the source spells it, holding whom its filing names. */
 export const UnlinkedBadge: FC<{ name: string; officials: readonly Official[]; inCell?: boolean }> = ({ name, officials, inCell = false }) => (
   <span className={`${FRAME} ${holder(inCell)} border-dashed border-slate-400`}>
     <NameIcon kind={officials.length > 0 ? 'company' : nameKind(name)} />
