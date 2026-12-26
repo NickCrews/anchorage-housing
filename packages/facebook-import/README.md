@@ -13,27 +13,32 @@ bundles into the published `facebook_` tables. It uses the words defined in
 ## Running it
 
 ```sh
-pnpm scrape facebook                          # rules parser
-pnpm scrape facebook --parser local           # rules + Clef-Flash at http://127.0.0.1:8931
-pnpm scrape facebook --parser local --clairic --parse-limit 200
+pnpm scrape facebook
 pnpm scrape facebook --no-geocode --db /tmp/scratch.duckdb
 pnpm scrape facebook --save packages/facebook-import/tables   # also save the published tables, to commit
 pnpm scrape facebook --load packages/facebook-import/tables   # load saved tables; needs no bundles
 ```
 
+What each post offers comes from the committed readings
+([facebook-parser](../facebook-parser/README.md)). A post whose text has no
+reading is published with no offers. `pnpm readings` (`src/readings.ts`) deals with those:
+
+```sh
+pnpm readings unread   # write the texts without a reading to batch files
+pnpm readings check    # check the answers written beside them
+pnpm readings add      # check them, and add the good ones to the readings
+```
+
 | Option | Default | Effect |
 | --- | --- | --- |
-| `--parser rules\|local\|workers-ai` | `rules` | Which parser reads the text (`makeParser` in `src/parsers.ts`). `local` uses Clef-Flash on `llama-server`; `workers-ai` uses Cloudflare Workers AI, with `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN`, and is untested against the live API. |
-| `--clef-url URL` | `http://127.0.0.1:8931` | The Clef endpoint, for `local` |
-| `--clairic` | off | Also run Clairic-Flash on every field, for `local` and `workers-ai` |
-| `--parse-limit N` | none | Parse at most N texts the cache lacks. Posts whose text is left unparsed are published with no offers. |
 | `--archive DIR` | `data/private/facebook` | The private archive |
 | `--no-geocode` | geocode | Skip the Muni geocoder, for example offline |
 | `--save DIR` | off | After the import, write the published tables to `DIR` as Parquet files (`saveTables` in `src/files.ts`) |
-| `--load DIR` | off | Load the files `--save` wrote, in place of an import. Takes only `--db` and `--verbose`. |
+| `--load DIR` | off | Load the files `--save` wrote, in place of an import. Takes only `--db`, `--verbose` and `--geocode`. |
+| `--geocode` | off | With `--load`: ask the geocoder about the saved addresses without a match, and save the answers in `DIR` |
 | `--db PATH`, `--date DATE` | as for every scrape | |
 
-From TypeScript, `importFacebook({ dbPath, parser, archiveDir?, importDate?, parseLimit?, skipGeocoding?, geocode?, saveDir? })`
+From TypeScript, `importFacebook({ dbPath, readingsPath?, archiveDir?, importDate?, skipGeocoding?, geocode?, saveDir? })`
 in `src/import.ts` resolves to `true` when the tables were replaced.
 
 ## Steps
@@ -45,16 +50,17 @@ in `src/import.ts` resolves to `true` when the tables were replaced.
    in `src/rows.ts`). A recovery row is not published as a post: its text
    replaces the text of the occurrence it names, and that occurrence's
    `body_source` and `recovered_by` record it.
-3. **Parse** each distinct text, built with `postText`, through the
-   parser's cache (`parseWithCache`), so only new texts are parsed.
+3. **Look up** the reading of each distinct text, built with `postText`.
 4. **Build** the published rows (`buildRows` in `src/rows.ts`). Each
    post's text is replaced with hashes, its author is dropped, and each value
    carries a short excerpt.
 5. **Check** the rows (`src/checks.ts`). The privacy checks are errors and
    stop the import; the others are warnings.
-6. **Geocode** each new address on a `for_rent` or `for_sale` offer whose
+6. **Geocode** each address without a match on a `for_rent` or `for_sale` offer whose
    post or group places it inside the Muni (`src/geocode.ts`). The query
-   is the address plus `, Anchorage, AK`, and the answer goes into
+   is the address without a country or a ZIP+4's last digits, and no town is
+   added, since the locator finds a street in any of the Muni's towns without
+   one but finds nothing when told the wrong one. The answer goes into
    `muni_address_geocodes`, keyed by the address as published.
 7. **Write**, in one transaction: drop and recreate the `facebook_` tables,
    then log the import in `facebook_import_runs`.
@@ -66,7 +72,7 @@ result reaches the published database through
 [`tables/`](tables/README.md): run the import with
 `--save packages/facebook-import/tables` and commit the files, and the `Facebook load`
 workflow runs `--load`. The load replaces the `facebook_` tables, adds the
-geocodes the database lacks, and copies the import's log row, in one
+geocodes the database lacks a match for, and copies the import's log row, in one
 transaction. It stops, changing nothing, if a file's columns differ from its
 table's, or if the posts are not the number the import wrote.
 
@@ -90,19 +96,19 @@ A made-up row of `post_occurrences.csv`, shown as JSON, with times as `readBundl
 }
 ```
 
-With the rules parser, it is published as the rows below.
+It is published as rows like those below.
 
 `facebook_post_occurrences`:
 
 | post_occurrence_id | surface | group_id | url | posted_at | text_key | normalized_text_key | text_length | photo_count | housing_probability | parser |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| test:2000000000000001 | group | 1000000000000001 | https://www.facebook.com/groups/… | 2026-11-01 18:00:00 | 6ec1eced44fd6181 | ed60c1e97da77a37 | 100 | 0 | 0.9 | rules@2 |
+| test:2000000000000001 | group | 1000000000000001 | https://www.facebook.com/groups/… | 2026-11-01 18:00:00 | 6ec1eced44fd6181 | ed60c1e97da77a37 | 100 | 0 | 1 | claude@1 |
 
-`facebook_offers`, with each `_confidence` column shown in parentheses:
+`facebook_offers`, whose `_confidence` columns are all NULL:
 
 | offer_index | offer_kind | building_kind | bedrooms | bathrooms | sqft | address | place_hint | furnished | utilities_included |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 0 | for_rent (0.91) | apartment (0.7) | 2 (0.85) | 1 (0.8) | NULL | 1234 Example St (0.6) | Spenard | NULL | NULL |
+| 0 | for_rent | apartment | 2 | 1 | NULL | 1234 Example St | Spenard | NULL | NULL |
 
 `facebook_offer_prices`:
 
@@ -116,15 +122,13 @@ With the rules parser, it is published as the rows below.
 | field | excerpt |
 | --- | --- |
 | building_kind | `apartment` |
-| bedrooms | `2 bed` |
-| bathrooms | `1 bath` |
-| address | `1234 Example St.` |
+| address | `1234 Example St` |
 | place_hint | `Spenard` |
 | price_0 | `$1,650` |
 | price_1 | `$1,650` |
 
-`facebook_post_classifications` has one row per offer kind with its
-probability: `for_rent` 0.91, `room_for_rent` 0.06, and so on.
+A value the text writes more than once has no excerpt, unless it is a
+price, whose excerpt is the first place it is written.
 
 What is not published from this post: the author's id and name, the
 body, and the phone number.
@@ -137,7 +141,7 @@ body, and the phone number.
 | Photo URLs | only their count, `photo_count` |
 | Author's Facebook id and name | nothing |
 | Title, body, price and location lines | `text_key` (the first 16 hex digits of the text's SHA-256), `normalized_text_key` (the same hash of the text lowercased with everything but letters removed, so a repost with a new price or date matches), `text_length`, and what the parser read |
-| What the parser read | `facebook_offers`, `facebook_offer_prices`, `facebook_post_classifications` |
+| What the parser read | `facebook_offers`, `facebook_offer_prices` |
 | The text behind each value | `facebook_offer_excerpts`: at most 40 characters, every run of 7 or more digits (spaces, dots, dashes and parentheses between them allowed) replaced by `#` |
 | Street address | only on `for_rent` and `for_sale` offers, which are advertisements; never on a post by someone looking for a place |
 
@@ -159,8 +163,8 @@ finding it by its hash takes the exact text, which is on Facebook at `url`.
 | `facebook_addresses_only_on_advertisements` | error | an address or address excerpt is on an offer other than `for_rent` or `for_sale` |
 | `facebook_post_occurrences_in_known_groups` | warn | a post's group is in no bundle's `groups.csv` |
 | `facebook_recoveries_matched` | warn | a recovery row names an occurrence no bundle has |
-| `facebook_texts_parsed` | warn | some posts with text have no parse, as with `--parse-limit` |
-| `facebook_housing_share` | warn | under half the parsed posts are probably about housing, which suggests a parser fault |
+| `facebook_texts_parsed` | warn | some posts with text have no reading |
+| `facebook_housing_share` | warn | under half the parsed posts are about housing, which suggests a reading fault |
 | `facebook_prices_plausible` | warn | a price is not positive, or a monthly rent is over $50,000 |
 
 ## The private archive
@@ -168,7 +172,7 @@ finding it by its hash takes the exact text, which is on Facebook at `url`.
 `data/private/facebook/` is git-ignored and never published. It holds:
 
 - `exports/<bundle_id>/`: the bundles.
-- `parse-cache/<parser>@<version>.jsonl`: parse results by text key.
+- `unread/`: the posts to read, in batches, and the answers to them.
 
 ## Tests
 
@@ -177,4 +181,4 @@ finding it by its hash takes the exact text, which is on Facebook at `url`.
 - `test/rows.test.ts`: the rows and checks on synthetic bundles from
   `facebook-export/test/fixtures.ts`.
 - `test/import.test.ts`: a whole import into a scratch database, with a
-  fake geocoder, and saving and loading its tables.
+  fake geocoder, saving and loading its tables, and reading unread posts.

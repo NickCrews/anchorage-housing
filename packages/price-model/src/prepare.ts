@@ -9,7 +9,13 @@ import type { ModelSettings } from './settings.ts';
 
 export interface Example {
   id: string;
-  /** Cross-validation keeps a group in one fold: reposts of the same text. */
+  /** The same for posts with the same words. */
+  text: string;
+  /**
+   * Cross-validation keeps a group in one fold: offers at one street address,
+   * else reposts of the same text. Were an address in two folds, the model
+   * would be scored on parcels it had seen the price of.
+   */
   group: string;
   price: number;
   postedOn: string;
@@ -22,18 +28,21 @@ export interface Example {
   buildingKind: string | null;
   furnished: boolean | null;
   utilitiesIncluded: boolean | null;
+  /** The one parcel offered, when it could be singled out. */
+  parcelId: string | null;
   parcelType: string | null;
+  /** The parcel's, or the median of its condo building's. */
   appraisedValue: number | null;
+  landValue: number | null;
+  buildingValue: number | null;
+  livingUnits: number | null;
+  yearBuilt: number | null;
 }
 
 export interface Prepared {
   examples: Example[];
   /** Offers left out, by reason. */
   dropped: Record<string, number>;
-}
-
-function believed<T>(value: T | null, confidence: number | null, settings: ModelSettings): T | null {
-  return value !== null && (confidence === null || confidence >= settings.minFieldConfidence) ? value : null;
 }
 
 export function prepare(rows: readonly OfferRow[], kind: 'for_rent' | 'for_sale', settings: ModelSettings): Prepared {
@@ -50,15 +59,12 @@ export function prepare(rows: readonly OfferRow[], kind: 'for_rent' | 'for_sale'
       drop('no price');
       continue;
     }
-    if ((row.housing_probability ?? 0) < settings.minHousingProbability) {
-      drop('probably not housing');
-      continue;
-    }
     if (price < lo || price > hi) {
       drop('price out of range');
       continue;
     }
-    const market = marketOf(row.place_hint, row.group_place_hint);
+    // Only a parcel in the Muni can match.
+    const market = row.parcel_appraised_total_value !== null ? 'anchorage' : marketOf(row.place_hint, row.group_place_hint);
     if (settings.markets.length && !settings.markets.includes(market)) {
       drop('other market');
       continue;
@@ -67,33 +73,51 @@ export function prepare(rows: readonly OfferRow[], kind: 'for_rent' | 'for_sale'
       drop('posted too early');
       continue;
     }
+    const text = row.normalized_text_key ?? row.post_occurrence_id;
     kept.push({
-      id: row.post_occurrence_id,
-      group: row.normalized_text_key ?? row.post_occurrence_id,
+      id: `${row.post_occurrence_id}-${row.offer_index}`,
+      // One text can offer several dwellings.
+      text: `${text}-${row.offer_index}`,
+      group: row.geocoded_address?.split(',')[0]!.toUpperCase() ?? text,
       price,
       postedOn: row.posted_on,
       market,
       area: row.community_council ?? market,
-      bedrooms: believed(row.bedrooms, row.bedrooms_confidence, settings),
-      bathrooms: believed(row.bathrooms, row.bathrooms_confidence, settings),
-      sqft: believed(row.sqft, row.sqft_confidence, settings),
-      buildingKind: believed(row.building_kind, row.building_kind_confidence, settings),
+      bedrooms: row.bedrooms,
+      bathrooms: row.bathrooms,
+      sqft: row.sqft,
+      buildingKind: row.building_kind,
       furnished: row.furnished,
       utilitiesIncluded: row.utilities_included,
+      parcelId: row.parcel_id,
       parcelType: row.parcel_type,
       appraisedValue: row.parcel_appraised_total_value,
+      landValue: row.parcel_appraised_land_value,
+      buildingValue: row.parcel_appraised_building_value,
+      livingUnits: row.parcel_total_living_units,
+      yearBuilt: row.parcel_year_built,
     });
   }
   if (settings.dedupe === 'none') return { examples: kept, dropped };
+  // A parcel is sold as one, but can hold several dwellings to rent, told
+  // apart by their bedrooms and rent.
+  const parcelKey = (e: Example) => {
+    if (e.parcelId === null) return e.id;
+    return kind === 'for_sale' ? e.parcelId : `${e.parcelId}|${e.bedrooms}|${e.price}`;
+  };
+  const examples = latestOfEach(latestOfEach(kept, (e) => e.text), parcelKey);
+  if (examples.length < kept.length) dropped.repost = kept.length - examples.length;
+  return { examples, dropped };
+}
+
+/** The latest posted example for each key. */
+function latestOfEach(examples: readonly Example[], keyOf: (e: Example) => string): Example[] {
   const latest = new Map<string, Example>();
-  for (const example of kept) {
-    const seen = latest.get(example.group);
-    if (!seen || example.postedOn > seen.postedOn) {
-      if (seen) drop('repost');
-      latest.set(example.group, example);
-    } else drop('repost');
+  for (const example of examples) {
+    const seen = latest.get(keyOf(example));
+    if (!seen || example.postedOn > seen.postedOn) latest.set(keyOf(example), example);
   }
-  return { examples: [...latest.values()], dropped };
+  return [...latest.values()];
 }
 
 /** Assign each group to a fold, deterministically, so reposts never straddle train and test. */

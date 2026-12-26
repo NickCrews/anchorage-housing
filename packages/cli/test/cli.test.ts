@@ -50,26 +50,26 @@ describe('main', () => {
   it('passes the facebook options', async () => {
     const { scrapers, calls } = recorders();
     const db = await dbPath();
-    expect(await main(['scrape', 'facebook', '--db', db, '--parser', 'local', '--parse-limit', '10', '--no-geocode'], scrapers)).toBe(0);
-    expect(calls).toEqual([['facebook', { dbPath: db, parser: 'local', parseLimit: 10, skipGeocoding: true }]]);
+    expect(await main(['scrape', 'facebook', '--db', db, '--archive', 'private', '--no-geocode'], scrapers)).toBe(0);
+    expect(calls).toEqual([['facebook', { dbPath: db, archiveDir: 'private', skipGeocoding: true }]]);
   });
 
   it('loads saved facebook tables, and takes no import option with them', async () => {
     const { scrapers, calls } = recorders();
     const db = await dbPath();
     expect(await main(['scrape', 'facebook', '--db', db, '--load', 'saved'], scrapers)).toBe(0);
-    expect(await main(['scrape', 'facebook', '--db', db, '--load', 'saved', '--parser', 'rules'], scrapers)).toBe(2);
-    expect(calls).toEqual([['facebook', { dbPath: db, loadDir: 'saved' }]]);
-  });
-
-  it('rejects an unknown parser', async () => {
-    const { scrapers } = recorders();
-    expect(await main(['scrape', 'facebook', '--db', await dbPath(), '--parser', 'gpt'], scrapers)).toBe(2);
+    expect(await main(['scrape', 'facebook', '--db', db, '--load', 'saved', '--archive', 'private'], scrapers)).toBe(2);
+    expect(await main(['scrape', 'facebook', '--db', db, '--load', 'saved', '--geocode'], scrapers)).toBe(0);
+    expect(await main(['scrape', 'facebook', '--db', db, '--geocode'], scrapers)).toBe(2);
+    expect(calls).toEqual([
+      ['facebook', { dbPath: db, loadDir: 'saved' }],
+      ['facebook', { dbPath: db, loadDir: 'saved', geocodeSaved: true }],
+    ]);
   });
 
   it('rejects a facebook option for another source', async () => {
     const { scrapers } = recorders();
-    expect(await main(['scrape', 'parcels', '--db', await dbPath(), '--parser', 'rules'], scrapers)).toBe(2);
+    expect(await main(['scrape', 'parcels', '--db', await dbPath(), '--archive', 'private'], scrapers)).toBe(2);
   });
 
   it('runs the named source with the shared options', async () => {

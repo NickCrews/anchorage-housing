@@ -27,8 +27,8 @@ The workspace packages share the compiler options in `tsconfig.base.json`:
 | `packages/parcels-scraper` | the parcel scrape from anchorage-property's published database: reads it, checks it, gives each parcel its community council, replaces `property_parcels` | `db`, `muni-gis-client`, `utils` |
 | `packages/permits-scraper` | the permit scrape: chooses which monthly permit reports to read, checks each against its totals, writes | `db`, `permits-client`, `utils` |
 | `packages/facebook-export` | the Facebook export bundle format and its DuckDB SQL validator, the contract with the separate Facebook scraper | `db`, `utils` |
-| `packages/facebook-parser` | reads offers from post text: regex rules, optionally with Clef-Flash and Clairic-Flash run locally | `utils`, `@mlx-node/lm` |
-| `packages/facebook-import` | the Facebook import: validates bundles, parses, strips personal information, checks, geocodes, replaces the `facebook_` tables | `db`, `facebook-export`, `facebook-parser`, `muni-gis-client`, `utils` |
+| `packages/facebook-parser` | what each Facebook post offers: the instructions for reading posts, and the committed readings | `utils` |
+| `packages/facebook-import` | the Facebook import: validates bundles, looks up each post's reading, strips personal information, checks, geocodes, replaces the `facebook_` tables | `db`, `facebook-export`, `facebook-parser`, `muni-gis-client`, `utils` |
 | `packages/price-model` | rent and sale estimates from Facebook, HUD and parcels, with every setting changeable at runtime; runs in Node and the browser | `db` |
 | `packages/booking-model` | estimates of bookings, occupancy, earnings and FREHM from Airbnb calendars, and what a listing's records say of its registration and owner, as SQL, and their backtest; runs in Node and the browser | `utils` |
 | `packages/registration-problems` | which active listings have a registration problem and why, as SQL and rules; runs in Node and the browser | none |
@@ -72,7 +72,7 @@ pnpm scrape permits        # the Muni's monthly building permit reports, same da
 pnpm scrape voters --source packages/voters-scraper/voter_lists/voterlist20260408.csv.gz  # the statewide voter list
 pnpm scrape hud            # HUD's Fair Market Rents for Alaska; needs HUD_API_TOKEN in .env
 pnpm scrape facebook       # every export bundle in data/private/facebook/exports/
-pnpm scrape facebook --parser local --db /tmp/scratch.duckdb
+pnpm readings unread       # list the Facebook posts nobody has read yet; see "The Facebook import"
 pnpm scrape facebook --save packages/facebook-import/tables  # and save the published tables, to commit
 pnpm model evaluate        # cross-validate the price model on the database
 pnpm names --help       # review who names are; see "People and organizations"
@@ -153,8 +153,7 @@ not run it again.
 The scrapers and the database keep third-party runtime dependencies few:
 `airbnb-dlp`, `@duckdb/node-api`, `drizzle-orm` and `@duckdbfan/drizzle-duckdb`,
 which adapts Drizzle's Postgres support to DuckDB, `node-html-parser` for the
-license pages, `pdfjs-dist`, Mozilla's PDF.js, for the permit reports, and
-`@mlx-node/lm` for the optional local Facebook parser. The site and the Worker
+license pages, and `pdfjs-dist`, Mozilla's PDF.js, for the permit reports. The site and the Worker
 have their own, in the table above.
 
 Arguments are parsed with `node:util.parseArgs`.
@@ -199,21 +198,22 @@ What the import publishes, and the privacy checks that stop it, are in
 an import, run it with `--save packages/facebook-import/tables` and commit the files in
 [`packages/facebook-import/tables/`](packages/facebook-import/tables/README.md).
 
-The parser is chosen with `--parser`:
+What each post offers is a **reading**, committed in
+[`packages/facebook-parser`](packages/facebook-parser/README.md) under a hash
+of the post's text. Agents write the readings, so a new bundle needs only its
+new texts read:
 
-- `rules` (the default): regular expressions, instant, no model.
-- `local`: the rules, then Clef-Flash for whether a post is housing and
-  what it offers, through a local `llama-server`; with `--clairic`, also
-  Clairic-Flash for every field, in-process through `@mlx-node/lm` on Apple
-  silicon. Setup and speeds are in
-  [`packages/facebook-parser`](packages/facebook-parser/README.md).
-- `workers-ai`: the same models on Cloudflare Workers AI, with
-  `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN`.
-
-Results are cached per parser and version in
-`data/private/facebook/parse-cache/`, so a slow parser's work survives an
-interrupted run and a re-import parses only new texts. `--parse-limit N`
-parses at most N new texts and leaves the rest to the rules.
+1. Put the bundle in `data/private/facebook/exports/`.
+2. `pnpm readings unread` writes the posts without a reading to batch files in
+   `data/private/facebook/unread/`.
+3. Have agents (a small, cheap model is enough) read the batches as
+   [`INSTRUCTIONS.md`](packages/facebook-parser/INSTRUCTIONS.md) says. Each
+   writes `<batch>.jsonl` beside its `<batch>.txt`. Several can work at once.
+4. `pnpm readings check` lists answers that are missing, malformed, or give a
+   price or address the text lacks. Compare a sample with the posts too.
+5. `pnpm readings add` adds the answers to the readings.
+6. `pnpm scrape facebook --save packages/facebook-import/tables`, then commit
+   the readings and the tables.
 
 ## The price model
 

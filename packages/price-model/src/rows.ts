@@ -6,45 +6,41 @@
 /** One row per offer with a stated monthly rent or sale price. */
 export const OFFER_ROWS_SQL = `
 SELECT
-    post_occurrence_id, offer_kind,
+    post_occurrence_id, offer_index::INTEGER AS offer_index, offer_kind,
     strftime(coalesce(posted_at, fetched_at), '%Y-%m-%d') AS posted_on,
-    normalized_text_key, housing_probability,
-    building_kind, building_kind_confidence,
-    bedrooms, bedrooms_confidence, bathrooms, bathrooms_confidence, sqft, sqft_confidence,
+    normalized_text_key,
+    building_kind, bedrooms, bathrooms, sqft,
     furnished, utilities_included, place_hint, group_place_hint,
-    community_council, parcel_id, parcel_type, parcel_appraised_total_value,
-    (SELECT max(amount) FROM facebook_offer_prices pr
-        WHERE pr.post_occurrence_id = o.post_occurrence_id AND pr.offer_index = o.offer_index
-          AND pr.role = 'rent' AND pr.period = 'month') AS monthly_rent,
-    (SELECT max(amount) FROM facebook_offer_prices pr
-        WHERE pr.post_occurrence_id = o.post_occurrence_id AND pr.offer_index = o.offer_index
-          AND pr.role = 'sale') AS sale_price
-FROM facebook_offers_located o
+    community_council, geocoded_address, parcel_id, parcel_type, parcel_appraised_total_value,
+    parcel_appraised_land_value, parcel_appraised_building_value, parcel_total_living_units, parcel_year_built,
+    asking_monthly_rent AS monthly_rent, asking_sale_price AS sale_price
+FROM facebook_offers_located
 WHERE offer_kind IN ('for_rent', 'for_sale')
 `;
 
 export interface OfferRow {
   post_occurrence_id: string;
+  offer_index: number;
   offer_kind: 'for_rent' | 'for_sale';
   posted_on: string;
   normalized_text_key: string | null;
-  housing_probability: number | null;
   building_kind: string | null;
-  building_kind_confidence: number | null;
   bedrooms: number | null;
-  bedrooms_confidence: number | null;
   bathrooms: number | null;
-  bathrooms_confidence: number | null;
   sqft: number | null;
-  sqft_confidence: number | null;
   furnished: boolean | null;
   utilities_included: boolean | null;
   place_hint: string | null;
   group_place_hint: string | null;
   community_council: string | null;
+  geocoded_address: string | null;
   parcel_id: string | null;
   parcel_type: string | null;
   parcel_appraised_total_value: number | null;
+  parcel_appraised_land_value: number | null;
+  parcel_appraised_building_value: number | null;
+  parcel_total_living_units: number | null;
+  parcel_year_built: number | null;
   monthly_rent: number | null;
   sale_price: number | null;
 }

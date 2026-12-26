@@ -626,6 +626,13 @@ export const propertyParcels = pgTable('property_parcels', {
   // The parcel's outline as WKB, a POLYGON or MULTIPOLYGON in EPSG:4326.
   // Every condo unit in a building has the building lot's outline.
   geomWkb: blob('geom_wkb'),
+  // A condo's unit as the Muni labels it: '201', 'A-01', '4 BLDG A'. NULL off condos.
+  condoUnitNumber: varchar('condo_unit_number'),
+  // The two parts of appraised_total_value. A condo unit's land is often 0.
+  appraisedLandValue: doublePrecision('appraised_land_value'),
+  appraisedBuildingValue: doublePrecision('appraised_building_value'),
+  // When the parcel's oldest building was built; NULL without a building.
+  yearBuilt: integer('year_built'),
 });
 
 /** Counts are NULL on a failed scrape, which left property_parcels as it was. */
@@ -974,7 +981,7 @@ export const facebookPostOccurrences = pgTable('facebook_post_occurrences', {
   // The parser's probability that the post offers or seeks housing. NULL
   // for a post with no text, which is not parsed.
   housingProbability: doublePrecision('housing_probability'),
-  // The parser that read the text, 'rules@2'.
+  // The parser that read the text, 'claude@1'.
   parser: varchar('parser'),
   // The export bundle the row came from.
   bundleId: varchar('bundle_id').notNull(),
@@ -1115,7 +1122,7 @@ export const facebookImportRuns = pgTable('facebook_import_runs', {
   parser: varchar('parser'),
   postOccurrencesWritten: integer('post_occurrences_written'),
   offersWritten: integer('offers_written'),
-  // Texts the parser read this run, and texts it reused from the cache.
+  // Distinct texts with a reading. texts_from_cache is NULL: every reading is a saved one.
   textsParsed: integer('texts_parsed'),
   textsFromCache: integer('texts_from_cache'),
   addressesGeocoded: integer('addresses_geocoded'),

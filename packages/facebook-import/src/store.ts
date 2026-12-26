@@ -58,9 +58,10 @@ export async function replaceFacebookTables(db: Database, rows: Rows): Promise<v
   await replaceTable(db, 'facebook_fetch_windows', facebookFetchWindows, rows.fetchWindows);
 }
 
-/** Addresses already in `muni_address_geocodes`. */
+/** Addresses the geocoder has matched. The others are asked about again. */
 export async function geocodedAddresses(db: Database): Promise<Set<string>> {
-  return new Set((await db.rows<{ address: string }>('SELECT address FROM muni_address_geocodes')).map((r) => r.address));
+  const rows = await db.rows<{ address: string }>('SELECT address FROM muni_address_geocodes WHERE matched_address IS NOT NULL');
+  return new Set(rows.map((r) => r.address));
 }
 
 /** Store geocodes. A row replaces any earlier row for the same address. */
