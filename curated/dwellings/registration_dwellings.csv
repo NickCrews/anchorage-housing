@@ -1,0 +1,86 @@
+registration_id,parcel_id,unit,decided_on,decided_by,note
+STR20260107,07601516007,,2026-12-23,claude,"parcel numbers follow unit numbers in this building, and its registered units fix the order"
+STR20260113,00214359000,,2026-12-22,claude,"three-unit parcel; the 1-bedroom house and the Downtown Hideaway apartment have their own registrations, listings and calendars"
+STR20260126,00606148000,1,2026-12-22,claude,"the listings are numbered #1 and #2, each with its own registration"
+STR20260234,07601433000,A,2026-12-22,claude,"duplex: the listings name Unit A and Unit B, each with its own registration"
+STR20260338,05032117000,TINY HOUSE,2026-12-22,claude,"a tiny house and the 2-bedroom main floor, each registered, each with its own kitchen and stove"
+STR20260381,07601349018,,2026-12-23,claude,the registration spells Garmisch without its c; the Hausers' trust owns the parcel and the host is Scott
+STR20260383,07601513019,,2026-12-23,claude,"parcel numbers follow unit numbers in this building, and its registered units fix the order"
+STR20260392,07601507000,,2026-12-22,claude,"two-unit parcel: Moose Meadows Hideaway and Moose Meadows Chalet, each registered"
+STR20260426,01422143000,1,2026-12-22,claude,the licenses name Duplex #1 and Duplex #2
+STR20260427,01422143000,2,2026-12-22,claude,the licenses name Duplex #1 and Duplex #2
+STR20260523,07601348001,,2026-12-23,claude,"the first unit of the building, owned by Jessica Pezak; the host is Jessica"
+STR20260531,07601433000,B,2026-12-22,claude,"duplex: the listings name Unit A and Unit B, each with its own registration"
+STR20260549,05106126000,,2026-12-22,claude,"two-unit parcel: the studio and the 2-bedroom house, each registered"
+STR20260569,07601512027,,2026-12-23,claude,"parcel numbers follow unit numbers in this building, and its registered units fix the order"
+STR20260605,05128177000,CABIN,2026-12-23,claude,"titled 3 units and registered apart from the 8-bedroom cabin; the Muni counts two living units on the parcel, the cabin and this unnamed one"
+STR20260610,00314240000,1327 MEDFRA ST,2026-12-22,claude,the other half of the duplex; its registration is named 1327 Medfra Street
+STR20260654,07601599003,,2026-12-23,claude,"parcel numbers follow unit numbers in this building, and its registered units fix the order"
+STR20260808,07509218000,138 DORAN LN,2026-12-22,claude,138 Doran is registered separately and listed by another host as a 1-bedroom cabin; 136 is a 2-bedroom A-frame on the same parcel
+STR20260824,01825129000,GUEST HOUSE,2026-12-22,claude,"a guest house above a detached workshop, registered separately, with its own kitchen and stove"
+STR20260839,00116479000,MAIN,2026-12-22,claude,two-unit parcel: two 2-bedroom homes; the 4-bedroom listing has the sum of their baths and guests
+STR20260840,00116479000,MAIN,2026-12-22,claude,two-unit parcel: two 2-bedroom homes; the 4-bedroom listing has the sum of their baths and guests
+STR20260845,00116479000,MAIN,2026-12-22,claude,two-unit parcel: two 2-bedroom homes; the 4-bedroom listing has the sum of their baths and guests
+STR20260846,00116479000,SAUNA SUITE,2026-12-22,claude,two-unit parcel: two 2-bedroom homes; the 4-bedroom listing has the sum of their baths and guests
+STR20260904,00926445000,,2026-12-22,claude,"two-unit parcel; two homes with separate calendars, each registered, both filed as Dupl B"
+STR20260941,00215333000,,2026-12-22,claude,"three-unit parcel; the 3-bedroom and 2-bedroom Château listings each have a registration, both filed as Apt A"
+STR20260944,07516313000,FIRST FLOOR,2026-12-22,claude,the first floor is a separate apartment with its own entrance and kitchen; the 6-bedroom listing covers it and the 3-bedroom upper floors
+STR20260958,07518301000,B,2026-12-23,claude,units A and C of the same address are registered on this parcel
+STR20260967,07601520000,,2026-12-22,claude,"Powder Inn North and Powder Inn South are two condos, each registered and listed"
+STR20260970,05128177000,CABIN,2026-12-23,claude,"titled 3 units and registered apart from the 8-bedroom cabin; the Muni counts two living units on the parcel, the cabin and this unnamed one"
+STR20260991,00505506000,A,2026-12-22,claude,duplex: the listings name units A and B
+STR20260997,00314659000,HOUSE,2026-12-22,claude,"two-unit parcel: a 3-bedroom house and a 2-bedroom loft, and a listing for both under one registration"
+STR20261014,07607113000,B,2026-12-22,claude,"the licenses say they are for Unit A and Unit B, though the parcel record has one living unit"
+STR20261015,07607113000,A,2026-12-22,claude,"the licenses say they are for Unit A and Unit B, though the parcel record has one living unit"
+STR20261023,00606148000,2,2026-12-22,claude,"the listings are numbered #1 and #2, each with its own registration"
+STR20261024,01527125000,A,2026-12-22,claude,duplex: the licenses name Unit A and Unit B
+STR20261025,01527125000,B,2026-12-22,claude,duplex: the licenses name Unit A and Unit B
+STR20261032,07601637023,,2026-12-23,claude,"registered as Severson Basecamp; Monica Severson owns this unit, and the parcel it names is the resort's"
+STR20261049,02044109000,BUNGALOW,2026-12-22,claude,"the lower unit and the upper unit are each registered, each with its own kitchen and stove"
+STR20261058,00116443000,,2026-12-22,claude,"two-unit parcel; each home has its own registration and listing, with different bedrooms or baths"
+STR20261112,01712121000,LOWER LEVEL,2026-12-22,claude,"a secondary unit under the house with its own entrance, kitchen and stove, registered separately"
+STR20261214,07601599001,,2026-12-23,claude,the unit owned by Peter Harwood-Stamper; the host is Peter
+STR20261263,07601637042,,2026-12-23,claude,"parcel numbers follow unit numbers in this building, and its registered units fix the order"
+STR20261388,00803165000,,2026-12-22,claude,"two-unit parcel; each home has its own registration and listing, with different bedrooms or baths"
+STR20261499,00115104000,COTTAGE,2026-12-22,claude,the 1-bedroom Urban Cottage is registered apart from the house and has its own kitchen and stove
+STR20261511,07505219000,STUDIO,2026-12-22,claude,"three-unit parcel: 2-bedroom units A and B and a studio; the 5-bedroom listing has the sum of their bedrooms, baths and guests"
+STR20261516,00115425000,,2026-12-22,claude,"duplex: a 2-bedroom and a 4-bedroom side, each registered; the 6-bedroom listing covers both"
+STR20261544,07601599026,,2026-12-23,claude,the unit owned by the Judith J Bauer trust; the host is Judy
+STR20261545,07601599027,,2026-12-23,claude,"the unit owned by LiveAK LLC, which registered it"
+STR20261551,01207240000,UPSTAIRS,2026-12-22,claude,"two private studios with separate entrances, kitchens and stoves, each registered"
+STR20261553,01207241000,QUEEN SUITE,2026-12-22,claude,"two private suites with separate entrances, kitchens and stoves, each registered"
+STR20261692,01909171000,LOWER LEVEL,2026-12-22,claude,"the licenses name an upper level, a lower level and the entire property; each level has its own kitchen"
+STR20261715,01206149000,B,2026-12-22,claude,"the listings name unit A and unit B, each with its own registration, entrance, kitchen and stove"
+STR20261716,01206149000,A,2026-12-22,claude,"the listings name unit A and unit B, each with its own registration, entrance, kitchen and stove"
+STR20261717,01013426000,1,2026-12-22,claude,"the listings are numbered #1 and #2, each with its own registration"
+STR20261718,01013426000,2,2026-12-22,claude,"the listings are numbered #1 and #2, each with its own registration"
+STR20261736,05122135000,,2026-12-22,claude,"two-unit parcel: Tim's Cabin and the Cozy Cottage, each registered"
+STR20261806,00802312000,,2026-12-22,claude,three-unit parcel with three registrations and three listings
+STR20261807,00802312000,,2026-12-22,claude,three-unit parcel with three registrations and three listings
+STR20261828,00105227000,CAPTAIN COOK,2026-12-22,claude,"the triplex at 700 M St: Captain Cook's Condo, the Bootlegger 2-bedroom and Sleeping Lady Retreat share one registration"
+STR20261833,00212211000,,2026-12-22,claude,"two-unit parcel: the 2-bedroom penthouse and the 3-bedroom garden home, each registered"
+STR20261907,01225645000,3844 W 82ND AVE,2026-12-22,claude,3844 and 3846 each hold a 2-bedroom and a studio: the host lists each pair as a double house and all four as a 4-unit combo
+STR20261935,07601599008,,2026-12-23,claude,"parcel numbers follow unit numbers in this building, and its registered units fix the order"
+STR20261938,07601599006,,2026-12-23,claude,"gives this parcel's id as the address, in the name of Summit Energy, whose member Ryan Ciolkosz owns it"
+STR20261991,01513127000,,2026-12-22,claude,"two-unit parcel; the studio guesthouse and the 1-bedroom house are each registered, both filed as ADU"
+STR20262018,07601599005,,2026-12-23,claude,"parcel numbers follow unit numbers in this building, and its registered units fix the order"
+STR20262024,01232414000,DOWNSTAIRS,2026-12-22,claude,"the downstairs mother-in-law apartment and the top floor are each registered, each with its own entrance, kitchen and stove"
+STR20262050,01008344000,,2026-12-22,claude,"two-unit parcel: the airport studio and the airport apartment, each registered"
+STR20262081,00108335000,A,2026-12-22,claude,duplex: the licenses and listing titles name Unit A and Unit B; each listing shows the other unit's registration
+STR20262082,00108335000,B,2026-12-22,claude,duplex: the licenses and listing titles name Unit A and Unit B; each listing shows the other unit's registration
+STR20262083,00108335000,A,2026-12-22,claude,duplex: the licenses and listing titles name Unit A and Unit B; each listing shows the other unit's registration
+STR20262109,01410114000,CABIN,2026-12-22,claude,"a cabin on the same lot as the 2-bedroom apartment, registered separately, with its own bath, kitchen and oven"
+STR20262189,07506138004,,2026-12-23,claude,the fourth of the numbered units 1550 to 1534 Alyeska Hwy; its owner Tyler Schultz has the host's first name
+STR20262206,07601637026,,2026-12-23,claude,"the registrant Norak LLC owns this unit, 222; the parcel it names belongs to others"
+STR20262245,01020602000,,2026-12-22,claude,"two-unit parcel: Little Moose Suite and Big Moose House, each registered"
+STR20262273,01023407000,DOWNSTAIRS,2026-12-22,claude,"duplex: the licenses name upstairs and downstairs, each with its own kitchen and stove"
+STR20262329,01809270000,LOWER LEVEL,2026-12-22,claude,the Chalet and the lower-level Hideaway are each registered and have their own kitchens; Hygge House is both
+STR20262417,00714345000,5625 CHILKOOT CT,2026-12-22,claude,"titled L201; neighbouring owners give the third door of a building as its 201, which is 5625, registered to the same business; it shows the id of 5605"
+STR20262425,07601637033,,2026-12-23,claude,"parcel numbers follow unit numbers in this building, and its registered units fix the order"
+STR20262445,01528525000,FIRST FLOOR,2026-12-22,claude,"the 4-bedroom listing has the sum of the bedrooms and baths of the 2-bath home and the 1-bath first-floor unit, each with its own kitchen"
+STR20262456,07606101000,STUDIO,2026-12-22,claude,"the studio is attached to the house but separate, with its own kitchen and stove, registration and host"
+STR20262579,00215419000,B,2026-12-22,claude,duplex: the listings name Duplex A and Duplex B; both registrations were filed as A
+STR20262581,07503150003,,2026-12-23,claude,"parcel numbers follow unit numbers in this building, and its registered units fix the order"
+STR20262708,07601599010,,2026-12-23,claude,"shown by the listing of Valli, who owns this unit; the parcel it names is unit 407, owned by Thomas Keller"
+STR20262756,00622207000,,2026-12-22,claude,"two-unit parcel; Boho Bunk Abode and Boho Abode, each registered, both filed as Apt B"
+STR20262831,07601637028,,2026-12-23,claude,"parcel numbers follow unit numbers in this building, and its registered units fix the order"

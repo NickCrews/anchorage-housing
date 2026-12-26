@@ -22,7 +22,7 @@ the relationships do not.
 | **The State of Alaska's Division of Corporations** | every active Alaska business license (owner, trade name, physical and mailing address); every registered corporation, LLC and partnership; their members, officers and registered agents | `pnpm scrape state-business`, weekly | `state_*` |
 | **The State of Alaska's voter list** | every registered voter: name, residence and mailing address, party, registration dates, voting history | a CSV the Division of Elections provides on request, loaded by `pnpm scrape voters` | `state_voters` |
 | **HUD** | Fair Market Rents by bedroom count, every fiscal year since FY2017, for every borough and census area in Alaska | `pnpm scrape hud`, monthly, with a HUD User API token | `hud_*` |
-| **Reviewers** | entities, and decisions linking the names in the sources to them; corrections to which dwelling a record belongs to; lodgings; registrations matched to listings that do not show them | `curated/`, loaded by `pnpm entities load` and `pnpm dwellings load` | `curated_*` |
+| **Reviewers** | entities, and decisions linking the names in the sources to them; which dwelling a record belongs to, where the sources do not say or are wrong; lodgings; registrations matched to listings that do not show them | `curated/`, loaded by `pnpm entities load` and `pnpm dwellings load` | `curated_*` |
 | **The Clerk's registration layer** (archive) | registrations as the Municipal Clerk's ArcGIS layer published them, until it went private | nothing reads it now | `muni_str_*` |
 | **Facebook** | posts offering or asking for housing in Anchorage-area groups and Marketplace: kind of offer, building, bedrooms, bathrooms, size, asking prices, and the address of an advertisement | `pnpm scrape facebook`, from private export bundles, whenever a new bundle arrives | `facebook_*` |
 
@@ -162,7 +162,7 @@ applied.
 ### Registrations a listing does not show
 
 Some hosts register and leave the id off the listing, or type `Exempt` or a
-wrong id. `curated/dwellings/registration_matches.csv` records the registration found
+wrong id. `curated/dwellings/listing_registrations.csv` records the registration found
 for such a listing, with who decided and why, and
 `listing_registration_matches` has the matches in force. The candidates are
 active registrations that no listing cites, near the listing's coordinate. A
@@ -281,15 +281,20 @@ one to the people behind it needs a shared mailing address or another source.
 ## Dwellings
 
 A listing, a registration and a parcel are records; a **dwelling** is the place
-they are about. Rules place each record: every living unit the Muni counts on a
-residential parcel is a dwelling, a registration joins the dwelling at its
-address, and a listing joins the dwelling of the registration it shows or was
-matched to. A listing with neither gets a dwelling of its own, unless it is in a
-hotel, hostel or other lodging, which is not a dwelling. Where a rule is wrong, a
-reviewer records a decision in `curated/dwellings/`, which outranks every rule. A dwelling keeps
-its id when its address is corrected, and a merged dwelling's id leads to the
-one it was merged into. The tables are in [tables.md](tables.md#dwellings), and the ways the rules go wrong are
-under [Limitations](#limitations).
+they are about. A dwelling is **identified** when it can be told apart from the
+others on its parcel. A parcel with one living unit is one by itself. On any
+other, a registration, a listing or a reviewer has to single one out, and the
+rest are only a number, the parcel's living units less those identified.
+
+Which dwelling each record is for is worked out afresh on every run. A
+registration is for the dwelling at its address, and a listing for the dwelling
+of the registration it shows or was matched to. A listing with neither stands
+for a dwelling of its own, unless it is in a hotel, hostel or other lodging,
+which is not a dwelling. Where the sources say too little or are wrong, a
+reviewer records a fact in `curated/dwellings/`, which outranks every rule. A
+dwelling's id says what identified it, so it changes when a better fact
+arrives. The tables are in [tables.md](tables.md#dwellings), and the ways the
+rules go wrong are under [Limitations](#limitations).
 
 ## How history is kept
 
@@ -371,31 +376,28 @@ browser, from the published tables:
 - **Listings without a registered id have no address** (128 of 2,249
   above: an id not in the registry, an exemption claim, or nothing), and a
   registered listing's address is only as good as the id the host typed.
-- **A dwelling can be known only from the Muni's count.** Every living unit
-  the Muni counts on a residential parcel is a dwelling. A registration or
-  listing says which unit some of them are; the rest are unnamed, so nothing
-  here tells them apart, and which one a registration claims is arbitrary. On
-  commercial and other parcels only the units a registration or listing names
-  are dwellings, so the share of dwellings rented as STRs uses the parcels'
-  living units (`council_housing`) as the denominator. Some condos and houses
-  carry the count of their whole development; 3 or more on one is read as 1.
-  With data to 2026-12-22 there are 111,644 dwellings, 35,850 of them unnamed.
-  1,823 are listed whole, from 1,912 active entire-home listings; Girdwood's
-  245 are 14.2% of its 1,726 living units. Where the rules go wrong, they go
-  wrong in known ways, and `dwelling_conflicts` lists each case for a
-  decision:
-  - Registrations at one address with no unit designator join one
-    dwelling, even where they are separate dwellings (73 dwellings have
+- **Many dwellings are only a number.** On a parcel with several living units,
+  only those a registration, listing or reviewer singles out are identified,
+  and nothing here tells the rest apart. The share of dwellings rented as STRs
+  uses the parcels' living units (`council_housing`) as the denominator. Some
+  condos and houses carry the count of their whole development; 3 or more on
+  one is read as 1. With data to 2026-12-25 there are 115,100 dwellings, 39,505
+  of them unidentified. 1,811 are listed whole, from 1,947 active entire-home
+  listings; Girdwood's 245 are 14.2% of its 1,726 living units.
+- **The rules that identify dwellings go wrong in known ways.**
+  `dwelling_conflicts` lists each case for a reviewer:
+  - Registrations at one address with no unit designator are taken for one
+    dwelling, even where they are separate ones (81 dwellings have
     several active entire-home listings). This undercounts.
-  - More dwellings than the parcel's living units (130 dwellings on 64 parcels): an
+  - More dwellings identified than the parcel's living units (75 parcels): an
     accessory unit the parcel record does not count, rooms registered as
     dwellings, or a registration whose parcel is wrong.
-  - A listing that prints no registration in the registry is a dwelling of
-    its own (140), even when it duplicates a registered one, and has no
-    council: most of Airbnb's coordinates are jittered. This overcounts.
+  - A listing that leads to no registration stands for a dwelling of its own,
+    even when it duplicates a registered one, and has no council unless a
+    reviewer places it: most of Airbnb's coordinates are jittered. This
+    overcounts.
   - Combos are found only among active listings with calendars, by the
-    rule in the [combo research](research/combo-listings/README.md): 34
-    combo listings covering 66 dwellings.
+    rule in the [combo research](research/combo-listings/README.md).
 - **Host portfolios count Anchorage only.** A host with 2 listings here and
   40 elsewhere reads as 2.
 - **Relisting is not detected.** A host who deletes a listing and relists it

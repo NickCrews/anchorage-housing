@@ -1,7 +1,7 @@
 /**
  * What the URL says: a page, and the stack of record dialogs open over it.
  *
- *   /explore/dwellings?open=dwelling:dwlq2Zk7W1nT0yb3Xv8rJp4m9A~listing:53815925
+ *   /explore/dwellings?open=dwelling:dwlparcel00108335000_A~listing:53815925
  *
  * `open` lists the dialogs bottom to top, each as `type:id`, so a link to a
  * record is a permalink and closing a dialog returns to the page as it was.

@@ -1,21 +1,20 @@
 /**
  * Loading the files into the database: check them, then replace the
- * `curated_dwelling`, `curated_lodging` and `curated_registration_matches` tables and log the load in one transaction. A file with
- * a problem leaves the tables as they were.
+ * `curated_` tables of dwellings and lodgings and log the load, in one
+ * transaction. A file with a problem leaves the tables as they were.
  */
 
 import { execFileSync } from 'node:child_process';
 
 import type { Database } from '@anchorage-housing/db/database';
 import {
-  curatedDwellingCorrections,
-  curatedDwellingDecisions,
-  curatedDwellingLoadRuns,
-  curatedDwellingMerges,
+  curatedDwellingFileLoads,
   curatedDwellings,
+  curatedListingDwellings,
+  curatedListingRegistrations,
   curatedLodgingDecisions,
   curatedLodgings,
-  curatedRegistrationMatches,
+  curatedRegistrationDwellings,
 } from '@anchorage-housing/db/schema';
 import { toSqlTimestamp } from '@anchorage-housing/utils/dates';
 
@@ -39,112 +38,62 @@ function gitCommit(dir: string): string | null {
   }
 }
 
-/** The dwelling ids the rules minted. */
-export async function mintedIds(db: Database): Promise<Set<string>> {
-  const rows = await db.rows<{ dwelling_id: string }>('SELECT dwelling_id FROM dwelling_ids');
-  return new Set(rows.map((r) => r.dwelling_id));
-}
-
-/** Read the files in `dir` and their problems against `db`. */
-export async function readAndCheck(db: Database, dir: string): Promise<{ files: DwellingFiles; problems: string[] }> {
-  const files = await readFiles(dir);
-  return { files, problems: checkFiles(files, await mintedIds(db)) };
-}
-
 const blank = (value: string) => (value.trim() === '' ? null : value);
 
 /** Read, check and load the files in `dir`. Throws `DwellingFilesError` if they have problems. */
 export async function loadDwellings(db: Database, dir: string): Promise<DwellingFiles> {
-  const { files, problems } = await readAndCheck(db, dir);
+  const files = await readFiles(dir);
+  const problems = checkFiles(files);
   if (problems.length) throw new DwellingFilesError(problems);
 
   await db.transaction(async () => {
     for (const table of [
+      'curated_listing_dwellings',
+      'curated_registration_dwellings',
+      'curated_listing_registrations',
       'curated_dwellings',
-      'curated_dwelling_decisions',
-      'curated_dwelling_corrections',
-      'curated_dwelling_merges',
       'curated_lodgings',
       'curated_lodging_decisions',
-      'curated_registration_matches',
     ]) {
       await db.run(`DELETE FROM ${table}`);
     }
+    const nullable = <T extends { unit: string; note: string }>(row: T) => ({ ...row, unit: blank(row.unit), note: blank(row.note) });
+    await db.appendRows(curatedListingDwellings, files.listingDwellings.map((f) => ({ ...nullable(f), listingId: BigInt(f.listingId) })));
+    await db.appendRows(curatedRegistrationDwellings, files.registrationDwellings.map(nullable));
     await db.appendRows(
-      curatedDwellings,
-      files.dwellings.map((d) => ({
-        dwellingId: d.dwellingId,
-        createdOn: d.createdOn,
-        createdBy: d.createdBy,
-        street: blank(d.street),
-        unit: blank(d.unit),
-        parcelId: blank(d.parcelId),
-        note: blank(d.note),
-      })),
+      curatedListingRegistrations,
+      files.listingRegistrations.map((f) => ({ ...f, listingId: BigInt(f.listingId), note: blank(f.note) })),
     );
-    await db.appendRows(
-      curatedDwellingDecisions,
-      files.decisions.map((d, i) => ({
-        seq: i + 1,
-        decidedOn: d.decidedOn,
-        decidedBy: d.decidedBy,
-        source: d.source,
-        sourceId: d.sourceId,
-        verdict: d.verdict,
-        dwellingId: d.dwellingId,
-        room: blank(d.room),
-        note: blank(d.note),
-      })),
-    );
-    await db.appendRows(
-      curatedDwellingCorrections,
-      files.corrections.map((c, i) => ({
-        seq: i + 1,
-        decidedOn: c.decidedOn,
-        decidedBy: c.decidedBy,
-        dwellingId: c.dwellingId,
-        field: c.field,
-        value: c.value,
-        note: blank(c.note),
-      })),
-    );
-    await db.appendRows(
-      curatedDwellingMerges,
-      files.merges.map((m, i) => ({
-        seq: i + 1,
-        decidedOn: m.decidedOn,
-        decidedBy: m.decidedBy,
-        dwellingId: m.dwellingId,
-        mergedInto: m.mergedInto,
-        note: blank(m.note),
-      })),
-    );
+    await db.appendRows(curatedDwellings, files.dwellings.map(nullable));
     await db.appendRows(curatedLodgings, files.lodgings);
     await db.appendRows(
       curatedLodgingDecisions,
       files.lodgingDecisions.map((d, i) => ({ ...d, seq: i + 1, lodgingId: blank(d.lodgingId), note: blank(d.note) })),
     );
-    await db.appendRows(
-      curatedRegistrationMatches,
-      files.registrationMatches.map((m, i) => ({
-        seq: i + 1,
-        decidedOn: m.decidedOn,
-        decidedBy: m.decidedBy,
-        listingId: BigInt(m.listingId),
-        registrationId: m.registrationId,
-        verdict: m.verdict,
-        note: blank(m.note),
-      })),
-    );
-    await db.orm.insert(curatedDwellingLoadRuns).values({
+    await db.orm.insert(curatedDwellingFileLoads).values({
       loadedAt: toSqlTimestamp(new Date()),
       gitCommit: gitCommit(dir),
-      dwellings: files.dwellings.length,
-      decisions: files.decisions.length,
-      corrections: files.corrections.length,
-      merges: files.merges.length,
-      registrationMatches: files.registrationMatches.length,
+      facts: Object.values(files).reduce((sum, rows) => sum + rows.length, 0),
     });
   });
   return files;
+}
+
+/**
+ * Each fact about a record the database does not have, as a line of text. Not a
+ * problem that stops a load: a source can drop a record.
+ */
+export async function unknownRecords(db: Database): Promise<string[]> {
+  const rows = await db.rows<{ problem: string }>(
+    `SELECT file || ': no ' || kind || ' ' || id AS problem FROM (
+       SELECT 'listing_dwellings.csv' AS file, 'listing' AS kind, listing_id::VARCHAR AS id FROM curated_listing_dwellings ANTI JOIN listings USING (listing_id)
+       UNION SELECT 'listing_registrations.csv', 'listing', listing_id::VARCHAR FROM curated_listing_registrations ANTI JOIN listings USING (listing_id)
+       UNION SELECT 'listing_registrations.csv', 'registration', registration_id FROM curated_listing_registrations ANTI JOIN registrations USING (registration_id)
+       UNION SELECT 'registration_dwellings.csv', 'registration', registration_id FROM curated_registration_dwellings ANTI JOIN registrations USING (registration_id)
+       UNION SELECT 'listing_dwellings.csv', 'parcel', parcel_id FROM curated_listing_dwellings ANTI JOIN property_parcels USING (parcel_id)
+       UNION SELECT 'registration_dwellings.csv', 'parcel', parcel_id FROM curated_registration_dwellings ANTI JOIN property_parcels USING (parcel_id)
+       UNION SELECT 'dwellings.csv', 'parcel', parcel_id FROM curated_dwellings ANTI JOIN property_parcels USING (parcel_id)
+     ) ORDER BY 1`,
+  );
+  return rows.map((r) => r.problem);
 }

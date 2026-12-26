@@ -1,9 +1,10 @@
 const KEEP = new Set(['N', 'S', 'E', 'W', 'NE', 'NW', 'SE', 'SW', 'AK', 'PO', 'US', 'LLC']);
 
-/** '736 E 19TH AVE #4B' as '736 E 19th Ave #4B'. Text that is not all capitals is left alone. */
+/** '736 E 19TH AVE #4B' as '736 E 19th Ave #4B', and a unit that is a name, '#CABIN', as '#Cabin'. Text that is not all capitals is left alone. */
 export function titleCaseAddress(text: string): string {
   if (/[a-z]{2}/.test(text.replace(/Unit:/g, ''))) return text;
   return text.replaceAll('_', ' ').replace(/(#\s*)?[A-Z0-9']+/g, (word, unit: string | undefined, at: number) => {
+    if (unit && /^#\s*[A-Z']{4,}$/.test(word)) return word.slice(0, unit.length + 1) + word.slice(unit.length + 1).toLowerCase();
     if (unit || KEEP.has(word)) return word;
     // A state before its ZIP code.
     if (/^[A-Z]{2} \d{5}/.test(text.slice(at))) return word;

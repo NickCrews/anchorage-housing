@@ -23,7 +23,7 @@ The workspace packages share the compiler options in `tsconfig.base.json`:
 | `packages/hud-scraper` | the HUD scrape: Fair Market Rents for every Alaska borough and census area from the HUD User API, checked, replacing the years read in `hud_fair_market_rents` | `db`, `utils` |
 | `packages/voters-scraper` | the State of Alaska voter list load from the Division of Elections' CSV: reads it, checks it, replaces `state_voters` | `db`, `utils` |
 | `packages/entities` | the review files in `curated/entities/`: reads, checks and appends them, loads them into the `curated_` tables, and lists proposals | `db`, `utils` |
-| `packages/dwellings` | the assign step that places records in dwellings, and the decision files in `curated/dwellings/`: reads, checks, appends and loads them | `db`, `entities`, `utils` |
+| `packages/dwellings` | the resolver, which works out the dwelling of each record, and the reviewed facts in `curated/dwellings/`: reads, checks, writes and loads them | `db`, `entities`, `utils` |
 | `packages/parcels-scraper` | the parcel scrape from anchorage-property's published database: reads it, checks it, gives each parcel its community council, replaces `property_parcels` | `db`, `muni-gis-client`, `utils` |
 | `packages/permits-scraper` | the permit scrape: chooses which monthly permit reports to read, checks each against its totals, writes | `db`, `permits-client`, `utils` |
 | `packages/facebook-export` | the Facebook export bundle format and its DuckDB SQL validator, the contract with the separate Facebook scraper | `db`, `utils` |
@@ -76,7 +76,7 @@ pnpm scrape facebook --parser local --db /tmp/scratch.duckdb
 pnpm scrape facebook --save packages/facebook-import/tables  # and save the published tables, to commit
 pnpm model evaluate        # cross-validate the price model on the database
 pnpm entities --help       # review entity links; see "Entities"
-pnpm dwellings --help      # place records in dwellings and record decisions; see "Dwellings"
+pnpm dwellings --help      # work out the dwelling of each record and record facts; see "Dwellings"
 pnpm scrape --help         # every source's options
 ```
 
@@ -332,75 +332,65 @@ mention or voter has.
 
 Terms are in
 [TERMINOLOGY.md](docs/TERMINOLOGY.md#dwellings), tables and views in
-[tables.md](docs/tables.md#dwellings). Machines and people write to
-different places:
+[tables.md](docs/tables.md#dwellings).
 
-- The **assign step** (`pnpm dwellings assign`) runs the rules and writes
-  the database: it mints ids into `dwelling_ids` and records placements in
-  `dwelling_assignments`, closing those a rule no longer makes. It runs after
-  the airbnb, licenses and parcels scrapes, and in `dwellings.yml` after a
-  push to `curated/dwellings/`. The rules are in `packages/dwellings/src/assign.ts`.
-  A changed rule gets a new name (`address@2`), so the placements say which
-  version made them. Those an earlier version made stay in force.
-- **Decisions** go in `curated/dwellings/`, edited only by appending:
-  - `dwellings.csv`: `dwelling_id,created_on,created_by,street,unit,parcel_id,note`,
-    a dwelling no rule found.
-  - `decisions.csv`: `decided_on,decided_by,source,source_id,verdict,dwelling_id,room,note`.
-    `verdict` is `is` or `is_not`. The latest decision for a record and
-    dwelling holds. A record with an `is` decision is only where its
-    decisions put it, so a listing of several dwellings needs one for each.
-  - `corrections.csv`: `decided_on,decided_by,dwelling_id,field,value,note`,
-    for `street`, `unit`, `parcel_id` or `bedrooms`; an empty value clears it.
-  - `merges.csv`: `decided_on,decided_by,dwelling_id,merged_into,note`.
-  - `lodgings.csv`: `lodging_id,name,lodging_kind,parcel_id,decided_on,decided_by,evidence`,
-    a hotel, motel, inn, hostel or other lodging on its parcel. Its evidence
-    must be independent of the Airbnb title: a state business license at the
-    address, the owner of record, the parcel's land use.
-    `pnpm dwellings lodging-id` prints a new id.
-  - `lodging_decisions.csv`: `decided_on,decided_by,source,source_id,verdict,lodging_id,note`.
-    `source` is `host` when every listing of the host is in the lodging, else
-    `listing`. `is_not` names no lodging, and undoes a wrong decision or a
-    wrong Airbnb type. A listing in a lodging is not a dwelling and is not
-    expected to show a registration.
-  - `registration_matches.csv`:
-    `decided_on,decided_by,listing_id,registration_id,verdict,note`, the
-    registration that covers a listing that does not show it. `verdict` is
-    `is` or `is_not`. Add one with
-    `pnpm dwellings match LISTING_ID REGISTRATION_ID --by WHO --note WHY`. It
-    is ignored while the listing shows an id on file. The notes are public.
+The **resolver** (`pnpm dwellings resolve`) reads the sources and the
+**facts** in `curated/dwellings/`, works out which dwelling each registration
+and listing belongs to, and writes the result over `dwelling_links`. It keeps
+nothing between runs: the same sources and facts give the same links and ids.
+It runs after the airbnb, licenses and parcels scrapes, and in `dwellings.yml`
+after a push to `curated/dwellings/`. The rules are described at the top of
+`packages/dwellings/src/resolve.ts`.
 
-A dwelling's id never changes: correct its address rather than making a new
-dwelling, and merge two ids rather than deleting one, so links keep working.
-A registration whose address changes stays in its dwelling, and
-`dwelling_conflicts` shows it (`registration_elsewhere`) for a decision.
+A fact says something the sources do not, or get wrong. Each is one row,
+edited in place; git has its history. To undo one, delete its row. Every file
+ends with `decided_on,decided_by,note`, and the notes are public.
 
-Each living unit the Muni counts on a residential parcel is a dwelling. Those
-no other record names are unnamed dwellings
-([TERMINOLOGY.md](docs/TERMINOLOGY.md#dwellings)), and live only in the
-database, not in `dwellings.csv`:
+- `listing_dwellings.csv`: `listing_id,parcel_id,unit`, where a listing is.
+  One that rents out several dwellings has a row for each.
+- `registration_dwellings.csv`: `registration_id,parcel_id,unit`, where a
+  registration is.
+- `listing_registrations.csv`: `listing_id,registration_id,verdict`, whether a
+  registration covers a listing (`is` or `is_not`), whatever the listing
+  shows. At most one is the one that covers it.
+- `dwellings.csv`: `parcel_id,unit`, a dwelling no listing or registration
+  shows.
 
-- A registration on the parcel claims one, which keeps its id. A listing with
-  no registration does not: record a decision that it `is` one of them.
-- If the registration was for another dwelling, a decision moves it there and
-  the claimed one is unnamed again.
-- When the Muni's count changes, the next run adds or retires unnamed
-  dwellings. One a registration, listing or decision names is never retired;
-  `dwelling_conflicts` shows its parcel (`parcel_over`).
-- A run that would add or retire more than 300 stops with the parcels that
-  changed most, and nothing is published. If their counts are right, run the
-  "Parcel scrape" workflow with `allow_large_change`, or locally
-  `pnpm dwellings assign --allow-large-change`.
+`unit` is what tells the dwelling from others on its parcel, in capitals: its
+unit (`A`), its own street address where the parcel is at another (`1327
+MEDFRA ST`), or a short name (`LOFT`). Give the same dwelling the same unit in
+every file: it is part of the dwelling's id. Leave it blank when only the
+parcel is known.
+
+Two files are about lodgings, and `lodging_decisions.csv` is edited only by
+appending:
+
+- `lodgings.csv`: `lodging_id,name,lodging_kind,parcel_id,decided_on,decided_by,evidence`,
+  a hotel, motel, inn, hostel or other lodging on its parcel. Its evidence
+  must be independent of the Airbnb title: a state business license at the
+  address, the owner of record, the parcel's land use.
+  `pnpm dwellings lodging-id` prints a new id.
+- `lodging_decisions.csv`: `decided_on,decided_by,source,source_id,verdict,lodging_id,note`.
+  `source` is `host` when every listing of the host is in the lodging, else
+  `listing`. `is_not` names no lodging, and undoes a wrong decision or a
+  wrong Airbnb type. A listing in a lodging is not a dwelling and is not
+  expected to show a registration.
 
 ```sh
-pnpm dwellings stats                                  # dwellings by STR status, placements by rule, conflicts
+pnpm dwellings stats                                  # dwellings by STR status, records by rule, conflicts
 pnpm dwellings conflicts --kind several_whole_listings
-pnpm dwellings show dwlq2Zk7W1nT0yb3Xv8rJp4m9A         # a dwelling, its members and history
-pnpm dwellings decide listing 53815925 --dwelling dwlq2Zk7W1nT0yb3Xv8rJp4m9A --by nick --note "same unit"
-pnpm dwellings decide registration STR20260959 --new --street "1008 TIMBERLINE DR" --unit C --by nick
-pnpm dwellings decide listing 53815925 --dwelling dwlq2Zk7W1nT0yb3Xv8rJp4m9A --not --by claude
-pnpm dwellings correct dwlq2Zk7W1nT0yb3Xv8rJp4m9A bedrooms 3 --by nick
-pnpm dwellings merge dwlFROM… dwlINTO… --by nick
+pnpm dwellings show dwlparcel00108335000_A            # a dwelling and the records linked to it
+pnpm dwellings place listing 53815925 00108335000_A --by nick --note "the photos show unit A"
+pnpm dwellings place registration STR20260959 00108335000_LOFT --by nick
+pnpm dwellings cover 53815925 STR20260959 --by claude --note "same name and photos"
+pnpm dwellings cover 53815925 STR20261717 --not --by nick
+pnpm dwellings check                                  # the files, and records in them the database lacks
 ```
+
+A dwelling's id is made from what identifies it, so it changes when we learn
+more: `dwllisting53815925` becomes `dwlparcel00108335000_A` once the unit is
+known. On the site, an old id leads to where its listing or registration is
+now, or to its parcel.
 
 The site's explorer, `/explore/dwellings` in `pnpm dev`, shows every
 dwelling, listing, registration, parcel, host and entity with their links.
@@ -434,7 +424,7 @@ broken source stops only its own updates:
 | [`state-business.yml`](.github/workflows/state-business.yml) | Alaska business licenses and entities (`pnpm scrape state-business`) | 20:00 Mondays | State business scrape is failing |
 | [`permits.yml`](.github/workflows/permits.yml) | Development Services' monthly permit reports (`pnpm scrape permits`) | 17:00 | Permit scrape is failing |
 | [`entities.yml`](.github/workflows/entities.yml) | `curated/entities/` (`pnpm entities load`) | on a push to `main` that changes `curated/entities/` | Loading entities is failing |
-| [`dwellings.yml`](.github/workflows/dwellings.yml) | `curated/dwellings/` (`pnpm dwellings assign`) | on a push to `main` that changes `curated/dwellings/` | Loading dwellings is failing |
+| [`dwellings.yml`](.github/workflows/dwellings.yml) | `curated/dwellings/` (`pnpm dwellings resolve`) | on a push to `main` that changes `curated/dwellings/` | Loading dwellings is failing |
 | [`hud.yml`](.github/workflows/hud.yml) | HUD's Fair Market Rents (`pnpm scrape hud`), with the `HUD_API_TOKEN` secret | 21:00 on the 3rd of each month | HUD scrape is failing |
 | [`voters.yml`](.github/workflows/voters.yml) | the statewide voter list (`pnpm scrape voters`) | on a push to `main` that changes `packages/voters-scraper/voter_lists/`, or by hand | none: whoever runs it sees the result |
 | [`facebook.yml`](.github/workflows/facebook.yml) | `packages/facebook-import/tables/` (`pnpm scrape facebook --load`) | on a push to `main` that changes `packages/facebook-import/tables/`, or by hand | none: whoever runs it sees the result |
