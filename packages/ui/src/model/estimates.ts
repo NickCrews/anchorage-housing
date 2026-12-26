@@ -138,15 +138,31 @@ export const ESTIMATE_STATEMENTS: [table: string, sql: string][] = [
   ],
   [
     // Each listing seen on the latest run's version, with its host,
-    // registration, parcel and the parcel's owner. The registration is the one
-    // the listing shows, or else the one it was matched to;
-    // registration_is_active is about the shown one only.
+    // registration, place, parcel and the parcel's owner. The registration is
+    // the one it was matched to, or else the one it shows;
+    // registration_is_active is about the shown one only. The place is the
+    // dwelling the listing rents out: a listing can show the registration of
+    // another one, and then the registration says nothing about where it is.
     'est_listings',
     `CREATE OR REPLACE TABLE est_listings AS
      WITH latest AS (
        SELECT *
        FROM listings
        QUALIFY row_number() OVER (PARTITION BY listing_id ORDER BY valid_from DESC) = 1
+     ),
+     -- One parcel per listing: the dwellings a listing rents out together are neighbors.
+     rented AS (
+       SELECT source_id::BIGINT AS listing_id, min(parcel_id) AS parcel_id
+       FROM dwelling_links
+       WHERE source = 'listing'
+       GROUP BY 1
+     ),
+     -- A license can name no parcel, or its owner's; the link says where the dwelling is.
+     registered AS (
+       SELECT r.*, k.parcel_id AS dwelling_parcel_id
+       FROM registrations r
+       LEFT JOIN (SELECT source_id AS registration_id, min(parcel_id) AS parcel_id FROM dwelling_links WHERE source = 'registration' GROUP BY 1) k
+         USING (registration_id)
      ),
      joined AS (
        SELECT
@@ -156,23 +172,24 @@ export const ESTIMATE_STATEMENTS: [table: string, sql: string][] = [
          m.registration_id AS matched_registration_id,
          CASE WHEN m.registration_id IS NULL THEN r.is_active END AS registration_is_active,
          CASE WHEN m.registration_id IS NOT NULL THEN r.is_active END AS matched_registration_is_active,
-         r.business_name AS registrant,
-         r.registered_address,
-         r.community_council,
-         r.geocoded_lat, r.geocoded_lng,
+         d.parcel_id IS NOT NULL AND r.dwelling_parcel_id IS DISTINCT FROM d.parcel_id AS is_elsewhere,
+         CASE WHEN is_elsewhere THEN NULL ELSE r.registered_address END AS registered_address,
+         CASE WHEN is_elsewhere THEN p.community_council ELSE coalesce(r.community_council, p.community_council) END AS community_council,
+         CASE WHEN is_elsewhere OR r.geocoded_lat IS NULL THEN p.centroid_lat ELSE r.geocoded_lat END AS geocoded_lat,
+         CASE WHEN is_elsewhere OR r.geocoded_lat IS NULL THEN p.centroid_lon ELSE r.geocoded_lng END AS geocoded_lng,
          p.parcel_id, p.parcel_type,
          p.total_living_units, p.owner_name, p.owner_city, p.owner_state,
          p.exemption_types_all, p.appraised_total_value,
          g.lodging_kind, g.lodging_name
        FROM latest l
-       -- Only a listing whose own id is not on file has a match.
        LEFT JOIN listing_registration_matches m USING (listing_id)
-       LEFT JOIN registrations r ON r.registration_id = coalesce(m.registration_id, l.registration_id)
-       LEFT JOIN property_parcels p ON p.parcel_id = r.parcel_id
+       LEFT JOIN registered r ON r.registration_id = coalesce(m.registration_id, l.registration_id)
+       LEFT JOIN rented d ON d.listing_id = l.listing_id
+       LEFT JOIN property_parcels p ON p.parcel_id = coalesce(d.parcel_id, r.parcel_id)
        LEFT JOIN listing_lodgings g ON g.listing_id = l.listing_id
      )
      SELECT
-       *,
+       * EXCLUDE (is_elsewhere),
        coalesce(geocoded_lat, location_lat) AS lat,
        coalesce(geocoded_lng, location_lng) AS lng,
        ${COUNCIL_AREA} AS area,
