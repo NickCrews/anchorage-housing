@@ -4,8 +4,6 @@
  * transaction. A file with a problem leaves the tables as they were.
  */
 
-import { execFileSync } from 'node:child_process';
-
 import type { Database } from '@anchorage-housing/db/database';
 import {
   curatedDwellingFileLoads,
@@ -16,7 +14,9 @@ import {
   curatedLodgings,
   curatedRegistrationDwellings,
 } from '@anchorage-housing/db/schema';
+import { blank } from '@anchorage-housing/utils/csv';
 import { toSqlTimestamp } from '@anchorage-housing/utils/dates';
+import { gitCommit } from '@anchorage-housing/utils/git';
 
 import { checkFiles, readFiles, type DwellingFiles } from './files.ts';
 
@@ -28,17 +28,6 @@ export class DwellingFilesError extends Error {
     this.problems = problems;
   }
 }
-
-/** The commit `dir` is checked out at, or null outside a git checkout. */
-function gitCommit(dir: string): string | null {
-  try {
-    return execFileSync('git', ['rev-parse', 'HEAD'], { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
-  } catch {
-    return null;
-  }
-}
-
-const blank = (value: string) => (value.trim() === '' ? null : value);
 
 /** Read, check and load the files in `dir`. Throws `DwellingFilesError` if they have problems. */
 export async function loadDwellings(db: Database, dir: string): Promise<DwellingFiles> {
