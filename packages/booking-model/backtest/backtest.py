@@ -72,11 +72,11 @@ def reviews(con):
     # One row per closing with its checkout date, how each rule reads it, and its features.
     closings = con.execute("""
         SELECT h.listing_id, h.closed_on, h.seen_open, h.closing_nights AS nights, max(h.night_date) + 1 AS checkout,
-               any_value(h.under_min_stay) AS under_min, any_value(s.state) AS state, avg(f.booked::INT) >= 0.5 AS former,
+               bool_or(h.under_min_stay) AS under_min, arg_max(s.state, h.night_date) AS state, avg(f.booked::INT) >= 0.5 AS former,
                min(h.night_date) - h.closed_on AS lead
         FROM est_night_history h JOIN est_night_states s USING (listing_id, night_date) JOIN former f USING (listing_id, night_date)
         WHERE NOT h.available
-        GROUP BY h.listing_id, h.closed_on, h.seen_open, h.closing_nights, h.closing_end_lead
+        GROUP BY h.listing_id, h.closed_on, h.seen_open, h.closing_nights, h.closing_end_lead, h.closing_checkout
         """).df()
     return closings
 
