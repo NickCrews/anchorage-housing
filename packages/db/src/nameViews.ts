@@ -65,6 +65,7 @@ import {
   stateVoters,
 } from './schema.ts';
 import {
+  HOMEOWNER_EXEMPTION,
   accountOfProfile,
   hosts,
   licenses,
@@ -1528,7 +1529,7 @@ function parcelTotals(
     livingUnits: sql`sum(coalesce(${livingUnits(p)}, 0))::INTEGER`,
     strParcels: sql`count(*) FILTER (WHERE ${strActive})::INTEGER`,
     homeownerExemptionAddresses: sql`list(${p.parcelAddress} ORDER BY ${p.parcelAddress})
-      FILTER (WHERE ${p.exemptionTypesAll} ILIKE '%PRIMARY RES%')`,
+      FILTER (WHERE ${p.exemptionTypesAll} ILIKE ${`%${HOMEOWNER_EXEMPTION}%`})`,
   };
 }
 

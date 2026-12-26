@@ -51,6 +51,18 @@ describe('a record', () => {
     expect([await lives(PARCEL_1), await lives(PARCEL_2), await lives(PARCEL_3)]).toEqual(['Owner lives there', null, 'Owner lives there']);
   });
 
+  it("gives a dwelling its parcel's homeowner exemption, of either kind", async () => {
+    const rows = await site.rows<{ parcel_id: string; dwelling: boolean; parcel: boolean }>(
+      `SELECT DISTINCT d.parcel_id, d.has_homeowner_exemption AS dwelling, p.has_homeowner_exemption AS parcel
+       FROM records_dwellings d JOIN records_parcels p ON p.id = d.parcel_id ORDER BY 1`,
+    );
+    expect(rows).toEqual([
+      { parcel_id: PARCEL_1, dwelling: true, parcel: true },
+      { parcel_id: PARCEL_2, dwelling: false, parcel: false },
+      { parcel_id: PARCEL_3, dwelling: true, parcel: true },
+    ]);
+  });
+
   it('counts a place in the Muni as one, however small', async () => {
     // Its tax bills go to Bird Creek.
     expect(await record('listing', '20')).toMatchObject({ owner_kind: 'Company', owner_mailing: 'In the Muni', owner_lives_there: 'Owner may live elsewhere' });

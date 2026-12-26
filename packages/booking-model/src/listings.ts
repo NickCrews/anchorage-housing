@@ -40,7 +40,7 @@ export const REGISTRATION_COUNTS = {
  * residence, from its `exemption_types_all`. Seniors can have one of their own
  * without the ordinary one.
  */
-export const claimsHomeSql = (exemptions: string) => `coalesce(${exemptions} ILIKE '%PRIMARY RESI%', false)`;
+export const claimsHomeSql = (exemptions: string) => `coalesce(${exemptions} ILIKE '%PRIMARY RES%', false)`;
 
 /** Whether the owner of record claims the parcel as their home. */
 export const LIVES_THERE_SQL = `CASE
