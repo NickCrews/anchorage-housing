@@ -247,10 +247,14 @@ forty dwellings from Palmer has a portfolio of forty, and that is the number an
 operator question wants. No threshold separating a hobbyist from a commercial
 operator is stored — that line is drawn downstream.
 
-`host_listing_portfolios` does not yet hold that number. It counts only the
+A host listing portfolio is the listings a party hosts and co-hosts, in
+`host_profiles` and, by date, `host_profile_portfolios`.
+`host_listing_portfolios` has only those an account is the primary host of.
+
+None of them holds the whole number. They count only the
 listings we scrape, which are the ones inside the Muni, because
 no page we read carries a host's total. That is a gap in the
-data, not what the word means: call what the view holds
+data, not what the word means: call what the views hold
 an **Anchorage host listing portfolio** and never a portfolio unqualified.
 _Avoid_: empire, holdings, inventory, tycoon
 

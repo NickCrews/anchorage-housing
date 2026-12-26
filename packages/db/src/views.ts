@@ -650,9 +650,21 @@ export const hosts = defineView(
   },
 );
 
+/** The date of each completed run, by `latest_scrape_date`'s definition. A CTE's query. */
+const everyRunDate = () => {
+  const o = aliased(airbnbListingObservations, 'o');
+  return union(
+    select({ scrapeDate: o.scrapeDate }, sql`FROM ${o}`),
+    select({ scrapeDate: airbnbScrapeRuns.scrapeDate }, completedRuns),
+  );
+};
+
 /**
  * Listings per host per completed run date. Counts only: no threshold
  * marking a commercial host is stored; that line is drawn downstream.
+ *
+ * Primary hosts only, so the whole archive is comparable. Portfolios with
+ * co-hosted listings are in `host_profile_portfolios`.
  *
  * listings_active     listings held by the host that were active on
  *                     scrape_date: the `listing_activity.is_active` rule
@@ -700,14 +712,7 @@ export const hostListingPortfolios = defineView(
       ),
     );
 
-    // Completed runs, by `latest_scrape_date`'s definition.
-    const runDates = cte(
-      'run_dates',
-      union(
-        select({ scrapeDate: o.scrapeDate }, sql`FROM ${o}`),
-        select({ scrapeDate: airbnbScrapeRuns.scrapeDate }, completedRuns),
-      ),
-    );
+    const runDates = cte('run_dates', everyRunDate());
 
     // Each listing active on each run date, held by whoever its latest
     // observation on or before that date names.
@@ -783,51 +788,12 @@ export const hostListingPortfolios = defineView(
   },
   {
     comment:
-      "Listings per Airbnb host account per scrape date: the host's Anchorage listing portfolio. Counts only listings inside the Muni, so a host with 2 here and 40 elsewhere reads as 2 — their true portfolio is not recoverable from this database. No threshold marking a commercial host is stored.",
+      "Listings per Airbnb host account per scrape date: the Anchorage listing portfolio it is the primary host of. host_profile_portfolios adds the listings it co-hosts, for the dates co-hosts were read. Counts only listings inside the Muni, so a host with 2 here and 40 elsewhere reads as 2 — their true portfolio is not recoverable from this database. No threshold marking a commercial host is stored.",
     columnComments: {
       listingsActive:
         'Listings held by this host that were active on scrape_date (seen within the retirement grace window ending that day).',
       listingsEverSeen: 'Distinct listings observed under this host on or before scrape_date, active or inactive.',
     },
-  },
-);
-
-/**
- * `listings_active` plus the owning host's profile and listing portfolio as of
- * the latest run, so "is this Girdwood listing part of a large one?" needs no
- * join. The host columns are NULL when the host is unknown.
- */
-export const listingsActiveWithHost = defineView(
-  'listings_active_with_host',
-  {
-    ...listingColumns,
-    hostName: varchar('host_name'),
-    hostYearsHosting: integer('host_years_hosting'),
-    hostHostingStartedOn: day('host_hosting_started_on'),
-    hostListingsActive: integer('host_listings_active'),
-    hostListingsEverSeen: integer('host_listings_ever_seen'),
-  },
-  () => {
-    const l = aliased(listingsActive, 'l');
-    const h = aliased(hosts, 'h');
-    const p = aliased(hostListingPortfolios, 'p');
-    return select(
-      {
-        ...columnsOf(l),
-        hostName: h.name,
-        hostYearsHosting: h.yearsHosting,
-        hostHostingStartedOn: h.hostingStartedOn,
-        hostListingsActive: p.listingsActive,
-        hostListingsEverSeen: p.listingsEverSeen,
-      },
-      sql`FROM ${l}
-        LEFT JOIN ${h} ON ${h.hostId} = ${l.hostId} AND ${h.validTo} IS NULL
-        LEFT JOIN ${p} ON ${p.hostId} = ${l.hostId} AND ${p.scrapeDate} = ${latestScrape}`,
-    );
-  },
-  {
-    comment:
-      "listings_active plus the host's name, tenure, and host_listing_portfolios counts as of the latest run. NULL when the host is unknown. Portfolio counts cover only listings inside the Muni.",
   },
 );
 
@@ -921,6 +887,7 @@ export const listingCohosts = defineView(
  * Everyone who hosts or co-hosts, and how many active listings they do each
  * for. `host_listing_portfolios` counts only the listings an account is the
  * primary host of, so a manager whom owners add as a co-host is missing there.
+ * `host_profile_portfolios` has these counts for each date.
  */
 export const hostProfiles = defineView(
   'host_profiles',
@@ -930,6 +897,7 @@ export const hostProfiles = defineView(
     name: varchar('name'),
     listingsHosted: integer('listings_hosted'),
     listingsCohosted: integer('listings_cohosted'),
+    listingsManaged: integer('listings_managed'),
   },
   () => {
     const read = cte('read', hostsLastRead());
@@ -983,6 +951,7 @@ export const hostProfiles = defineView(
           name: sql`coalesce(${h.name}, ${counts.cohostName})`,
           listingsHosted: counts.listingsHosted,
           listingsCohosted: counts.listingsCohosted,
+          listingsManaged: sql`${counts.listingsHosted} + ${counts.listingsCohosted}`,
         },
         sql`FROM ${counts}
           LEFT JOIN ${account} ON ${account.hostProfileId} = ${counts.hostProfileId}
@@ -992,11 +961,183 @@ export const hostProfiles = defineView(
   },
   {
     comment:
-      'One row per Airbnb host or co-host of a listing whose page was read since co-hosts were stored. Counts cover only listings inside the Muni. Nobody is both host and co-host of one listing, so the two counts add up to the listings a person has a hand in; adding them across people counts a listing once for each.',
+      'One row per Airbnb host or co-host of a listing whose page was read since co-hosts were stored. Counts cover only listings inside the Muni. Nobody is both host and co-host of one listing, and both are equal evidence of managing it, so listings_managed is the person\'s Anchorage listing portfolio; adding it across people counts a listing once for each.',
     columnComments: {
       hostId: 'NULL for someone who only co-hosts.',
       listingsHosted: 'Active listings they are the primary host of.',
       listingsCohosted: 'Active listings they co-host.',
+      listingsManaged: 'listings_hosted + listings_cohosted.',
+    },
+  },
+);
+
+/**
+ * `host_profiles`' counts as of each completed run date, from the first that
+ * read co-hosts. A listing's host and co-hosts are carried forward past pages
+ * not read, and a person has a row for every date from their first, so one who
+ * gives up their last listing reads as zeros.
+ */
+export const hostProfilePortfolios = defineView(
+  'host_profile_portfolios',
+  {
+    hostProfileId: id('host_profile_id'),
+    scrapeDate: day('scrape_date'),
+    listingsHosted: integer('listings_hosted'),
+    listingsCohosted: integer('listings_cohosted'),
+    listingsManaged: integer('listings_managed'),
+  },
+  () => {
+    const o = aliased(airbnbListingObservations, 'o');
+    const read = struct({ hostProfileId: o.hostProfileId, cohosts: o.cohosts });
+    const lastRead = withTypeOf(
+      read,
+      sql`last_value(CASE WHEN ${o.cohosts} IS NOT NULL THEN ${read} END IGNORE NULLS) OVER (
+        PARTITION BY ${o.listingId} ORDER BY ${o.scrapeDate}
+      )`,
+    );
+    const held = cte(
+      'held',
+      select(
+        {
+          listingId: o.listingId,
+          scrapeDate: o.scrapeDate,
+          hostProfileId: structField(lastRead, 'hostProfileId'),
+          cohosts: structField(lastRead, 'cohosts'),
+        },
+        sql`FROM ${o}`,
+      ),
+    );
+    const runDates = cte('run_dates', everyRunDate());
+    const active = cte(
+      'active',
+      select(
+        { scrapeDate: runDates.scrapeDate, hostProfileId: held.hostProfileId, cohosts: held.cohosts },
+        sql`FROM ${runDates}
+          JOIN ${held}
+            ON ${held.scrapeDate} BETWEEN ${runDates.scrapeDate} - INTERVAL ${RETIREMENT_GRACE_DAYS} DAY
+              AND ${runDates.scrapeDate}
+          QUALIFY row_number() OVER (
+            PARTITION BY ${runDates.scrapeDate}, ${held.listingId} ORDER BY ${held.scrapeDate} DESC
+          ) = 1`,
+      ),
+    );
+    const cohosting = subquery(
+      'cohosting',
+      select({ scrapeDate: active.scrapeDate, cohost: unnest(active.cohosts) }, sql`FROM ${active}`),
+    );
+    const roles = cte(
+      'roles',
+      unionAll(
+        select(
+          { hostProfileId: active.hostProfileId, scrapeDate: active.scrapeDate, isCohost: sql<boolean>`false` },
+          sql`FROM ${active} WHERE ${active.hostProfileId} IS NOT NULL`,
+        ),
+        select(
+          {
+            hostProfileId: sql<bigint>`${cohosting.cohost}.host_profile_id`,
+            scrapeDate: cohosting.scrapeDate,
+            isCohost: sql<boolean>`true`,
+          },
+          sql`FROM ${cohosting}`,
+        ),
+      ),
+    );
+    const first = subquery(
+      'first',
+      select(
+        { hostProfileId: roles.hostProfileId, since: sql`min(${roles.scrapeDate})` },
+        sql`FROM ${roles} GROUP BY ${roles.hostProfileId}`,
+      ),
+    );
+    return withCtes(
+      [held, runDates, active, roles],
+      select(
+        {
+          hostProfileId: first.hostProfileId,
+          scrapeDate: runDates.scrapeDate,
+          listingsHosted: sql`count(*) FILTER (WHERE NOT ${roles.isCohost})::INTEGER`,
+          listingsCohosted: sql`count(*) FILTER (WHERE ${roles.isCohost})::INTEGER`,
+          listingsManaged: sql`count(${roles.isCohost})::INTEGER`,
+        },
+        sql`FROM ${first}
+          JOIN ${runDates} ON ${runDates.scrapeDate} >= ${first.since}
+          LEFT JOIN ${roles}
+            ON ${roles.hostProfileId} = ${first.hostProfileId} AND ${roles.scrapeDate} = ${runDates.scrapeDate}
+          GROUP BY ${first.hostProfileId}, ${runDates.scrapeDate}`,
+      ),
+    );
+  },
+  {
+    comment:
+      "Active listings per host or co-host per scrape date: their Anchorage listing portfolio, starting when co-hosts were first read. Counts only listings inside the Muni. Adding listings_managed across people counts a listing once for each of its host and co-hosts.",
+    columnComments: {
+      listingsHosted: 'Active listings they were the primary host of.',
+      listingsCohosted: 'Active listings they co-hosted.',
+      listingsManaged: 'listings_hosted + listings_cohosted.',
+    },
+  },
+);
+
+/**
+ * `listings_active` plus the owning host's profile and listing portfolio as of
+ * the latest run, so "is this Girdwood listing part of a large one?" needs no
+ * join. The host columns are NULL when the host is unknown.
+ */
+export const listingsActiveWithHost = defineView(
+  'listings_active_with_host',
+  {
+    ...listingColumns,
+    hostName: varchar('host_name'),
+    hostYearsHosting: integer('host_years_hosting'),
+    hostHostingStartedOn: day('host_hosting_started_on'),
+    hostListingsActive: integer('host_listings_active'),
+    hostListingsEverSeen: integer('host_listings_ever_seen'),
+    mostListingsManaged: integer('most_listings_managed'),
+  },
+  () => {
+    const l = aliased(listingsActive, 'l');
+    const h = aliased(hosts, 'h');
+    const p = aliased(hostListingPortfolios, 'p');
+    const c = aliased(listingCohosts, 'c');
+    const hp = aliased(hostProfiles, 'hp');
+    const byHost = subquery(
+      'by_host',
+      select(
+        { hostId: hp.hostId, listingsManaged: sql<number>`max(${hp.listingsManaged})` },
+        sql`FROM ${hp} WHERE ${hp.hostId} IS NOT NULL GROUP BY ${hp.hostId}`,
+      ),
+    );
+    const byCohost = subquery(
+      'by_cohost',
+      select(
+        { listingId: c.listingId, listingsManaged: sql<number>`max(${hp.listingsManaged})` },
+        sql`FROM ${c} JOIN ${hp} ON ${hp.hostProfileId} = ${c.hostProfileId} GROUP BY ${c.listingId}`,
+      ),
+    );
+    return select(
+      {
+        ...columnsOf(l),
+        hostName: h.name,
+        hostYearsHosting: h.yearsHosting,
+        hostHostingStartedOn: h.hostingStartedOn,
+        hostListingsActive: p.listingsActive,
+        hostListingsEverSeen: p.listingsEverSeen,
+        mostListingsManaged: sql`greatest(${p.listingsActive}, ${byHost.listingsManaged}, ${byCohost.listingsManaged})::INTEGER`,
+      },
+      sql`FROM ${l}
+        LEFT JOIN ${h} ON ${h.hostId} = ${l.hostId} AND ${h.validTo} IS NULL
+        LEFT JOIN ${p} ON ${p.hostId} = ${l.hostId} AND ${p.scrapeDate} = ${latestScrape}
+        LEFT JOIN ${byHost} ON ${byHost.hostId} = ${l.hostId}
+        LEFT JOIN ${byCohost} ON ${byCohost.listingId} = ${l.listingId}`,
+    );
+  },
+  {
+    comment:
+      "listings_active plus the host's name, tenure, and host_listing_portfolios counts as of the latest run. NULL when the host is unknown. Portfolio counts cover only listings inside the Muni.",
+    columnComments: {
+      hostListingsActive: 'Active listings the host is the primary host of.',
+      mostListingsManaged:
+        'Active listings, hosted and co-hosted, of whichever of its host and co-hosts has the most: the size of the largest operation behind the listing.',
     },
   },
 );

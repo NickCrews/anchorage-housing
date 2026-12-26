@@ -17,6 +17,7 @@ export const LAKE_TABLES = [
   'listings_active_with_host',
   'hosts',
   'host_listing_portfolios',
+  'listing_cohosts',
   'airbnb_listing_observations',
   'airbnb_listing_photos',
   'listing_photos_current',

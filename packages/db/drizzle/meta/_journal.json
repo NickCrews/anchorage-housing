@@ -225,6 +225,13 @@
       "when": 1798243920201,
       "tag": "0031_cohost_views",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1798246062663,
+      "tag": "0032_managed_portfolios",
+      "breakpoints": true
     }
   ]
 }

@@ -14,28 +14,34 @@ import { XfSide } from '../xf/XfSide';
 
 /** Anchorage host listing portfolio sizes, as bins. Where a casual host ends is the reader's call. */
 const SIZE_BIN = `CASE
-  WHEN h.listings = 1 THEN '1'
-  WHEN h.listings = 2 THEN '2'
-  WHEN h.listings <= 5 THEN '3–5'
-  WHEN h.listings <= 10 THEN '6–10'
+  WHEN listings = 1 THEN '1'
+  WHEN listings = 2 THEN '2'
+  WHEN listings <= 5 THEN '3–5'
+  WHEN listings <= 10 THEN '6–10'
   ELSE '11+'
 END`;
 
-/** Per host for one month: listings with calendar data and their summed revenue. */
+/**
+ * CTEs for one month's listings with calendar data. `h` has the listings and
+ * revenue of each host or co-host, so a listing counts for everyone who runs
+ * it; `largest` has each listing once, with how many the largest of them runs.
+ */
 const hostsSql = (month: string, col: string, where = 'true') => `
-  WITH m AS (
-    SELECT l.host_id, m.listing_id, m.${col} AS revenue
-    FROM est_listing_months m JOIN est_listings l USING (listing_id)
-    WHERE m.month = DATE '${month}' AND l.host_id IS NOT NULL AND ${where}
+  g AS (
+    SELECT manager, name, listing_id, coalesce(m.${col}, 0) AS revenue
+    FROM est_listing_months m
+    JOIN est_listings l USING (listing_id)
+    JOIN est_listing_managers USING (listing_id)
+    WHERE m.month = DATE '${month}' AND ${where}
+  ),
+  h AS (
+    SELECT manager, any_value(name) AS name, count(*) AS listings, sum(revenue) AS revenue
+    FROM g GROUP BY manager
+  ),
+  largest AS (
+    SELECT listing_id, any_value(g.revenue) AS revenue, max(h.listings) AS listings
+    FROM g JOIN h USING (manager) GROUP BY listing_id
   )
-  SELECT host_id, count(*) AS listings, coalesce(sum(revenue), 0) AS revenue
-  FROM m GROUP BY host_id
-`;
-
-const HOST_NAMES = `
-  SELECT host_id, name AS host_name
-  FROM hosts
-  QUALIFY row_number() OVER (PARTITION BY host_id ORDER BY valid_from DESC) = 1
 `;
 
 type Top = 'sizes' | 'top' | 'host';
@@ -47,7 +53,6 @@ interface VisualState {
 export const HostRevenue: FC = () => {
   const { meta } = useStory();
   const focus = meta?.focusMonthSql ?? '';
-  // As text: host ids can exceed 2^53.
   const [hostId, setHostId] = useState<string | null>(null);
 
   const { row: s } = useRow<{
@@ -61,19 +66,23 @@ export const HostRevenue: FC = () => {
     topHostListings: number;
     topHostRevenue: number;
   }>(
-    `WITH h AS (${hostsSql(focus, 'revenue')}),
-     n AS (${HOST_NAMES})
+    `WITH ${hostsSql(focus, 'revenue')},
+     r AS (
+       SELECT sum(revenue) FILTER (WHERE listings = 1) / sum(revenue) AS single,
+              sum(revenue) FILTER (WHERE listings >= 6) / sum(revenue) AS big
+       FROM largest
+     )
      SELECT
        count(*)::INT AS hosts,
        count(*) FILTER (WHERE listings = 1) / count(*) AS "singleShareHosts",
-       sum(revenue) FILTER (WHERE listings = 1) / sum(revenue) AS "singleShareRevenue",
+       (SELECT single FROM r) AS "singleShareRevenue",
        count(*) FILTER (WHERE listings >= 6) / count(*) AS "bigShareHosts",
-       sum(revenue) FILTER (WHERE listings >= 6) / sum(revenue) AS "bigShareRevenue",
-       arg_max(h.host_id, revenue)::VARCHAR AS "topHostId",
-       arg_max(host_name, revenue) AS "topHostName",
+       (SELECT big FROM r) AS "bigShareRevenue",
+       arg_max(manager, revenue) AS "topHostId",
+       arg_max(coalesce(name, '(unnamed)'), revenue) AS "topHostName",
        arg_max(listings, revenue)::INT AS "topHostListings",
        max(revenue) AS "topHostRevenue"
-     FROM h LEFT JOIN n USING (host_id)`,
+     FROM h`,
     { enabled: !!focus },
   );
 
@@ -83,28 +92,29 @@ export const HostRevenue: FC = () => {
       title="Who runs them, and how much do they make?"
       lede={
         <>
-          Every listing is run by a host: the Airbnb account behind it. A host might be a homeowner renting
-          out one place, or a management company running dozens for different owners. We count only their
-          listings in Anchorage, so hosts with listings elsewhere are bigger than they look here.
+          Every listing is run by a host, the Airbnb account behind it, and often by co-hosts too. Either might be
+          a homeowner renting out one place, or a management company running dozens for different owners. We count
+          a listing for each of them, and only listings in Anchorage, so hosts with listings elsewhere are bigger
+          than they look here.
         </>
       }
       steps={[
         <>
-          Of <N>{int(s?.hosts)}</N> hosts, <N>{pct1(s?.singleShareHosts)}</N> run just one listing. Together they
-          earned <N>{pct1(s?.singleShareRevenue)}</N> of the money.
+          Of <N>{int(s?.hosts)}</N> hosts and co-hosts, <N>{pct1(s?.singleShareHosts)}</N> run just one listing.
+          Listings run only by them earned <N>{pct1(s?.singleShareRevenue)}</N> of the money.
         </>,
         <>
-          Hosts with six or more listings are only <N>{pct1(s?.bigShareHosts)}</N> of hosts, but they earned{' '}
-          <N>{pct1(s?.bigShareRevenue)}</N> of the money. Drag across the <em>host's listings</em> column at the top of
+          Those with six or more listings are only <N>{pct1(s?.bigShareHosts)}</N> of them, but the listings they
+          run earned <N>{pct1(s?.bigShareRevenue)}</N> of the money. Drag across the <em>host's listings</em> column at the top of
           the table to see where the biggest operations are.
           <Caveat>There is no official line between a hobby and a business; compare the groups yourself.</Caveat>
         </>,
         <>
-          The hosts who earned the most. The top one, <N>{s?.topHostName}</N>, ran <N>{int(s?.topHostListings)}</N>{' '}
-          listings and earned about <N>{money(s?.topHostRevenue)}</N> in the month. Click a row to see that host
-          month by month.
+          The hosts and co-hosts whose listings earned the most. The top one, <N>{s?.topHostName}</N>, ran{' '}
+          <N>{int(s?.topHostListings)}</N> listings that earned about <N>{money(s?.topHostRevenue)}</N> in the month,
+          some of it owed to the owners. Click a row to see that host month by month.
         </>,
-        <>One host's earnings month by month, split by listing. Faded months haven't happened yet.</>,
+        <>What one host's listings earned month by month. Faded months haven't happened yet.</>,
       ]}
       visual={(step) => (
         <Visual step={step} focusMonth={focus} hostId={hostId ?? s?.topHostId ?? null} onPickHost={setHostId} />
@@ -165,7 +175,7 @@ const Visual: FC<{ step: number; focusMonth: string; hostId: string | null; onPi
           <OneHost hostId={hostId} />
         )
       }
-      caption="Hosts grouped by how many Anchorage listings they run, with each group's share of hosts, listings and earnings."
+      caption="Hosts and co-hosts grouped by how many Anchorage listings they run. A listing and its earnings go to the group of whoever runs the most."
       side={<XfSide colorBy="host's listings" columns={TABLE_COLUMNS.host} />}
     />
   </XfProvider>
@@ -176,24 +186,25 @@ const Sizes: FC<{ state: VisualState }> = ({ state }) => {
   const xf = useXf();
   const { model } = useStory();
   const { rows, isLoading, error } = useRows<{ size: string; hosts: number; listings: number; revenue: number }>(
-    `WITH h AS (${hostsSql(state.month, revenueCol(model), selectedListingsSql(xf, 'l'))}),
-     t AS (SELECT count(*) AS hosts, sum(listings) AS listings, sum(revenue) AS revenue FROM h)
-     SELECT ${SIZE_BIN} AS size,
-       count(*) / any_value(t.hosts) AS hosts,
-       sum(h.listings) / any_value(t.listings) AS listings,
-       sum(h.revenue) / nullif(any_value(t.revenue), 0) AS revenue
-     FROM h, t GROUP BY size ORDER BY min(h.listings)`,
+    `WITH ${hostsSql(state.month, revenueCol(model), selectedListingsSql(xf, 'l'))},
+     people AS (SELECT ${SIZE_BIN} AS size, min(listings) AS smallest, count(*) AS n FROM h GROUP BY size),
+     run AS (SELECT ${SIZE_BIN} AS size, count(*) AS n, sum(revenue) AS revenue FROM largest GROUP BY size)
+     SELECT size,
+       people.n / sum(people.n) OVER () AS hosts,
+       coalesce(run.n, 0) / sum(run.n) OVER () AS listings,
+       coalesce(run.revenue, 0) / nullif(sum(run.revenue) OVER (), 0) AS revenue
+     FROM people LEFT JOIN run USING (size) ORDER BY smallest`,
   );
   return (
     <ChartBox isLoading={isLoading} error={error}>
       <ResponsiveContainer width="100%" height="100%">
         <BarChart data={rows} margin={{ top: 4, right: 8, bottom: 12, left: 0 }}>
           <CartesianGrid vertical={false} stroke="hsl(var(--border))" />
-          <XAxis dataKey="size" {...axisProps} label={{ value: 'Listings per host', position: 'insideBottom', offset: -6, fontSize: 11 }} />
+          <XAxis dataKey="size" {...axisProps} label={{ value: 'Listings per host or co-host', position: 'insideBottom', offset: -6, fontSize: 11 }} />
           <YAxis {...axisProps} width={40} tickFormatter={(n: number) => pct1(n)} />
           <Tooltip {...tooltipProps} formatter={(n) => pct1(n as number)} />
           <Legend verticalAlign="top" height={20} iconSize={10} wrapperStyle={{ fontSize: 11 }} />
-          <Bar dataKey="hosts" name="Share of hosts" fill={CATEGORY[5]} isAnimationActive={false} />
+          <Bar dataKey="hosts" name="Share of hosts and co-hosts" fill={CATEGORY[5]} isAnimationActive={false} />
           <Bar dataKey="listings" name="Share of listings" fill={CATEGORY[0]} isAnimationActive={false} />
           <Bar dataKey="revenue" name="Share of earnings" fill={COLOR.booked} isAnimationActive={false} />
         </BarChart>
@@ -206,11 +217,10 @@ const TopHosts: FC<{ state: VisualState; onPick: (id: string) => void }> = ({ st
   const xf = useXf();
   const { model } = useStory();
   const { rows, isLoading, error } = useRows<{ hostId: string; hostName: string; listings: number; revenue: number; share: number }>(
-    `WITH h AS (${hostsSql(state.month, revenueCol(model), selectedListingsSql(xf, 'l'))}),
-     n AS (${HOST_NAMES})
-     SELECT h.host_id::VARCHAR AS "hostId", coalesce(host_name, '(unnamed)') AS "hostName", listings::INT AS listings, revenue,
-       revenue / sum(revenue) OVER () AS share
-     FROM h LEFT JOIN n USING (host_id)
+    `WITH ${hostsSql(state.month, revenueCol(model), selectedListingsSql(xf, 'l'))}
+     SELECT manager AS "hostId", coalesce(name, '(unnamed)') AS "hostName", listings::INT AS listings, revenue,
+       revenue / nullif((SELECT sum(revenue) FROM largest), 0) AS share
+     FROM h
      ORDER BY revenue DESC LIMIT 40`,
   );
   return (
@@ -222,7 +232,7 @@ const TopHosts: FC<{ state: VisualState; onPick: (id: string) => void }> = ({ st
               <th className="py-1 pr-2 font-normal">#</th>
               <th className="py-1 pr-2 font-normal">Host (click for month by month)</th>
               <th className="py-1 pr-2 text-right font-normal">Listings</th>
-              <th className="py-1 pr-2 text-right font-normal">Earned</th>
+              <th className="py-1 pr-2 text-right font-normal">Listings earned</th>
               <th className="py-1 text-right font-normal">Share of all</th>
             </tr>
           </thead>
@@ -233,7 +243,7 @@ const TopHosts: FC<{ state: VisualState; onPick: (id: string) => void }> = ({ st
                 <td className="py-1 pr-2">
                   {r.hostName}{' '}
                   <a
-                    href={`https://www.airbnb.com/users/show/${r.hostId}`}
+                    href={`https://www.airbnb.com/users/${r.hostId}`}
                     target="_blank"
                     rel="noreferrer"
                     className="text-muted-foreground underline"
@@ -257,15 +267,15 @@ const TopHosts: FC<{ state: VisualState; onPick: (id: string) => void }> = ({ st
 const OneHost: FC<{ hostId: string | null }> = ({ hostId }) => {
   const { model } = useStory();
   const col = revenueCol(model);
-  const id = `TRY_CAST('${(hostId ?? '0').replaceAll("'", "''")}' AS BIGINT)`;
-  const { row: info } = useRow<{ name: string }>(`SELECT host_name AS name FROM (${HOST_NAMES}) WHERE host_id = ${id}`, {
+  const id = `'${(hostId ?? '').replaceAll("'", "''")}'`;
+  const { row: info } = useRow<{ name: string | null }>(`SELECT any_value(name) AS name FROM est_listing_managers WHERE manager = ${id}`, {
     enabled: hostId != null,
   });
   const { rows, isLoading, error } = useRows<{ month: number; listingName: string; revenue: number; isPast: boolean }>(
     `WITH m AS (
        SELECT m.month, l.listing_id, l.name, coalesce(m.${col}, 0) AS revenue, m.is_past
        FROM est_listing_months m JOIN est_listings l USING (listing_id)
-       WHERE l.host_id = ${id}
+       WHERE l.listing_id IN (SELECT listing_id FROM est_listing_managers WHERE manager = ${id})
      ),
      top AS (SELECT listing_id FROM m GROUP BY listing_id ORDER BY sum(revenue) DESC LIMIT 7)
      SELECT month,

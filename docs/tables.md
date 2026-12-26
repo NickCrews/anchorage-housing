@@ -113,20 +113,26 @@ columns:
   `timeAsHost`, which Airbnb reports in whole months, so it can be up to a
   month late.
 - `host_listing_portfolios` *(view)*: per host per scrape date, `listings_active` and
-  `listings_ever_seen`: each host's Anchorage listing portfolio. Counts only
+  `listings_ever_seen`: the Anchorage listing portfolio each host is
+  the primary host of, over the whole archive. Counts only
   listings inside the Muni, so a host with 2 here and 40 elsewhere
   reads as 2 — their true portfolio is not in this database. No threshold marking
   where a casual host ends and a commercial one begins is stored.
 - `listings_active_with_host` *(view)*: `listings_active` plus the host's
-  name, years hosting, and portfolio counts as of the latest run
+  name, years hosting, and portfolio counts as of the latest run, and
+  `most_listings_managed`: the active listings of whichever of its host and
+  co-hosts has the most, hosted and co-hosted
 - `listing_cohosts` *(view)*: one row per listing and co-host, as the listing's
   page last named them: `host_profile_id`, `name`, and their `host_id` if they
   are also a listing's primary host. Earlier days' co-hosts are in
   `airbnb_listing_observations.cohosts`, which is `[]` for a listing with none
   and NULL where they were not read.
 - `host_profiles` *(view)*: one row per host or co-host, with how many active
-  listings they are the primary host of (`listings_hosted`) and co-host
-  (`listings_cohosted`). `host_listing_portfolios` counts only the first.
+  listings they are the primary host of (`listings_hosted`), co-host
+  (`listings_cohosted`), and both (`listings_managed`).
+- `host_profile_portfolios` *(view)*: those three counts per host or co-host per
+  scrape date, from the first that read co-hosts. A count of managed listings
+  added across people has a listing once for each of its host and co-hosts.
 - `calendar_current` *(view)*: the current version of each night. Use this
   instead of `airbnb_calendar_status` for "how many listings had calendar
   data that night, and how many of those were available"; it drops the frozen

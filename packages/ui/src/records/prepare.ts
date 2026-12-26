@@ -149,7 +149,7 @@ export const RECORD_TABLES: [name: string, sql: string][] = [
         coalesce(m.owner_officials, []) AS owner_officials, coalesce(m.owner_official_roles, []) AS owner_official_roles,
         coalesce(m.owner_official_kinds, []) AS owner_official_kinds,
         l.registration_id, x.matched_registration_id, l.claims_exempt, l.host_id::VARCHAR AS host_id, x.owner_kind, x.owner_mailing, x.owner_lives_there,
-        (count(*) FILTER (WHERE l.is_active) OVER (PARTITION BY l.host_id))::INTEGER AS host_listings,
+        g.host_listings,
         l.first_seen_date, l.last_seen_date, l.url,
         x.lng, x.lat,
         -- Airbnb moves the pin of a listing whose host hides the spot. A registered address is exact.
@@ -173,6 +173,9 @@ export const RECORD_TABLES: [name: string, sql: string][] = [
         FROM dwelling_listings JOIN dwelling_records d ON d.id = dwelling_id
         GROUP BY 1
      ) m USING (listing_id)
+     LEFT JOIN (SELECT listing_id, max(active)::INTEGER AS host_listings
+                FROM (SELECT listing_id, count(*) FILTER (WHERE is_active) OVER (PARTITION BY manager) AS active
+                      FROM est_listing_managers JOIN est_listings USING (listing_id)) GROUP BY 1) g USING (listing_id)
      LEFT JOIN (SELECT listing_id, list(coalesce(name, 'Name not given') ORDER BY cohost_no) AS cohosts FROM listing_cohosts GROUP BY 1) c USING (listing_id)
      LEFT JOIN (SELECT DISTINCT listing_id FROM airbnb_listing_observations WHERE cohosts IS NOT NULL) r USING (listing_id)
      WHERE l.valid_to IS NULL`,
@@ -235,7 +238,7 @@ export const RECORD_TABLES: [name: string, sql: string][] = [
         h.host_id::VARCHAR AS id,
         coalesce(h.name, 'Host ' || h.host_id) AS label,
         h.is_active,
-        coalesce(l.active_listings, 0) AS active_listings,
+        coalesce(l.active_listings, 0) + coalesce(c.active_listings, 0) AS active_listings,
         coalesce(l.listing_ids, []) AS listing_ids,
         coalesce(c.listing_ids, []) AS cohosted_listing_ids,
         coalesce(d.dwelling_ids, []) AS dwelling_ids,
@@ -245,7 +248,8 @@ export const RECORD_TABLES: [name: string, sql: string][] = [
      LEFT JOIN (SELECT host_id, count(*) FILTER (WHERE is_active)::INTEGER AS active_listings,
                        list(listing_id::VARCHAR ORDER BY is_active DESC, listing_id) AS listing_ids
                 FROM listings WHERE valid_to IS NULL GROUP BY 1) l USING (host_id)
-     LEFT JOIN (SELECT host_id, list(listing_id::VARCHAR ORDER BY is_active DESC, listing_id) AS listing_ids
+     LEFT JOIN (SELECT host_id, count(*) FILTER (WHERE is_active)::INTEGER AS active_listings,
+                       list(listing_id::VARCHAR ORDER BY is_active DESC, listing_id) AS listing_ids
                 FROM listing_cohosts WHERE host_id IS NOT NULL GROUP BY 1) c USING (host_id)
      LEFT JOIN (SELECT h.host_id, list(DISTINCT d.id ORDER BY d.id) AS dwelling_ids
                 FROM dwelling_records d, unnest(d.host_ids) AS h(host_id) GROUP BY 1) d ON d.host_id = h.host_id::VARCHAR

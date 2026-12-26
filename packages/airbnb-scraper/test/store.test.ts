@@ -981,6 +981,49 @@ describe('co-hosts', () => {
     ]);
   });
 
+  it('sizes each listing by the largest of its host and co-hosts', async () => {
+    const { db } = await freshDb();
+    await observeWithHosts(db, '2026-08-01', [
+      ...day.slice(0, 2),
+      page('3', { ...rachel, cohosts: [] }),
+    ]);
+
+    // Rachel hosts 1 and 3 and co-hosts 2, which is Bob's only listing.
+    expect(
+      await db.rows('SELECT listing_id, host_name, host_listings_active, most_listings_managed FROM listings_active_with_host ORDER BY listing_id'),
+    ).toEqual([
+      { listing_id: '1', host_name: 'Rachel', host_listings_active: 2, most_listings_managed: 3 },
+      { listing_id: '2', host_name: 'Bob', host_listings_active: 1, most_listings_managed: 3 },
+      { listing_id: '3', host_name: 'Rachel', host_listings_active: 2, most_listings_managed: 3 },
+    ]);
+  });
+
+  it('tracks what each person manages by date, past failed pages and down to zero', async () => {
+    const { db } = await freshDb();
+    await observeWithHosts(db, '2026-08-01', day);
+    // Cabin 1's page fails, so Ana keeps it; Rachel and Ana leave cabin 2.
+    await observeWithHosts(db, '2026-08-02', [
+      page('1', { error: 'HttpError: HTTP 503' }),
+      page('2', { ...bob, cohosts: [] }),
+      page('3', bob),
+    ]);
+    // Ana leaves cabin 1.
+    await observeWithHosts(db, '2026-08-03', [page('1', { ...rachel, cohosts: [] }), page('2', bob), page('3', bob)]);
+
+    const portfolio = async (profile: string) =>
+      (await db.rows<{ counts: string }>(
+        `SELECT concat_ws(' ', listings_hosted, listings_cohosted, listings_managed) AS counts
+         FROM host_profile_portfolios WHERE host_profile_id = ${profile} ORDER BY scrape_date`,
+      )).map((row) => row.counts);
+    expect(await portfolio('9')).toEqual(['0 2 2', '0 1 1', '0 0 0']);
+    expect(await portfolio(profileId('100'))).toEqual(['1 1 2', '1 0 1', '1 0 1']);
+    expect(await portfolio(profileId('200'))).toEqual(['2 0 2', '2 0 2', '2 0 2']);
+    expect(
+      await db.rows(`SELECT host_profile_id FROM host_profiles p JOIN host_profile_portfolios d USING (host_profile_id)
+                     WHERE d.scrape_date = '2026-08-03' AND d.listings_managed <> p.listings_managed`),
+    ).toEqual([]);
+  });
+
   it('keeps the co-hosts through a failed page, drops one who leaves, and opens no version', async () => {
     const { db } = await freshDb();
     await observeWithHosts(db, '2026-08-01', day);

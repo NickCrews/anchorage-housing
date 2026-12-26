@@ -484,56 +484,45 @@ ORDER BY
     hosting_started_on;
 
 -- ============================================================
--- Host listing portfolios. `host_listing_portfolios` stores counts only; the cutoffs below
--- are choices, swept rather than fixed.
+-- Host listing portfolios: the listings each host or co-host manages. The views store
+-- counts only; the cutoffs below are choices, swept rather than fixed.
 -- Scope: an Anchorage listing portfolio -- only listings inside the
 -- Muni are counted. A
 -- `host_id` is an Airbnb account, so a property manager's account can list
 -- for many owners. Listings with no known host are left out.
+-- A listing counts once for each person who hosts or co-hosts it. To count it once, use
+-- `most_listings_managed`, the portfolio of whichever of them has the most.
 -- ============================================================
--- Q: How many listings does each host hold right now?
+-- Q: How many listings does each host or co-host manage right now?
 SELECT
-    listings_active AS listings_per_host,
-    count(*) AS hosts,
-    sum(listings_active) AS listings,
-    round(100.0 * sum(listings_active) / sum(sum(listings_active)) OVER (), 1) AS pct_of_attributed_listings
+    listings_managed,
+    count(*) AS people,
+    count(*) FILTER (WHERE listings_hosted = 0) AS people_who_only_cohost
 FROM
-    host_listing_portfolios
+    host_profiles
 WHERE
-    scrape_date = (SELECT scrape_date FROM latest_scrape_date)
-    AND listings_active > 0
+    listings_managed > 0
 GROUP BY
     ALL
 ORDER BY
-    listings_per_host;
+    listings_managed;
 
 -- ============================================================
--- Q: What share of current inventory is held by hosts with N or more listings?
+-- Q: What share of current inventory is run by someone with N or more listings?
 -- ============================================================
-WITH now AS (
-    SELECT
-        listings_active
-    FROM
-        host_listing_portfolios
-    WHERE
-        scrape_date = (SELECT scrape_date FROM latest_scrape_date)
-        AND listings_active > 0
-),
-cutoffs AS (
+WITH cutoffs AS (
     SELECT unnest([1, 2, 3, 5, 10, 20]) AS n
 )
 SELECT
     c.n AS min_listings,
-    count(*) FILTER (WHERE now.listings_active >= c.n) AS hosts,
-    coalesce(sum(now.listings_active) FILTER (WHERE now.listings_active >= c.n), 0) AS listings_held,
-    round(
-        100.0 * coalesce(sum(now.listings_active) FILTER (WHERE now.listings_active >= c.n), 0)
-        / sum(now.listings_active),
-        1
-    ) AS pct_of_attributed_listings
+    (SELECT count(*) FROM host_profiles WHERE listings_managed >= c.n) AS people,
+    count(*) FILTER (WHERE l.most_listings_managed >= c.n) AS listings,
+    round(100.0 * count(*) FILTER (WHERE l.most_listings_managed >= c.n) / count(*), 1) AS pct_of_attributed_listings
 FROM
     cutoffs c
-    CROSS JOIN now
+    CROSS JOIN listings_active_with_host l
+WHERE
+    l.most_listings_managed IS NOT NULL
 GROUP BY
     c.n
 ORDER BY
@@ -549,7 +538,7 @@ SELECT
     name,
     listings_hosted,
     listings_cohosted,
-    listings_hosted + listings_cohosted AS listings_managed
+    listings_managed
 FROM
     host_profiles
 ORDER BY
@@ -558,7 +547,9 @@ LIMIT
     25;
 
 -- ============================================================
--- Q: How has that concentration moved over the observed period?
+-- Q: How has concentration moved over the observed period?
+-- Primary hosts only, so that every date is counted the same way: co-hosts were not always
+-- read. `host_profile_portfolios` has both, from the first date they were.
 -- ============================================================
 SELECT
     scrape_date,
@@ -602,7 +593,8 @@ SELECT
     host_name,
     host_years_hosting,
     host_listings_active,
-    host_listings_ever_seen
+    host_listings_ever_seen,
+    most_listings_managed
 FROM
     listings_active_with_host
 WHERE

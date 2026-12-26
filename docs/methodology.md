@@ -406,8 +406,9 @@ browser, from the published tables:
   and the listing's owner or a full-access co-host
   [picks which of them is the host](https://www.airbnb.com/help/article/1536).
   The page does not say who is hired, who is a spouse and who owns the place.
-  `listings_hosted + listings_cohosted` is the listings a person helps manage,
-  and a listing with several people counts once for each.
+  So a portfolio is the listings a person hosts and co-hosts, and a listing with
+  several people is in the portfolio of each. Shares by portfolio size put a
+  listing with whichever of them has the most, so it counts once.
 - **Relisting is not detected.** A host who deletes a listing and relists it
   gets a new `listing_id`.
 - **`first_available_date_est` can only be late.** It is the earlier of the
