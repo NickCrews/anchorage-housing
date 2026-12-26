@@ -545,8 +545,8 @@ Views:
   `matched_registration_id` is the registration such a listing was matched to,
   which the `registration_*` columns do not describe. See
   [methodology.md](methodology.md#how-a-listing-gets-an-address-a-parcel-and-an-owner).
-- `listing_registration_matches` *(view)*: one row per listing that shows no
-  id on file and was matched to a registration: `listing_id`,
+- `listing_registration_matches` *(view)*: one row per listing matched to a
+  registration that it does not show: `listing_id`,
   `registration_id`, `decided_on`, `decided_by`, `note`.
 - `source_freshness` *(view)*: one row per upstream source (`airbnb`, `facebook`, `hud`,
   `muni_licenses`, `muni_permits`, `property_parcels`, `state_business`, `state_voters`)

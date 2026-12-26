@@ -442,11 +442,10 @@ _Avoid_: neighborhood, district, area
 
 **Matched registration**:
 The registration that covers a listing whose page does not show it: the host
-registered, but the listing shows nothing, `Exempt`, or an id no registration
-has. A person or an agent finds it by comparing places, names and titles, and
+registered, but the listing shows nothing, `Exempt`, an id no registration
+has, or the id of another dwelling. A person or an agent finds it by comparing places, names and titles, and
 records it in `curated/dwellings/listing_registrations.csv`. The view
-`listing_registration_matches` has those of listings that show no id on file. It is an inference, so
-it never fills `registration_id`, which stays what the host typed.
+`listing_registration_matches` has them. It is an inference, so it never fills `registration_id`, which stays what the host typed.
 _Avoid_: hidden registration, missing registration, inferred id
 
 **Registration problem**:
