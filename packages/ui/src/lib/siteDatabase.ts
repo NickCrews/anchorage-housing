@@ -4,6 +4,7 @@ import type { DuckDbConnector } from '@sqlrooms/duckdb';
 
 import type { SiteDatabase } from '../queries/database';
 import { prepareNames, prepareReview } from '../queries/names';
+import { prepareOwners } from '../queries/owners';
 import { buildRecordEstimates, prepareRecords } from '../queries/records';
 import { createTable, materialize } from './keptTables';
 
@@ -17,6 +18,7 @@ export const siteDatabase = (connector: DuckDbConnector): SiteDatabase => ({
 let names: Promise<void> | null = null;
 let review: Promise<void> | null = null;
 let records: Promise<void> | null = null;
+let owners: Promise<void> | null = null;
 
 /** The views of names and who they are. */
 const ensureNames = (connector: DuckDbConnector): Promise<void> => (names ??= prepareNames(siteDatabase(connector)));
@@ -27,6 +29,9 @@ export const ensureLinkage = (connector: DuckDbConnector): Promise<void> => (rev
 /** The `records_*` tables. */
 export const ensureRecords = (connector: DuckDbConnector, assumptions: Assumptions): Promise<void> =>
   (records ??= ensureNames(connector).then(() => prepareRecords(siteDatabase(connector), assumptions)));
+
+/** The owners report's `who_*` tables. The record tables must be ready. */
+export const ensureOwners = (connector: DuckDbConnector): Promise<void> => (owners ??= prepareOwners(siteDatabase(connector)));
 
 /** Brings the records' estimates up to date with `est_listing_months`, if the records have been built. */
 export async function rebuildRecordEstimates(connector: DuckDbConnector, assumptions: Assumptions): Promise<void> {

@@ -16,6 +16,8 @@ run in the browser with
 | `/dashboards/<slug>` | a dashboard |
 | `/dashboards/registrations` | the listings with a registration problem, below. `#case-53815925` after it opens that listing's case, and `#about` explains the page |
 | `/reports/short-term-rentals` | the short-term rentals report, below. `#q3` after it opens the third section |
+| `/reports/owners-and-operators` | the short-term rental owners and operators report, below |
+| `/reports/example-rules` | how many dwellings example rules would affect, [below](#the-example-rules-page) |
 | `/reports/prices` | how rents and sale prices are estimated: [`packages/price-model`](../price-model/README.md) explained step by step, an estimate for any parcel, and the offers behind it |
 | `/about` | the sources, how to use the database with an AI agent (`/about#ai`), what is estimated, privacy and contact |
 | `/how-we-estimate` | how bookings and earnings are estimated and tested, with interactive figures |
@@ -130,12 +132,13 @@ layers, filters, charts and statistics, and a 2:1 picture in
 
 **To add a report**, write its component, starting it with `SiteHeader`; add
 its path to [`src/reports/paths.ts`](src/reports/paths.ts); describe it in
-`REPORTS` in [`src/reports/reports.ts`](src/reports/reports.ts), which the
+`REPORTS` in [`src/reports/reports.ts`](src/reports/reports.ts), with a 2:1
+picture in `public/previews/`, which the
 homepage and the header's menu read; and name its component in
-`REPORT_COMPONENTS` in [`src/room.tsx`](src/room.tsx).
+a route in [`src/router.tsx`](src/router.tsx).
 
-The previews are screenshots of the map, cropped to leave out the tables,
-which name people.
+The previews are screenshots of the page's map or charts, 2:1, cropped to leave
+out the tables, which name people. Take a new one when the page changes a lot.
 
 ## The registrations dashboard
 
@@ -197,6 +200,98 @@ low-to-high range where it matters.
 The long-term rents and running costs in "Compared with rent" are editable.
 "Visitors" lists the hotel and room-tax data it still needs.
 
+## The owners and operators report
+
+Who owns and who operates each dwelling with an active Airbnb listing, and where they
+live, for up to four groups of dwellings. Each
+group has a column and each measure a row. A group is an area and a kind of
+dwelling, such as those booked often (`KINDS` in `figures.ts`), and the URL keeps
+them in `groups`. A group
+with fewer than `FEWEST` known owners' dwellings is not shown.
+
+Right under the groups' controls, with no title of its own, the page counts **dwellings** with an active listing, as a share of every
+dwelling in the area, and the **people and companies** who own or run them. Those
+who live in the Muni, without companies, are set against the Census count of
+households. Then come three chapters, one for each grain of the data:
+dwellings, owners and operators. A chapter asks the same kinds of question of its
+grain: what sort they are, where the owner or operator lives, how big a fleet is,
+and who runs the dwellings. `questions.tsx` holds every question, with its rows,
+wording and the function that sorts a dwelling, owner or operator into them, so a
+new question is a new entry there. The rows of a question add up to the
+chapter's total.
+
+The report states facts and takes no side. Titles say what is measured, sections
+have no subtitles, and copy does not argue for or against a rule. Explanations are
+full, connected sentences rather than fragments or strings of short statements.
+
+The words are those of the [glossary](../../docs/TERMINOLOGY.md): an **owner** owns a
+dwelling, an **operator** runs it and may be the owner, and a **fleet** is the
+listed dwellings in the Muni that one owner owns or one operator runs. "Host" and
+"co-host" are only for the parts Airbnb gives an account on a listing.
+
+What a question counts and leaves out is behind the "i" by its title
+(`InfoDialog.tsx`), and the words "dwelling" and "people" explain themselves
+(`Tips.tsx`). Each figure says what it counts in a sentence with an example
+(`explain.ts`), so a new figure needs one, and so does a row whose name does not
+explain itself. Every number names its
+unit (dwellings, listings, owners, operators or people), and each block of rows is headed by
+what its shares are of. That says "owners of listed dwellings in Girdwood", never
+"Girdwood owners", which reads as people who live there. A row's tip says what it is in plain words; how we work it out
+goes in the question's dialog. `SectionBar.tsx` is the table of
+contents that stays on top and fills as the page is read.
+
+A small company counts as the people behind it, and as one owner. It is small if
+its State filing names one to four people and no other organization, and one of
+them owns it (`who_small_companies` in `queries/owners.ts`). It is joined to a person's own
+parcel when the name and the mailing address both agree. A company a reviewer
+linked to a person who owns a parcel also counts as that person. Any other company is
+counted apart, and is "based" somewhere, where a person "lives". The rule against
+company owners goes by the name on the property record, so it counts small ones.
+
+A click on a figure, or the button in its tip, opens the records it counts in the
+explorer's grid (`RecordList.tsx`), and a row opens the record's dialog over it.
+Each figure passes its records as `list`.
+
+A group is a set of dwellings, and a person is in it if any dwelling they own or
+run is. Fleets, large and small operators and the limits per owner look at everything
+they have in the Muni, so each is the same in every column.
+
+[`src/queries/owners.ts`](src/queries/owners.ts) builds the `who_*` tables from
+the record tables when the report opens, and `src/owners/figures.ts` counts
+them.
+
+Where an owner lives is the first of seven rules that applies. They run from a homeowner
+exemption on the dwelling's parcel down to the city on the tax bill. The method dialog
+(`src/owners/Method.tsx`) explains each rule to readers with its live count and
+how often two kinds of evidence agree, so change it along with the SQL.
+
+Owners are matched to the voter list by name and address, without a reviewer.
+The report's lists show the resulting place with its `evidence`, which says when
+a match was not checked, so keep the two together. Do not use these matches in a
+profile, which shows only the voters in `person_voters`. A voter whose
+address is private on the list is matched by name and mailing address
+(`who_precincts`), and only their precinct is used, to say whether they live in
+the Muni. Never use it to place them at a dwelling. An owner whom `name_links` links to such a voter
+is not placed at a dwelling by a tax record either, as in the rest of the site.
+
+A listing's host and co-hosts all count as running it (`who_runs`), and profiles
+linked to the same person or company are one host. Airbnb identifies a co-host by
+a profile id, which is matched to a host id only when that profile also hosts, so
+someone who only co-hosts has the id `profile …` and no host record to open.
+A co-host who works for two or more owners, always alongside one larger operator, is
+part of that operator (`who_teams`), so a company's staff are not counted apart.
+`who_operating` has every operator of every dwelling. One tied to an owner has the
+owner's id, so owners and operators can be added up without counting anyone twice.
+
+## The example rules page
+
+How many dwellings each of some example rules would not allow as they are rented
+today. It has its own page because the owners and operators report describes only
+what exists. `rules` in `src/owners/figures.ts` holds the rules, and
+`RulesPage.tsx` shows them. Both pages are a `GroupsReport` (`GroupsReport.tsx`),
+which has the columns, their controls, the rows and the lists, and the same
+`groups` in the URL.
+
 ## Estimates
 
 Revenue and occupancy are not in the database. The site builds them as `est_*`
@@ -251,7 +346,7 @@ are small enough to work out by hand:
   `est_*` tables, for the report
 - `test/city.ts`: parcels, licenses, listings and a calendar as the scrapers
   write them, linked by the real linking runs, for the records, filters,
-  charts, dashboards, estimates and linkage pages
+  charts, dashboards, estimates and linkage pages, and the owners report, which adds more owners
 
 A new query gets a test of its values against one of them.
 
@@ -265,6 +360,7 @@ A new query gets a test of its values against one of them.
   URL's page and dialog stack (`route.ts`)
 - `src/estimates/`: the choices, dialog and page that go with the estimates, above
 - `src/reports/`: the reports' descriptions and paths
+- `src/owners/`: the owners and operators report and the example rules page
 - `src/prices/`: the prices report. The model is fitted and tested in the
   browser, so its figures follow the data and the reader's settings
 - `src/components/Explainer.tsx`: the numbered sections of the pages that

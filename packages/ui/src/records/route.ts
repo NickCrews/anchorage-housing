@@ -52,10 +52,10 @@ export function validateSearch(search: Record<string, unknown>): Search {
 
 export const parseSearch = (text: string): Record<string, string> => Object.fromEntries(new URLSearchParams(text));
 
-/** Leaves `:` as it is, which a query may hold, so links to records stay readable. */
+/** Leaves `:` and `,` as they are, which a query may hold, so links stay readable. */
 export function stringifySearch(search: object): string {
   const params = Object.entries(search).flatMap(([key, value]) =>
-    value === undefined || value === '' ? [] : [`${key}=${encodeURIComponent(String(value)).replaceAll('%3A', ':')}`],
+    value === undefined || value === '' ? [] : [`${key}=${encodeURIComponent(String(value)).replaceAll('%3A', ':').replaceAll('%2C', ',')}`],
   );
   return params.length ? `?${params.join('&')}` : '';
 }
@@ -95,9 +95,14 @@ export function useRoute(): Route {
 
 const currentRoute = (): Route => routeOf(history.location.pathname, validateSearch(parseSearch(history.location.search)));
 
-/** The same page with other params. A report's section stays in the hash. */
-const push = (route: Route) => history.push(hrefOf(route) + history.location.hash);
-const replace = (route: Route) => history.replace(hrefOf(route) + history.location.hash);
+/** The same page with other records open. A page's own params stay, such as a report's groups, and its section stays in the hash. */
+function hrefHere(route: Route): string {
+  const own = parseSearch(history.location.search);
+  for (const key of ['open', 'from', 'via']) delete own[key];
+  return `${route.page}${stringifySearch({ ...own, ...searchOf(route) })}${history.location.hash}`;
+}
+const push = (route: Route) => history.push(hrefHere(route));
+const replace = (route: Route) => history.replace(hrefHere(route));
 
 /** Goes to the same page with `hash` at the end of its URL, for a page that keeps what it shows there. */
 export const pushHash = (hash: string): void => history.push(`${hrefOf(currentRoute())}${hash && `#${hash}`}`);

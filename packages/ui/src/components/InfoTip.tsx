@@ -1,36 +1,47 @@
 import { Tooltip, TooltipContent, TooltipTrigger } from '@sqlrooms/ui';
 import { Info } from 'lucide-react';
-import { useState, type FC, type ReactNode } from 'react';
+import { useRef, useState, type FC, type ReactNode } from 'react';
 
 interface InfoTipProps {
   label: string;
+  /** A word in a sentence to open the tip from, in place of the "i". */
+  word?: string;
+  /** A figure to open the tip from, drawn as it is, across the width it is given. */
+  figure?: ReactNode;
   text?: string;
   /** More than a sentence or two, laid out below the label. */
   children?: ReactNode;
   /** Room for `children`. */
   wide?: boolean;
-  /** A button at the end, which also closes the tip. */
+  /** A button at the end, which also closes the tip. Clicking a `figure` does it too, but a tap opens the tip, where the button is. */
   action?: { label: string; onClick: () => void };
 }
 
-/** An "i" that explains the thing named beside it: on hover, on keyboard focus, or on a tap. */
-export const InfoTip: FC<InfoTipProps> = ({ label, text, children, wide = false, action }) => {
+/** An "i" that explains the thing named beside it, or a word or figure that explains itself: on hover, on keyboard focus, or on a tap. */
+export const InfoTip: FC<InfoTipProps> = ({ label, word, figure, text, children, wide = false, action }) => {
   const [open, setOpen] = useState(false);
+  const touched = useRef(false);
   return (
     <Tooltip open={open} onOpenChange={setOpen} delayDuration={150}>
       <TooltipTrigger
         type="button"
-        aria-label={`About ${label}`}
+        aria-label={word || figure ? undefined : `About ${label}`}
         // Radix closes a tooltip on press; a tap is how a touch screen opens it.
-        onPointerDown={(e) => e.preventDefault()}
+        onPointerDown={(e) => {
+          e.preventDefault();
+          touched.current = e.pointerType === 'touch';
+        }}
         onClick={(e) => {
           e.preventDefault();
           e.stopPropagation();
-          setOpen(true);
+          const acts = figure !== undefined && action !== undefined && !touched.current;
+          touched.current = false;
+          setOpen(!acts);
+          if (acts) action.onClick();
         }}
-        className="text-muted-foreground/60 hover:text-foreground shrink-0 rounded-full"
+        className={figure ? 'hover:bg-foreground/5 -mx-1 block w-[calc(100%+0.5rem)] rounded px-1 text-left ' + (action ? 'cursor-pointer' : 'cursor-help') : word ? 'cursor-help text-left underline decoration-dotted underline-offset-2' : 'text-muted-foreground/60 hover:text-foreground shrink-0 rounded-full'}
       >
-        <Info className="h-3.5 w-3.5" aria-hidden />
+        {figure ?? word ?? <Info className="h-3.5 w-3.5" aria-hidden />}
       </TooltipTrigger>
       <TooltipContent
         collisionPadding={8}

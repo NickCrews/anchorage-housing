@@ -5,6 +5,7 @@ host_id,linked_id,verdict,decided_on,decided_by,note
 887593,psnvoter767629,is,2026-12-23,claude,the one person of the host's first name behind its listings. Rebecca Duffy: household of 1 of 1 listings
 970787,psnvoter1519058,is,2026-12-23,claude,"the one person the host's first name fits behind its listings. Polina Raygorodskaya: official, licensee, resident of 2 of 2 listings"
 1106911,psnvoter816666,is,2026-12-23,claude,"the one person of the host's first name behind its listings. David Kiguradze: owner, household of 1 of 1 listings"
+1223326,psnmanualdeba9157-cf37-4a3f-ac71-7f4c745bd359,is,2026-12-26,claude,"owner of the listing registered to Alaska Stays, the name on the profile; Anya is short for Anna"
 1248262,psnmanual27916cea-d7c3-4f42-b0ae-cf53eba07786,is,2026-12-23,claude,the one person of the host's first name behind its listings. William Pierre: official of 1 of 1 listings
 1258324,psnvoter800514,is,2026-12-14,claude,host first names are the first names of people who own or register its listings
 1349813,psnmanual3f7c0a36-bb60-461c-bcb7-734023209cdc,is,2026-12-23,claude,the one person of the host's first name behind its listings. Jerome Ross: owner of 1 of 1 listings
@@ -13,6 +14,7 @@ host_id,linked_id,verdict,decided_on,decided_by,note
 2010317,psnvoter831658,is,2026-12-23,claude,"the one person the host's first name fits behind its listings. William Serra: official, licensee, resident of 4 of 4 listings"
 2036654,psnmanual35a4193e-3180-42f9-bf6f-11378b1a1920,is,2026-12-23,claude,the one person of the host's first name behind its listings. Karl Pasch: official of 1 of 1 listings
 2291320,psnvoter1377657,is,2026-12-26,claude,shown as Mim; the one voter tied to all 1 listings: named by the licensee Miriam King; named by the owner KING MIRIAM I; at the owner's mailing address; at the licensee's mailing address; lives or gets mail at the rental
+2327735,psnvoter986607,is,2026-12-26,claude,owner; Jenya is short for Evguenia
 2513612,psnvoter995254,is,2026-12-26,claude,shown as Ali; the one voter tied to all 1 listings: lives or gets mail at the rental
 2624039,psnvoter760630,includes,2026-12-14,claude,host first names are the first names of people who own or register its listings
 2624039,psnvoter962019,includes,2026-12-14,claude,host first names are the first names of people who own or register its listings
@@ -94,9 +96,11 @@ host_id,linked_id,verdict,decided_on,decided_by,note
 17564618,psnvoter562512,is,2026-12-23,claude,the one person the host's first name fits behind its listings. Jennifer Wingard: resident of 1 of 1 listings
 18420243,psnvoter60149,is,2026-12-23,claude,"the one person of the host's first name behind its listings. David Gottstein: owner, household of 1 of 1 listings"
 18875956,psnvoter1005569,is,2026-12-23,claude,the one person of the host's first name behind its listings. Margit Cook: owner of 1 of 1 listings
+19264470,psnvoter1134413,is,2026-12-26,claude,the one person of the host's first name behind its listings. Ana Paulina Rodriguez Moreno: owner of 1 of 1 listings
 19621704,psnvoter72634,is,2026-12-23,claude,"the one person of the host's first name behind its listings. Linda Waggoner: owner, licensee, household of 4 of 5 listings"
 19691637,psnvoter866171,is,2026-12-23,claude,"the one person of the host's first name behind its listings. Adam Winner: owner, licensee, household of 1 of 1 listings"
 19701702,psnvoter937054,is,2026-12-23,claude,"the one person the host's first name fits behind its listings. David Velasquez: owner, household of 1 of 1 listings"
+19752909,psnmanuale549af13-38ae-4930-a2a6-dec33d1f8db8,is,2026-12-26,claude,"the one person of the host's first name behind its listings. Yngvil Vatn Guttu: named by the registration; the registrant is Yngvil Vatn Guttu, on 1 of 1 listings"
 20615771,psnvoter1378508,is,2026-12-23,claude,the one person of the host's first name behind its listings. Marie Balamou: owner of 3 of 3 listings
 20618228,psnvoter1362358,is,2026-12-26,claude,shown as Luai; the one voter tied to all 2 listings: named by the licensee Luai  Abdallah; at the licensee's mailing address; lives or gets mail at the rental; at the owner's mailing address
 20695673,psnvoter1377662,is,2026-12-23,claude,"the one person of the host's first name behind its listings. Ekaterina Grebenkina: owner, household of 2 of 2 listings"
@@ -147,11 +151,12 @@ host_id,linked_id,verdict,decided_on,decided_by,note
 29270039,psnvoter1342195,is,2026-12-23,claude,the one person the host's first name fits behind its listings. Kathy Kolbeck: resident of 2 of 2 listings
 29342885,psnvoter863137,is,2026-12-23,claude,"the one person of the host's first name behind its listings. Kyle Mirka: owner, official, household of 1 of 1 listings"
 29549454,psnvoter1456591,is,2026-12-23,claude,the one person of the host's first name behind its listings. Gino Gonzalez: owner of 1 of 1 listings
+29667983,psnvoter781153,is,2026-12-26,claude,"the one voter of the host's first name at the address, with the surname of the owner or registrant. Lauren Smith: 1 of 1 listings"
 29693368,psnvoter1222540,is,2026-12-23,claude,the one person the host's first name fits behind its listings. Debra Kuykendall: owner of 2 of 2 listings
 30428544,psnvoter652668,is,2026-12-23,claude,"the one person of the host's first name behind its listings. Lisa Seifert: owner, licensee of 1 of 1 listings"
 30807723,psnvoter1027652,is,2026-12-23,claude,"the one person of the host's first name behind its listings. Joshua Vo: owner, household of 1 of 1 listings"
 30880070,psnmanual90b57a7f-b9b0-4476-a506-f99de612fb85,is,2026-12-23,claude,"landscape architect who works from the Leopold David House, 605 W 2nd Ave; member of Huddle AK LLC, licensed at that address"
-30979617,psnmanual254b86cc-9d10-4dce-b46d-b2da34bcc0df,is,2026-12-23,claude,the one person of the host's first name behind its listings. Amy Grove: licensee of 3 of 6 listings
+30979617,psnvoter884009,is,2026-12-23,claude,the one person of the host's first name behind its listings. Amy Grove: licensee of 3 of 6 listings
 31698558,psnvoter856000,is,2026-12-14,claude,host first names are the first names of people who own or register its listings
 31825728,psnvoter1467255,includes,2026-12-23,claude,"the one person of the host's first name behind its listings. Devilin Campanelli: owner of 1 of 1 listings; Heather Campanelli: owner, licensee of 1 of 1 listings"
 31825728,psnvoter1467363,includes,2026-12-23,claude,"the one person of the host's first name behind its listings. Devilin Campanelli: owner of 1 of 1 listings; Heather Campanelli: owner, licensee of 1 of 1 listings"
@@ -189,6 +194,9 @@ host_id,linked_id,verdict,decided_on,decided_by,note
 37746931,psnmanual278ea8e0-3ccc-4499-81d2-5c062b2a5133,is,2026-12-23,claude,the one person of the host's first name behind its listings. Marie Conover: owner of 1 of 1 listings
 37850048,psnvoter1238176,is,2026-12-23,claude,"the one person of the host's first name behind its listings. Megan Gibson: owner, household of 1 of 1 listings"
 38531575,psnvoter1147955,is,2026-12-23,claude,"the one person of the host's first name behind its listings. Shannon Rasic: owner, licensee, household of 1 of 1 listings"
+38616007,psnvoter179735,includes,2026-12-26,claude,"owner, and a voter at the address; the profile is Louise And Steve"
+38616007,psnvoter300859,includes,2026-12-26,claude,"owner, and a voter at the address; the profile is Louise And Steve"
+39406686,psnmanual488cfe08-9a64-45c2-913d-a889a56897a9,is,2026-12-26,claude,"the one person of the host's first name behind its listings. K. Jane McClure: named by license 2235014; the registrant is K. Jane McClure Downtown Garden Apartment, on 1 of 1 listings"
 39639518,psnmanualc2200d95-32eb-4e51-a620-0be971d928bc,is,2026-12-23,claude,"the one person of the host's first name behind its listings. Radost Yaneva: owner, licensee of 2 of 2 listings"
 39836674,psnvoter1072019,is,2026-12-26,claude,shown as Brittney; the one voter tied to all 2 listings: lives or gets mail at the rental
 40035648,psnvoter1184653,is,2026-12-26,claude,shown as Josi; the one voter tied to all 1 listings: named by the owner SCHULTZ JOSEPHINE C; surname of the registrant Schultz Sibs
@@ -201,10 +209,12 @@ host_id,linked_id,verdict,decided_on,decided_by,note
 43121286,psnmanuald28593d1-ac24-450d-8d80-8ab68949ceaa,is,2026-12-14,claude,host first names are the first names of people who own or register its listings
 43288707,psnmanuale06867ee-a815-4c2a-8692-87b4c42d672a,is,2026-12-14,claude,host first names are the first names of people who own or register its listings
 43540100,psnvoter452208,is,2026-12-23,claude,"the one person of the host's first name behind its listings. Pamela Markwood: owner, household of 1 of 1 listings"
+43638078,orgstate10332334,is,2026-12-26,claude,"the profile has the name of the company, the registrant"
 43714797,psnmanualcd80bd88-2851-4cfd-a4c2-8028690d6e72,is,2026-12-23,claude,the one person of the host's first name behind its listings. Colin Dreizin: owner of 2 of 2 listings
 43998741,psnvoter481601,is,2026-12-14,claude,host first names are the first names of people who own or register its listings
 44261771,psnvoter1135220,is,2026-12-23,claude,"the one person of the host's first name behind its listings. Erica Dye: owner, household of 1 of 1 listings"
 44290256,psnvoter1324219,is,2026-12-23,claude,"the one person of the host's first name behind its listings. Balqees Al-Harbi: owner, household of 1 of 1 listings"
+44886916,psnmanuala99f2e83-ddbc-4774-b078-26bb42975dd2,is,2026-12-26,claude,"the one person of the host's first name behind its listings. Lisa Agnew: named by license 2226854; the registrant is Bore Tide Company, on 1 of 1 listings"
 45048287,psnmanual36bfd4d1-5ae3-4e2d-93e8-35355bc52c94,is,2026-12-23,claude,the one person of the host's first name behind its listings. Michael Bourdukofsky: owner of 1 of 1 listings
 45161824,psnvoter701025,is,2026-12-14,claude,host first names are the first names of people who own or register its listings
 45414470,psnvoter1359648,is,2026-12-23,claude,"the one person of the host's first name behind its listings. Daniel Volland: owner, registrant, household of 1 of 1 listings"
@@ -215,6 +225,7 @@ host_id,linked_id,verdict,decided_on,decided_by,note
 47273023,psnvoter756568,is,2026-12-14,claude,host first names are the first names of people who own or register its listings
 47791018,psnmanualb0f02da1-dc5c-423c-80a1-7f2aa4fc89f1,is,2026-12-23,claude,the one person of the host's first name behind its listings. Alexa Hooley: owner of 1 of 1 listings
 47807182,psnvoter1092587,is,2026-12-23,claude,"the one person of the host's first name behind its listings. Jessica Simonsen: owner, household of 1 of 1 listings"
+48021520,psnvoter51928,is,2026-12-26,claude,"the one voter of the host's first name at the address, with the surname of the owner or registrant. Gary Prokosch: 1 of 1 listings"
 48022023,psnvoter1359897,is,2026-12-23,claude,"the one person of the host's first name behind its listings. Megan Militello: owner, licensee, household of 1 of 1 listings"
 48294904,psnvoter1095849,is,2026-12-23,claude,the one person of the host's first name behind its listings. Michael Tuttle: owner of 3 of 3 listings
 48780601,psnmanual140b17f0-6fba-4cb6-9811-284ca448002b,is,2026-12-23,claude,the one person the host's first name fits behind its listings. Jennifer Theulen: owner of 1 of 1 listings
@@ -232,6 +243,7 @@ host_id,linked_id,verdict,decided_on,decided_by,note
 51866711,psnmanual7aa97c43-3acb-4e57-bd03-b218e49544e9,is,2026-12-23,claude,half owner of all 4 of its listings
 51971643,orgstate119472,is,2026-12-14,claude,host name is the name of a registrant entity
 52484767,psnmanualdbcef407-b7d5-4766-9994-ecc7122665fa,is,2026-12-23,claude,owner of its listing
+52799499,psnmanualb08efbce-fe44-4a58-b5a8-f3e3415ed814,is,2026-12-26,claude,"owns 2100 North Star St with Cory Detty, whose companies register its listings; shares the profile Cory And Thao"
 52856312,psnmanual9d91f864-c329-4a4f-b3ec-514cfd11d62d,is,2026-12-23,claude,"the one person of the host's first name behind its listings. Igor Kysheniuk: owner, official of 1 of 1 listings"
 53069617,psnmanual18b76204-dd85-4655-a5bc-31343ccd8e7c,is,2026-12-23,claude,the one person of the host's first name behind its listings. Emma Weatherly: owner of 1 of 1 listings
 53107025,psnvoter609823,is,2026-12-23,claude,the one person the host's first name fits behind its listings. Jennifer Witham: resident of 1 of 1 listings
@@ -240,6 +252,7 @@ host_id,linked_id,verdict,decided_on,decided_by,note
 53736694,psnmanual5f5af593-f009-4741-8ef1-702830bd19e0,is,2026-12-23,claude,the one person of the host's first name behind its listings. Matthew Baker: owner of 1 of 1 listings
 53746484,psnmanual4faa6120-1422-4cff-85dd-676d721811ff,is,2026-12-23,claude,"the one person of the host's first name behind its listings. Mya Habermann: owner, licensee of 1 of 1 listings"
 53881275,psnvoter672036,is,2026-12-14,claude,host first names are the first names of people who own or register its listings
+54220529,psnmanualfa38ebef-e2b4-46a1-887c-c1261eda5805,is,2026-12-26,claude,the one person of the host's first name behind its listings. Brittany Redwine: official of the owner or registrant of 2 of 2 listings
 54230303,psnvoter756655,is,2026-12-14,claude,host first names are the first names of people who own or register its listings
 54275972,psnmanualf3f3e1f7-77e2-4780-be2a-28a8907a118e,is,2026-12-23,claude,the one person of the host's first name behind its listings. Nicholas Morrow: owner of 1 of 1 listings
 54753256,psnvoter1522678,is,2026-12-26,claude,shown as Lauren; the one voter tied to all 1 listings: named by the licensee Lauren Morrison; Zachary Morrison;; at the licensee's mailing address; lives or gets mail at the rental
@@ -257,6 +270,7 @@ host_id,linked_id,verdict,decided_on,decided_by,note
 59751945,psnmanual8bcb4e11-bc34-4b6a-9125-8af01e606bb9,is,2026-12-23,claude,"the one person of the host's first name behind its listings. Wilbur Graves: owner, licensee of 1 of 1 listings"
 60647405,psnmanual827236a0-f5c8-450a-b806-65af3e263c5a,is,2026-12-23,claude,the one person of the host's first name behind its listings. Heath Allen: owner of 1 of 1 listings
 61094640,psnmanual4e87fc22-5a47-471f-9d20-e1fdcf25b942,is,2026-12-23,claude,the one person of the host's first name behind its listings. Katherine Henson: owner of 1 of 1 listings
+61126678,psnmanualae90ee0e-d9f0-4a09-96e0-7604d596ce1e,is,2026-12-26,claude,the one person of the host's first name behind its listings. Travis Synder: official of the owner or registrant of 1 of 1 listings
 61611083,psnvoter1124565,is,2026-12-23,claude,"the one person of the host's first name behind its listings. Carl Reimann: owner, licensee, household of 4 of 4 listings"
 61703977,psnvoter442362,is,2026-12-23,claude,"the one person of the host's first name behind its listings. Justyne Hoogland: owner, licensee, household of 1 of 1 listings"
 61737784,psnmanual4c2ac9d2-3fcd-4a71-976b-a0df0782bf15,is,2026-12-23,claude,the one person of the host's first name behind its listings. Jennifer Pak: owner of 1 of 1 listings
@@ -270,6 +284,7 @@ host_id,linked_id,verdict,decided_on,decided_by,note
 64323285,psnvoter1119526,is,2026-12-23,claude,"state professional license 114508 names Phung (Crystal) Lam at 545 W Fireweed Ln, the mailing address of Lam's companies; the host profile gives Kingsley Properties as their work, and Lam is the only member of Kingsley's Properties, LLC (state entity 10326585), registrant of 27 of its 28 listings"
 64827040,psnvoter410051,is,2026-12-26,claude,shown as Vicki; the one voter tied to all 1 listings: named by the owner CAGLEY S SCOTT & VICTORIA V; at the owner's mailing address; lives or gets mail at the rental
 64860733,psnmanual428f73fe-ef3b-4d3e-8939-7b041d3d4351,is,2026-12-23,claude,"owner, registrant and business licensee of its listing"
+65113356,psnvoter604242,is,2026-12-26,claude,"the member of 907 Vacation Properties LLC (10179420), the registrant, with the co-host Kari Disbrow; the profile says my wife and I are realtors; he goes by Beau"
 65239287,psnmanual08325c28-84eb-45ed-bcbb-cbfa8210d03f,is,2026-12-23,claude,the one person of the host's first name behind its listings. Julie Briles: official of 1 of 1 listings
 65524675,psnvoter737820,is,2026-12-23,claude,the registration is in the name Severson Basecamp and Monica Severson owns a unit in the building
 65546902,psnmanuale8bf2e01-f8ce-4532-a901-4f7e274eae04,is,2026-12-23,claude,the one person the host's first name fits behind its listings. Rodney Hutchings: owner of 1 of 1 listings
@@ -314,6 +329,7 @@ host_id,linked_id,verdict,decided_on,decided_by,note
 81223864,psnmanual69a3e3cb-d6db-4554-85f8-f552d391cd1f,is,2026-12-23,claude,"the one person of the host's first name behind its listings. Colin Roth: official, licensee of 1 of 2 listings"
 82180363,psnmanual522f4792-1d50-499e-8e71-12071de664d1,is,2026-12-23,claude,the one person of the host's first name behind its listings. Leeanna Chronister: licensee of 1 of 1 listings
 82212815,psnvoter1120029,is,2026-12-14,claude,host first names are the first names of people who own or register its listings
+82314874,psnvoter679369,is,2026-12-26,claude,the one person of the host's first name behind its listings. John A Dixon: owner of 1 of 1 listings
 82981748,psnvoter1084911,is,2026-12-23,claude,"the one person of the host's first name behind its listings. Taihya Thomas: owner, official, household of 1 of 1 listings"
 85547652,psnvoter576020,is,2026-12-23,claude,the one person of the host's first name behind its listings. Scott Johnson: owner of 1 of 1 listings
 85548303,psnmanual9c5d4681-0d1e-4264-bcfb-37d4fee02a6f,is,2026-12-23,claude,the one person of the host's first name behind its listings. Ashley Webb: owner of 1 of 1 listings
@@ -355,6 +371,7 @@ host_id,linked_id,verdict,decided_on,decided_by,note
 96894727,psnmanualf2b4b9ed-b94e-495a-9f9e-312c6256a640,is,2026-12-14,claude,host first names are the first names of people who own or register its listings
 97051269,psnmanual248fe026-312e-484d-8103-b27fd975907f,is,2026-12-23,claude,the one person of the host's first name behind its listings. Tricia Irany: licensee of 1 of 1 listings
 97127123,psnvoter906917,is,2026-12-23,claude,"the one person the host's first name fits behind its listings. Ronald Yeager: owner, official, household of 1 of 1 listings"
+97195441,psnmanual1203e150-63b7-4b50-bcd0-ba27268dbc16,is,2026-12-26,claude,"the one person of the host's first name behind its listings. Olivia Johansen: named by State entity 10098863; the registrant is Grizzly Garage Doors, on 1 of 1 listings"
 97872339,psnmanual9efcaa82-0471-4773-bfd7-00c6ee1390ba,is,2026-12-14,claude,host first names are the first names of people who own or register its listings
 98206674,psnvoter777875,is,2026-12-23,claude,"the one person of the host's first name behind its listings. Jessica Miller: official, owner, household of 3 of 3 listings"
 98796940,psnvoter387110,is,2026-12-14,claude,host first names are the first names of people who own or register its listings
@@ -368,6 +385,7 @@ host_id,linked_id,verdict,decided_on,decided_by,note
 102389781,psnvoter652533,is,2026-12-23,claude,"the one person of the host's first name behind its listings. John Ohara: owner, official, household of 1 of 1 listings"
 102530524,psnmanuale1ac9073-33f8-474c-aa70-bb5598a8fe39,includes,2026-12-23,claude,"the profile names Nicole and Dunbar; owner with Bat Dunbar Anders, and as Nicole M Gregson; member of Alaska Corporate Housing, LLC (state entity 10248583), registrant of all 4 of its listings"
 102613184,psnvoter1302219,is,2026-12-23,claude,"the one person the host's first name fits behind its listings. Timothy Oshesky: owner, household of 2 of 2 listings"
+103071143,psnvoter87394,is,2026-12-26,claude,owner; Patti is short for Patricia
 103173657,psnvoter1184302,is,2026-12-23,claude,"the one person of the host's first name behind its listings. Emmanuel Borromeo: household, owner of 3 of 4 listings"
 103737365,psnvoter1215374,is,2026-12-26,claude,shown as Katie; the one voter tied to all 1 listings: surname of the owner MANCO JAMES HENDRIX III; lives or gets mail at the rental
 104157500,psnvoter1238327,is,2026-12-23,claude,"the one person of the host's first name behind its listings. Samantha Capps: owner, licensee, household of 1 of 1 listings"
@@ -385,10 +403,12 @@ host_id,linked_id,verdict,decided_on,decided_by,note
 107067572,psnvoter716561,is,2026-12-26,claude,shown as Christina; the one voter tied to all 2 listings: named by the owner ENEIX G CHRISTINA & JEREMIAH
 107859651,psnmanual9e4032d5-988c-4bb0-a3c2-d4869c621bce,is,2026-12-23,claude,the one person of the host's first name behind its listings. Sarah Langford: official of 1 of 1 listings
 107910607,psnvoter1305365,is,2026-12-23,claude,"the one person of the host's first name behind its listings. Andrea Price: official, household of 8 of 8 listings"
+107969772,psnmanualafb64aaf-2fe0-47f5-b889-9a3db26115e5,is,2026-12-26,claude,"the one person of the host's first name behind its listings. Jd Berry: named by license 2235000; the registrant is JD Properties, on 1 of 1 listings"
 108389837,psnvoter966467,is,2026-12-23,claude,"the one person of the host's first name behind its listings. Duncan Harris: owner, household of 3 of 3 listings"
 108870907,psnvoter1060814,is,2026-12-14,claude,host first names are the first names of people who own or register its listings
 109746484,psnvoter895001,is,2026-12-14,claude,host first names are the first names of people who own or register its listings
 110357565,psnvoter518377,is,2026-12-23,claude,"the one person of the host's first name behind its listings. Neil Tieszen: owner, household of 1 of 1 listings"
+110666607,psnvoter64262,is,2026-12-26,claude,the one person of the host's first name behind its listings. Keri S Hubbard: owner of 1 of 1 listings
 110826473,psnmanual47c8ec0c-1ce1-4d75-9f88-3909d0429a4a,is,2026-12-23,claude,the one person of the host's first name behind its listings. Robert Hartley: licensee of 2 of 2 listings
 111057100,psnmanual1141527e-f625-43c3-953f-9d8bcde7aa01,is,2026-12-23,claude,the one person of the host's first name behind its listings. Sydney Roth-Peterson: owner of 1 of 1 listings
 112193304,psnvoter924648,is,2026-12-23,claude,the one person the host's first name fits behind its listings. Brandy Eber: resident of 1 of 1 listings
@@ -397,11 +417,13 @@ host_id,linked_id,verdict,decided_on,decided_by,note
 113734726,psnmanualabc829ec-dc16-4a57-a94d-303b262efde8,includes,2026-12-23,claude,"first names; president of Alaska House of Jade Inc., the registrant"
 113734726,psnmanualfe1f3ebf-54cb-4709-a940-5c6235f7bfb6,includes,2026-12-23,claude,"first names; vice president of Alaska House of Jade Inc., the registrant"
 113842307,psnvoter1102740,is,2026-12-23,claude,"the one person the host's first name fits behind its listings. Katherine Demarest: owner, household of 1 of 1 listings"
+114591316,psnmanualcfd48d4b-ba71-452d-929a-c016836e222e,is,2026-12-26,claude,"co-licensee of GHM Rentals (license 2090420), the registrant of 4 of its listings"
 115253021,psnvoter421863,is,2026-12-26,claude,"shown as Marie; the one voter tied to all 1 listings: named by the official MARIE PISCITELLI of A.T.G., INC.; named by the owner PISCITELLI MARIE REVOCABLE TRU  PISCITELLI MARIE; lives or gets mail at the rental"
 115644523,psnmanual734490ab-ca37-4135-a36e-f750b80f7b71,is,2026-12-23,claude,the one person of the host's first name behind its listings. Velia Turknett: owner of 1 of 1 listings
 115708624,psnvoter970432,is,2026-12-14,claude,host first names are the first names of people who own or register its listings
 115860268,psnvoter1484507,is,2026-12-23,claude,"the one person of the host's first name behind its listings. Tabor Barranti: owner, official, household of 1 of 1 listings"
 116532368,psnmanual8fe7cb9f-b1e7-48a2-a788-e3ce93463e33,is,2026-12-23,claude,the one person of the host's first name behind its listings. Kelly Ward: official of 1 of 1 listings
+116627826,psnvoter875812,is,2026-12-26,claude,"licensee of True North (license 2178877), the registrant of 2 of its listings"
 117153297,psnmanualb8766cb7-b315-422d-8fa5-ea457958149c,is,2026-12-23,claude,the one person the host's first name fits behind its listings. Lynette Hornseth: licensee of 2 of 2 listings
 117336120,psnmanual3e08446e-9671-4dec-aebb-2fcbdbef0b3c,is,2026-12-23,claude,the one person of the host's first name behind its listings. Holly Hugunin: owner of 1 of 1 listings
 117373196,psnvoter1186349,is,2026-12-23,claude,"the one person of the host's first name behind its listings. Allison Capps: owner, registrant, household of 1 of 1 listings"
@@ -416,6 +438,7 @@ host_id,linked_id,verdict,decided_on,decided_by,note
 121141305,psnvoter1026588,is,2026-12-23,claude,the one person the host's first name fits behind its listings. Brigitte Humphery: resident of 2 of 2 listings
 121163003,psnmanualbcab5ecf-422f-403a-8f26-865594a75ae0,is,2026-12-23,claude,"the one person of the host's first name behind its listings. Joanne Leoncio: owner, licensee of 1 of 1 listings"
 121651838,psnmanualda98e600-6140-4f12-82eb-16be345346f4,is,2026-12-23,claude,the one person of the host's first name behind its listings. Omar Albarenga: licensee of 1 of 1 listings
+121679638,orgstate10155633,is,2026-12-26,claude,"Evolve Vacation Rental Network Inc, the company the profile names"
 123243877,psnmanualc964dd01-ea29-402a-8ed7-ccc71cc78157,is,2026-12-23,claude,the one person of the host's first name behind its listings. Zachary Vera: owner of 1 of 1 listings
 123446103,psnvoter803592,is,2026-12-23,claude,owner of all 8 of its listings; the host name Tl is their initials
 124136112,psnvoter661402,is,2026-12-23,claude,"the one person of the host's first name behind its listings. Teresa Arnold: owner, household of 1 of 1 listings"
@@ -455,7 +478,9 @@ host_id,linked_id,verdict,decided_on,decided_by,note
 137077581,psnvoter803492,is,2026-12-14,claude,host first names are the first names of people who own or register its listings
 137494293,psnvoter143270,is,2026-12-23,claude,"the one person of the host's first name behind its listings. Beatrice Shaver: owner, licensee, household of 1 of 1 listings"
 137605661,psnmanuala9bbae8b-3ab5-4784-8bb0-eb844c5d5156,is,2026-12-23,claude,"the one person of the host's first name behind its listings. Michelle Pagsolingan: owner, official of 4 of 4 listings"
+137858950,psnvoter59521,is,2026-12-26,claude,"the one voter of the host's first name at the address, with the surname of the owner or registrant. Karen Tornfelt: 2 of 2 listings"
 138244610,psnmanuala5f8753b-8e1f-4e6f-b441-12e04c7a2c9e,is,2026-12-23,claude,the one person of the host's first name behind its listings. Reid Anderson: owner of 1 of 1 listings
+138662063,psnvoter1063790,is,2026-12-26,claude,"the one voter of the host's first name at the address, with the surname of the owner or registrant. Erika Hyter: 1 of 1 listings"
 139029634,psnvoter713920,is,2026-12-26,claude,shown as Joni; the one voter tied to all 1 listings: named by the licensee Joanne Tanner; named by the owner TANNER JOSHUA G & JOANNE D; at the licensee's mailing address
 139587051,psnvoter587097,is,2026-12-23,claude,"the one person of the host's first name behind its listings. Denise Brown: owner, household of 1 of 1 listings"
 140325759,psnvoter838337,is,2026-12-23,claude,"the one person of the host's first name behind its listings. Lauran Mcnaughton: owner, household of 1 of 1 listings"
@@ -482,10 +507,12 @@ host_id,linked_id,verdict,decided_on,decided_by,note
 151350903,psnvoter777760,is,2026-12-23,claude,"the one person of the host's first name behind its listings. Elizabeth Martz: owner, household of 1 of 1 listings"
 152123981,psnvoter617007,is,2026-12-23,claude,"the one person of the host's first name behind its listings. Jason Hipszer: owner, household of 1 of 1 listings"
 152630025,psnvoter789645,is,2026-12-14,claude,host first names are the first names of people who own or register its listings
+152735451,psnvoter1047632,is,2026-12-26,claude,owner; Wes is short for Wesley
 153054344,psnmanuala3713423-a247-4f40-bebc-cc120166175c,is,2026-12-23,claude,the one person of the host's first name behind its listings. Christopher Biro: licensee of 1 of 1 listings
 153449648,psnvoter941062,is,2026-12-23,claude,"the one person of the host's first name behind its listings. Carlie Azelton: official, household of 1 of 1 listings"
 153985810,psnvoter918501,is,2026-12-23,claude,"the one person of the host's first name behind its listings. Kelvin Goode: owner, household of 1 of 2 listings"
 154504711,psnvoter461832,is,2026-12-23,claude,"the one person of the host's first name behind its listings. Judy Feltovic: owner, household of 2 of 2 listings"
+154744301,psnvoter1195215,is,2026-12-26,claude,owner; Cristy is short for Cristine
 156133917,psnmanualefacee76-f890-45c4-98bc-259d5b064260,is,2026-12-23,claude,"the one person of the host's first name behind its listings. Anna Protasova: owner, licensee of 1 of 1 listings"
 156694248,psnvoter1190245,is,2026-12-23,claude,"the one person of the host's first name behind its listings. Scarlett Foss: owner, household of 1 of 1 listings"
 156950382,psnvoter1359613,is,2026-12-23,claude,the one person of the host's first name behind its listings. Eric Backman: owner of 1 of 1 listings
@@ -497,7 +524,7 @@ host_id,linked_id,verdict,decided_on,decided_by,note
 158879711,psnvoter1068897,is,2026-12-14,claude,host first names are the first names of people who own or register its listings
 158886823,psnmanual417f828c-7153-45fa-a709-d0de82965a77,is,2026-12-23,claude,the one person of the host's first name behind its listings. Kyle Cleary: owner of 1 of 1 listings
 159035702,psnmanuala46f6bce-65a0-48a3-845b-75ff87546421,is,2026-12-23,claude,the one person of the host's first name behind its listings. Mandie Burgess: owner of 1 of 1 listings
-159040602,psnmanual84c07275-202c-455c-a5a7-67bed66802d3,is,2026-12-23,claude,"the one person the host's first name fits behind its listings. Nathan Wiley: licensee, owner of 13 of 14 listings"
+159040602,psnvoter1218453,is,2026-12-23,claude,"the one person the host's first name fits behind its listings. Nathan Wiley: licensee, owner of 13 of 14 listings"
 159263406,psnvoter465038,is,2026-12-23,claude,"the one person of the host's first name behind its listings. Lahka Peacock: owner, registrant, household of 1 of 1 listings"
 159769817,psnvoter1317755,is,2026-12-23,claude,"the one person of the host's first name behind its listings. Ann Hutcheson: owner, official, household of 1 of 1 listings"
 160020482,psnmanual7e2ee9d7-122d-4d44-91bf-1fed5ad4e0f8,is,2026-12-23,claude,the one person of the host's first name behind its listings. William Price: owner of 1 of 1 listings
@@ -518,6 +545,7 @@ host_id,linked_id,verdict,decided_on,decided_by,note
 171662984,psnmanual3c4e7bc4-3b26-43a3-a636-48f9ff84191f,is,2026-12-23,claude,the one person of the host's first name behind its listings. Kelli Dindinger: official of 6 of 6 listings
 171876411,psnvoter1439663,is,2026-12-23,claude,"the one person of the host's first name behind its listings. Jovana Jankovic: owner, household of 3 of 4 listings"
 172219312,psnvoter241817,is,2026-12-23,claude,"the one person of the host's first name behind its listings. John Woodbury: owner, household of 1 of 1 listings"
+172268028,psnmanual9cdeb1fa-8b7e-4f20-92fd-ea826be1549c,is,2026-12-26,claude,owner; Lito is short for Cirilito
 172283090,psnmanual5f698588-c508-4e5f-8fbe-0075106f166a,is,2026-12-23,claude,"the one person of the host's first name behind its listings. Sophie Dye: owner, licensee of 1 of 1 listings"
 172717433,psnvoter503341,is,2026-12-23,claude,"the one person of the host's first name behind its listings. Maia Hatter: owner, household of 1 of 1 listings"
 173266434,psnmanuald4be9f76-e127-4c63-852d-f16608e84a6d,is,2026-12-23,claude,the one person of the host's first name behind its listings. Kristofer Gills: official of 1 of 1 listings
@@ -527,6 +555,7 @@ host_id,linked_id,verdict,decided_on,decided_by,note
 176097224,psnvoter1066573,is,2026-12-23,claude,the one person of the host's first name behind its listings. Elizabeth Bolling: owner of 1 of 1 listings
 176886333,psnvoter1014361,is,2026-12-23,claude,"the one person of the host's first name behind its listings. Sarah Mcwilliams: licensee, household of 1 of 1 listings"
 177053390,psnvoter1406125,is,2026-12-23,claude,"the one person of the host's first name behind its listings. Sarah Liebe: owner, household of 1 of 1 listings"
+177591685,psnmanual89036b3a-a8b2-4335-a26b-2f777df6b826,is,2026-12-26,claude,"the one person of the host's first name behind its listings. Rebekah Schroeder: named by State entity 10098863; the registrant is Grizzly Garage Doors, on 1 of 2 listings"
 178032836,psnvoter577228,is,2026-12-23,claude,the owner is Anthony Restivo and the registration is in the name Restivo airbnb
 178470699,psnvoter846291,is,2026-12-23,claude,"owner of 6 of its 7 listings, or sole member of the owner Joy AK Homes LLC (state entity 10270690)"
 179692990,psnvoter909048,is,2026-12-23,claude,the one person of the host's first name behind its listings. Gwynnedolynne James: registrant of 1 of 1 listings
@@ -536,6 +565,7 @@ host_id,linked_id,verdict,decided_on,decided_by,note
 180819289,psnvoter657251,is,2026-12-23,claude,"the one person of the host's first name behind its listings. Linda Cranmer: owner, household of 1 of 1 listings"
 181411307,psnmanualb0b6a7ff-3ffe-4d84-aa01-472f4eef94cc,is,2026-12-23,claude,"the profile gives the name Le Van Anh; owner (NGUYEN LE V), and the voter at the owner's mailing address has the full name"
 181557593,psnvoter1241356,is,2026-12-23,claude,"the one person of the host's first name behind its listings. Robin Reich: owner, licensee, household of 1 of 1 listings"
+182069504,psnvoter970024,is,2026-12-26,claude,"the one voter of the host's first name at the address, with the surname of the owner or registrant. Chloe Fisher: 1 of 1 listings"
 184612950,psnvoter1196379,is,2026-12-23,claude,"the one person the host's first name fits behind its listings. Alexander Oshesky: owner, household of 1 of 1 listings"
 185967628,psnvoter131794,is,2026-12-26,claude,shown as Kathryn; the one voter tied to all 1 listings: named by the owner KOONTZ KENNETH D & KATHRYN A REVOCABLE TRUST KOONTZ KENNETH D & KATHRYN
 186606318,psnmanual24fcd605-38e8-479c-a57a-8f7b33be0589,is,2026-12-23,claude,the one person of the host's first name behind its listings. Leslie Frommer: official of 2 of 2 listings
@@ -585,6 +615,7 @@ host_id,linked_id,verdict,decided_on,decided_by,note
 211435927,psnvoter1213876,is,2026-12-23,claude,"the one person of the host's first name behind its listings. Bradly Coy: owner, licensee, household of 1 of 1 listings"
 211724003,psnmanual91b1f6bf-3bb3-4e6a-8c79-7b4665e11e58,is,2026-12-23,claude,the one person of the host's first name behind its listings. Theodore Cruise: owner of 1 of 1 listings
 212855003,psnvoter650878,is,2026-12-23,claude,the one person the host's first name fits behind its listings. Tara Skannes: resident of 1 of 1 listings
+213075056,psnvoter1126126,is,2026-12-26,claude,"the other member of M & K Homes LLC (10296058), the registrant, with Mark Sullivan, the co-host; K is Kathy"
 214338208,psnvoter796464,is,2026-12-14,claude,host first names are the first names of people who own or register its listings
 216806187,psnmanualaafec8ff-84a6-4429-a9ee-12cd215c2c5f,is,2026-12-23,claude,the one person of the host's first name behind its listings. Katie Glather: owner of 1 of 1 listings
 218162448,psnmanual51b5d40b-d05f-4103-a052-67d1d74e7e5a,is,2026-12-23,claude,"the one person of the host's first name behind its listings. Shane Saloka: owner, official of 1 of 1 listings"
@@ -592,11 +623,15 @@ host_id,linked_id,verdict,decided_on,decided_by,note
 219576354,psnmanual8827c264-3f9c-4592-864d-523cfda29980,is,2026-12-23,claude,the one person of the host's first name behind its listings. Lynde Chambers: official of 2 of 2 listings
 220449789,psnvoter1174962,is,2026-12-23,claude,"the one person of the host's first name behind its listings. Amanda Walser: owner, registrant, licensee, household of 1 of 1 listings"
 220491861,psnvoter990662,is,2026-12-23,claude,"the one person of the host's first name behind its listings. Francisco Mixan: owner, official, household of 1 of 1 listings"
+220563918,psnvoter1481943,is,2026-12-26,claude,the one person of the host's first name behind its listings. Michael George Sunder: owner of 1 of 1 listings
 220838954,psnvoter1142414,is,2026-12-14,claude,host first names are the first names of people who own or register its listings
 220863323,psnvoter295746,is,2026-12-26,claude,shown as Shelly Ose; the one voter tied to all 2 listings: named by the official Michelle Ose of FUNC LLC; named by the owner OSE MICHELLE 50% & WILLIAMS RICHARD A 50% (TOD); lives or gets mail at the rental; at the owner's mailing address
 221072461,psnmanualf9eb0bac-4aa8-4f36-9c74-01f925e2a791,is,2026-12-23,claude,the one person of the host's first name behind its listings. Brian Lubeck: owner of 1 of 1 listings
 221621742,psnmanual9b8d50b4-7fc8-48d2-823a-351aba254aaf,is,2026-12-23,claude,the unit is owned by the trust of Judith J Bauer; Judy is short for Judith
 222402669,psnmanuale8e754d0-9f47-4517-b075-fa9b6d444ab7,is,2026-12-23,claude,the one person of the host's first name behind its listings. Crystal Johnson: owner of 1 of 1 listings
+222579705,psnvoter611724,includes,2026-12-26,claude,"owner, registrant and licensee; the profile is Marti And Steve"
+222579705,psnvoter622997,includes,2026-12-26,claude,owner; the profile is Marti And Steve
+222770870,psnvoter568688,is,2026-12-26,claude,the one person of the host's first name behind its listings. Steven Michael Green: owner of 1 of 1 listings
 222922766,psnvoter108053,is,2026-12-23,claude,the one person the host's first name fits behind its listings. Cindy Campbell: resident of 1 of 1 listings
 222927594,psnmanualb0f3b749-e3f6-49e3-8038-a6dc7962a534,is,2026-12-23,claude,"surname; member of Joy's Sweet Home LLC, the registrant, and co-owner of 4814 Malibu Rd"
 223227017,psnvoter1270664,is,2026-12-23,claude,"the one person of the host's first name behind its listings. Megan Lisheski: owner, official, household of 1 of 1 listings"
@@ -605,7 +640,7 @@ host_id,linked_id,verdict,decided_on,decided_by,note
 224516529,psnmanuale9dc0966-6102-45d9-9e4a-331f319222e3,is,2026-12-23,claude,the one person of the host's first name behind its listings. Wilson Walker: official of 4 of 4 listings
 224529971,psnmanual7f52d5e2-4048-4c1b-92b4-de1fa01d2e0c,is,2026-12-23,claude,the one person of the host's first name behind its listings. Ruthann Bushue: registrant of 1 of 1 listings
 224926925,psnvoter1085681,is,2026-12-26,claude,shown as Cherry; the one voter tied to all 1 listings: surname of the official Dario Notti of Bella Notte Homes LLC; surname of the owner NOTTI PATRICIA JOIE VALDERAMOS
-225171388,psnmanual36d6b4a6-2d79-4e17-a506-195aa3db07f6,includes,2026-12-23,claude,"the host name is the trade name of their business license, northern stay; owner of 3 of its listings"
+225171388,psnvoter997751,includes,2026-12-23,claude,"the host name is the trade name of their business license, northern stay; owner of 3 of its listings"
 225349269,psnvoter653621,is,2026-12-23,claude,the one person the host's first name fits behind its listings. Richard Rodgers: owner of 1 of 1 listings
 226700438,psnmanual4dc01b90-86af-4f0e-830e-47d94ccffa8d,is,2026-12-23,claude,the one person of the host's first name behind its listings. Vanessa Wiggins: official of 1 of 1 listings
 227354235,psnvoter608988,is,2026-12-23,claude,"the one person the host's first name fits behind its listings. Theodore Popely: owner, official, licensee, household of 1 of 1 listings"
@@ -661,6 +696,7 @@ host_id,linked_id,verdict,decided_on,decided_by,note
 270844277,psnmanualab52cd50-82e7-421d-9db6-73ebf234d96f,is,2026-12-23,claude,the one person of the host's first name behind its listings. Mike Robertson: owner of 1 of 1 listings
 271655037,psnvoter142299,is,2026-12-23,claude,"the one person the host's first name fits behind its listings. Joseph Carpenter: owner, household of 2 of 2 listings"
 271966527,psnvoter600414,is,2026-12-23,claude,"the one person of the host's first name behind its listings. Marlene Abang-Bradley: owner, licensee, household of 1 of 1 listings"
+275444050,psnvoter1179875,is,2026-12-26,claude,"the one voter of the host's first name at the address, with the surname of the owner or registrant. Annette Sheaffer: 1 of 1 listings"
 277405814,psnvoter1389691,is,2026-12-23,claude,"the one person of the host's first name behind its listings. Katie Payne: owner, household of 1 of 1 listings"
 277406628,psnmanual6e4bf655-bf8b-4919-9af7-8252afc0a8da,is,2026-12-23,claude,"the one person of the host's first name behind its listings. Crystal Pickett: owner, licensee of 5 of 5 listings"
 278011867,psnvoter925876,is,2026-12-23,claude,"the one person the host's first name fits behind its listings. Teofilo Mejia: licensee, household of 1 of 1 listings"
@@ -668,6 +704,7 @@ host_id,linked_id,verdict,decided_on,decided_by,note
 279316095,psnmanual5e5352d7-1f40-4ed5-a62e-988613b25423,is,2026-12-23,claude,the one person of the host's first name behind its listings. Lauren Padawer: official of 1 of 1 listings
 280817853,psnvoter1065391,includes,2026-12-26,claude,shown as Chris And Stephanie; the one voter tied to all 1 listings: named by the official Stephanie Mace of Nosh and Flourish LLC; lives or gets mail at the rental
 280817853,psnvoter1104414,includes,2026-12-26,claude,shown as Chris And Stephanie; the one voter tied to all 1 listings: surname of the official Stephanie Mace of Nosh and Flourish LLC; lives or gets mail at the rental
+281155220,psnvoter1304189,is,2026-12-26,claude,the one person of the host's first name behind its listings. Tamara A Evans: owner of 1 of 1 listings
 282299528,psnvoter796359,is,2026-12-23,claude,"the one person of the host's first name behind its listings. Silas Hoffman: owner, household of 2 of 2 listings"
 283014088,psnmanuald50788bf-147a-49ea-85bb-a623e385bb9b,is,2026-12-23,claude,the one person of the host's first name behind its listings. Mi-Anne Barco: owner of 1 of 1 listings
 283100202,psnmanual36856997-b407-419a-a9bc-c18e3d6f2dfd,is,2026-12-23,claude,owner of both of its listings
@@ -680,7 +717,9 @@ host_id,linked_id,verdict,decided_on,decided_by,note
 299147023,psnvoter1301770,is,2026-12-23,claude,the one person the host's first name fits behind its listings. Xiaoli Han: resident of 1 of 1 listings
 301296294,psnmanual4ef3989b-3a58-4ec2-93fe-3ed6fc605fb0,is,2026-12-23,claude,the one person of the host's first name behind its listings. Nikki Fellman: owner of 2 of 2 listings
 302545969,psnvoter1031590,is,2026-12-14,claude,host first names are the first names of people who own or register its listings
+302794373,psnmanuale9cbd4f0-6027-464e-941d-bd9b12523538,is,2026-12-26,claude,"licensee of JNR Rentals (license 2243090), the registrant, with Natasha Robertson, the co-host"
 303273576,psnvoter391629,is,2026-12-23,claude,"the one person of the host's first name behind its listings. Allan Holness: registrant, owner, household of 18 of 19 listings"
+303958295,psnmanual408c79a8-2273-4fe5-a681-1782bd975a66,is,2026-12-26,claude,"the one person of the host's first name behind its listings. Laurie Evans-Dinneen: named by State entity 10331774; the registrant is Sleepy Raven Properties, on 1 of 1 listings"
 303959264,psnmanual6e5d36d0-45ef-4051-9eca-7da8bc18cf28,is,2026-12-23,claude,"owner of its listing, registered as Bell Gonzalez Holdings; Scott is their middle name"
 304362660,psnvoter137089,is,2026-12-23,claude,"the one person of the host's first name behind its listings. Denise Cottrell: owner, household of 1 of 1 listings"
 305505171,psnvoter1255499,is,2026-12-23,claude,"the one person of the host's first name behind its listings. Oksana Gillespie: owner, household of 2 of 2 listings"
@@ -706,11 +745,13 @@ host_id,linked_id,verdict,decided_on,decided_by,note
 338825349,psnvoter956656,is,2026-12-23,claude,"the one person of the host's first name behind its listings. Megan Moore: owner, household of 1 of 1 listings"
 344817719,psnmanual0dd190c8-0239-4bbb-9ef3-cbd3363b2e81,is,2026-12-23,claude,the one person of the host's first name behind its listings. Renee King: official of 1 of 1 listings
 345649795,psnvoter973735,is,2026-12-23,claude,"the one person of the host's first name behind its listings. Kristy Hoffman: owner, licensee, household of 1 of 1 listings"
+345950601,psnvoter1123038,is,2026-12-26,claude,"the one voter of the host's first name at the address, with the surname of the owner or registrant. Robert Amrine: 1 of 1 listings"
 346593337,psnmanual27d5ad0d-0587-4227-b1cd-4b969904fcd1,is,2026-12-23,claude,the one person of the host's first name behind its listings. Maggie Weber: owner of 1 of 1 listings
 346602034,psnvoter1435223,is,2026-12-23,claude,the one person of the host's first name behind its listings. Alona Lujan: household of 1 of 1 listings
 346789216,psnvoter1139598,is,2026-12-23,claude,"the one person of the host's first name behind its listings. Mark Llaneza: owner, household of 2 of 2 listings"
 346830094,psnmanual328d9f2b-7893-4c0c-8522-89196c87e634,is,2026-12-23,claude,the one person of the host's first name behind its listings. Robert Dyett: owner of 3 of 3 listings
 347355525,psnvoter899581,is,2026-12-23,claude,"the one person of the host's first name behind its listings. Christopher Trujillo: owner, registrant of 1 of 1 listings"
+348177797,psnvoter1480878,is,2026-12-26,claude,"the one voter of the host's first name at the address, with the surname of the owner or registrant. Yinka Falana: 1 of 1 listings"
 348573078,psnmanual5bf75dff-f0c0-4c2d-b45f-dbffd794a7cf,includes,2026-12-23,claude,"the one person of the host's first name behind its listings. Amanda Kelly: registrant of 1 of 1 listings; William Kelly: owner, household of 1 of 1 listings"
 348573078,psnvoter1176478,includes,2026-12-23,claude,"the one person of the host's first name behind its listings. Amanda Kelly: registrant of 1 of 1 listings; William Kelly: owner, household of 1 of 1 listings"
 350400170,psnvoter1169481,is,2026-12-23,claude,the one person the host's first name fits behind its listings. Aliki Joannides: resident of 3 of 3 listings
@@ -736,6 +777,7 @@ host_id,linked_id,verdict,decided_on,decided_by,note
 376209277,psnmanual52b89b55-bbfb-48a3-a1bf-8b05c18fd30d,is,2026-12-23,claude,the one person of the host's first name behind its listings. Christy Antista-Smith: owner of 1 of 1 listings
 377569641,psnmanuald9425c47-e997-4d3f-9821-606bf749fad0,is,2026-12-23,claude,the one person of the host's first name behind its listings. Amy Yun: registrant of 3 of 3 listings
 380373992,psnvoter1164166,is,2026-12-23,claude,"the one person of the host's first name behind its listings. Oksana Vakulich: owner, household of 1 of 1 listings"
+380643095,psnvoter1344971,is,2026-12-26,claude,"the one person of the host's first name behind its listings. Valerie DeMarzo: named by State entity 10221134; the registrant is Arctic Llama Properties LLC, on 1 of 1 listings"
 382672084,psnvoter826890,is,2026-12-23,claude,the one person the host's first name fits behind its listings. Matthew Stewart: resident of 1 of 1 listings
 383323221,psnmanuald9126d96-3488-4042-94a5-4ede2c91d214,is,2026-12-23,claude,the one person of the host's first name behind its listings. Christy Anderson: owner of 1 of 1 listings
 383607580,psnvoter385566,is,2026-12-26,claude,shown as Mercedes; the one voter tied to all 1 listings: at the licensee's mailing address
@@ -748,6 +790,7 @@ host_id,linked_id,verdict,decided_on,decided_by,note
 390586154,psnvoter243305,is,2026-12-23,claude,"the one person the host's first name fits behind its listings. Stephen Arturo: owner, household of 1 of 1 listings"
 390876067,psnmanual4154299c-71b4-4198-8e8d-60def8b56e63,is,2026-12-23,claude,the one person of the host's first name behind its listings. Rebecca Clay: licensee of 1 of 1 listings
 393955975,psnvoter1351845,is,2026-12-23,claude,the one person of the host's first name behind its listings. Jesus Cojoma: owner of 1 of 1 listings
+394050365,psnvoter1303750,is,2026-12-26,claude,owner; Mena is short for Philomena
 395763940,psnvoter840706,is,2026-12-23,claude,"the one person of the host's first name behind its listings. Kimberly Rydberg: owner, licensee, household of 1 of 1 listings"
 395846647,psnvoter1079019,is,2026-12-23,claude,"the one person of the host's first name behind its listings. Kenna Willis: owner, registrant, household of 1 of 1 listings"
 395945180,psnvoter967638,is,2026-12-23,claude,"the one person the host's first name fits behind its listings. Brianna Olzenak: owner, household of 1 of 1 listings"
@@ -769,6 +812,7 @@ host_id,linked_id,verdict,decided_on,decided_by,note
 406813665,psnvoter1165020,is,2026-12-23,claude,"the one person of the host's first name behind its listings. Dylan Groeneweg-Sanders: owner, household of 1 of 1 listings"
 406948138,psnvoter1191342,is,2026-12-23,claude,"the one person of the host's first name behind its listings. Brittany Wilson: owner, household of 1 of 1 listings"
 407579423,psnvoter708252,is,2026-12-26,claude,shown as Maria; the one voter tied to all 3 listings: lives or gets mail at the rental
+409371855,psnvoter1435338,is,2026-12-26,claude,"member of Aim & Ehtylb LLC, the registrant, with the owner"
 409943497,psnmanual3fe78838-07cb-40ae-8d15-08285d472abf,is,2026-12-23,claude,the one person of the host's first name behind its listings. Victoria Lambert: owner of 1 of 1 listings
 411303694,psnvoter141145,is,2026-12-23,claude,"the one person of the host's first name behind its listings. Phyllis Kruger: owner, household of 3 of 3 listings"
 411516008,psnmanualf414e277-2988-4420-8a76-f7218e4fe863,is,2026-12-23,claude,the one person of the host's first name behind its listings. Kevin Khan: owner of 1 of 1 listings
@@ -785,6 +829,7 @@ host_id,linked_id,verdict,decided_on,decided_by,note
 418811348,psnvoter1460458,is,2026-12-26,claude,shown as Larssen; the one voter tied to 1 of 2 listings: surname of the owner ANDERSON MICHAEL J; surname of the registrant Anderson Rentals; lives or gets mail at the rental
 418931937,psnvoter1498997,is,2026-12-26,claude,shown as Nate; the one voter tied to all 1 listings: named by the licensee Nathan Levin; surname of the owner LEVIN RICHARD (TOD); at the owner's mailing address; at the licensee's mailing address; lives or gets mail at the rental
 420600638,psnvoter267938,is,2026-12-23,claude,"the one person of the host's first name behind its listings. Andrew Hilowitz: owner, registrant, licensee of 1 of 1 listings"
+421126232,psnvoter1448899,is,2026-12-26,claude,"the one person of the host's first name behind its listings. William Gaston: named by State entity 10243722; the registrant is THE GASTON GROUP PROP., LLC, on 1 of 1 listings; a voter at the address"
 421148531,psnmanual7ef70a44-2c50-4472-8158-796279f33e3a,is,2026-12-23,claude,the one person of the host's first name behind its listings. Julia Skelley: official of 1 of 1 listings
 421203218,psnmanual1bbb9a7b-79b3-4dfd-b6f9-0e082fd4ce70,is,2026-12-23,claude,the one person of the host's first name behind its listings. Barbara Heyman: official of 2 of 2 listings
 422050195,psnvoter1279409,is,2026-12-23,claude,"the one person of the host's first name behind its listings. Michael Milsap: owner, official, household of 1 of 1 listings"
@@ -797,6 +842,7 @@ host_id,linked_id,verdict,decided_on,decided_by,note
 426612071,psnvoter1483145,is,2026-12-23,claude,"the one person of the host's first name behind its listings. Nathalie Ingles: owner, household of 1 of 1 listings"
 428019712,psnmanualf2fcece6-854b-41a4-aab3-fe6357a675a1,is,2026-12-23,claude,the one person of the host's first name behind its listings. Kevin Dickerson: owner of 1 of 1 listings
 428797541,psnvoter1143456,is,2026-12-14,claude,host first names are the first names of people who own or register its listings
+429681016,psnvoter978594,is,2026-12-26,claude,"owner and licensee of Joseph House, the registrant"
 430577582,psnmanuald7e5c129-0bad-42e4-b78f-486e5472db87,is,2026-12-23,claude,"the one person of the host's first name behind its listings. Stacy Wessel: owner, official of 1 of 1 listings"
 430739087,psnmanualc4e97581-adfc-40ba-b857-bc2e97dd27f4,is,2026-12-23,claude,the one person of the host's first name behind its listings. Connor Canterbury: official of 1 of 1 listings
 431051820,psnvoter1117460,is,2026-12-23,claude,"the one person of the host's first name behind its listings. Joshua Toston: owner, licensee, household of 2 of 2 listings"
@@ -825,8 +871,8 @@ host_id,linked_id,verdict,decided_on,decided_by,note
 448936594,orgstate10170261,is,2026-12-23,claude,"owner and registrant of its listing, and the host name"
 448941397,psnvoter1164141,is,2026-12-23,claude,"the one person of the host's first name behind its listings. Grant Ellingson: owner, household of 1 of 1 listings"
 449442454,psnvoter601608,is,2026-12-23,claude,"the one person of the host's first name behind its listings. Amy Kohlhase: owner, licensee, household of 1 of 1 listings"
-449799273,psnmanual9d1374e4-2127-4cc4-b836-4f76c3ce97be,includes,2026-12-23,claude,"first names; member of 907 Vacation Rentals, LLC, the registrant"
-449799273,psnmanual7940c6cf-69b3-46bb-b7c3-4d9bb6187e1b,includes,2026-12-23,claude,"first names; member of 907 Vacation Rentals, LLC, the registrant"
+449799273,psnvoter760184,includes,2026-12-23,claude,"first names; member of 907 Vacation Rentals, LLC, the registrant"
+449799273,psnvoter907759,includes,2026-12-23,claude,"first names; member of 907 Vacation Rentals, LLC, the registrant"
 449998481,psnvoter1196660,is,2026-12-23,claude,"the one person of the host's first name behind its listings. Jared Caiazza: owner, licensee, household of 1 of 1 listings"
 450068501,psnvoter1505130,is,2026-12-26,claude,shown as Kristina; the one voter tied to all 1 listings: named by the owner ANGELOVA-HELMBRECHT & KRISTINA
 450844916,psnvoter1412076,is,2026-12-23,claude,"the one person the host's first name fits behind its listings. Shanali Joseph: resident, household of 9 of 9 listings"
@@ -859,17 +905,20 @@ host_id,linked_id,verdict,decided_on,decided_by,note
 475840157,psnmanualff50b094-ae27-4cd6-94e4-99f3615f07a6,is,2026-12-23,claude,"the one person of the host's first name behind its listings. Gregory Wu: official, owner of 5 of 7 listings"
 475867032,psnvoter367142,is,2026-12-23,claude,"the one person of the host's first name behind its listings. Magdalena Hausinger: owner, household of 2 of 2 listings"
 476437832,psnvoter788197,is,2026-12-23,claude,"the one person of the host's first name behind its listings. Marie Acemah: owner, household of 2 of 2 listings"
+478485672,psnvoter858599,is,2026-12-26,claude,owner of 4 of 5 listings with Mariana Ivanovic; the registrant is M&R Rentals
 479421455,psnvoter1069303,is,2026-12-23,claude,"the one person of the host's first name behind its listings. Hailey Driver: owner, household of 3 of 3 listings"
+479511431,psnvoter948358,is,2026-12-26,claude,"the one voter of the host's first name at the address, with the surname of the owner or registrant. Lee Tran: 1 of 1 listings"
 481546642,psnvoter556898,is,2026-12-23,claude,"the one person of the host's first name behind its listings. Christina Diaz: owner, licensee, household of 1 of 1 listings"
 484647514,psnvoter815687,is,2026-12-23,claude,"the one person of the host's first name behind its listings. Arika Drake: owner, household of 1 of 1 listings"
 487356225,psnvoter843826,is,2026-12-23,claude,the one person the host's first name fits behind its listings. Jeffrey Congdon: owner of 1 of 1 listings
 487630148,psnvoter553441,is,2026-12-23,claude,"the one person of the host's first name behind its listings. Thomas Gebhardt: owner, household of 1 of 1 listings"
 489659364,psnvoter993734,is,2026-12-14,claude,host first names are the first names of people who own or register its listings
 491102709,psnmanual2e939eb1-1f64-4f4c-b63d-8e8e9a510f91,is,2026-12-23,claude,the one person of the host's first name behind its listings. Kevin Bembry: owner of 1 of 1 listings
+493527124,psnmanual00a0b322-0390-45f0-9bc6-6fbfe9f92a7a,is,2026-12-26,claude,"owner and licensee of MKD Real Estate Team, the registrant"
 493831991,psnmanual233b9300-d600-4b46-96b5-b4c597061b1f,is,2026-12-23,claude,"the host name is Julie A. Pepe, a voter at the mailing address of the owner, the Pepe-Phelps trust"
 494319320,psnmanual3c045a56-76c1-410e-929d-6a2fd60ba209,is,2026-12-23,claude,"the one person the host's first name fits behind its listings. Christopher Jones: owner, registrant, licensee of 1 of 1 listings"
 494410714,psnmanual2e21caa4-21af-4980-9591-ceb370be201d,is,2026-12-23,claude,"first name; BVB Rentals, the registrant, has the initials of the owner of BVB Auto LLC"
-495889052,psnmanual0990047d-383b-45ff-866f-96864b536e41,is,2026-12-23,claude,"the one person of the host's first name behind its listings. Kristen Carter: licensee, owner of 2 of 2 listings"
+495889052,psnvoter806821,is,2026-12-23,claude,"the one person of the host's first name behind its listings. Kristen Carter: licensee, owner of 2 of 2 listings"
 498331863,psnvoter1447779,is,2026-12-26,claude,shown as An; the one voter tied to all 1 listings: surname of the owner THE TUAN LINH ANNIE REV LIVING  NGUYEN T V & L T T/TRUSTEES; lives or gets mail at the rental
 499737904,psnvoter828531,is,2026-12-14,claude,host first names are the first names of people who own or register its listings
 499920268,orgstate10221902,is,2026-12-23,claude,registrant of all 6 of its listings
@@ -886,6 +935,7 @@ host_id,linked_id,verdict,decided_on,decided_by,note
 512991575,psnmanual19109358-89d1-4243-983f-267e478c60d0,is,2026-12-23,claude,the one person of the host's first name behind its listings. Soukhy Keomanivong: owner of 2 of 2 listings
 513679897,psnmanual7c7ca667-bf8b-4ca3-a0f2-5227dfbb8509,is,2026-12-23,claude,"member of ArborPeak LLC (state entity 10342885), registrant of all 4 of its listings; an owner name lists them as Natalie M Low"
 515144808,psnmanual95cc9877-dfe9-47c7-b8c0-59b7c3529edc,is,2026-12-23,claude,the one person of the host's first name behind its listings. Ikon Synouvong: owner of 2 of 2 listings
+517575755,psnmanualdfc3e0d9-57d5-4998-8cb4-af3f997e6866,is,2026-12-26,claude,"Alexandra M. Leon is the member of AML Properties LLC (10183884), the registrant and owner; Lexy is short for Alexandra"
 518405108,psnvoter583349,is,2026-12-26,claude,shown as Ginna; the one voter tied to all 1 listings: named by the owner BALDIVIEZ VIRGINIA A & JOHN J; at the owner's mailing address; lives or gets mail at the rental
 519265026,psnvoter791079,is,2026-12-23,claude,the one person of the host's first name behind its listings. Sarah Klebs: owner of 1 of 1 listings
 519725755,psnvoter777531,is,2026-12-23,claude,"the one person of the host's first name behind its listings. Michael Fischer: owner, household of 1 of 1 listings"
@@ -919,14 +969,14 @@ host_id,linked_id,verdict,decided_on,decided_by,note
 584172302,psnvoter1114819,is,2026-12-23,claude,"the one person of the host's first name behind its listings. Oleg Kasyanov: owner, household of 1 of 1 listings"
 584295183,psnvoter1392966,is,2026-12-23,claude,the one person the host's first name fits behind its listings. Michelle Dallas: resident of 1 of 1 listings
 651445269,psnvoter1471060,is,2026-12-23,claude,"the one person of the host's first name behind its listings. Abdou Abakar: owner, household of 2 of 2 listings"
-652423344,psnvoter1157301,is,2026-12-26,claude,shown as Howard Brince; the one voter tied to all 1 listings: named by the owner HENDERSON HOWARD BRINCE 1/3 & CHERYL LAVAUGHN 1/3 & HENDERSO
+652423344,psnmanualf4f9e491-4472-4592-ad54-16f9495dc961,is,2026-12-26,claude,"the one person of the host's first name behind its listings. Brince Henderson: named by State entity 82297D or 10285341; the registrant is Henderson Family Properties, on 1 of 1 listings"
 655656995,orgstate10304956,is,2026-12-23,claude,registrant of 7 of its 8 listings; the host name is a business
 662737744,psnmanual098d6231-fb58-4c01-9ab8-9989997dc972,is,2026-12-23,claude,the one person of the host's first name behind its listings. Stephanie Huddell: licensee of 1 of 1 listings
 664290150,orgmanuala619f0d3-6933-4877-bf91-c723d9664c55,is,2026-12-23,claude,the host name is a rental management company
 665804204,psnvoter801598,is,2026-12-23,claude,"the one person of the host's first name behind its listings. Amanda Ihrke: owner, household of 1 of 1 listings"
 669571180,psnvoter854630,is,2026-12-23,claude,"the one person of the host's first name behind its listings. Roger Micua: owner, household of 1 of 1 listings"
 669876119,psnmanual8247d4df-d941-40dd-a9ee-0ac211e4c1a4,is,2026-12-23,claude,the one person of the host's first name behind its listings. Lucy Moua: licensee of 1 of 1 listings
-671577091,psnmanuale1eff28e-7903-40d6-b282-25a20384c5d6,is,2026-12-23,claude,Nolder Construction is the registrant of 7 of its 8 listings; one voter in the state has the name
+671577091,psnvoter1351818,is,2026-12-23,claude,Nolder Construction is the registrant of 7 of its 8 listings; one voter in the state has the name
 671908259,psnvoter1454010,is,2026-12-23,claude,"the one person of the host's first name behind its listings. Joshua Velez: owner, household of 1 of 1 listings"
 672402207,psnvoter1005291,is,2026-12-23,claude,"the one person of the host's first name behind its listings. Kelleigh Shea: owner, official, household of 1 of 1 listings"
 674221634,psnvoter817582,is,2026-12-23,claude,"the one person of the host's first name behind its listings. Jeremy Arnhart: owner, household of 1 of 1 listings"
@@ -940,6 +990,7 @@ host_id,linked_id,verdict,decided_on,decided_by,note
 690774374,psnmanualb1517c79-aaca-482b-8e4a-885f6ef8cf83,is,2026-12-23,claude,the one person of the host's first name behind its listings. Jae Yu: owner of 1 of 1 listings
 691152865,psnmanuald56abf9d-f37b-4c1c-befd-a37f22787e9e,is,2026-12-23,claude,the one person of the host's first name behind its listings. Tanya Doner: licensee of 1 of 1 listings
 694243434,psnmanual7763a799-689f-4e13-91a2-4c183812c0e2,is,2026-12-23,claude,the one person of the host's first name behind its listings. Aeron Dean: licensee of 1 of 1 listings
+694363072,psnvoter1098720,is,2026-12-26,claude,"the one person of the host's first name behind its listings. Ali Sheikh: named by the registration; the registrant is Ali Sheikh, on 1 of 1 listings; a voter at the address"
 695420374,psnvoter690171,is,2026-12-23,claude,"the one person of the host's first name behind its listings. Kari Kristiansen: owner, registrant, licensee, household of 1 of 1 listings"
 702287600,psnvoter1010994,is,2026-12-26,claude,shown as Daniel; the one voter tied to all 1 listings: lives or gets mail at the rental
 703914434,psnmanual40d71bd9-2fdd-4ba5-bf70-8451963d86ab,is,2026-12-23,claude,the one person of the host's first name behind its listings. Noah Groskreutz: official of 1 of 1 listings
@@ -947,6 +998,7 @@ host_id,linked_id,verdict,decided_on,decided_by,note
 709646603,psnvoter1138356,is,2026-12-23,claude,"the one person of the host's first name behind its listings. Noel Aspiras: owner, registrant, household of 1 of 1 listings"
 709654882,psnmanual971aafd4-4982-484e-9cc9-df173a21ad94,is,2026-12-23,claude,"the owner is Kristopher Jordan, whose post office box in the voter list, PO Box 335 in Girdwood, is shared only with Amanda Locke"
 721538595,psnvoter1161985,is,2026-12-26,claude,shown as Tony; the one voter tied to all 1 listings: named by the licensee Norman Miranda; Charlotte Miranda;; named by the owner MIRANDA CHARLOTTE ANNE & NORMAN ANTHONY; at the licensee's mailing address; at the owner's mailing address
+724043520,psnmanuald4e300e4-b2fc-44f7-8d27-fdaae1a6ab42,includes,2026-12-26,claude,"member of The Rouse Retreat LLC, the registrant; the profile is Brey & Michael"
 724704160,psnmanuald39fdefa-81c4-4c7e-8184-9b89cab64eac,is,2026-12-23,claude,"the one person of the host's first name behind its listings. Brian Coover: owner, licensee of 1 of 1 listings"
 724868201,psnvoter1379183,is,2026-12-26,claude,shown as Korey; the one voter tied to 1 of 2 listings: named by the owner PERRY KOREY M
 737785793,psnvoter962894,is,2026-12-23,claude,"the one person of the host's first name behind its listings. Amy Bombassaro-Slinker: owner, household of 1 of 1 listings"
@@ -955,14 +1007,17 @@ host_id,linked_id,verdict,decided_on,decided_by,note
 748838592,psnvoter989338,is,2026-12-14,claude,host first names are the first names of people who own or register its listings
 748996892,psnvoter1110156,is,2026-12-23,claude,"the one person of the host's first name behind its listings. Matthew Kirkland: owner, household of 1 of 1 listings"
 749460604,psnmanual9362dd8d-1c27-4cc5-ba4c-bef34ada5d8a,is,2026-12-23,claude,"the one person of the host's first name behind its listings. Alexis Baird: owner, official of 1 of 1 listings"
+749991820,psnmanual92593c45-42f4-4bf5-b2d3-7cf1d9cea9af,is,2026-12-26,claude,registrant and owner; Benny is short for Benicio
 750004555,psnmanualdd681d1d-a910-4757-ad64-16d94fa9cacd,is,2026-12-23,claude,"the one person of the host's first name behind its listings. Quincy Doughan: owner, licensee of 2 of 3 listings"
 755865901,psnvoter230865,is,2026-12-23,claude,"the one person of the host's first name behind its listings. Renee Arturo: owner, household of 1 of 1 listings"
+756365622,orgstate10346364,is,2026-12-26,claude,"the profile has the name of the company, the registrant"
 1672310421422080557,psnmanual09724980-1aed-471d-82a8-754a28b3c830,is,2026-12-23,claude,the one person of the host's first name behind its listings. Susan Taylor-Mclaughlin: owner of 1 of 1 listings
 1675521207193835196,psnvoter663482,is,2026-12-23,claude,"the one person of the host's first name behind its listings. Daniel Rogers: owner, household of 3 of 3 listings"
 1681398139006955688,psnmanual97d9d6b4-476a-4321-a833-41f3df8df63c,is,2026-12-23,claude,owner of its listing with Yoni J Recinos Castillo
 1686397983860056590,psnvoter1273458,is,2026-12-23,claude,the one person the host's first name fits behind its listings. Michael Dodge: resident of 1 of 1 listings
 1713382861304121579,psnvoter874214,is,2026-12-23,claude,"the one person of the host's first name behind its listings. Young Ham: owner, registrant, licensee of 2 of 2 listings"
 1726975321647428715,psnmanuale68de8c1-300f-4e49-b03a-f3675924ef0b,is,2026-12-23,claude,"the listing is registered to Alaska Kin Solutions, whose registered agent is Kellie Holliman"
+1730687831608040344,psnmanualb4e4912c-fe45-4390-bfa7-ef621cf7c777,is,2026-12-26,claude,"member of the registrant, with the owner Antonio Traquina"
 1744731950991377521,psnmanual2b93f8a2-d7fb-4f95-8489-353e22c3c0d7,is,2026-12-23,claude,the one person of the host's first name behind its listings. Florian David: owner of 1 of 1 listings
 1754619072070738001,psnvoter1496898,is,2026-12-23,claude,the one person of the host's first name behind its listings. Carole Thon: household of 1 of 1 listings
 1761835795526754182,psnvoter1003817,is,2026-12-23,claude,"the one person of the host's first name behind its listings. Travis Shiell: owner, licensee, household of 1 of 1 listings"

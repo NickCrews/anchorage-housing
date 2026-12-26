@@ -178,7 +178,14 @@ only the State House district the list gives, not where they get voter mail or c
 primary residence. Its table of voter records holds only the
 voters matched to a person on the site, with their name as listed, their
 ascension number (the Division's number for a voter) and registration date, and
-leaves out party, gender and voting history. A company's State filing is shown with
+leaves out party, gender and voting history. The owners and operators report also
+matches owners to voters by name and address, without a reviewer, and lists each
+owner by name with where they likely live: at the dwelling, in the Muni,
+elsewhere in Alaska or outside it, and whether the match was checked. For an owner
+linked to a confidential voter, it says only whether they live in the Muni, never at a
+dwelling. Where the name and mailing address alone suggest such a voter, it uses the
+precinct on that record only to say whether they live in the Muni, and any closer
+place comes from their property records. A company's State filing is shown with
 its addresses as filed, which for a small company can be an owner's home. All
 of these addresses are in the downloadable database.
 

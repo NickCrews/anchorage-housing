@@ -193,19 +193,33 @@ other rule, and is edited in place.
 
 ### Who is involved
 
+Two words say what someone does for a dwelling: an **owner** owns it and an
+**operator** runs it. One person can be both. **Host** and **co-host** are only
+Airbnb's names for an account's part in a listing.
+
+**Operator**:
+A person or company that runs one or more listings. Everyone a listing names, its
+**host** and its **co-hosts**, is an operator of its dwelling, and several
+accounts of one person or company are one operator. An operator may be the
+dwelling's owner, someone close to the owner, or neither. A **large operator**
+runs 5 or more listed dwellings in the Muni and a **small operator** fewer
+(`LARGE_OPERATOR` in `packages/ui/src/queries/owners.ts`). Nothing says whether
+an operator is paid, so say "large operator", not "manager".
+_Avoid_: manager, property manager (except for a business that calls itself one), host (for the person or company), agent
+
 **Host**:
 The Airbnb account a listing is run from, identified by `host_id` and stable
-for the life of the account. The operator: often a property manager or rental
-company listing for many owners, so a host is not necessarily an owner,
-though they may be the same person. Airbnb calls it the primary host.
+for the life of the account. The person or company behind it is an
+**operator**, who often runs listings for many owners, so a host is not
+necessarily an owner. Airbnb calls it the primary host.
 The site's Hosts are these, on a person's or company's profile too.
-_Avoid_: operator, owner, property manager, landlord, account, profile, user
+_Avoid_: operator (for the account), owner, property manager, landlord, account, profile, user
 
 **Co-host**:
 Someone other than the **host** whom a listing's page names as running it too.
 As good evidence of managing the listing as being its host: which of them is
-the host is a setting. Often a hired manager, a spouse or an employee, and
-sometimes the owner. Identified by `host_profile_id`, not `host_id`, which
+the host is a setting. The person or company behind it is an **operator** too:
+often a hired company, a spouse or an employee, and sometimes the owner. Identified by `host_profile_id`, not `host_id`, which
 Airbnb gives only for a host. The listings a person or organization hosts,
 `hosted_by` on a listing or dwelling, include those they co-host.
 _Avoid_: secondary host, helper, property manager
@@ -237,6 +251,13 @@ The person or business a license is issued to, named on the license page as
 identity.
 _Avoid_: applicant, registrant, business, license holder
 
+**Fleet**:
+The listed dwellings in the Muni that one owner owns, or that one operator runs.
+Say which: an owner's fleet and an operator's fleet are different numbers for the
+same person. It counts dwellings, not listings, and only those with an active
+Airbnb listing. The owners and operators report uses it.
+_Avoid_: portfolio (which counts everything the party holds)
+
 **Portfolio**:
 What one party holds. Both halves are ambiguous on their own, so name them
 unless the sentence has already fixed both: whose it is (**host** or
@@ -248,8 +269,9 @@ by **organization** in `orgs`, and by **owner group** in
 
 A portfolio is everything the party holds, wherever it is. A host running
 forty dwellings from Palmer has a portfolio of forty, and that is the number an
-operator question wants. No threshold separating a hobbyist from a commercial
-operator is stored — that line is drawn downstream.
+operator question wants. The database stores no threshold separating a
+hobbyist from a commercial operator. The site draws its own, between a small and
+a large **operator**.
 
 A host listing portfolio is the listings a party hosts and co-hosts, in
 `host_profiles` and, by date, `host_profile_portfolios`.

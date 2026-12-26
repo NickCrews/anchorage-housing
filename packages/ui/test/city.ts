@@ -28,19 +28,19 @@ export const RUNS = dates('2026-10-28', '2026-12-02');
 const FIRST = RUNS[0]!;
 const LATEST = RUNS.at(-1)!;
 
-const parcel = (parcelId: string, parcelAddress: string, owner: { ownerName: string; ownerCity: string; exemptionTypesAll: string | null }) => ({
+export const parcel = (parcelId: string, parcelAddress: string, owner: { ownerName: string; ownerCity: string; exemptionTypesAll: string | null; ownerAddress?: string; ownerState?: string }) => ({
   parcelId, parcelAddress, parcelType: 'RESIDENTIAL', totalLivingUnits: 1, centroidLat: 61.2, centroidLon: -149.9, validFrom: '2026-10-28 00:00:00', scrapeDate: LATEST,
   ownerAddress: `PO BOX ${parcelId.slice(-4)}`, ownerState: 'AK', ownerZip: '99501', appraisedTotalValue: 400_000, communityCouncil: 'Downtown', ...owner,
 });
 
-const license = (n: number, parcelId: string, address: string) => ({
+export const license = (n: number, parcelId: string, address: string) => ({
   cityviewLicenseId: n, scrapeDate: LATEST, licenseId: `LC${n}`, businessName: null, licenseType: 'Short-Term Rentals', status: 'Active', description: null,
   locations: [{ label: 'Address', value: address, link: null }, { label: 'Property', value: parcelId, link: null }],
   issuances: [{ type: 'STR Certificate', issued_date: '2026-05-04', expires_date: '2027-04-30', status: 'Active', number: `STR${n}` }],
   submittals: [],
 });
 
-const listing = (scrapeDate: string, listingId: bigint, hostId: bigint, registrationId: string | null, bedrooms: string) => ({
+export const listing = (scrapeDate: string, listingId: bigint, hostId: bigint, registrationId: string | null, bedrooms: string) => ({
   listingId, scrapeDate, hostId, registrationId, bedrooms, name: `Listing ${listingId}`, listingType: 'entire_home' as const, guestCapacity: 4,
   locationLat: 61.2, locationLng: -149.9, pageFetchOk: true, locationIsExact: false, quoteCheckIn: '2026-11-20', quoteNights: 2, quoteTotal: 200,
 });

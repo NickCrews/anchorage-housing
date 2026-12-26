@@ -1,4 +1,5 @@
 person_id,name,decided_on,decided_by,note
+psnmanual00a0b322-0390-45f0-9bc6-6fbfe9f92a7a,James B Detweiler,2026-12-26,claude,
 psnmanual0a9abf12-24e9-40b8-8c38-bdaa02de1b2f,Shanna Switzer,2026-12-23,claude,
 psnmanual0a557f88-a1e5-411b-8926-2dae9a07c702,Paul McNiel,2026-12-23,claude,
 psnmanual00b7e26c-bf63-44ca-b0ce-80bd906cba30,Karen Edmondson,2026-12-23,claude,
@@ -90,6 +91,7 @@ psnmanual4e62ede6-8e59-4b47-afbe-d2b0925ace15,Nathan Tueller,2026-12-14,claude,
 psnmanual4e87fc22-5a47-471f-9d20-e1fdcf25b942,Katherine E Henson,2026-12-23,claude,
 psnmanual4eb9c1f5-ba13-4db3-b5c9-342dc7867633,Concepcion A Melovidov,2026-12-23,claude,
 psnmanual4ef3989b-3a58-4ec2-93fe-3ed6fc605fb0,Nikki Lynn Fellman,2026-12-23,claude,
+psnmanual4f07ccf5-4fa8-4f1e-bbb7-ba69b78e55e2,Natasha Robertson,2026-12-26,claude,
 psnmanual4fa7c5fb-fa7a-4c9c-bd2d-c16a38f93350,Peggy A Downing,2026-12-23,claude,
 psnmanual4faa6120-1422-4cff-85dd-676d721811ff,Mya Ann Habermann,2026-12-23,claude,
 psnmanual5a5b043c-53c4-4789-843e-407374c51311,Ronald K. Weiss,2026-12-23,claude,
@@ -179,11 +181,11 @@ psnmanual9c4269fd-fb64-4bd0-b50c-0376b8b5c8c7,Brian Steele,2026-12-23,claude,
 psnmanual9c440570-e73b-40d1-a75b-e2f0afd99a81,Brandy Head,2026-12-23,claude,
 psnmanual9caa09f9-7b2c-42d7-a2b4-26457180acab,Grant Shearer,2026-12-23,claude,
 psnmanual9ccff1b8-a127-4d2b-9684-301324b6da7e,E G Paul Mazzolini,2026-12-23,claude,named by the trust
+psnmanual9cdeb1fa-8b7e-4f20-92fd-ea826be1549c,Cirilito R Auza,2026-12-26,claude,
 psnmanual9cee7df1-8ce0-4054-936b-5c944d8409c7,John J Gurney,2026-12-23,claude,
 psnmanual9d0e8a70-eeb1-43c1-a5c1-5f3a60bcf8ba,Charles M Kopp,2026-12-23,claude,
 psnmanual9d91f864-c329-4a4f-b3ec-514cfd11d62d,Igor Kysheniuk,2026-12-23,claude,
 psnmanual9d573a02-af35-4c6e-b18d-37f68142b3e9,Brandon M Lowe,2026-12-23,claude,
-psnmanual9d1374e4-2127-4cc4-b836-4f76c3ce97be,Melissa Richardson,2026-12-23,claude,
 psnmanual9d98001e-ab7f-4fd4-810a-291245f6e152,Yulia Mustafin,2026-12-14,claude,
 psnmanual9db62409-1edc-4a48-9d3b-7709355e88d5,Ballard Saul,2026-12-23,claude,
 psnmanual9e0c2e21-d246-48bc-895e-93b2eceb6ae7,Megan Gallagher Nicolet,2026-12-23,claude,
@@ -224,7 +226,6 @@ psnmanual36bfd4d1-5ae3-4e2d-93e8-35355bc52c94,Michael Bourdukofsky,2026-12-23,cl
 psnmanual036cab8a-2667-4015-b256-e4a10a1c4db2,Emma Perlinger,2026-12-23,claude,
 psnmanual36ccb022-f1d5-4c4a-b70f-a83469a94669,Dennis Winfree,2026-12-23,claude,
 psnmanual36cd790d-34ce-4881-8dc5-4fb712421f64,Michael Ralph Grunst,2026-12-23,claude,
-psnmanual36d6b4a6-2d79-4e17-a506-195aa3db07f6,Iran Fernandez,2026-12-23,claude,
 psnmanual36e94da3-2b5e-49ef-8bec-b09f89675993,Hans Vogel,2026-12-23,claude,
 psnmanual38a30083-6291-457b-aabd-471d366fb69c,Marianne Post,2026-12-23,claude,
 psnmanual38e9aaf2-f165-4927-8d04-2427c0c7c000,Nanette Martinez,2026-12-23,claude,
@@ -279,7 +280,6 @@ psnmanual0080f404-6ea6-454e-a21e-30fed88859db,McGrath Emmet Bissaillon,2026-12-1
 psnmanual81e864eb-37f9-4de7-90af-4a7b23ccaf03,Dawson G Weidner,2026-12-14,claude,
 psnmanual83ee333f-3e50-43ad-a0a5-00f09a162cb0,Roger Ziemer,2026-12-23,claude,
 psnmanual84b6cc7e-ecc0-4877-8614-14d75e4469b5,Terry Park Sr,2026-12-23,claude,
-psnmanual84c07275-202c-455c-a5a7-67bed66802d3,Nathan Wiley,2026-12-23,claude,
 psnmanual85c9243f-500f-4ee6-9b99-2ed0b5d4801d,Korre L Pieper,2026-12-14,claude,
 psnmanual87cbfe36-e30a-46f1-8202-9c6deab48b47,Rebecca A Sell,2026-12-23,claude,
 psnmanual87dce808-147d-4208-96ea-70117b822cc7,Lindsey Bembry,2026-12-23,claude,
@@ -328,7 +328,6 @@ psnmanual244adb17-cec5-4441-800b-af3ef3322fe2,Troy Phillips,2026-12-23,claude,
 psnmanual244c5030-f076-4d7a-bb7b-3efecc4bcfa0,Rachel Gittlein,2026-12-23,claude,
 psnmanual246a4947-5c91-4bab-9f50-091430c0a935,Nancy Elrod,2026-12-14,claude,
 psnmanual248fe026-312e-484d-8103-b27fd975907f,Tricia Irany,2026-12-23,claude,
-psnmanual254b86cc-9d10-4dce-b46d-b2da34bcc0df,Amy Grove,2026-12-23,claude,
 psnmanual256f8729-584c-4529-bcb8-63978fa24839,Michael Campbell,2026-12-23,claude,
 psnmanual263f8ae4-8327-4914-ab63-beaeafd50c4d,Miljan Durdev,2026-12-23,claude,
 psnmanual278ea8e0-3ccc-4499-81d2-5c062b2a5133,Marie Conover,2026-12-23,claude,
@@ -344,6 +343,7 @@ psnmanual378a1fee-7fee-4b5b-a03c-42a9e4e2b5c5,Timothy McCarter,2026-12-23,claude
 psnmanual384b1949-0a33-4d7b-b63a-439622a084e8,Brandi L Morgan,2026-12-14,claude,
 psnmanual402f3807-a97d-433f-83f7-8e5381273810,Phillip Weidner,2026-12-14,claude,
 psnmanual407bbe54-879a-431f-b7f7-9f31bd4a22af,Kimberly Langer,2026-12-23,claude,
+psnmanual408c79a8-2273-4fe5-a681-1782bd975a66,Laurie Evans-Dinneen,2026-12-26,claude,
 psnmanual413efe0b-e9ad-48c2-a278-6e1852c16360,Deshaun Whiskey,2026-12-23,claude,
 psnmanual417f828c-7153-45fa-a709-d0de82965a77,Kyle Cleary,2026-12-23,claude,
 psnmanual428f73fe-ef3b-4d3e-8939-7b041d3d4351,Olga I Hankai,2026-12-23,claude,
@@ -352,6 +352,7 @@ psnmanual474adb64-1494-48a5-a7ef-0a043091fa54,Zachary Alsterberg,2026-12-23,clau
 psnmanual474d4727-2217-410a-a2f2-26add13d0d87,Catherine Stange,2026-12-23,claude,named by the trust
 psnmanual480cf811-07e8-4754-8c60-c46c3c663144,Andrew J Mazzolini,2026-12-23,claude,
 psnmanual483caa63-4874-40b3-9a1e-32e2adf9adbf,Peggy Ede,2026-12-23,claude,
+psnmanual488cfe08-9a64-45c2-913d-a889a56897a9,K. Jane McClure,2026-12-26,claude,
 psnmanual489bffe7-c9c0-4b3c-be81-678d786d0d66,Elizabeth Spiteri Schulpen,2026-12-23,claude,
 psnmanual522f4792-1d50-499e-8e71-12071de664d1,Leeanna Chronister,2026-12-23,claude,
 psnmanual542dbcec-5c93-44af-b805-f469f98d2f89,Anne Pasch,2026-12-23,claude,
@@ -396,9 +397,9 @@ psnmanual950afd85-f6cb-4a6b-9015-f46809bdf1c3,Russell M Sell,2026-12-23,claude,
 psnmanual964fa29b-7558-4072-92d0-66f03294c9f1,Jody Oyen,2026-12-23,claude,
 psnmanual971aafd4-4982-484e-9cc9-df173a21ad94,Amanda Locke,2026-12-23,claude,
 psnmanual981f1fca-a0cd-487b-8d80-97899f1c469c,Lisa Wiseman,2026-12-23,claude,
-psnmanual1057c921-97f8-4c63-8582-d88196b2fda1,Robert Kaufman,2026-12-23,claude,
 psnmanual1127cd20-d09c-4f92-b3c6-2fb1ab64bac3,Caitlin Dull Puckett,2026-12-23,claude,
 psnmanual1169f5ca-5c1a-4255-ab5f-39a68908078f,Jocob Coate,2026-12-14,claude,
+psnmanual1203e150-63b7-4b50-bcd0-ba27268dbc16,Olivia Johansen,2026-12-26,claude,
 psnmanual1326ac53-6572-4d92-9549-1607e16f0bf7,Joy Vanderhoof,2026-12-23,claude,
 psnmanual1406af0c-f42b-4303-9e99-1127c1490795,Metcalf Smith,2026-12-23,claude,
 psnmanual2400edb0-9d7a-437a-b9ee-a4ac72083ca5,Tony Williams,2026-12-23,claude,
@@ -428,7 +429,6 @@ psnmanual7437d7e2-4207-4b51-9321-eb8a2a3ef921,Jasmine Bly,2026-12-23,claude,
 psnmanual7737ecda-b01f-4d22-8dd5-82fbdfabb85a,Mark Smith,2026-12-23,claude,
 psnmanual7763a799-689f-4e13-91a2-4c183812c0e2,Aeron Dean,2026-12-23,claude,
 psnmanual7815f5c0-fa15-414e-955f-233555c7e2d1,Holly Hobson,2026-12-23,claude,
-psnmanual7940c6cf-69b3-46bb-b7c3-4d9bb6187e1b,Kyle Allison,2026-12-23,claude,
 psnmanual7982eb23-cb12-4590-869c-ac56faaaa8cc,Eric B Quinn,2026-12-23,claude,
 psnmanual8247d4df-d941-40dd-a9ee-0ac211e4c1a4,Lucy Moua,2026-12-23,claude,
 psnmanual8286f814-1afb-4f78-b43f-7be32eabf743,Kaitlin Demarcus,2026-12-23,claude,
@@ -464,7 +464,9 @@ psnmanual056658b8-ed61-4161-b69f-2f1301d534e3,Joseph Waggoner,2026-12-23,claude,
 psnmanual64507a54-f493-408a-bc20-4b4c40339f3a,Toby Valkenburg,2026-12-23,claude,
 psnmanual074253e3-e6a1-4654-86ac-5feef54f2850,Heman Wang,2026-12-23,claude,
 psnmanual75032de2-b5a0-4170-bdcf-f291fe481cc9,Thomas Donaldson,2026-12-23,claude,
+psnmanual89036b3a-a8b2-4335-a26b-2f777df6b826,Rebekah Schroeder,2026-12-26,claude,
 psnmanual92146aec-03f6-4961-af94-3625eef92715,Katherin Mueller,2026-12-14,claude,
+psnmanual92593c45-42f4-4bf5-b2d3-7cf1d9cea9af,Benicio Gutierrez de Pineres Laserna,2026-12-26,claude,
 psnmanual97469e44-6511-4449-afa4-05d43c8514f5,Matthe Seeman,2026-12-23,claude,
 psnmanual299976bb-ae6b-4d8b-98e5-fa963a162a98,Preston Rudderow,2026-12-23,claude,
 psnmanual406690b9-5aae-4141-ac8e-1c4fe99ba516,Mark Sundquist,2026-12-23,claude,named by the trust
@@ -479,7 +481,6 @@ psnmanual861507d3-84a0-45cb-b5ea-e1af533ef1f4,Frances Maloney Bursch,2026-12-14,
 psnmanual864879a3-ed5d-45e9-9df8-3b629dfb4752,Judy Minnick,2026-12-23,claude,
 psnmanual876650e3-c90d-4764-be94-a7ab0902bc9f,Michael Brendan Montano,2026-12-14,claude,
 psnmanual925156bc-7cec-4c09-94c7-b15026367244,Karen Witthoeft,2026-12-23,claude,
-psnmanual0990047d-383b-45ff-866f-96864b536e41,Kristen M Carter,2026-12-23,claude,
 psnmanual997650eb-e68a-451f-934b-7633cc4a7fe0,Allison Shepherd,2026-12-23,claude,
 psnmanual1141527e-f625-43c3-953f-9d8bcde7aa01,Sydney Roth-Peterson,2026-12-23,claude,
 psnmanual1409738b-3086-4eba-a67c-4bcf20f7008f,Janet McGillivary,2026-12-23,claude,
@@ -519,6 +520,7 @@ psnmanuala35b8b76-bdcf-4008-bced-b9822f024155,Heidi Clifford,2026-12-23,claude,
 psnmanuala46f6bce-65a0-48a3-845b-75ff87546421,Mandie A Burgess,2026-12-23,claude,
 psnmanuala84e0a5b-db9c-4650-bfdb-badfaa661e98,Zachary Homan,2026-12-23,claude,
 psnmanuala92b02e6-af6a-49a7-b168-09f69405bbc7,Evan Kennedy,2026-12-23,claude,
+psnmanuala99f2e83-ddbc-4774-b078-26bb42975dd2,Lisa Agnew,2026-12-26,claude,
 psnmanuala0131bab-6b7f-4f03-8300-2ea3869be5e6,Wallace Wilson,2026-12-23,claude,
 psnmanuala2294a50-36ad-45f1-b315-9a7b712b9087,Blanca Echeverri,2026-12-23,claude,
 psnmanuala03492ad-c9b2-443b-ada4-14378291d79f,Daniel Hooley,2026-12-23,claude,
@@ -553,6 +555,7 @@ psnmanualaf3ab589-a93e-46af-83d7-8c8bf36599ae,Erin Kinavey Wennerstrom,2026-12-2
 psnmanualaf4ae873-a148-4b79-aad3-88b99f3357de,Zhijin Chen,2026-12-23,claude,
 psnmanualaf120a97-9742-432e-893b-f7cae6453aaf,William M Mehner,2026-12-23,claude,named by the trust
 psnmanualaf03590d-2c97-4ac6-bdf4-ba819bcde992,Paul Biagioni,2026-12-14,claude,
+psnmanualafb64aaf-2fe0-47f5-b889-9a3db26115e5,Jd Berry,2026-12-26,claude,
 psnmanualb0b6a7ff-3ffe-4d84-aa01-472f4eef94cc,Le Van Anh Nguyen,2026-12-23,claude,
 psnmanualb0f02da1-dc5c-423c-80a1-7f2aa4fc89f1,Alexa Rae Hooley,2026-12-23,claude,
 psnmanualb0f3b749-e3f6-49e3-8038-a6dc7962a534,Xuhong Zhang,2026-12-23,claude,
@@ -560,11 +563,13 @@ psnmanualb1cc4080-4e12-40e7-a0a5-ce8e6a8f510a,Michael C Merriner,2026-12-23,clau
 psnmanualb2ec5c9a-d767-4528-9c1f-390f299293bd,Peter Mueller,2026-12-23,claude,
 psnmanualb3ae2e6f-27a2-4490-87fe-5810ddbec47f,Paula Smith,2026-12-23,claude,
 psnmanualb3db596d-fccb-472b-b47f-ee06a0dd2f0b,Holly Lee,2026-12-14,claude,
+psnmanualb4e4912c-fe45-4390-bfa7-ef621cf7c777,Rowena Manatad,2026-12-26,claude,
 psnmanualb5a0321b-9c33-412a-84aa-5f6d88d74f71,Roger Green,2026-12-23,claude,
 psnmanualb5c41ae2-d958-4673-adb7-6c4c8e43c29e,Mathew Bethke,2026-12-14,claude,
 psnmanualb6db464a-6302-42fa-b758-13893ac86c2b,Martha Jo Fleischmann,2026-12-23,claude,
 psnmanualb7a0b229-ee38-4217-befb-3b6496703074,John Ferguson,2026-12-23,claude,
 psnmanualb7d33d90-6359-45f2-948d-cf554106b080,Richard Millar,2026-12-23,claude,
+psnmanualb08efbce-fe44-4a58-b5a8-f3e3415ed814,Ngoc Thao Le,2026-12-26,claude,
 psnmanualb9d9fa70-fee3-48dd-8c0a-bf796ef1a33e,Phillip W Henson,2026-12-23,claude,
 psnmanualb13a3fb2-963a-487b-8097-6840b59b7d4f,Margaux Burton,2026-12-14,claude,
 psnmanualb24e5a43-44d7-4032-ab63-67d5b8491510,Christa Beveridge,2026-12-14,claude,
@@ -585,7 +590,8 @@ psnmanualb1111915-5b2a-47d5-a8c6-80ba3dfc3896,Alanah Jane Oyao,2026-12-23,claude
 psnmanualb1595012-4e33-43e3-aa04-2c52c10d7044,Cynth Vanden Berg,2026-12-14,claude,
 psnmanualba6b6e96-3e2b-4805-aed4-d7c2ecd2cc1a,Linna Smith,2026-12-14,claude,
 psnmanualba6c7077-34a8-4e62-9ca7-843ade96604b,Airbnb host Brittany (75503317),2026-12-14,claude,host listing for 2 owner groups
-psnmanualba55b8c3-291c-4be1-bd87-5af469531c05,Larry Disbrow,2026-12-23,claude,
+psnmanualba31399e-9817-41b3-a042-31112381ca4a,Sean Robbins,2026-12-26,claude,
+psnmanualbabd8f6d-7275-42a2-a7cb-eac01553d6d0,Mark Barskian,2026-12-26,claude,
 psnmanualbae8b421-909d-41e4-8984-0d7c29b82f7b,Jesse Janssen,2026-12-23,claude,
 psnmanualbb1b4665-5fcf-4c81-b8a5-b8950c1b24f5,Danijela Stajic,2026-12-23,claude,
 psnmanualbb9f0cc5-14a1-4d49-a12e-de67feee747e,Masa Grujic,2026-12-23,claude,
@@ -654,6 +660,7 @@ psnmanuald02c802a-e8c8-49f2-9fbc-1b0e483c610c,Allison Critchlow,2026-12-23,claud
 psnmanuald2f6a33f-c191-425e-8575-20a11914944a,Christina Jeanne Rivera,2026-12-23,claude,
 psnmanuald2feddcb-3ea0-49a0-8fcc-9b94c4d4f43c,Ryan Z Groeneweg,2026-12-23,claude,
 psnmanuald4be9f76-e127-4c63-852d-f16608e84a6d,Kristofer Gills,2026-12-23,claude,
+psnmanuald4e300e4-b2fc-44f7-8d27-fdaae1a6ab42,Breyanne Culver,2026-12-26,claude,
 psnmanuald5dc9e3f-5ebe-466e-9b39-74a713cd8988,Dale V Hoogland,2026-12-23,claude,
 psnmanuald5f6d534-10a7-44e2-9085-627b813877bc,Joshua R Black,2026-12-23,claude,
 psnmanuald6b3e1c4-3807-4c93-aaaa-9c74b09bf2e7,Esther S Micua,2026-12-23,claude,
@@ -683,6 +690,7 @@ psnmanuald18859db-f951-4e12-80ed-4ba06d4728e8,Ruby Bushue,2026-12-23,claude,
 psnmanuald28593d1-ac24-450d-8d80-8ab68949ceaa,Bjorn S Bork,2026-12-14,claude,
 psnmanuald50788bf-147a-49ea-85bb-a623e385bb9b,Mi-Anne Pakingan Barco,2026-12-23,claude,
 psnmanuald59636a1-b46f-4762-8a44-91a7d21da811,Kathleen Marinaccio,2026-12-23,claude,
+psnmanuald64893cd-56d2-40aa-818e-0f1f19db1f18,Julia Graham Lewis,2026-12-26,claude,
 psnmanuald823155f-f7f5-446d-bea7-6a9c6c227d62,Alexandru Buzdugan,2026-12-23,claude,
 psnmanuald2169254-4492-4875-97cb-53fa3ecd0654,James Mills,2026-12-23,claude,
 psnmanuald3292523-eefb-41a2-a900-059879d687e3,Benjamin Gibson,2026-12-14,claude,
@@ -704,13 +712,13 @@ psnmanualdd439ab8-d915-495d-9211-24d44dd96134,Michael Weymer,2026-12-23,claude,
 psnmanualdd569e03-2109-48fd-9279-18f11ecfe09b,Meriah Anderson,2026-12-23,claude,
 psnmanualdd681d1d-a910-4757-ad64-16d94fa9cacd,Quincy P Doughan,2026-12-23,claude,
 psnmanualdea30a50-73cc-4b68-acc1-3fbb2c0b4472,David R. Elkus,2026-12-23,claude,
+psnmanualdeba9157-cf37-4a3f-ac71-7f4c745bd359,Anna Ermak-Bower,2026-12-26,claude,
 psnmanualdfc3e0d9-57d5-4998-8cb4-af3f997e6866,Alexandra Leon,2026-12-23,claude,
 psnmanualdfe1ec4d-c491-4a7c-9303-7799d6758e6b,Taylor Stoecklin,2026-12-23,claude,
 psnmanuale0a5ebe8-089f-4d95-9ea0-100e21d14fc8,Natali Henry,2026-12-23,claude,
+psnmanuale0d5ff97-d5dc-41a6-9827-6be3611bd27d,Rubannette Jenkins,2026-12-26,claude,
 psnmanuale1ac9073-33f8-474c-aa70-bb5598a8fe39,Nicole M Anders,2026-12-23,claude,
 psnmanuale1e66fb3-dbe2-4896-a97e-2b8b986b92aa,Hunter McKay,2026-12-23,claude,
-psnmanuale1eff28e-7903-40d6-b282-25a20384c5d6,Dylan Nolder,2026-12-23,claude,
-psnmanuale2d7d97a-c437-465b-abb9-274bce8e8b53,Chelsea Lee,2026-12-14,claude,
 psnmanuale3a27b98-a79c-4778-81c5-0006fc3a9c67,Paul Broderson,2026-12-23,claude,
 psnmanuale3d8ecb6-a3f5-46e5-9980-9b978f6f7cd4,Tracy K Russell,2026-12-23,claude,
 psnmanuale4d04b02-7e27-4fad-aef2-8d32bdc87f73,Dennis C Ahrens,2026-12-23,claude,named by the trust
@@ -725,6 +733,7 @@ psnmanuale8bf2e01-f8ce-4532-a901-4f7e274eae04,Rodney James Hutchings,2026-12-23,
 psnmanuale8c4b94d-a3d2-4a4d-a3b2-74e53f9547a8,Nathan Switzer,2026-12-23,claude,
 psnmanuale8cbb3a1-9aba-426f-bcb8-9116c531c5d5,John Boyd,2026-12-23,claude,
 psnmanuale8e754d0-9f47-4517-b075-fa9b6d444ab7,Crystal Johnson,2026-12-23,claude,
+psnmanuale9cbd4f0-6027-464e-941d-bd9b12523538,Joseph Robertson,2026-12-26,claude,
 psnmanuale9d7daf6-031f-4a1a-b8ab-814c9d58720e,Tiffany Schuyler,2026-12-23,claude,
 psnmanuale9dc0966-6102-45d9-9e4a-331f319222e3,Wilson Walker,2026-12-23,claude,
 psnmanuale33a52d4-0749-40a7-a954-7ecfef3653d0,Robert J Hoeritz,2026-12-14,claude,
@@ -734,6 +743,7 @@ psnmanuale73b250b-0367-4ff3-add8-ca81c7e08f5b,Makensie Frazer,2026-12-14,claude,
 psnmanuale303ad6d-73d5-4f7e-a995-c30750f04972,Glen Kevin Cassity,2026-12-23,claude,
 psnmanuale321fcbd-d767-4fe6-99a4-9d4bd5b6393c,Jingzhou Zhang,2026-12-23,claude,
 psnmanuale358f458-0015-4009-82ac-9df7ef31fc9c,Casey Knight,2026-12-23,claude,
+psnmanuale549af13-38ae-4930-a2a6-dec33d1f8db8,Yngvil Vatn Guttu,2026-12-26,claude,
 psnmanuale646dbd7-9ded-43c4-b951-039643e9beba,Douglas Price,2026-12-23,claude,
 psnmanuale4814bf0-924f-4f4e-9a7c-990ad880c6e8,Donna Barrington,2026-12-23,claude,
 psnmanuale06867ee-a815-4c2a-8692-87b4c42d672a,Christopher Wightman,2026-12-14,claude,
@@ -767,6 +777,7 @@ psnmanualf2fcece6-854b-41a4-aab3-fe6357a675a1,Kevin J Dickerson,2026-12-23,claud
 psnmanualf3e7498a-4477-4540-8690-0e087ce90c47,Andrew Beat,2026-12-23,claude,"organizer in state entity Girdwood Powder Paradise, LLC"
 psnmanualf3f3e1f7-77e2-4780-be2a-28a8907a118e,Nicholas Enoch Morrow,2026-12-23,claude,
 psnmanualf4bfe846-1842-465b-8bce-d1137166707b,Winthrop S Faulkner,2026-12-23,claude,named by the trust
+psnmanualf4f9e491-4472-4592-ad54-16f9495dc961,Brince Henderson,2026-12-26,claude,
 psnmanualf5ce2b1e-134b-455e-adae-dac14e778dd9,Suzan McCready,2026-12-23,claude,
 psnmanualf6b0ca1b-4901-49ed-8cb6-761c0632a2d1,Rebecca Hauser,2026-12-23,claude,named by the trust
 psnmanualf6f91a5a-3bf9-4719-b238-e62236538a7a,Judy Rasmuson,2026-12-23,claude,
@@ -825,6 +836,7 @@ psnvoter76665,,2026-12-26,claude,"the one voter of the name with evidence: resid
 psnvoter77716,,2026-12-26,claude,the only voter with this name at the address
 psnvoter83352,,2026-12-26,claude,"the one voter of the name with evidence: residence_is_mailing, mailing_is_mailing, owns_residence"
 psnvoter84236,,2026-12-26,claude,the only voter with this name at the address
+psnvoter91851,,2026-12-26,claude,"same first name and surname, behind the same listings"
 psnvoter92841,,2026-12-26,claude,the one voter of the name with an address that agrees
 psnvoter94357,,2026-12-23,claude,the people the owner name lists
 psnvoter98169,,2026-12-26,claude,the only voter with this name at the address
@@ -865,6 +877,7 @@ psnvoter268098,,2026-12-26,claude,the one voter of the name with evidence: owns_
 psnvoter272999,Cindi Baker,2026-12-23,claude,the voter of this name at the owner's mailing address
 psnvoter273108,Patricia S Kopp,2026-12-23,claude,the voter of this name at the owner's mailing address
 psnvoter283470,,2026-12-26,claude,"the one voter of the name with evidence: residence_is_mailing, mailing_is_mailing, owns_residence"
+psnvoter296113,,2026-12-26,claude,"same first name and surname, behind the same listings"
 psnvoter300398,,2026-12-26,claude,"the one voter of the name with evidence: residence_is_mailing, mailing_is_mailing, owns_residence"
 psnvoter302904,,2026-12-26,claude,"the one voter of the name with evidence: mailing_is_mailing, owns_residence"
 psnvoter303338,,2026-12-26,claude,"the one voter of the name with evidence: residence_is_mailing, mailing_is_mailing, owns_residence"
@@ -899,6 +912,7 @@ psnvoter447556,,2026-12-26,claude,the one voter of the name with an address that
 psnvoter451036,Ronald A Russell,2026-12-23,claude,the voter of this name at the owner's mailing address
 psnvoter452208,,2026-12-23,claude,the voter of this name at the owner's mailing address
 psnvoter452731,,2026-12-23,claude,the people the owner name lists
+psnvoter453695,,2026-12-26,claude,"same first name and surname, behind the same listings"
 psnvoter461832,Judy D Feltovic,2026-12-23,claude,the voter of this name at the owner's mailing address
 psnvoter465038,Lahka Aaron Peacock,2026-12-23,claude,the voter of this name at the owner's mailing address
 psnvoter466547,,2026-12-23,claude,the people the owner name lists
@@ -967,6 +981,7 @@ psnvoter602583,,2026-12-26,claude,the only voter with this name at the address
 psnvoter602747,Robert Roehl,2026-12-23,claude,the voter of this name at the owner's mailing address
 psnvoter603285,Holly R Mallars,2026-12-23,claude,the voter of this name at the owner's mailing address
 psnvoter603422,,2026-12-14,claude,owner group: the people the owner name lists; shares a mailing address or a name with the owner of a Girdwood STR parcel
+psnvoter604242,,2026-12-26,claude,"the voter of the name at 5701 Ridgeview Dr, where 907 Vacation Properties LLC gets its tax bill"
 psnvoter604321,Leslie Jennings,2026-12-23,claude,the voter of this name at the owner's mailing address
 psnvoter605148,,2026-12-26,claude,"the one voter of the name with evidence: residence_is_mailing, mailing_is_mailing, owns_residence"
 psnvoter607748,Moana Leirer,2026-12-23,claude,the voter of this name at the owner's mailing address
@@ -982,6 +997,7 @@ psnvoter628291,,2026-12-26,claude,"the one voter of the name with evidence: resi
 psnvoter632127,,2026-12-26,claude,the one voter of the name with evidence: mailing_is_mailing
 psnvoter635212,,2026-12-26,claude,"the one voter of the name with evidence: residence_is_mailing, mailing_is_mailing, owns_residence"
 psnvoter636769,,2026-12-14,claude,owner group: the people the owner name lists; shares a mailing address or a name with the owner of a Girdwood STR parcel
+psnvoter636832,,2026-12-26,claude,"same first name and surname, behind the same listings"
 psnvoter638121,,2026-12-26,claude,"the one voter of the name with evidence: residence_is_mailing, mailing_is_mailing, owns_residence"
 psnvoter641207,Paulette M Ditzler,2026-12-23,claude,the voter of this name at the owner's mailing address
 psnvoter642424,,2026-12-26,claude,"the one voter of the name with evidence: residence_is_mailing, mailing_is_mailing, owns_residence"
@@ -1013,6 +1029,7 @@ psnvoter682504,Stacy D Portlock,2026-12-23,claude,the voter of this name at the 
 psnvoter683301,,2026-12-26,claude,"the one voter of the name with evidence: residence_is_mailing, owns_residence"
 psnvoter687608,,2026-12-26,claude,the one voter of the name with an address that agrees
 psnvoter690171,Kari Kristiansen,2026-12-23,claude,the voter of this name at the owner's mailing address
+psnvoter690860,,2026-12-26,claude,"same first name and surname, behind the same listings"
 psnvoter695403,,2026-12-26,claude,the one voter of the name with an address that agrees
 psnvoter696013,Thaddous D Jackson,2026-12-23,claude,the voter of this name at the owner's mailing address
 psnvoter698645,,2026-12-26,claude,"the one voter of the name with evidence: residence_is_mailing, mailing_is_mailing, owns_residence"
@@ -1023,6 +1040,7 @@ psnvoter701025,,2026-12-26,claude,"the one voter of the name with evidence: mail
 psnvoter701196,,2026-12-23,claude,the people the owner name lists
 psnvoter703952,,2026-12-26,claude,the only voter with this name at the address
 psnvoter706283,,2026-12-23,claude,the voter of this name at the owner's mailing address
+psnvoter713920,,2026-12-26,claude,license 2238034 (Blue Poppy Studios) has their name and the home address on the voter list
 psnvoter715580,,2026-12-26,claude,the one voter of the name with evidence: owns_residence
 psnvoter717772,,2026-12-23,claude,the people the owner name lists
 psnvoter721821,Stephenie Wolf,2026-12-23,claude,the voter of this name at the owner's mailing address
@@ -1031,7 +1049,9 @@ psnvoter727322,,2026-12-26,claude,"the one voter of the name with evidence: resi
 psnvoter730385,Jamie Edmondson,2026-12-23,claude,the voter of this name at the owner's mailing address
 psnvoter732574,Jason Scott Motyka,2026-12-23,claude,the voter of this name at the owner's mailing address
 psnvoter732712,,2026-12-26,claude,the one voter of the name with evidence: owns_residence
+psnvoter733449,,2026-12-26,claude,license 2209008 (Crabby Apple) has their name and the home address on the voter list
 psnvoter734954,Valli Peterson,2026-12-23,claude,"voter: residence_is_mailing, mailing_is_mailing, owns_residence"
+psnvoter735408,,2026-12-26,claude,license 2223502 (The Villa Heights) has their name and the home address on the voter list
 psnvoter736362,,2026-12-26,claude,the one voter of the name with an address that agrees
 psnvoter737820,Monica Severson,2026-12-23,claude,owner named on the parcel
 psnvoter737911,,2026-12-23,claude,the voter of this name at the owner's mailing address
@@ -1056,6 +1076,7 @@ psnvoter756655,,2026-12-26,claude,"the one voter of the name with evidence: resi
 psnvoter756986,,2026-12-26,claude,the only voter with this name at the address
 psnvoter757130,,2026-12-23,claude,the voter of this name at the owner's mailing address
 psnvoter757182,,2026-12-26,claude,"the one voter of the name with evidence: residence_is_mailing, mailing_is_mailing, owns_residence"
+psnvoter760184,,2026-12-26,claude,license 983911 (MSR Properties) has their name and the home address on the voter list
 psnvoter760600,Cortney Moore,2026-12-23,claude,the voter of this name at the owner's mailing address
 psnvoter760630,,2026-12-26,claude,"the one voter of the name with evidence: residence_is_mailing, mailing_is_mailing, owns_residence"
 psnvoter761737,Sabrina B Merriner,2026-12-23,claude,the voter of this name at the owner's mailing address
@@ -1092,6 +1113,7 @@ psnvoter803047,,2026-12-26,claude,"the one voter of the name with evidence: mail
 psnvoter803492,,2026-12-26,claude,the one voter of the name with evidence: mailing_is_mailing
 psnvoter803592,,2026-12-26,claude,"the one voter of the name with evidence: residence_is_mailing, mailing_is_mailing"
 psnvoter806496,,2026-12-26,claude,the one voter of the name with an address that agrees
+psnvoter806821,,2026-12-26,claude,license 2180049 (Caribou Flat) has their name and the home address on the voter list
 psnvoter807567,,2026-12-23,claude,the people the owner name lists
 psnvoter807966,,2026-12-26,claude,"the one voter of the name with evidence: residence_is_mailing, mailing_is_mailing, owns_residence"
 psnvoter810661,,2026-12-26,claude,the only voter with this name at the address
@@ -1160,6 +1182,7 @@ psnvoter878070,,2026-12-26,claude,"the one voter of the name with evidence: resi
 psnvoter878823,,2026-12-26,claude,"the one voter of the name with evidence: residence_is_mailing, mailing_is_mailing, owns_residence"
 psnvoter882991,Chism L Henry,2026-12-23,claude,the voter of this name at the owner's mailing address
 psnvoter883171,,2026-12-26,claude,the one voter of the name with evidence: owns_residence
+psnvoter884009,,2026-12-26,claude,license 2239551 (Welcome Home Vacation Rentals) has their name and the home address on the voter list
 psnvoter885012,,2026-12-23,claude,"voter: residence_is_mailing, mailing_is_mailing, owns_residence"
 psnvoter886262,Jody Best,2026-12-23,claude,the voter of this name at the owner's mailing address
 psnvoter887417,Dallas Sundquist,2026-12-23,claude,the voter of this name at the owner's mailing address
@@ -1178,6 +1201,7 @@ psnvoter906747,,2026-12-26,claude,the only voter with this name at the address
 psnvoter906917,Ronald Yeager,2026-12-23,claude,the voter of this name at the owner's mailing address
 psnvoter907248,,2026-12-26,claude,"the one voter of the name with evidence: residence_is_mailing, mailing_is_mailing"
 psnvoter907265,,2026-12-26,claude,"the one voter of the name with evidence: residence_is_mailing, mailing_is_mailing, owns_residence"
+psnvoter907759,,2026-12-26,claude,"license 2191391 (KA Properties, LLC) has their name and the home address on the voter list"
 psnvoter909048,,2026-12-26,claude,the only voter with this name at the address
 psnvoter910767,Jennifer Maclaughlin,2026-12-23,claude,the voter of this name at the owner's mailing address
 psnvoter911408,,2026-12-26,claude,the only voter with this name at the address
@@ -1201,8 +1225,10 @@ psnvoter925587,,2026-12-23,claude,the voter of this name at the owner's mailing 
 psnvoter925876,Teofilo Mejia,2026-12-23,claude,the voter of this name at the owner's mailing address
 psnvoter926951,,2026-12-23,claude,the voter of this name at the owner's mailing address
 psnvoter926957,,2026-12-26,claude,"the one voter of the name with evidence: mailing_is_mailing, owns_residence"
+psnvoter927844,,2026-12-26,claude,license 2238064 (Berger Accommodations) has their name and the home address on the voter list
 psnvoter928253,,2026-12-14,claude,owner group: the people the owner name lists; shares a mailing address or a name with the owner of a Girdwood STR parcel
 psnvoter928316,,2026-12-26,claude,"the one voter of the name with evidence: mailing_is_mailing, owns_residence"
+psnvoter931093,,2026-12-26,claude,"same first name and surname, behind the same listings"
 psnvoter931408,Matthew Kirby,2026-12-23,claude,the voter of this name at the owner's mailing address
 psnvoter931748,,2026-12-14,claude,owner group: the people the owner name lists; shares a mailing address or a name with the owner of a Girdwood STR parcel
 psnvoter937054,David T Velasquez,2026-12-23,claude,the voter of this name at the owner's mailing address
@@ -1239,6 +1265,7 @@ psnvoter975741,,2026-12-23,claude,the voter of this name at the owner's mailing 
 psnvoter975790,,2026-12-26,claude,"the one voter of the name with evidence: residence_is_mailing, mailing_is_mailing, owns_residence"
 psnvoter976449,Kristin N Smoot,2026-12-23,claude,the voter of this name at the owner's mailing address
 psnvoter977409,Carolyn Caudle,2026-12-23,claude,the voter of this name at the owner's mailing address
+psnvoter978594,,2026-12-26,claude,license 2237752 (Joseph House) has their name and the home address on the voter list
 psnvoter979639,Alan J Erickson,2026-12-23,claude,the voter of this name at the owner's mailing address
 psnvoter982394,,2026-12-26,claude,the one voter of the name with evidence: owns_residence
 psnvoter983857,,2026-12-26,claude,the one voter of the name with an address that agrees
@@ -1262,6 +1289,7 @@ psnvoter997261,,2026-12-26,claude,the one voter of the name with evidence: owns_
 psnvoter997323,Megan Jones,2026-12-23,claude,the voter of this name at the owner's mailing address
 psnvoter997325,,2026-12-26,claude,"the one voter of the name with evidence: residence_is_mailing, mailing_is_mailing, owns_residence"
 psnvoter997359,,2026-12-14,claude,owner group: the people the owner name lists; shares a mailing address or a name with the owner of a Girdwood STR parcel
+psnvoter997751,,2026-12-26,claude,license 2213665 (northern stay) has their name and the home address on the voter list
 psnvoter998164,,2026-12-26,claude,the one voter of the name with evidence: owns_residence
 psnvoter998916,,2026-12-23,claude,the voter of this name at the owner's mailing address
 psnvoter1000537,,2026-12-26,claude,"the one voter of the name with evidence: residence_is_mailing, mailing_is_mailing, owns_residence"
@@ -1326,6 +1354,7 @@ psnvoter1077914,,2026-12-26,claude,"the one voter of the name with evidence: mai
 psnvoter1079019,Kenna Willis,2026-12-23,claude,the voter of this name at the owner's mailing address
 psnvoter1080530,,2026-12-26,claude,the only voter with this name at the address
 psnvoter1082200,,2026-12-26,claude,"the one voter of the name with evidence: mailing_is_mailing, owns_residence"
+psnvoter1084780,,2026-12-26,claude,license 2238165 (Turnagain Solutions) has their name and the home address on the voter list
 psnvoter1084911,,2026-12-23,claude,the voter of this name at the owner's mailing address
 psnvoter1087237,,2026-12-26,claude,the only voter with this name at the address
 psnvoter1087240,,2026-12-23,claude,the people the owner name lists
@@ -1417,6 +1446,7 @@ psnvoter1169878,Scott Stansbury,2026-12-23,claude,the voter of this name at the 
 psnvoter1169943,,2026-12-26,claude,the only voter with this name at the address
 psnvoter1170010,Ellen Jaimes,2026-12-23,claude,the voter of this name at the owner's mailing address
 psnvoter1170034,,2026-12-26,claude,"the one voter of the name with evidence: residence_is_mailing, mailing_is_mailing, owns_residence"
+psnvoter1170285,,2026-12-26,claude,license 2241360 (Alaska Vacation Retreats) has their name and the home address on the voter list
 psnvoter1172084,Adriana Karameti,2026-12-23,claude,the voter of this name at the owner's mailing address
 psnvoter1172309,Audrey N Akins,2026-12-23,claude,the voter of this name at the owner's mailing address
 psnvoter1172360,Jared R Akins,2026-12-23,claude,the voter of this name at the owner's mailing address
@@ -1455,6 +1485,7 @@ psnvoter1209659,,2026-12-26,claude,"the one voter of the name with evidence: res
 psnvoter1211305,,2026-12-26,claude,"the one voter of the name with evidence: residence_is_mailing, mailing_is_mailing, owns_residence"
 psnvoter1213876,Bradly B Coy,2026-12-23,claude,the voter of this name at the owner's mailing address
 psnvoter1214586,,2026-12-26,claude,"the one voter of the name with evidence: residence_is_mailing, mailing_is_mailing, owns_residence"
+psnvoter1218453,,2026-12-26,claude,"the voter of the name at 504 E 15th Ave, which they own and where license 2213065 is registered"
 psnvoter1220806,,2026-12-26,claude,the one voter of the name with evidence: owns_residence
 psnvoter1222540,,2026-12-26,claude,the one voter of the name with evidence: owns_residence
 psnvoter1227713,,2026-12-23,claude,the voter of this name at the owner's mailing address
@@ -1484,8 +1515,10 @@ psnvoter1257410,,2026-12-23,claude,the voter of this name at the owner's mailing
 psnvoter1258858,Socorro Y Romero,2026-12-23,claude,the voter of this name at the owner's mailing address
 psnvoter1260689,,2026-12-26,claude,"the one voter of the name with evidence: residence_is_mailing, mailing_is_mailing, owns_residence"
 psnvoter1262111,,2026-12-26,claude,the one voter of the name with evidence: owns_residence
+psnvoter1263897,,2026-12-26,claude,license 2209008 (Crabby Apple) has their name and the home address on the voter list
 psnvoter1264489,,2026-12-26,claude,the one voter of the name with an address that agrees
 psnvoter1264495,,2026-12-26,claude,"the one voter of the name with evidence: residence_is_mailing, mailing_is_mailing, owns_residence"
+psnvoter1266937,,2026-12-26,claude,"same first name and surname, behind the same listings"
 psnvoter1267497,Harold Hunt,2026-12-14,claude,owner group: the people the owner name lists; shares a mailing address or a name with the owner of a Girdwood STR parcel
 psnvoter1267573,Mathew Edmondson,2026-12-23,claude,"voter: residence_is_mailing, mailing_is_mailing, owns_residence"
 psnvoter1269238,Allison Brooks,2026-12-23,claude,the voter of this name at the owner's mailing address
@@ -1525,6 +1558,8 @@ psnvoter1323688,,2026-12-26,claude,the only voter with this name at the address
 psnvoter1323869,Remington Holtman,2026-12-23,claude,the voter of this name at the owner's mailing address
 psnvoter1324219,,2026-12-23,claude,the people the owner name lists
 psnvoter1324923,,2026-12-26,claude,the one voter of the name with an address that agrees
+psnvoter1325619,,2026-12-26,claude,"same first name and surname, behind the same listings"
+psnvoter1329066,,2026-12-26,claude,"same first name and surname, behind the same listings"
 psnvoter1329454,,2026-12-23,claude,the people the owner name lists
 psnvoter1329633,,2026-12-23,claude,the voter of this name at the owner's mailing address
 psnvoter1331412,,2026-12-26,claude,the one voter of the name with evidence: owns_residence
@@ -1532,7 +1567,9 @@ psnvoter1339803,,2026-12-26,claude,"the one voter of the name with evidence: res
 psnvoter1342195,Kathy Kolbeck,2026-12-23,claude,the voter of this name at the owner's mailing address
 psnvoter1344115,,2026-12-26,claude,the one voter of the name with evidence: owns_residence
 psnvoter1344120,,2026-12-26,claude,the one voter of the name with evidence: owns_residence
+psnvoter1344971,,2026-12-26,claude,"same first name and surname, behind the same listings"
 psnvoter1347529,William Hill,2026-12-23,claude,the voter of this name at the owner's mailing address
+psnvoter1351818,,2026-12-26,claude,license 2232839 (Nolder Remodel) has their name and the home address on the voter list
 psnvoter1351824,,2026-12-23,claude,the voter of this name at the owner's mailing address
 psnvoter1351845,,2026-12-26,claude,"the one voter of the name with evidence: residence_is_mailing, mailing_is_mailing, owns_residence"
 psnvoter1352978,,2026-12-26,claude,the one voter of the name with evidence: owns_residence

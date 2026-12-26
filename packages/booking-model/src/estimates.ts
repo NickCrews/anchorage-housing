@@ -30,8 +30,8 @@ import { LISTING_USE_STATEMENT } from './use.ts';
 /** Anchorage's room tax on stays under 30 days (AMC 12.20). */
 export const ROOM_TAX_RATE = 0.12;
 
-/** The Muni's places, for the mailing addresses of parcel owners. */
-const MUNI_CITIES = [
+/** The Muni's places, for mailing addresses. */
+export const MUNI_CITIES = [
   'ANCHORAGE',
   'EAGLE RIVER',
   'CHUGIAK',
@@ -46,9 +46,12 @@ const MUNI_CITIES = [
   'EKLUTNA',
 ];
 
+/** The community councils of the Eagle River and Chugiak area. */
+export const EAGLE_RIVER_COUNCILS = ['Eagle River', 'Eagle River Valley', 'Chugiak', 'Birchwood', 'South Fork', 'Eklutna Valley'];
+
 const COUNCIL_AREA = `CASE
   WHEN community_council = 'Girdwood' OR location_subtitle ILIKE '%girdwood%' THEN 'Girdwood'
-  WHEN community_council IN ('Eagle River', 'Eagle River Valley', 'Chugiak', 'Birchwood', 'South Fork', 'Eklutna Valley')
+  WHEN community_council IN ${sqlList(EAGLE_RIVER_COUNCILS)}
     OR location_subtitle ILIKE '%eagle river%' OR location_subtitle ILIKE '%chugiak%' THEN 'Eagle River–Chugiak'
   ELSE 'Anchorage Bowl'
 END`;
