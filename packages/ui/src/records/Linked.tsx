@@ -11,7 +11,7 @@ import { RecordBadge, recordName, renderValue, Tag, TypeIcon } from './Badge';
 import { Proof } from './Proof';
 import { openRecord, searchOf, type OpenRecord } from './route';
 import { sqlString, useQuery, type Row } from './sql';
-import { isEntity, RECORDS, typesOf, type Column, type RecordType } from './types';
+import { isPersonOrOrg, RECORDS, typesOf, type Column, type RecordType } from './types';
 
 /** How many cards a section shows at first, and how many more each time the reader asks. */
 const SHOWN = 6;
@@ -66,13 +66,13 @@ const CARDS: Record<RecordType, Card> = {
   parcel: {
     subtitle: (row) => line(text(row.community_council), text(row.land_use), 'Parcel ' + String(row.id)),
     tags: ['owner_lives_there'],
-    about: ['owner_entity_ids', 'owner_city'],
+    about: ['owned_by', 'owner_city'],
     stats: ['appraised_total_value', 'living_units', 'zoning_district'],
   },
   dwelling: {
     subtitle: (row) => line(row.address == null ? 'Address not known' : row.unit_unknown ? 'Unit not known' : null, text(row.dwelling_type), bedrooms(row.bedrooms), text(row.community_council)),
     tags: ['owner_lives_there', 'str_status'],
-    about: ['owner_entity_ids'],
+    about: ['owned_by'],
     // What its listings earn is theirs, and is set apart (`FromListings`).
     stats: [],
   },
@@ -85,13 +85,13 @@ const CARDS: Record<RecordType, Card> = {
   registration: {
     subtitle: (row) => line(row.label === row.id ? 'Address not known' : shortAddress(String(row.label)), text(row.community_council), on('Issued', row.issued_date), on('Expires', row.expires_date)),
     tags: ['status'],
-    about: ['registrant_entity_ids', 'listing_ids'],
+    about: ['registered_by', 'listing_ids'],
     stats: [],
   },
   host: {
     subtitle: (row) => line(count(row.active_listings, 'active listing'), row.hosting_started_year == null ? null : `Hosting since ${String(row.hosting_started_year)}`),
     tags: [],
-    about: ['host_entity_ids'],
+    about: ['hosted_by'],
     stats: [],
   },
   person: {
@@ -124,7 +124,7 @@ const SAME_AS: Record<string, string> = { voter_mail_in: 'votes_in', license_mai
 /** Links a card names when there are none, since that is an answer too. */
 const NONE: Partial<Record<RecordType, Record<string, string>>> = {
   registration: { listing_ids: 'No Airbnb listing' },
-  host: { host_entity_ids: 'Not matched yet' },
+  host: { hosted_by: 'Not matched yet' },
 };
 
 /** Tags whose value may need a reader's attention, by field, and those values. */
@@ -255,7 +255,7 @@ function sectionsOf(type: RecordType, id: string, row: Row): Section[] {
       </p>
     );
   };
-  /** The records an entity owns, hosts or both, once each. */
+  /** The records a person or company owns, hosts or both, once each. */
   const ownedOrHosted = (to: RecordType, title: string, help: string, owned: string, hosted: string): Section => ({
     title,
     help,
@@ -331,7 +331,7 @@ function sectionsOf(type: RecordType, id: string, row: Row): Section[] {
           cards: [{ type: 'parcel', where: `(id IN (${parcels}) OR ${isIn('id', list(row.parcel_id))})` }],
           empty: emptyField(type, 'parcel_id', row),
         },
-        matched('registrant_entity_ids'),
+        matched('registered_by'),
         ...neighbors(dwellings, parcels, { dwelling: dwellings, listing: list(row.listing_ids) }),
       ];
     }
@@ -339,7 +339,7 @@ function sectionsOf(type: RecordType, id: string, row: Row): Section[] {
       const linked = { listing: list(row.listing_ids), registration: list(row.registration_ids) };
       const others = neighbors([id], row.parcel_id == null ? 'NULL' : sqlString(String(row.parcel_id)), linked);
       return [
-        matched('owner_entity_ids'),
+        matched('owned_by'),
         field('listing_ids'),
         field('registration_ids'),
         field('host_ids', { optional: true }),
@@ -350,7 +350,7 @@ function sectionsOf(type: RecordType, id: string, row: Row): Section[] {
     case 'parcel': {
       const here = (to: RecordType) => `id IN (SELECT id FROM records_places WHERE type = '${to}' AND parcel_id = ${sqlString(id)})`;
       return [
-        matched('owner_entity_ids'),
+        matched('owned_by'),
         field('filing_ids', { optional: true }),
         { ...field('dwelling_ids'), rest: list(row.dwelling_ids).length ? unidentified() : undefined },
         {
@@ -368,7 +368,7 @@ function sectionsOf(type: RecordType, id: string, row: Row): Section[] {
       ];
     }
     case 'host':
-      return [field('host_entity_ids'), field('listing_ids'), field('cohosted_listing_ids', { optional: true }), field('dwelling_ids')];
+      return [field('hosted_by'), field('listing_ids'), field('cohosted_listing_ids', { optional: true }), field('dwelling_ids')];
     case 'person':
     case 'company':
       return [
@@ -382,9 +382,9 @@ function sectionsOf(type: RecordType, id: string, row: Row): Section[] {
         role('connected_ids'),
       ];
     case 'voter':
-      return [field('entity_ids')];
+      return [field('linked_ids')];
     case 'filing':
-      return [field('entity_ids'), field('official_ids'), field('parcel_ids')];
+      return [field('linked_ids'), field('official_ids'), field('parcel_ids')];
   }
 }
 
@@ -397,7 +397,7 @@ export const Linked: FC<{ type: RecordType; id: string; row: Row }> = ({ type, i
       {sections.map((section) => (
         <LinkedSection key={section.title} section={section} self={{ type, id }} row={row} />
       ))}
-      {isEntity(type) && <NamesMatched id={id} />}
+      {isPersonOrOrg(type) && <NamesMatched id={id} />}
     </>
   );
 };
@@ -419,7 +419,7 @@ const LinkedSection: FC<{ section: Section; self: OpenRecord; row: Row }> = ({ s
         {title}
         {total > 1 && <span className="text-muted-foreground font-normal tabular-nums">{int(total)}</span>}
         <InfoTip label={title} text={help} />
-        <InTables cards={cards.filter((c) => !isEntity(c.type) || found.some((f) => f.type === c.type))} self={self} row={row} />
+        <InTables cards={cards.filter((c) => !isPersonOrOrg(c.type) || found.some((f) => f.type === c.type))} self={self} row={row} />
       </h3>
       {error ? (
         <p className="text-destructive text-xs">{error}</p>
@@ -428,7 +428,7 @@ const LinkedSection: FC<{ section: Section; self: OpenRecord; row: Row }> = ({ s
       ) : (
         <div className="space-y-3">
           {found.map((c) => (
-            <CardGrid key={c.type} cards={c} count={c.n} self={self} hosts={isEntity(self.type) ? list(row.host_ids) : []} titled={found.length > 1 || (cards.length > 1 && !isEntity(c.type))} />
+            <CardGrid key={c.type} cards={c} count={c.n} self={self} hosts={isPersonOrOrg(self.type) ? list(row.host_ids) : []} titled={found.length > 1 || (cards.length > 1 && !isPersonOrOrg(c.type))} />
           ))}
         </div>
       )}
@@ -595,12 +595,12 @@ export const CardContent: FC<RecordCardProps> = ({ type, row, self, hosts = [], 
     });
   const about = shown(card.about).filter((c) => list(row[c.key]).length > 0 || (c.unlinked && row[c.unlinked.name]) || NONE[type]?.[c.key]);
   // A person with no dwelling of their own may still own a company that has some, which the card names.
-  const stats = shown(card.stats).filter((c) => !isEntity(type) || Number(row[c.key]) > 0);
+  const stats = shown(card.stats).filter((c) => !isPersonOrOrg(type) || Number(row[c.key]) > 0);
   return (
     <>
       <div className="flex items-start gap-2">
         <span className="flex h-5 shrink-0 items-center gap-1.5">
-          <TypeIcon type={type} kind={isEntity(type) ? String(row.kind) : null} className="h-4 w-4" />
+          <TypeIcon type={type} kind={isPersonOrOrg(type) ? String(row.kind) : null} className="h-4 w-4" />
         </span>
         <div className="min-w-0 flex-1">
           <button

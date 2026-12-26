@@ -15,6 +15,7 @@ export default defineConfig({
     pool: 'forks',
     // Creating a database applies every migration, which takes seconds on CI.
     testTimeout: 30_000,
+    hookTimeout: 60_000,
     tags,
   },
 });

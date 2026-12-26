@@ -9,9 +9,10 @@ identifiers, comments, docs and UI copy. When a word here has an `_Avoid_`
 list, the alternatives are not synonyms to reach for on a second mention —
 they are wrong. Adding a concept means adding it here first.
 
-A source whose words reach no other source keeps them in its package's own
+A source or model whose words reach no other keeps them in its package's own
 TERMINOLOGY.md, which extends this one, and a package that uses them says
-so: [Facebook](../packages/facebook-parser/TERMINOLOGY.md).
+so: [Facebook](../packages/facebook-parser/TERMINOLOGY.md),
+[booking model](../packages/booking-model/TERMINOLOGY.md).
 
 One exception: a source's own label, quoted as the source writes it, stays
 verbatim — the ArcGIS field `RegistrationNumber`, the license page's
@@ -219,8 +220,8 @@ The legal owner of a dwelling or room. What this database has is the
 records give the owner of a parcel, with their mailing address. It reaches a
 listing only through the listing's registration and that registration's
 parcel. A name, not an identity, and the owner of the whole parcel, which
-may hold several dwellings. Never substitute host or registrant for it. The
-**entities** behind an owner of record come from a reviewer's decision.
+may hold several dwellings. Never substitute host or registrant for it. A
+reviewer links it to the **person** or **organization** it names.
 _Avoid_: using it for host or registrant; landlord, taxpayer
 
 **Registrant**:
@@ -240,9 +241,9 @@ What one party holds. Both halves are ambiguous on their own, so name them
 unless the sentence has already fixed both: whose it is (**host** or
 **owner**) and what is counted (**listings** or **dwellings**). A host listing
 portfolio and an owner dwelling portfolio are different measurements. This
-database computes the first; the second is counted by **entity** in
-`entities`, and by **entity group** in `entity_group_holdings`, for the
-owners a reviewer has linked.
+database computes the first; the second is counted by **person** in `people`,
+by **organization** in `orgs`, and by **owner group** in
+`owner_group_holdings`, for the owners a reviewer has linked.
 
 A portfolio is everything the party holds, wherever it is. A host running
 forty dwellings from Palmer has a portfolio of forty, and that is the number an
@@ -260,22 +261,21 @@ data, not what the word means: call what the views hold
 an **Anchorage host listing portfolio** and never a portfolio unqualified.
 _Avoid_: empire, holdings, inventory, tycoon
 
-**Entity**:
-One person or one organization (company, trust, government, nonprofit) that
-a reviewer has recorded in `curated/entities/entities.csv`, with an id such as
-`E000123`. The only identity in this database: owner, registrant, licensee
-and host are names in a source, and an entity is what a reviewer decided
-those names refer to. A couple is two entities. `E000000` means "not an
-entity" (blank, `Airbnb`, `None`).
-The site shows each by its kind, in the tabs **People** and **Companies and
-trusts**, and writes "person, company or trust" where a field can be any.
-_Avoid_: party, person (for any entity), owner (for an entity that owns
-nothing); entity, organization (in UI copy)
+**Person**, **organization**:
+Who a name in a source is. A person is a voter on the State's list
+(`psnvoter1234`), or someone recorded by a reviewer (`psnmanual` and a UUID). An
+organization is a company, trust, government or nonprofit: a filing at the State
+(`orgstate1234`), or one a reviewer recorded (`orgmanual` and a UUID). They are
+the only identities in this database: owner, registrant, licensee and host are
+names in a source. A column that can hold either is a `linked_id`.
+The site shows them in the tabs **People** and **Companies and trusts**, and
+writes "person, company or trust" where a field can be any.
+_Avoid_: entity, party, owner (for one who owns nothing); organization (in UI copy)
 
 **Mention**:
 One appearance of a name in a source, in a role: a parcel's owner of record,
 a registration's registrant, a license's licensee, a state business license's
-licensee or trade name, an Airbnb host. `entity_mentions` holds them all.
+licensee or trade name, an Airbnb host. `name_mentions` holds them all.
 
 **Evidence key**:
 A mention's `(name_key, address_key)`: the name and mailing address
@@ -284,39 +284,36 @@ punctuation, apostrophes, `L.L.C.`/`LLC` and street suffixes do not matter. A
 registrant and a host have an empty `address_key`, because a registration's
 address is the rental's and a host has none.
 
-**Decision**:
-A reviewer's verdict on an evidence key and an entity, appended to
-`curated/entities/decisions.csv` with who made it and when: the key names the entity
-alone (`is`), names it among others (`includes`, as `SMITH JOHN & JANE`
-names two people), or does not name it (`is_not`). It is about the evidence,
-not about records: every mention with that key, including ones a later
-scrape adds, takes the decision. An empty `address_key` means the name at
-any address. The decision on the name and address outranks the one on the
-name alone, and the latest decision for a key and entity holds.
-_Avoid_: match, merge, link (for the decision itself)
+**Link**, **verdict**:
+What a reviewer recorded about an evidence key and a person or organization, in
+`curated/names/`, with who found it and when. The verdict says the key names
+that one alone (`is`), among others (`includes`, as `SMITH JOHN & JANE` names
+two people), or not at all (`is_not`). It is about the evidence, not about
+records: every mention with that key, including ones a later scrape adds,
+follows it. An empty `address_key` means the name at any address, and a link of
+the name at one address outranks it.
 
-**Linked**, **conflict**, **unlinked**:
-A mention's status in `entity_mentions_resolved`. Linked: its decisions name
-one entity with `is`, or several with `includes`. Conflict: they name more
-than one entity with `is`, or mix `is` and `includes`, at the same
-specificity, and a reviewer has to settle it. Unlinked: no decision covers
-its key.
+**Linked**, **conflict**, **ignored**, **unlinked**:
+A mention's status in `name_mentions_resolved`. Linked: its links name one with
+`is`, or several with `includes`. Conflict: they name more than one with `is`,
+or mix `is` and `includes`, at the same specificity, and a reviewer has to
+settle it. Ignored: the name names nobody. Unlinked: no link covers its key.
 
 **Proposal**:
-An entity suggested for an unlinked evidence key by `entity_link_proposals`,
+Someone an unlinked evidence key might be, suggested by `name_link_proposals`
 from a shared name, a shared address or a host's listings. Never applied
-on its own: a reviewer turns it into a decision or ignores it.
+on its own: a reviewer records a link or leaves it.
 
 **Mail drop**:
 An address many unrelated names use: a mailbox store, an office, an apartment
-building without unit numbers. Listed in `curated/entities/mail_drops.csv`, so a
-shared mail drop is not proposed as evidence that two names are one entity.
+building without unit numbers. Listed in `curated/names/mail_drops.csv`, so a
+shared mail drop is not proposed as evidence that two names are one.
 
 **Voter**, **residence**:
 A voter is a row of the State of Alaska's voter list (`state_voters`). It is
-not a mention: a person entity is linked to the voter it is by a decision
-about the voter's name and residence, never the name alone, and
-`entity_voters` holds those links. The residence is the address a voter
+not a mention: a person who is a voter has the voter's id, which a reviewer
+gives them on more evidence than the name, and `person_voters` has those on the
+current list. The residence is the address a voter
 declares they live at, `PRIVATE` when it is confidential; it is the best
 evidence of where an owner or a host lives.
 The site calls a voter's row a **voter record**, and the whole file the **voter
@@ -325,14 +322,13 @@ _Avoid_: home address (for a mailing address), voter file, voter roll
 
 **State filing**:
 What a company has filed with the State's Division of Corporations: its legal
-name, status, addresses and officials, `state_entities`. The database's word is
-the State's, "entity", which is not an **entity** above: a filing is one source
-about a company, and a trust has none.
+name, status, addresses and officials, `state_entities`, where "entity" is the
+State's word. A trust has none.
 _Avoid_: state entity (in UI copy), corporate record, registration, license
 
-**Relation**, **entity group**:
-A relation records what one entity is to another, and its note says how that
-is known:
+**Relation**, **owner group**:
+A relation records what a person or organization is to an organization, and its
+note says how that is known:
 
 - `member_of`: owns a share of it. A company filing names it as a member,
   shareholder, partner or owner; in an LLC, "member" is the word for an owner.
@@ -344,7 +340,7 @@ is known:
 - `associated_with`: shares something with it, mostly a mailing address, and no
   document says what one is to the other.
 
-An entity group is the entities joined through `member_of` and `trustee_of`: a
+An owner group is those joined through `member_of` and `trustee_of`: a
 person with their LLCs and trusts. Count holdings by group when the question is
 who controls them.
 _Avoid_: member (for a person who only shares a company's address)
@@ -458,11 +454,10 @@ _Avoid_: neighborhood, district, area
 
 **Matched registration**:
 The registration that covers a listing whose page does not show it: the host
-registered, but the listing shows nothing, `Exempt`, or an id no registration
-has. A person or an agent finds it by comparing places, names and titles, and
+registered, but the listing shows nothing, `Exempt`, an id no registration
+has, or the id of another dwelling. A person or an agent finds it by comparing places, names and titles, and
 records it in `curated/dwellings/listing_registrations.csv`. The view
-`listing_registration_matches` has those of listings that show no id on file. It is an inference, so
-it never fills `registration_id`, which stays what the host typed.
+`listing_registration_matches` has them. It is an inference, so it never fills `registration_id`, which stays what the host typed.
 _Avoid_: hidden registration, missing registration, inferred id
 
 **Registration problem**:
@@ -704,7 +699,7 @@ statement about the listing: an inactive listing still has a current version.
 _Avoid_: active, latest, newest
 
 **Observation**:
-One row recording what a source said about one entity on one run, in an
+One row recording what a source said about one thing on one run, in an
 `*_observations` table. Append-only and never updated; everything else is
 derived from them in views.
 _Avoid_: snapshot, record, reading, sample, event
@@ -752,6 +747,24 @@ never report either as a count: say "not available", and caveat any occupancy
 figure derived from it.
 _Avoid_: for available — open, free, vacant, unbooked; for booked — reserved,
 occupied, sold
+
+**Unsold**:
+Of a night: offered to guests and, as far as the estimates tell, not booked. It
+includes nights that closed because too few were left for the listing's minimum stay,
+or on reaching its cutoff for bookings. Probably empty, unless booked another way.
+_Avoid_: vacant, empty
+
+**Listing status**:
+What a listing's last 90 nights show: `Has guests`, `Open, no bookings` or
+`Closed by host`. Separate from **active**, which is about being in Airbnb's search.
+_Avoid_: dormant, dead
+
+**Nights with guests, unsold, closed**:
+The split of all of a dwelling's past nights on record, over every listing that
+rents the whole of it, each night counted once. Occupancy is of a listing and
+leaves out closed nights; this is of a dwelling and keeps them. On a closed
+night the owner, a tenant or nobody may have slept there.
+_Avoid_: vacancy rate, dwelling occupancy
 
 **Report**:
 A page of the site covering one topic, such as short-term
@@ -803,5 +816,7 @@ FREH modified: the FREH test over the past nights on record, up to the
 last 365, with both thresholds scaled to that many nights. No answer below
 28 nights. Equal to FREH at 365 nights. `est_listing_frehm.is_frehm` on
 the site, one row per listing per model, with the counts the test reads
-and the reason in words (`frehm_reason`).
+and the reason in words (`frehm_reason`). A dwelling has its own answer
+(`dwelling_frehm`): the same test on its nights with guests, unsold and closed, so one
+listed twice counts once.
 _Avoid_: FREH (for this), provisional FREH, estimated FREH

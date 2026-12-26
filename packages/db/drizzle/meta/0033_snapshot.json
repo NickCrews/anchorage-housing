@@ -1,5 +1,5 @@
 {
-  "id": "0649d225-cb82-4551-b705-b7bd0df404cf",
+  "id": "77b3a3e1-5ce3-404d-ad89-bf4bfef2d8d4",
   "prevId": "66847420-020c-4f15-9f19-5236705f502d",
   "version": "7",
   "dialect": "postgresql",
@@ -334,18 +334,6 @@
         "registration_text": {
           "name": "registration_text",
           "type": "varchar",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "host_profile_id": {
-          "name": "host_profile_id",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "cohosts": {
-          "name": "cohosts",
-          "type": "STRUCT(host_profile_id BIGINT, name VARCHAR)[]",
           "primaryKey": false,
           "notNull": false
         }
@@ -3678,10 +3666,10 @@
   },
   "enums": {},
   "schemas": {},
+  "views": {},
   "sequences": {},
   "roles": {},
   "policies": {},
-  "views": {},
   "_meta": {
     "columns": {},
     "schemas": {},

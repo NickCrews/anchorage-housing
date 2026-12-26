@@ -154,6 +154,16 @@ describe('a listing with no id', () => {
     expect(await outcome()).toBe('lodging');
   });
 
+  it('does not show its registration when it shows the id of another dwelling', async () => {
+    await register('STR20260100');
+    await register('STR20260200');
+    await list({ registrationId: 'STR20260200' });
+    expect(await outcome()).toBeNull();
+    const by = { decidedOn: TODAY, decidedBy: 'nick' };
+    await db.appendRows(curatedListingRegistrations, [{ ...by, listingId: 11n, registrationId: 'STR20260100', verdict: 'is', note: null }]);
+    expect(await outcome()).toBe('not-shown');
+  });
+
   it('is left out when it takes only long stays', async () => {
     await register('STR20260100');
     await list({ registrationText: 'Exempt' });

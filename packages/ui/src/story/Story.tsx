@@ -16,7 +16,7 @@ import { Supply } from './chapters/Supply';
 import { Tourism } from './chapters/Tourism';
 import { WhoEarns } from './chapters/WhoEarns';
 import { Estimated } from '../estimates/Estimated';
-import { isDefault, modelLabel } from '../model/assumptions';
+import { isDefault, modelLabel } from '@anchorage-housing/booking-model/assumptions';
 import { useRoomStore } from '../store';
 import { StoryProvider, useStory } from './context';
 

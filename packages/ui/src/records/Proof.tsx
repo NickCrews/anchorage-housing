@@ -8,7 +8,7 @@ import { RecordBadge } from './Badge';
 import { EvidenceText } from './Evidence';
 import type { OpenRecord } from './route';
 import { sqlString, useQuery, type Row } from './sql';
-import { isEntity, type LinkTarget } from './types';
+import { isPersonOrOrg, type LinkTarget } from './types';
 
 /**
  * The types of record between two that no source links directly, nearest route
@@ -21,26 +21,26 @@ const ROUTES: Partial<Record<`${LinkTarget}-${LinkTarget}`, LinkTarget[][]>> = {
   'listing-parcel': [['dwelling'], ['registration']],
   'listing-listing': [['dwelling'], ['dwelling', 'parcel', 'dwelling']],
   'listing-host': [[]],
-  'listing-entity': [['dwelling', 'parcel'], ['host']],
+  'listing-person_or_org': [['dwelling', 'parcel'], ['host']],
   'registration-dwelling': [[], ['dwelling', 'parcel'], ['parcel']],
   'registration-parcel': [[], ['dwelling']],
   'registration-registration': [['dwelling'], ['dwelling', 'parcel', 'dwelling'], ['dwelling', 'parcel'], ['parcel', 'dwelling'], ['parcel']],
-  'registration-entity': [[]],
+  'registration-person_or_org': [[]],
   'dwelling-dwelling': [['parcel']],
   'dwelling-parcel': [[]],
   'dwelling-host': [['listing']],
-  'dwelling-entity': [['parcel'], ['listing', 'host']],
-  'parcel-entity': [[]],
+  'dwelling-person_or_org': [['parcel'], ['listing', 'host']],
+  'parcel-person_or_org': [[]],
   'parcel-filing': [[]],
-  'host-entity': [[]],
-  'entity-entity': [[]],
-  'entity-filing': [[]],
-  'entity-voter': [[]],
+  'host-person_or_org': [[]],
+  'person_or_org-person_or_org': [[]],
+  'person_or_org-filing': [[]],
+  'person_or_org-voter': [[]],
 };
 const routesBetween = (from: LinkTarget, to: LinkTarget): LinkTarget[][] =>
   ROUTES[`${from}-${to}`] ?? ROUTES[`${to}-${from}`]?.map((route) => [...route].reverse()) ?? [];
 
-const linkedAs = (type: LinkTarget): LinkTarget => (isEntity(type) ? 'entity' : type);
+const linkedAs = (type: LinkTarget): LinkTarget => (isPersonOrOrg(type) ? 'person_or_org' : type);
 
 /** Two people or companies can be linked more than once, as a member and a manager. */
 const DIRECT_LINKS = 3;
@@ -49,7 +49,7 @@ type Link = Record<(typeof COLUMNS)[number], unknown>;
 
 /** One row per way the two records are linked, with the columns of each link in turn. */
 function linksSql(from: OpenRecord, to: OpenRecord): string {
-  // The links hold people and companies as entities.
+  // The links hold people and companies as one type.
   const [start, end] = [linkedAs(from.type), linkedAs(to.type)];
   const routes = routesBetween(start, end);
   const longest = Math.max(...routes.map((r) => r.length)) + 1;
@@ -189,7 +189,7 @@ const Reasons: FC<{ from: OpenRecord; to: OpenRecord }> = ({ from, to }) => {
   if (error) return <p className="text-destructive">{error}</p>;
   if (rows.length === 0) return <p className="text-muted-foreground">{loading ? 'Looking it up…' : 'The data does not say why these are linked.'}</p>;
   // Someone can both own and host a place. Any other two records need only the nearest route.
-  const everyRoute = isEntity(from.type) || isEntity(to.type);
+  const everyRoute = isPersonOrOrg(from.type) || isPersonOrOrg(to.type);
   const ways = everyRoute ? rows : rows.filter((row) => row.route === rows[0]!.route);
   return ways.map((row, i) => (
     <ol key={i} className={`space-y-1.5 leading-6 ${i > 0 ? 'mt-2 border-t pt-2' : 'mt-1'} ${Number(row.steps) > 1 ? 'list-decimal pl-5' : ''}`}>

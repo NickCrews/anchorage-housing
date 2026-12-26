@@ -1,5 +1,6 @@
 /** The values of category columns, in the order they take colors (`workspace/palette.ts`), and what readers see for them. */
-import { REGISTRATION_VALUES } from '../model/listings';
+import { REGISTRATION_VALUES } from '@anchorage-housing/booking-model/listings';
+import { LISTING_STATUS as STATUSES } from '@anchorage-housing/booking-model/use';
 
 /** How a category column's values are colored: spread into a `Column`. */
 interface Values {
@@ -16,6 +17,8 @@ export const STR_STATUS: Values = {
   neutral: ['none'],
   names: { listed_whole: 'Listed whole', listed_rooms: 'Listed by the room', registered: 'Registered, not on Airbnb', none: 'No short-term rental found' },
 };
+/** Whether a listing has guests, from its past nights. */
+export const LISTING_STATUS: Values = { values: STATUSES.slice(0, 3), neutral: STATUSES.slice(3) };
 export const LISTING_KIND: Values = { values: ['Entire home', 'Room', 'Hotel or hostel'], neutral: ['Unknown'] };
 export const REGISTRATION: Values = {
   values: REGISTRATION_VALUES,
@@ -30,7 +33,7 @@ export const LIVES_HERE: Values = { ...LIVES_THERE, names: { 'Owner lives there'
 /** The same on a dwelling, which can be one of several on its parcel. */
 export const LIVES_IN: Values = { values: ['Owner lives here', 'Owner may live elsewhere', 'Owner lives on the parcel'], neutral: ['Owner not known'] };
 export const DWELLING_TYPE: Values = { values: ['Single-family house', 'Condo', 'Apartment', 'Duplex', 'Triplex', 'Fourplex', 'House with ADU', 'Mobile home'] };
-export const ENTITY_KIND: Values = { values: ['person', 'company', 'trust'], names: { person: 'Person', company: 'Company', trust: 'Trust' } };
+export const PERSON_OR_ORG_KIND: Values = { values: ['person', 'company', 'trust'], names: { person: 'Person', company: 'Company', trust: 'Trust' } };
 export const FILING_STATUS: Values = { values: ['Good Standing', 'Non-Compliant'] };
 export const FREHM: Values = { values: ['No', 'Yes'], neutral: ['Unknown'] };
 export const BEDROOMS: Values = {

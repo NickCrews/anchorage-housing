@@ -18,7 +18,7 @@
 import { createBrowserHistory, useLocation } from '@tanstack/react-router';
 import { useMemo } from 'react';
 
-import { RECORD_TYPES, type LinkTarget, type RecordType } from './types';
+import { RECORD_TYPES, recordType, type LinkTarget, type RecordType } from './types';
 
 export interface OpenRecord {
   type: RecordType;
@@ -62,12 +62,10 @@ export function stringifySearch(search: object): string {
 
 export const history = createBrowserHistory();
 
-/** An entity can be a person or a company. It opens as a company, and the dialog of one that is not finds the person (`Dialogs.tsx`). */
-const recordType = (type: LinkTarget): RecordType => (type === 'entity' ? 'company' : type);
-
 function parseRecord(item: string): OpenRecord | null {
   const at = item.indexOf(':');
-  const type = recordType(item.slice(0, at) as LinkTarget);
+  // Older links have people and companies as `entity:`. The dialog finds which one it is.
+  const type = (item.startsWith('entity:') ? 'company' : item.slice(0, at)) as RecordType;
   const id = item.slice(at + 1);
   return at > 0 && id && RECORD_TYPES.includes(type) ? { type, id } : null;
 }
@@ -103,7 +101,7 @@ const replace = (route: Route) => history.replace(hrefOf(route) + history.locati
 
 /** Open a record's dialog on top of the stack. */
 export function openRecord(to: LinkTarget, id: string): void {
-  const type = recordType(to);
+  const type = recordType(to, id);
   const route = currentRoute();
   const top = route.open.at(-1);
   if (top?.type === type && top.id === id) return;

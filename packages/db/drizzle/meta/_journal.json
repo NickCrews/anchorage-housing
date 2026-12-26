@@ -236,15 +236,50 @@
     {
       "idx": 33,
       "version": "7",
-      "when": 1798246452166,
-      "tag": "0033_airbnb_cohosts",
+      "when": 1798244106305,
+      "tag": "0033_shown_registration_elsewhere",
       "breakpoints": true
     },
     {
       "idx": 34,
       "version": "7",
-      "when": 1798246469812,
-      "tag": "0034_cohost_views",
+      "when": 1798244642122,
+      "tag": "0034_keep_departed",
+      "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1798245237070,
+      "tag": "0035_drop_entities",
+      "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1798245238670,
+      "tag": "0036_people_and_orgs",
+      "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1798245251343,
+      "tag": "0037_name_views",
+      "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1798251186005,
+      "tag": "0038_airbnb_cohosts",
+      "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1798251200757,
+      "tag": "0039_cohost_views",
       "breakpoints": true
     }
   ]

@@ -2,9 +2,10 @@ import { isWasmDuckDbConnector } from '@sqlrooms/duckdb';
 import type { RoomShellSliceState } from '@sqlrooms/room-shell';
 import type { StateCreator } from 'zustand';
 import { forgetDatabaseFile, hasDatabaseFile, openDatabaseFile } from './lib/databaseFile';
-import { createTable, createView, startTables } from './lib/keptTables';
-import { DEFAULT_ASSUMPTIONS } from './model/assumptions';
-import { assumedStatements, ESTIMATE_STATEMENTS, nightsView } from './model/estimates';
+import { createTable, startTables } from './lib/keptTables';
+import { LISTING_MANAGERS } from './lib/listingManagers';
+import { DEFAULT_ASSUMPTIONS } from '@anchorage-housing/booking-model/assumptions';
+import { assumedStatements, ESTIMATE_STATEMENTS, type Statement } from '@anchorage-housing/booking-model/estimates';
 
 /**
  * Tables and views from the attached database that are exposed in the main
@@ -22,6 +23,8 @@ export const LAKE_TABLES = [
   'airbnb_listing_photos',
   'listing_photos_current',
   'airbnb_listing_first_reviews',
+  'airbnb_reviews',
+  'airbnb_review_reads',
   'airbnb_calendar_status',
   'calendar_current',
   'airbnb_scrape_runs',
@@ -34,6 +37,7 @@ export const LAKE_TABLES = [
   'registrations_active',
   'listings_active_with_registration',
   'listing_registration_matches',
+  'dwelling_links',
   'property_parcels',
   'listing_lodgings',
 ] as const;
@@ -83,7 +87,7 @@ const metered = () => {
  * Opens `anchorage_housing.duckdb` (`lib/databaseFile.ts`), which
  * `vite.config.ts` serves from the repo's `data/`, attaches it read-only, creates a main-schema view for
  * each name in `LAKE_TABLES`, then builds the `est_*` tables
- * (`model/estimates.ts`) in memory.
+ * (`packages/booking-model`) in memory.
  */
 export function createDataInitSlice(): StateCreator<
   RoomShellSliceState & DataInitSliceState,
@@ -170,18 +174,18 @@ export function createDataInitSlice(): StateCreator<
         ).result;
 
         report({ message: 'Estimating bookings and earnings' });
-        const create = async (statements: [table: string, sql: string][]) => {
-          for (const [table, sql] of statements) {
+        const create = async (statements: Statement[]) => {
+          for (const { name, sql } of statements) {
             try {
-              await createTable(connector, table, sql);
+              await createTable(connector, name, sql);
             } catch (err) {
               const message = err instanceof Error ? err.message : String(err);
-              throw new Error(`Could not build ${table}: ${message}`);
+              throw new Error(`Could not build ${name}: ${message}`);
             }
           }
         };
-        await create(ESTIMATE_STATEMENTS);
-        await createView(connector, nightsView(DEFAULT_ASSUMPTIONS));
+        await create(ESTIMATE_STATEMENTS.map(([name, sql]) => ({ name, sql })));
+        await create([LISTING_MANAGERS]);
         await create(assumedStatements(DEFAULT_ASSUMPTIONS));
 
         await get().db.refreshTableSchemas();

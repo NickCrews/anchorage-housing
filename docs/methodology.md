@@ -22,7 +22,7 @@ the relationships do not.
 | **The State of Alaska's Division of Corporations** | every active Alaska business license (owner, trade name, physical and mailing address); every registered corporation, LLC and partnership; their members, officers and registered agents | `pnpm scrape state-business`, weekly | `state_*` |
 | **The State of Alaska's voter list** | every registered voter: name, residence and mailing address, party, registration dates, voting history | a CSV the Division of Elections provides on request, loaded by `pnpm scrape voters` | `state_voters` |
 | **HUD** | Fair Market Rents by bedroom count, every fiscal year since FY2017, for every borough and census area in Alaska | `pnpm scrape hud`, monthly, with a HUD User API token | `hud_*` |
-| **Reviewers** | entities, and decisions linking the names in the sources to them; which dwelling a record belongs to, where the sources do not say or are wrong; lodgings; registrations matched to listings that do not show them | `curated/`, loaded by `pnpm entities load` and `pnpm dwellings load` | `curated_*` |
+| **Reviewers** | people and organizations, and which of them the names in the sources are; which dwelling a record belongs to, where the sources do not say or are wrong; lodgings; registrations matched to listings that do not show them | `curated/`, loaded by `pnpm names load` and `pnpm dwellings load` | `curated_*` |
 | **The Clerk's registration layer** (archive) | registrations as the Municipal Clerk's ArcGIS layer published them, until it went private | nothing reads it now | `muni_str_*` |
 | **Facebook** | posts offering or asking for housing in Anchorage-area groups and Marketplace: kind of offer, building, bedrooms, bathrooms, size, asking prices, and the address of an advertisement | `pnpm scrape facebook`, from private export bundles, whenever a new bundle arrives | `facebook_*` |
 
@@ -241,42 +241,44 @@ Three different parties, and none is an identity across sources:
   `OWNERS PRIMARY RESIDENCE` is the owner's claim to live there (801 active
   registrations' parcels, 2026-11-25).
 
-### Entities
+### People and organizations
 
-An **entity** is a person or organization behind those names, recorded by a
-reviewer in `curated/entities/`. Matching is not automatic. Each source's names are
-reduced to an evidence key: the name with word order, punctuation and
-company-suffix spelling removed, and the mailing address with street
-abbreviations and unit words normalized. A reviewer, a person or an agent,
-decides that a key is an entity, includes it among others (a couple on one
-deed), or is not it, and the decision applies to every mention with that
-key, including ones a later scrape adds. `entity_link_proposals` suggests
-decisions from shared names, shared addresses that are not mail drops, and
-the owners of a host's listings.
+Reviewers record in `curated/names/` which person or organization a name is.
+Matching is not automatic. Each source's names are reduced to an evidence key:
+the name with word order, punctuation and company-suffix spelling removed, and
+the mailing address with street abbreviations and unit words normalized. A
+reviewer, a person or an agent, says that a key is someone, includes them among
+others (a couple on one deed), or is not them, and that applies to every mention
+with the key, including ones a later scrape adds. `name_link_proposals` suggests
+links from shared names, shared addresses that are not mail drops, and the
+owners of a host's listings.
 
-What an entity can tell you:
+A person on the State's voter list goes by the voter's id, and a company by its
+State filing's; everyone else has an id made for them.
 
-- **Owner dwelling portfolio**: `entities.parcels` and `living_units` count
-  every Anchorage parcel whose owner of record is linked to the entity, STR
-  or not. `entity_group_holdings` adds up a person's LLCs and trusts through
-  `member_of` and `trustee_of` relations, counting each parcel once.
-- **Who manages**: a host or registrant linked to an entity that owns none of
-  the parcels it lists or registers. `entities.owner_entities_hosted_for`
-  counts the owner entities of a host's listings.
-- **Where the owner lives**: for a person linked to a voter, the residence
-  in the state voter list (`entity_voters`), which a voter declares and the
-  Division of Elections keeps; `PRIVATE` where the residence is confidential.
-  Otherwise `homeowner_exemption_addresses`, the parcels where the entity
-  claims the homeowner exemption, is the best evidence of a primary
-  residence. `mailing_places` is where tax notices go, which may be
-  an office, a manager or a mailbox store.
+What they can tell you, in `people` and `orgs`:
 
-Coverage is what reviewers have done; `entity_linkage_stats` shows it. An
-unlinked mention is not an entity of its own: it has not been reviewed.
+- **Owner dwelling portfolio**: `parcels` and `living_units` count every
+  Anchorage parcel whose owner of record is linked to the person or
+  organization, STR or not. `owner_group_holdings` adds up a person's LLCs and
+  trusts through `member_of` and `trustee_of` relations, counting each parcel
+  once.
+- **Who manages**: a host or registrant linked to one who owns none of the
+  parcels they list or register. `owners_hosted_for` counts the owners of a
+  host's listings.
+- **Where the owner lives**: for a voter, the residence in the state voter list
+  (`person_voters`), which a voter declares and the Division of Elections
+  keeps; `PRIVATE` where the residence is confidential. Otherwise
+  `homeowner_exemption_addresses`, the parcels where they claim the homeowner
+  exemption, is the best evidence of a primary residence. `mailing_places` is
+  where tax notices go, which may be an office, a manager or a mailbox store.
+
+Coverage is what reviewers have done; `name_link_stats` shows it. An
+unlinked mention is not someone of its own: it has not been reviewed.
 
 The State's filings name a company's members, managers and officers
 (`state_entity_officials`), and `parcel_owner_officials` follows them from each
-company that owns a parcel, with no decision needed. The State's download leaves
+company that owns a parcel, with no reviewer needed. The State's download leaves
 out dissolved companies
 ([#133](https://github.com/NickCrews/anchorage-housing/issues/133)), so linking
 one to the people behind it needs a shared mailing address or another source.
@@ -341,9 +343,11 @@ browser, from the published tables:
 
 - **Occupancy and revenue.** A night is available or not available; the
   calendar does not say whether a not-available night was booked or blocked
-  by the host. The site classifies runs of closed nights and prices them
-  from the quotes, with low, middle and high models
-  (`packages/ui/src/model/estimates.ts`).
+  by the host. The site gives each closed night a chance of having been booked,
+  from which nights closed together and how closings like them were reviewed, prices
+  them from the quotes, and gives low, middle and high estimates
+  ([`packages/booking-model`](../packages/booking-model/README.md)). They are tested against reviews in
+  [occupancy-backtest](research/occupancy-backtest/README.md).
 - **Owner kind and residence**: company, trust or person from the owner
   name, and whether the mailing address is in the Muni.
 - **Where a casual host ends and a commercial one begins.**

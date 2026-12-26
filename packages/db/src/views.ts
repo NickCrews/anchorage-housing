@@ -1611,9 +1611,9 @@ export const registrationsActive = defineView('registrations_active', registrati
 
 /**
  * The registration that covers each listing whose page does not show it: the
- * host registered, but the listing shows nothing, `Exempt`, or an id no
- * registration has. From the facts in curated/dwellings/listing_registrations.csv.
- * A listing that shows an id on file is left out: its registration is shown.
+ * host registered, but the listing shows nothing, `Exempt`, an id no
+ * registration has, or the id of another dwelling. From the facts in
+ * curated/dwellings/listing_registrations.csv.
  */
 export const listingRegistrationMatches = defineView(
   'listing_registration_matches',
@@ -1628,7 +1628,6 @@ export const listingRegistrationMatches = defineView(
     const c = aliased(curatedListingRegistrations, 'c');
     const l = aliased(listings, 'l');
     const r = aliased(registrations, 'r');
-    const shown = aliased(registrations, 'shown');
     return select(
       {
         listingId: c.listingId,
@@ -1640,13 +1639,12 @@ export const listingRegistrationMatches = defineView(
       sql`FROM ${c}
         JOIN ${l} ON ${l.listingId} = ${c.listingId} AND ${l.validTo} IS NULL
         JOIN ${r} ON ${r.registrationId} = ${c.registrationId}
-        LEFT JOIN ${shown} ON ${shown.registrationId} = ${l.registrationId}
-        WHERE ${c.verdict} = 'is' AND ${shown.registrationId} IS NULL`,
+        WHERE ${c.verdict} = 'is' AND ${c.registrationId} IS DISTINCT FROM ${l.registrationId}`,
     );
   },
   {
     comment:
-      'One row per listing whose page shows no id on file but whose registration a person or agent found (curated_listing_registrations), with who decided and why. A listing that comes to show an id on file leaves the view.',
+      'One row per listing whose page does not show its registration, but a person or agent found it (curated_listing_registrations), with who decided and why. The page may show nothing, an id not on file, or the id of another dwelling.',
   },
 );
 
@@ -1655,8 +1653,8 @@ export const listingRegistrationMatches = defineView(
  * columns are NULL when the listing shows no number, `claims_exempt` ones
  * included, or no license page read shows it: a typo, a number on a license
  * whose page is hidden, or one issued since the license scrape last read new
- * license ids. `matched_registration_id` is the registration such a listing
- * was matched to by a decision; the other columns do not describe it.
+ * license ids. `matched_registration_id` is the registration a reviewer found
+ * for a listing that does not show it; the other columns do not describe it.
  */
 export const listingsActiveWithRegistration = defineView(
   'listings_active_with_registration',
@@ -1701,7 +1699,7 @@ export const listingsActiveWithRegistration = defineView(
   },
   {
     comment:
-      'listings_active plus the Municipal registration matching registration_id. Registration columns are NULL when there is no match. matched_registration_id is the registration a decision found for a listing that shows no id on file (listing_registration_matches).',
+      'listings_active plus the Municipal registration matching registration_id. Registration columns are NULL when there is no match. matched_registration_id is the registration a reviewer found for a listing that does not show it (listing_registration_matches).',
   },
 );
 

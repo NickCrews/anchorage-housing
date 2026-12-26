@@ -37,7 +37,8 @@ columns:
   registration's geocoded coordinate.
 - `dwelling_id`: a dwelling, on `dwellings` and the `dwelling_` views. It is
   made from what identifies the dwelling, and changes when that does.
-- `entity_id`: a person or organization, on `entities` and the `entity_` views.
+- `linked_id`: a person (`psn…`) or an organization (`org…`), wherever a column
+  can hold either; `person_id` and `org_id` where it is one.
 - `voter_id`: the Division of Elections' number for a voter, on `state_voters`.
 - `entity_number`: a company's State filing, on `state_entities`.
 - `post_occurrence_id`, `facebook_id` and `url`: a Facebook post
@@ -292,6 +293,9 @@ database downloads, each replaced whole by every scrape. No history.
   `parent_entity_number` (joins `state_entities.entity_number`),
   `official_last_or_entity_name`, `official_first_name`, and
   `official_entity_number` for some officials that are themselves entities.
+- `former_state_entities`, `former_state_entity_officials`: the last rows of
+  each entity that has left the Division's file, as a dissolved one does, and of its
+  officials. `scrape_date` is when they were last in it.
 - `state_scrape_runs`: one row per scrape, with
   `newest_license_issue_date`, the best sign of how current the downloads
   are.
@@ -305,6 +309,8 @@ From the Division of Elections:
   mailing address, `gender`, `vote_history` (a list, most recent first) and
   `list_date`. See
   [`packages/voters-scraper/README.md`](../packages/voters-scraper/README.md).
+- `former_state_voters`: the last row of each voter who has left the list;
+  `list_date` is the last list with them.
 - `state_voter_list_loads`: one row per load, with the file name and list
   date.
 
@@ -378,91 +384,97 @@ from the text, with its confidence; nothing here is cleaned up for a model.
 
 ## Curated
 
-Loaded from `curated/entities/` by `pnpm entities load`, replaced whole each time.
-The files are the record; see [CONTRIBUTING.md](../CONTRIBUTING.md#entities).
+Loaded from `curated/names/` by `pnpm names load`, replaced whole each time.
+The files are the record; see
+[CONTRIBUTING.md](../CONTRIBUTING.md#people-and-organizations). Each has
+`decided_on`, `decided_by` and `note`, except the last two.
 
-- `curated_entities`: `entity_id`, `kind` (`person`, `company`, `trust`,
-  `government`, `nonprofit`, `none`), `name`, `note`.
-- `curated_entity_decisions`: the decision log. `seq` is the line order,
-  `name_key` and `address_key` the evidence key (an empty `address_key`:
-  the name at any address), `verdict` (`is`, `includes` or `is_not`),
-  `entity_id`, `decided_on`, `decided_by`, an example of the raw name and
-  address, `note`.
-- `curated_entity_relations`: `entity_id` `relation` `other_entity_id`, with
-  `verdict`, `decided_on`, `decided_by`, `note`.
+- `curated_people`: `person_id`, `name` (NULL for the voter list's).
+- `curated_orgs`: `org_id`, `kind` (`company`, `trust`, `government`,
+  `nonprofit`; NULL for a State filing), `name` (NULL for the filing's).
+- `curated_host_links`: `host_id`, `linked_id`, `verdict` (`is`, `includes` or
+  `is_not`).
+- `curated_name_links`: `name_key` and `address_key`, the evidence key (an empty
+  `address_key`: the name at any address), `linked_id`, `verdict`, and an example
+  of the raw name and address.
+- `curated_ignored_names`: `name_key` of names that name nobody.
+- `curated_org_relations`: `linked_id` `relation` `org_id`, with `verdict`.
 - `curated_mail_drops`: address keys that do not tie names together.
-- `curated_load_runs`: one row per load, with the git commit of `curated/entities/`.
+- `curated_former_ids`: `former_id`, no longer used, and the `linked_id` that
+  took its place.
+- `curated_name_load_runs`: one row per load, with the git commit of
+  `curated/names/`.
 - `derived_name_keys`, `derived_address_keys`: the keys of every name and
   address in the sources, refreshed on each connection. The views compute
   any key missing from them, so a stale cache is slower, not wrong.
 
-## Entities
+## People and organizations
 
-- `entity_mentions` *(view)*: one row per name in a source: `source`,
+- `name_mentions` *(view)*: one row per name in a source: `source`,
   `record_key` (the parcel, registration, license or host id), `role`
   (`owner`, `registrant`, `licensee`, `trade_name`, `host`), the raw `name`
   and `address`, `name_key`, `address_key`, `str_active` (the record has an
   active STR), `community_council`, `parcel_id`.
-- `entity_mentions_resolved` *(view)*: `entity_mentions` with `status`
-  (`linked`, `conflict`, `not_an_entity`, `unlinked`), `entity_ids` (one
-  entity, or each one a name lists), `conflict_entity_ids` and `linked_by`
+- `name_mentions_resolved` *(view)*: `name_mentions` with `status`
+  (`linked`, `conflict`, `ignored`, `unlinked`), `linked_ids` (one, or
+  each that a name lists), `conflict_ids` and `linked_by`
   (`name_and_address` or `name`).
-- `entity_mention_links` *(view)*: one row per linked mention and entity,
-  with `entities_named`, how many entities the mention names.
-- `entity_decisions` *(view)*: the decision in force for each evidence key
-  and entity.
-- `entity_decisions_unmatched` *(view)*: decisions no mention or voter has
-  the key of.
-- `entity_relations` *(view)*: the relations in force: `member_of`,
+- `name_links` *(view)*: one row per mention and `linked_id` it is linked to,
+  with `ids_named`, how many the mention names.
+- `name_facts` *(view)*: what reviewers recorded about each evidence key, hosts
+  and ignored names included. An ignored name's `linked_id` is `nobody`.
+- `name_facts_unmatched` *(view)*: those no mention or voter has the key of.
+- `linked_names` *(view)*: everyone recorded or linked, `linked_id`, `kind`
+  (`person` or an organization's), the `name` to show and `note`.
+- `org_relations` *(view)*: the relations in force: `member_of`,
   `trustee_of`, `manages_for`, `agent_for` or `associated_with`, defined in
   [TERMINOLOGY.md](TERMINOLOGY.md#who-is-involved), with what each rests on in `note`.
-- `entity_groups` *(view)*: each entity's `group_id`, the lowest entity id it
+- `owner_groups` *(view)*: each `linked_id`'s `group_id`, the lowest id it
   reaches through `member_of` and `trustee_of`.
-- `entities` *(view)*: one row per entity: kind, name, group, mention counts,
+- `people`, `orgs` *(views)*: one row per person or organization in
+  `linked_names`, and `people_and_orgs`, both together: name, group, mention counts,
   roles, example names, mailing places, whether any mail goes outside
   Alaska, parcels and living units owned, STR parcels, homeowner-exemption
-  addresses, listings on owned parcels, listings hosted, owner entities
+  addresses, listings on owned parcels, listings hosted, owners
   hosted for, active registrations, state business licenses. A parcel owned
   by a couple counts for each of them.
-- `entity_group_holdings` *(view)*: the same totals by entity group, each
+- `owner_group_holdings` *(view)*: the same totals by owner group, each
   parcel and listing counted once.
-- `listings_active_with_entities` *(view)*: each active listing with its
-  host's, registrant's and parcel owners' entities, as lists.
-- `state_entity_names` *(view)*: the `entity_number` of the one company in
+- `listings_active_with_names` *(view)*: each active listing with its
+  host, registrant and parcel owners, as lists of `linked_id`s.
+- `state_company_names` *(view)*: the `entity_number` of the one company in
   `state_entities` with each `name_key`.
-- `entity_filings` *(view)*: each company entity's `entity_number` in the
-  State's filings, matched by name.
+- `org_filings` *(view)*: the `entity_number` of each organization with a State
+  filing.
 - `parcel_owner_officials` *(view)*: who the State's filings name behind each
   company that owns a parcel, one row per parcel and official: `company_name`,
   `official_name`, `titles`, `filed_as_person` (false for a company or trust
   whose own officials are not on file) and `through`, the parent companies the
   official was found under. It covers every owner filed under its exact name
-  and needs no decision; the names are as filed, so one person can be spelled
-  two ways. `entity_relations` has the ones a reviewer recorded.
-- `entity_unlinked_keys` *(view)*: evidence keys no decision covers, with
+  and needs no reviewer; the names are as filed, so one person can be spelled
+  two ways. `org_relations` has the ones a reviewer recorded.
+- `unlinked_names` *(view)*: evidence keys no link covers, with
   `priority` (STR mentions first).
-- `entity_link_proposals` *(view)*: for each unlinked key, the entities it
+- `name_link_proposals` *(view)*: for each unlinked key, who it
   may name, by `rule`: `same_name`, `same_address` (with `shares_word`),
   `owner_of_hosted`, or `new` with `related_keys`.
-- `entity_mail_drop_proposals` *(view)*: addresses used by many surnames.
-- `entity_voters` *(view)*: each voter in `state_voters` linked to a person
-  entity by a decision about the voter's name and residence (or mailing
-  address where the residence is `PRIVATE`), with the residence and mailing
-  address: where the person lives as of `list_date`.
-- `entity_places` *(view)*: where each entity lives, works or gets mail, no
-  finer than a community council or a city, so it can be shown without an
-  address. A row per entity, `basis` (`voter_residence`, `voter_mail`,
+- `mail_drop_proposals` *(view)*: addresses used by many surnames.
+- `person_voters` *(view)*: each person who is in `state_voters`, with the
+  residence and mailing address: where they live as of `list_date`.
+- `linked_places` *(view)*: where each person or organization lives, works or
+  gets mail, no finer than a community council or a city, so it can be shown
+  without an address. A row per `linked_id`, `basis` (`voter_residence`, `voter_mail`,
   `owner_mail`, `license_office`, `license_mail`) and place, with the
   `record_keys` it is from. `community_council` is the council of the parcel
   at the address, and NULL for a post office box or outside the Muni. A voter
   whose residence is `PRIVATE` has a `confidential` row with no place, and no
   council on the others.
-- `entity_voter_proposals` *(view)*: for each person entity with no linked
-  voter, the voters whose first name and surname are words of its name, with
+- `person_voter_proposals` *(view)*: for each person not found on the voter list,
+  the voters whose first name and surname are words of their name, with
   `evidence` (`residence_is_mailing`, `mailing_is_mailing`,
   `owns_residence`), `middle_name_agrees`, `name_matches` and the voter's
   `name_key` and `address_key`.
-- `entity_linkage_stats` *(view)*: linked, conflicting and unlinked
+- `name_link_stats` *(view)*: linked, conflicting and unlinked
   mentions by source and role.
 
 ## Dwellings
@@ -536,7 +548,7 @@ Views:
   hosts, `listing_ids` (every active listing that rents it out, alone or
   together with other dwellings), `entire_home_listings` and `room_listings`
   (of it alone), its parcel's facts and owner of record,
-  `owner_mail_outside_alaska`, `has_homeowner_exemption`, and the entities
+  `owner_mail_outside_alaska`, `has_homeowner_exemption`, and the people and organizations
   linked to its owner, registrants and hosts. `counted_only`: nothing but the
   Muni's count of living units says it exists. Owners belong to the parcel,
   which may hold other dwellings.
@@ -564,8 +576,8 @@ Views:
   `matched_registration_id` is the registration such a listing was matched to,
   which the `registration_*` columns do not describe. See
   [methodology.md](methodology.md#how-a-listing-gets-an-address-a-parcel-and-an-owner).
-- `listing_registration_matches` *(view)*: one row per listing that shows no
-  id on file and was matched to a registration: `listing_id`,
+- `listing_registration_matches` *(view)*: one row per listing matched to a
+  registration that it does not show: `listing_id`,
   `registration_id`, `decided_on`, `decided_by`, `note`.
 - `source_freshness` *(view)*: one row per upstream source (`airbnb`, `facebook`, `hud`,
   `muni_licenses`, `muni_permits`, `property_parcels`, `state_business`, `state_voters`)

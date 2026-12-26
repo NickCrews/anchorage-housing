@@ -2,13 +2,13 @@ import { BadgeCheck, BedDouble, Building2, FileText, House, KeyRound, Landmark, 
 import { Fragment, type FC, type ReactNode } from 'react';
 
 import { int, mediumDate, money } from '../format';
-import { nameKind } from '../model/nameKind';
+import { nameKind } from '@anchorage-housing/booking-model/nameKind';
 import { css, softColor, TYPE_COLOR, valueColor } from '../workspace/palette';
 import { titleCaseAddress } from './address';
 import { evidenceText } from './notes';
 import { useLabel } from './labels';
 import { openRecord } from './route';
-import { singularOf, typeOfKind, type Column, type LinkTarget } from './types';
+import { singularOf, type Column, type LinkTarget } from './types';
 import { Why } from './Why';
 
 const TYPE_ICON: Record<LinkTarget, LucideIcon> = {
@@ -17,13 +17,13 @@ const TYPE_ICON: Record<LinkTarget, LucideIcon> = {
   registration: BadgeCheck,
   parcel: LandPlot,
   host: KeyRound,
-  entity: UserRound,
+  person_or_org: UserRound,
   person: UserRound,
   company: Building2,
   voter: Vote,
   filing: FileText,
 };
-/** An entity's icon says what kind it is. */
+/** A person or organization's icon says what kind it is. */
 const KIND_ICON: Record<string, LucideIcon> = { company: Building2, trust: Landmark };
 
 /** A record type's icon in its color. */
@@ -111,7 +111,7 @@ export const RecordBadge: FC<{
       title={title}
       onClick={(e) => {
         e.stopPropagation();
-        openRecord(found?.kind ? typeOfKind(found.kind) : type, id);
+        openRecord(type, id);
       }}
       style={holds ? undefined : colors}
       className={`${holds ? 'inline-flex min-w-0 items-center gap-1 py-0.5' : `${FRAME} max-w-full shrink-0 py-px`} hover:brightness-95 ${missing ? 'line-through opacity-60' : inactive ? 'opacity-60' : ''}`}
@@ -131,7 +131,7 @@ export const RecordBadge: FC<{
           {members.slice(0, NAMED).map((m, i) => (
             <Fragment key={m.id}>
               <RoleWord role={m.role} after={members[i - 1]?.role} />
-              <RecordBadge type="entity" id={m.id} note={m.note} within={[...within, id]} inCell={inCell} />
+              <RecordBadge type="person_or_org" id={m.id} note={m.note} within={[...within, id]} inCell={inCell} />
             </Fragment>
           ))}
         </Behind>

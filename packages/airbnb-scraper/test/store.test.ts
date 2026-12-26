@@ -4,7 +4,7 @@ import { join } from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { connect } from '@anchorage-housing/db/connect';
+import { connectTest } from '@anchorage-housing/db/testDatabase';
 import type { Database } from '@anchorage-housing/db/database';
 import { RETIREMENT_GRACE_DAYS } from '@anchorage-housing/db/views';
 import type { Calendar, Price, SearchListing } from 'airbnb-dlp';
@@ -50,7 +50,7 @@ async function freshDb(name = 't.duckdb'): Promise<{ db: Database; path: string 
   const dir = await mkdtemp(join(tmpdir(), 'anchorage-housing-'));
   temporary.push(dir);
   const path = join(dir, name);
-  const db = await connect(path);
+  const db = await connectTest(path);
   open.push(db);
   return { db, path };
 }
@@ -1426,7 +1426,7 @@ describe('transactions', () => {
     db.close();
     open.length = 0;
 
-    const reopened = await connect(path);
+    const reopened = await connectTest(path);
     open.push(reopened);
     expect(await reopened.count('SELECT count(*) FROM listings WHERE is_active')).toBe(1);
   });

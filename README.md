@@ -42,7 +42,7 @@ Two things are built on top of the sources:
 
 - **Dwellings**: each one that can be told apart, and the registrations and
   listings that belong to it. The rest are counted on their parcel.
-- **Entities**: the people, companies and trusts behind the names in the
+- **People and organizations**: the people, companies and trusts behind the names in the
   sources, as reviewers have linked them.
 
 Sources update on their own schedules, most of them daily, and any one can
@@ -94,7 +94,7 @@ Good places to start:
 | `listings_active_with_registration` | active Airbnb listing, with the registration it shows |
 | `calendar_current` | listing and night: open or closed |
 | `registrations` | short-term rental registration |
-| `entities` | person, company or trust, with what they own and host |
+| `people`, `orgs` | person, or company or trust, with what they own and host |
 | `facebook_offers_located` | offer to rent, sell or find housing |
 
 [Tables](docs/tables.md) describes every table and view, and the

@@ -12,7 +12,7 @@ import { readMigrationFiles } from 'drizzle-orm/migrator';
 import { PgTable } from 'drizzle-orm/pg-core';
 
 import { Database } from './database.ts';
-import { refreshEntityKeysSql } from './entityViews.ts';
+import { refreshNameKeysSql } from './nameViews.ts';
 import * as schema from './schema.ts';
 
 export const MIGRATIONS_FOLDER = fileURLToPath(new URL('../drizzle', import.meta.url));
@@ -39,7 +39,7 @@ export async function connect(path: string): Promise<Database> {
     await rejectUnknownTables(db);
     await applyMigrations(db);
     await rejectMismatchedTables(db);
-    await db.run(refreshEntityKeysSql());
+    await db.run(refreshNameKeysSql());
   } catch (err) {
     db.close();
     throw err;
@@ -108,6 +108,11 @@ const FORMER_TABLES: ReadonlySet<string> = new Set([
   'dwelling_assign_runs',
   'dwelling_assignments',
   'dwelling_ids',
+  // 0035_drop_entities
+  'curated_entities',
+  'curated_entity_decisions',
+  'curated_entity_relations',
+  'curated_load_runs',
 ]);
 
 /**

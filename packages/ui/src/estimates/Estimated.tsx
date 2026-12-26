@@ -1,5 +1,5 @@
 import type { FC, ReactNode } from 'react';
-import { isDefault } from '../model/assumptions';
+import { isDefault } from '@anchorage-housing/booking-model/assumptions';
 import { useRoomStore } from '../store';
 
 /** The name of an estimated figure, or words about one, as a button that opens the dialog explaining the estimates. `listing` is the one the dialog works through. */

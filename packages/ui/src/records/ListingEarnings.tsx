@@ -2,7 +2,7 @@ import type { FC } from 'react';
 import { Bar, BarChart, Cell, ErrorBar, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { money, monthLabel, monthName } from '../format';
 import { useRows } from '../lib/query';
-import { MODEL_COLUMNS } from '../model/assumptions';
+import { MODEL_COLUMNS } from '@anchorage-housing/booking-model/assumptions';
 import { useRoomStore } from '../store';
 import { axisProps, ChartBox, COLOR, tooltipProps } from '../story/ui';
 

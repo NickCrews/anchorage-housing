@@ -6,7 +6,7 @@ import { join } from 'node:path';
 
 import { afterAll, afterEach } from 'vitest';
 
-import { connect } from '@anchorage-housing/db/connect';
+import { connectTest } from '@anchorage-housing/db/testDatabase';
 import { Database } from '@anchorage-housing/db/database';
 import { airbnbListingObservations, airbnbScrapeRuns, muniLicensePageReads, propertyParcels } from '@anchorage-housing/db/schema';
 
@@ -25,7 +25,7 @@ afterEach(async () => {
 let empty: Promise<string> | undefined;
 async function createEmpty(): Promise<string> {
   const path = join(await tempDir(), 'empty.duckdb');
-  (await connect(path)).close();
+  (await connectTest(path)).close();
   return path;
 }
 afterAll(async () => {

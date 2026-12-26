@@ -94,7 +94,7 @@ check-in and nights with a NULL total. Nightly rates are left to analysis. See
 Two passes read reviews, and both store each review's id, when it was posted and
 Airbnb's label for the length of the stay in `airbnb_reviews`. Guests mostly
 post on the day they check out, so a review is evidence that a stay ended
-that day. The text, the rating and the reviewer are not
+that day (`packages/booking-model`). The text, the rating and the reviewer are not
 kept. Each read also adds the listing's review count to `airbnb_review_reads`.
 
 - **First reviews** reads every review of the listings not resolved yet, and
