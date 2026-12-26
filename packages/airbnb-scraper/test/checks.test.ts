@@ -4,7 +4,7 @@ import { join } from 'node:path';
 
 import { afterEach, expect, it } from 'vitest';
 
-import { connect } from '@anchorage-housing/db/connect';
+import { connectTest } from '@anchorage-housing/db/testDatabase';
 import type { Database } from '@anchorage-housing/db/database';
 import type { SearchListing } from 'airbnb-dlp';
 import { report, type CheckResult } from '@anchorage-housing/utils/checks';
@@ -60,7 +60,7 @@ async function seedMinimal(
 ): Promise<Database> {
   const dir = await mkdtemp(join(tmpdir(), 'anchorage-housing-'));
   temporary.push(dir);
-  const db = await connect(join(dir, 't.duckdb'));
+  const db = await connectTest(join(dir, 't.duckdb'));
   open.push(db);
 
   const [floor] = PLAUSIBLE_LISTING_COUNT;

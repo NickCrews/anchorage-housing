@@ -112,14 +112,14 @@
  *   year is scraped again.
  * - `hud_scrape_runs`: one row per HUD scrape.
  *
- * This repo's own hand-maintained files under `curated/entities/`, loaded whole by
- * `anchorage-housing entities load` (see `entity_` views and CONTRIBUTING):
+ * This repo's own hand-maintained files under `curated/names/`, loaded whole by
+ * `anchorage-housing names load` (see `entity_` views and CONTRIBUTING):
  *
  * - `curated_entities`: one row per entity, a person or organization.
- * - `curated_entity_decisions`: the append-only log of linking decisions,
+ * - `curated_name_facts`: the append-only log of linking decisions,
  *   each about an evidence key (a normalized name and address), not about a
  *   source record.
- * - `curated_entity_relations`: links between entities, such as a member of a
+ * - `curated_org_relations`: links between entities, such as a member of a
  *   company.
  * - `curated_mail_drops`: mailing addresses shared by unrelated entities.
  * - `curated_load_runs`: one row per load.
@@ -127,7 +127,7 @@
  * Derived, so that reading the published file needs no regexes:
  *
  * - `derived_name_keys`, `derived_address_keys`: the evidence key of every
- *   raw name and address the entity views read (`entityViews.ts`). `connect`
+ *   raw name and address the entity views read (`nameViews.ts`). `connect`
  *   adds the ones missing; the views compute any still missing themselves,
  *   so a stale cache is slower, never wrong.
  *
@@ -664,14 +664,7 @@ export const stateBusinessLicenses = pgTable('state_business_licenses', {
   scrapeDate: day('scrape_date').notNull(),
 });
 
-/**
- * One row per entity registered with the Division (corporations, LLCs,
- * partnerships, nonprofits, business name registrations), from its
- * `CorporationsDownload` CSV, as of the last scrape, which replaces every
- * row. The file lists entities in good standing, non-compliant ones and
- * active name registrations; not dissolved ones.
- */
-export const stateEntities = pgTable('state_entities', {
+const stateEntitiesColumns = {
   // The Division's entity number: '10029243', '50D', '237PD'.
   entityNumber: varchar('entity_number').primaryKey(),
   // 'Limited Liability Company', 'Business Corporation', ...
@@ -715,17 +708,21 @@ export const stateEntities = pgTable('state_entities', {
   agentPhysicalZip: varchar('agent_physical_zip'),
   agentPhysicalCountry: varchar('agent_physical_country'),
   scrapeDate: day('scrape_date').notNull(),
-});
+};
 
 /**
- * One row per official of an entity: its members, managers, officers,
- * directors, partners and shareholders from the Division's
- * `OfficialsDownload` CSV, and its registered agents from
- * `AgentsDownload`, as of the last scrape, which replaces every row. No
- * key: the files repeat a few rows exactly, and a person holding several
- * titles has a row for each.
+ * One row per entity registered with the Division (corporations, LLCs,
+ * partnerships, nonprofits, business name registrations), from its
+ * `CorporationsDownload` CSV, as of the last scrape, which replaces every
+ * row. The file lists entities in good standing, non-compliant ones and
+ * active name registrations; not dissolved ones.
  */
-export const stateEntityOfficials = pgTable('state_entity_officials', {
+export const stateEntities = pgTable('state_entities', stateEntitiesColumns);
+
+/** The last row of each entity that has left the Division's file, `scrape_date` being when it was last there. One that comes back leaves this table. */
+export const formerStateEntities = pgTable('former_state_entities', stateEntitiesColumns);
+
+const stateEntityOfficialsColumns = {
   // The entity the official serves; usually in `state_entities`. Officials
   // of a trademark or service mark have a parent that is not.
   parentEntityNumber: varchar('parent_entity_number'),
@@ -741,7 +738,20 @@ export const stateEntityOfficials = pgTable('state_entity_officials', {
   // 'Member', 'Manager', 'President', 'Registered Agent', ...
   officialTitle: varchar('official_title'),
   scrapeDate: day('scrape_date').notNull(),
-});
+};
+
+/**
+ * One row per official of an entity: its members, managers, officers,
+ * directors, partners and shareholders from the Division's
+ * `OfficialsDownload` CSV, and its registered agents from
+ * `AgentsDownload`, as of the last scrape, which replaces every row. No
+ * key: the files repeat a few rows exactly, and a person holding several
+ * titles has a row for each.
+ */
+export const stateEntityOfficials = pgTable('state_entity_officials', stateEntityOfficialsColumns);
+
+/** The last officials of each entity in `former_state_entities`. */
+export const formerStateEntityOfficials = pgTable('former_state_entity_officials', stateEntityOfficialsColumns);
 
 /**
  * Counts are NULL on a failed scrape, which left the state_ tables as they
@@ -839,14 +849,7 @@ export const muniPermitScrapeRuns = pgTable('muni_permit_scrape_runs', {
   errorSummary: varchar('error_summary'),
 });
 
-/**
- * One row per registered voter in the State of Alaska's statewide voter
- * list, as the Division of Elections provides it (a CSV, on request, for a
- * fee), as of the last load, which replaces every row. Every column of the
- * file is kept. Text is trimmed at both ends and '' is NULL; dates are the
- * file's MM/DD/YYYY as dates.
- */
-export const stateVoters = pgTable('state_voters', {
+const stateVotersColumns = {
   // ASCENSION: the Division's voter number, one per voter: '1172993'.
   voterId: varchar('voter_id').primaryKey(),
   // UN: '*' or '?' on some voters; the file does not say what it marks.
@@ -882,7 +885,19 @@ export const stateVoters = pgTable('state_voters', {
   voteHistory: varcharList('vote_history'),
   // The date the Division produced the list.
   listDate: day('list_date').notNull(),
-});
+};
+
+/**
+ * One row per registered voter in the State of Alaska's statewide voter
+ * list, as the Division of Elections provides it (a CSV, on request, for a
+ * fee), as of the last load, which replaces every row. Every column of the
+ * file is kept. Text is trimmed at both ends and '' is NULL; dates are the
+ * file's MM/DD/YYYY as dates.
+ */
+export const stateVoters = pgTable('state_voters', stateVotersColumns);
+
+/** The last row of each voter who has left the Division's list, `list_date` being the last list with them. One who comes back leaves this table. */
+export const formerStateVoters = pgTable('former_state_voters', stateVotersColumns);
 
 /** Counts are NULL on a failed load, which left state_voters as it was. */
 export const stateVoterListLoads = pgTable('state_voter_list_loads', {
@@ -1135,63 +1150,98 @@ export const hudScrapeRuns = pgTable('hud_scrape_runs', {
 });
 
 // --------------------------------------------------------------------------
-// Curated: this repo's hand-maintained files under curated/entities/
+// Curated: this repo's hand-maintained files under curated/names/
 
-/** `curated/entities/entities.csv`. */
-export const curatedEntities = pgTable('curated_entities', {
-  // 'E000123', assigned when the entity is created and never reused.
-  entityId: varchar('entity_id').primaryKey(),
-  // ENTITY_KINDS.
-  kind: varchar('kind').notNull(),
-  // A display name, chosen by whoever created the entity.
-  name: varchar('name').notNull(),
+/** Who recorded a fact, when and why. */
+const reviewColumns = {
+  decidedOn: day('decided_on').notNull(),
+  // A person's handle, or 'claude' for an agent.
+  decidedBy: varchar('decided_by').notNull(),
   note: varchar('note'),
-});
+};
 
 /**
- * `curated/entities/decisions.csv`, the append-only log. A decision says whether an
- * evidence key names an entity. Every mention with that key, in any source
- * and from any later scrape, follows it. The latest decision for a
- * (name_key, address_key, entity_id) is the one that holds.
+ * `curated/names/people.csv`: people the voter list does not have; and of those
+ * it does, how a reviewer knows which voter they are, and the name to show.
  */
-export const curatedEntityDecisions = pgTable('curated_entity_decisions', {
-  // Line order in the file, from 1.
-  seq: integer('seq').primaryKey(),
-  decidedOn: day('decided_on').notNull(),
-  // Who decided: a person's handle, or 'claude' for an agent.
-  decidedBy: varchar('decided_by').notNull(),
-  // The evidence key: `entity_name_key` and `entity_address_key` of a
-  // mention. An empty address_key matches the name at any address.
-  nameKey: varchar('name_key').notNull(),
-  addressKey: varchar('address_key').notNull(),
-  // 'is': the key names this entity alone. 'includes': it names this entity
-  // among others, as 'SMITH JOHN & JANE' names two people. 'is_not': it does
-  // not name this entity.
-  verdict: varchar('verdict').notNull(),
-  entityId: varchar('entity_id').notNull(),
-  // A raw name and address the key came from, so the file reads on its own
-  // and can be re-keyed if the normalization changes.
-  exampleName: varchar('example_name'),
-  exampleAddress: varchar('example_address'),
-  note: varchar('note'),
+export const curatedPeople = pgTable('curated_people', {
+  // 'psnmanual<uuid>', or 'psnvoter<voter_id>'.
+  personId: varchar('person_id').primaryKey(),
+  // The name to show; NULL for the voter list's.
+  name: varchar('name'),
+  ...reviewColumns,
 });
 
-/** `curated/entities/relations.csv`: one entity's relation to another, ENTITY_RELATIONS. */
-export const curatedEntityRelations = pgTable('curated_entity_relations', {
-  seq: integer('seq').primaryKey(),
-  decidedOn: day('decided_on').notNull(),
-  decidedBy: varchar('decided_by').notNull(),
-  entityId: varchar('entity_id').notNull(),
-  relation: varchar('relation').notNull(),
-  otherEntityId: varchar('other_entity_id').notNull(),
-  // 'is' or 'is_not', as for decisions.
-  verdict: varchar('verdict').notNull(),
-  note: varchar('note'),
+/** `curated/names/orgs.csv`: the same for organizations and the State's filings. */
+export const curatedOrgs = pgTable('curated_orgs', {
+  // 'orgmanual<uuid>', or 'orgstate<entity_number>'.
+  orgId: varchar('org_id').primaryKey(),
+  // ORG_KINDS; NULL for a filing's, which is a company.
+  kind: varchar('kind'),
+  name: varchar('name'),
+  ...reviewColumns,
 });
+
+/** `curated/names/host_links.csv`: who an Airbnb host account is. */
+export const curatedHostLinks = pgTable(
+  'curated_host_links',
+  {
+    hostId: id('host_id').notNull(),
+    linkedId: varchar('linked_id').notNull(),
+    // VERDICTS.
+    verdict: varchar('verdict').notNull(),
+    ...reviewColumns,
+  },
+  (t) => [primaryKey({ columns: [t.hostId, t.linkedId] })],
+);
 
 /**
- * `curated/entities/mail_drops.csv`: address keys that unrelated entities share, such
- * as a mailbox store. A shared one is not evidence of the same entity.
+ * `curated/names/name_links.csv`: who a name in the sources is. Every mention
+ * with that evidence key, in any source and from any later scrape, follows it.
+ */
+export const curatedNameLinks = pgTable(
+  'curated_name_links',
+  {
+    // The evidence key: `name_key` and `address_key` of a mention. An empty
+    // address_key matches the name at any address.
+    nameKey: varchar('name_key').notNull(),
+    addressKey: varchar('address_key').notNull(),
+    linkedId: varchar('linked_id').notNull(),
+    // VERDICTS.
+    verdict: varchar('verdict').notNull(),
+    // A raw name and address the key came from, so the file reads on its own
+    // and can be re-keyed if the normalization changes.
+    exampleName: varchar('example_name'),
+    exampleAddress: varchar('example_address'),
+    ...reviewColumns,
+  },
+  (t) => [primaryKey({ columns: [t.nameKey, t.addressKey, t.linkedId] })],
+);
+
+/** `curated/names/ignored_names.csv`: names that name nobody: 'Airbnb', 'None'. */
+export const curatedIgnoredNames = pgTable('curated_ignored_names', {
+  nameKey: varchar('name_key').primaryKey(),
+  ...reviewColumns,
+});
+
+/** `curated/names/org_relations.csv`: what a person or organization is to an organization. */
+export const curatedOrgRelations = pgTable(
+  'curated_org_relations',
+  {
+    linkedId: varchar('linked_id').notNull(),
+    // ORG_RELATIONS.
+    relation: varchar('relation').notNull(),
+    orgId: varchar('org_id').notNull(),
+    // 'is' or 'is_not'.
+    verdict: varchar('verdict').notNull(),
+    ...reviewColumns,
+  },
+  (t) => [primaryKey({ columns: [t.linkedId, t.relation, t.orgId] })],
+);
+
+/**
+ * `curated/names/mail_drops.csv`: address keys that unrelated people share, such
+ * as a mailbox store. A shared one is not evidence that two names are one.
  */
 export const curatedMailDrops = pgTable('curated_mail_drops', {
   addressKey: varchar('address_key').primaryKey(),
@@ -1200,21 +1250,25 @@ export const curatedMailDrops = pgTable('curated_mail_drops', {
   note: varchar('note'),
 });
 
+/** `curated/names/former_ids.csv`: ids no longer used, and the one that took their place. */
+export const curatedFormerIds = pgTable('curated_former_ids', {
+  formerId: varchar('former_id').primaryKey(),
+  linkedId: varchar('linked_id').notNull(),
+});
+
 /** One row per load of the files. */
-export const curatedLoadRuns = pgTable('curated_load_runs', {
+export const curatedNameLoadRuns = pgTable('curated_name_load_runs', {
   loadedAt: naiveTimestamp('loaded_at').notNull(),
   // The git commit the files were read at; NULL outside a checkout.
   gitCommit: varchar('git_commit'),
-  entities: integer('entities').notNull(),
-  decisions: integer('decisions').notNull(),
-  relations: integer('relations').notNull(),
-  mailDrops: integer('mail_drops').notNull(),
+  // How many rows the files have together.
+  facts: integer('facts').notNull(),
 });
 
 // --------------------------------------------------------------------------
-// Derived: caches of the entity views' keys
+// Derived: caches of the name views' keys
 
-/** `nameKeySql` of each raw name an entity mention is made from. */
+/** `nameKeySql` of each raw name a mention is made from. */
 export const derivedNameKeys = pgTable('derived_name_keys', {
   name: varchar('name').primaryKey(),
   // NULL for a name with no words.

@@ -13,7 +13,7 @@ import { afterAll, beforeAll, expect, it } from 'vitest';
 
 import { createClient, type Clock } from 'airbnb-dlp';
 import { replayTransport } from 'airbnb-dlp/testing';
-import { connect } from '@anchorage-housing/db/connect';
+import { connectTest } from '@anchorage-housing/db/testDatabase';
 import type { Database } from '@anchorage-housing/db/database';
 import type { CheckResult } from '@anchorage-housing/utils/checks';
 
@@ -51,7 +51,7 @@ beforeAll(async () => {
     client: createClient({ transport: replayTransport(run.recordings), clock: clockAt(run.startedAtMs) }),
     searchBox: E2E_BOX,
   });
-  db = await connect(dbPath);
+  db = await connectTest(dbPath);
 }, 120_000);
 
 afterAll(async () => {

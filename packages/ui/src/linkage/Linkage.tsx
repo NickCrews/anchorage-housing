@@ -8,11 +8,11 @@ import { useRows } from '../lib/query';
 import { Select } from '../story/ui';
 
 /**
- * The admin page for entity linkage, at `/linkage` and in no menu. It reads
- * the entity views of the attached database (schema `str`) to show how much
- * of each source is linked to an entity, what the review backlog holds, and
- * the links most likely to be wrong. Decisions are made with
- * `pnpm entities`; the page prints the command for each proposal.
+ * The admin page for who the names in the sources are, at `/linkage` and in no menu. It reads
+ * the name views of the attached database (schema `str`) to show how much
+ * of each source is linked to a person or organization, what the review
+ * backlog holds, and the links most likely to be wrong. Links are made with
+ * `pnpm names`; the page prints the command for each proposal.
  */
 export const Linkage: FC = () => (
   <PreparedGate>
@@ -38,23 +38,23 @@ const PreparedGate: FC<{ children: ReactNode }> = ({ children }) => {
     );
   }, [load, getConnector]);
   if (state.error) return <pre className="text-destructive p-6 text-xs whitespace-pre-wrap">{state.error}</pre>;
-  if (!state.ready) return <Loading message="Linking the entities" />;
+  if (!state.ready) return <Loading message="Linking the names" />;
   return <>{children}</>;
 };
 
 const Dashboard: FC = () => {
   const [council, setCouncil] = useState('Girdwood');
-  const [entityId, setEntityId] = useState<string | null>(null);
+  const [linkedId, setLinkedId] = useState<string | null>(null);
   return (
     <main className="bg-background h-full overflow-y-auto">
       <div className="mx-auto flex max-w-7xl flex-col gap-6 p-6 text-sm">
         <header className="flex flex-wrap items-baseline justify-between gap-3">
           <div>
-            <h1 className="text-xl font-semibold">Entity linkage</h1>
+            <h1 className="text-xl font-semibold">Linkage</h1>
             <p className="text-muted-foreground">
-              Mentions of owners, registrants, licensees and hosts, and the entities they are linked to. Decide with{' '}
-              <code>pnpm entities</code>; see <code>docs/tables.md</code> for the views. Every entity, dwelling and source
-              record is browsable in <Link className="text-primary underline" to="/explore/{-$type}" params={{ type: 'entities' }}>the explorer</Link>.
+              Mentions of owners, registrants, licensees and hosts, and the people and organizations they are linked to. Decide with{' '}
+              <code>pnpm names</code>; see <code>docs/tables.md</code> for the views. Every person, dwelling and source
+              record is browsable in <Link className="text-primary underline" to="/explore/{-$type}" params={{ type: 'people' }}>the explorer</Link>.
             </p>
           </div>
           <CouncilSelect value={council} onChange={setCouncil} />
@@ -62,18 +62,21 @@ const Dashboard: FC = () => {
         <LoadRuns />
         <SourceStats />
         <CouncilCoverage />
-        <EntityLookup entityId={entityId} setEntityId={setEntityId} />
+        <Lookup linkedId={linkedId} setLinkedId={setLinkedId} />
         <Proposals council={council} />
-        <Conflicts setEntityId={setEntityId} />
-        <WidestEntities council={council} setEntityId={setEntityId} />
-        <SharedKeys setEntityId={setEntityId} />
-        <UnmatchedDecisions />
+        <Conflicts setLinkedId={setLinkedId} />
+        <WidestLinked council={council} setLinkedId={setLinkedId} />
+        <SharedKeys setLinkedId={setLinkedId} />
+        <UnmatchedFacts />
         <MailDropProposals />
-        <DecisionLog />
+        <ByReviewer />
       </div>
     </main>
   );
 };
+
+/** An id of a person or organization. */
+const ID = /^(psn|org)(voter|state|manual)\S+$/;
 
 const lit = (s: string) => `'${s.replaceAll("'", "''")}'`;
 const shell = (s: string) => `'${s.replaceAll("'", `'\\''`)}'`;
@@ -82,7 +85,7 @@ const ALL = '(all)';
 
 const CouncilSelect: FC<{ value: string; onChange: (v: string) => void }> = ({ value, onChange }) => {
   const { rows } = useRows<{ council: string }>(`
-    SELECT DISTINCT community_council AS council FROM entity_mentions
+    SELECT DISTINCT community_council AS council FROM name_mentions
     WHERE str_active AND community_council IS NOT NULL ORDER BY 1`);
   return (
     <Select
@@ -173,17 +176,17 @@ function firstFew(value: unknown, n = 3): string {
   return items.slice(0, n).join(' · ') + (items.length > n ? ` · +${items.length - n}` : '');
 }
 
-const EntityLink: FC<{ id: unknown; setEntityId: (id: string) => void }> = ({ id, setEntityId }) =>
+const IdLink: FC<{ id: unknown; setLinkedId: (id: string) => void }> = ({ id, setLinkedId }) =>
   typeof id === 'string' ? (
-    <button className="text-primary font-mono hover:underline" onClick={() => setEntityId(id)}>
+    <button className="text-primary font-mono hover:underline" onClick={() => setLinkedId(id)}>
       {id}
     </button>
   ) : null;
 
-const EntityLinks: FC<{ ids: unknown; setEntityId: (id: string) => void }> = ({ ids, setEntityId }) => (
+const IdLinks: FC<{ ids: unknown; setLinkedId: (id: string) => void }> = ({ ids, setLinkedId }) => (
   <span className="flex flex-wrap gap-2">
     {asArray(ids).map((id) => (
-      <EntityLink key={String(id)} id={id} setEntityId={setEntityId} />
+      <IdLink key={String(id)} id={id} setLinkedId={setLinkedId} />
     ))}
   </span>
 );
@@ -199,19 +202,16 @@ const Command: FC<{ text: string }> = ({ text }) => (
 );
 
 const LoadRuns: FC = () => (
-  <Section title="Curated files" note="The last load of curated/entities/ into the database.">
+  <Section title="Curated files" note="The last load of curated/names/ into the database.">
     <Table
-      query={`SELECT loaded_at::VARCHAR AS loaded_at, git_commit, entities, decisions, relations, mail_drops
-              FROM curated_load_runs ORDER BY loaded_at DESC LIMIT 1`}
+      query={`SELECT loaded_at::VARCHAR AS loaded_at, git_commit, facts
+              FROM curated_name_load_runs ORDER BY loaded_at DESC LIMIT 1`}
       columns={[
         { key: 'loaded_at', label: 'Loaded' },
         { key: 'git_commit', label: 'Commit' },
-        { key: 'entities', label: 'Entities', numeric: true },
-        { key: 'decisions', label: 'Decisions', numeric: true },
-        { key: 'relations', label: 'Relations', numeric: true },
-        { key: 'mail_drops', label: 'Mail drops', numeric: true },
+        { key: 'facts', label: 'Facts', numeric: true },
       ]}
-      empty="curated/entities/ has not been loaded into this database."
+      empty="curated/names/ has not been loaded into this database."
     />
   </Section>
 );
@@ -222,7 +222,7 @@ type StatRow = {
   mentions: number;
   linked: number;
   conflict: number;
-  not_an_entity: number;
+  ignored: number;
   unlinked: number;
   str_mentions: number;
   str_linked: number;
@@ -237,7 +237,7 @@ const SourceStats: FC = () => (
     note="A mention is one appearance of a name in a source. STR mentions are those on a parcel, registration or host with an active STR."
   >
     <Table<StatRow>
-      query={`SELECT * FROM entity_linkage_stats ORDER BY source, role`}
+      query={`SELECT * FROM name_link_stats ORDER BY source, role`}
       columns={[
         { key: 'source', label: 'Source' },
         { key: 'role', label: 'Role' },
@@ -250,7 +250,7 @@ const SourceStats: FC = () => (
           render: (r) => share(r.linked, r.mentions),
         },
         { key: 'conflict', label: 'Conflict', numeric: true },
-        { key: 'not_an_entity', label: 'Not an entity', numeric: true },
+        { key: 'ignored', label: 'Ignored', numeric: true },
         { key: 'str_mentions', label: 'STR mentions', numeric: true },
         { key: 'str_linked', label: 'STR linked', numeric: true },
         {
@@ -267,19 +267,19 @@ const SourceStats: FC = () => (
 const CouncilCoverage: FC = () => (
   <Section
     title="STR mentions by community council"
-    note="Share of each role's active-STR mentions that are linked or marked not an entity."
+    note="Share of each role's active-STR mentions that are linked or ignored."
   >
     <Table<Record<string, number | string>>
       query={`
         SELECT community_council,
           count(*) FILTER (role = 'owner') AS owners,
-          count(*) FILTER (role = 'owner' AND status IN ('linked', 'not_an_entity')) AS owners_done,
+          count(*) FILTER (role = 'owner' AND status IN ('linked', 'ignored')) AS owners_done,
           count(*) FILTER (role = 'registrant') AS registrants,
-          count(*) FILTER (role = 'registrant' AND status IN ('linked', 'not_an_entity')) AS registrants_done,
+          count(*) FILTER (role = 'registrant' AND status IN ('linked', 'ignored')) AS registrants_done,
           count(*) FILTER (role = 'host') AS hosts,
-          count(*) FILTER (role = 'host' AND status IN ('linked', 'not_an_entity')) AS hosts_done,
+          count(*) FILTER (role = 'host' AND status IN ('linked', 'ignored')) AS hosts_done,
           count(*) FILTER (status = 'conflict') AS conflicts
-        FROM entity_mentions_resolved
+        FROM name_mentions_resolved
         WHERE str_active
         GROUP BY ALL
         ORDER BY owners + registrants + hosts DESC`}
@@ -321,18 +321,18 @@ type ProposalRow = {
   str_mentions: number;
   mentions: number;
   rule: string;
-  entity_id: string | null;
-  entity_name: string | null;
+  linked_id: string | null;
+  linked_name: string | null;
   shares_word: boolean | null;
   related_keys: string[] | null;
 };
 
 function decideCommand(r: ProposalRow): string {
   const address = r.address_key ? `--address-key ${shell(r.address_key)}` : '--any-address';
-  const entity = r.entity_id
-    ? `--entity ${r.entity_id}`
+  const who = r.linked_id
+    ? `--id ${r.linked_id}`
     : `--new-kind KIND --new-name ${shell(r.example_name ?? r.name_key)}`;
-  return `pnpm entities decide --name-key ${shell(r.name_key)} ${address} ${entity} --by YOU`;
+  return `pnpm names decide --name-key ${shell(r.name_key)} ${address} ${who} --by YOU`;
 }
 
 const Proposals: FC<{ council: string }> = ({ council }) => (
@@ -340,16 +340,16 @@ const Proposals: FC<{ council: string }> = ({ council }) => (
     title="Review backlog"
     note={
       <>
-        Unlinked evidence keys with a proposed entity, STR mentions first. <code>same_name</code> and{' '}
-        <code>same_address</code> point at an entity already linked to the same name or address;{' '}
-        <code>owner_of_hosted</code> at the owner of a host&apos;s listings; <code>new</code> means no entity yet. Click
+        Unlinked evidence keys and who they might be, STR mentions first. <code>same_name</code> and{' '}
+        <code>same_address</code> point at someone already linked to the same name or address;{' '}
+        <code>owner_of_hosted</code> at the owner of a host&apos;s listings; <code>new</code> means nobody known fits. Click
         a command to copy it.
       </>
     }
   >
     <Table<ProposalRow>
       query={`
-        SELECT * FROM entity_link_proposals
+        SELECT * FROM name_link_proposals
         WHERE ${council === ALL ? 'true' : `list_contains(str_community_councils, ${lit(council)})`}
         ORDER BY priority DESC, name_key, address_key, rule
         LIMIT 200`}
@@ -360,9 +360,9 @@ const Proposals: FC<{ council: string }> = ({ council }) => (
         { key: 'str_mentions', label: 'STR', numeric: true },
         { key: 'rule', label: 'Rule' },
         {
-          key: 'entity_name',
-          label: 'Proposed entity',
-          render: (r) => (r.entity_id ? `${r.entity_id} ${r.entity_name}` : ''),
+          key: 'linked_name',
+          label: 'Might be',
+          render: (r) => (r.linked_id ? `${r.linked_id} ${r.linked_name}` : ''),
         },
         { key: 'shares_word', label: 'Shares word' },
         { key: 'related_keys', label: 'Related keys', render: (r) => firstFew(r.related_keys) },
@@ -377,55 +377,55 @@ const Proposals: FC<{ council: string }> = ({ council }) => (
   </Section>
 );
 
-const Conflicts: FC<{ setEntityId: (id: string) => void }> = ({ setEntityId }) => (
+const Conflicts: FC<{ setLinkedId: (id: string) => void }> = ({ setLinkedId }) => (
   <Section
     title="Conflicts"
-    note="Evidence keys whose decisions at the same specificity disagree: is for more than one entity, or is beside includes. Settle each with an is_not for the wrong entity, or with includes for each entity a name lists."
+    note="Evidence keys whose links at the same specificity disagree: is for more than one, or is beside includes. Settle each with an is_not for the wrong one, or with includes for each a name lists."
   >
     <Table<Record<string, unknown>>
       query={`
         SELECT name_key, address_key, any_value(name) AS example_name, any_value(address) AS example_address,
-          count(*) AS mentions, any_value(conflict_entity_ids) AS entity_ids
-        FROM entity_mentions_resolved WHERE status = 'conflict'
+          count(*) AS mentions, any_value(conflict_ids) AS linked_ids
+        FROM name_mentions_resolved WHERE status = 'conflict'
         GROUP BY name_key, address_key ORDER BY mentions DESC`}
       columns={[
         { key: 'example_name', label: 'Name' },
         { key: 'example_address', label: 'Address' },
         { key: 'mentions', label: 'Mentions', numeric: true },
         {
-          key: 'entity_ids',
-          label: 'Entities',
-          render: (r) => <EntityLinks ids={r.entity_ids} setEntityId={setEntityId} />,
+          key: 'linked_ids',
+          label: 'Linked to',
+          render: (r) => <IdLinks ids={r.linked_ids} setLinkedId={setLinkedId} />,
         },
       ]}
     />
   </Section>
 );
 
-const WidestEntities: FC<{
+const WidestLinked: FC<{
   council: string;
-  setEntityId: (id: string) => void;
-}> = ({ council, setEntityId }) => (
+  setLinkedId: (id: string) => void;
+}> = ({ council, setLinkedId }) => (
   <Section
-    title="Widest entities"
-    note="Entities linked to the most distinct names and addresses. An over-merged entity shows unrelated example names or mailing places here."
+    title="Widest"
+    note="The people and organizations linked to the most distinct names and addresses. One that is really several shows unrelated example names or mailing places here."
   >
     <Table<Record<string, unknown>>
       query={`
-        SELECT p.* FROM entities p
-        WHERE p.entity_id <> 'E000000' AND (${
+        SELECT p.* FROM people_and_orgs p
+        WHERE ${
           council === ALL
             ? 'true'
-            : `p.entity_id IN (
-          SELECT entity_id FROM entity_mention_links WHERE str_active AND ${councilWhere(council)})`
-        })
+            : `p.linked_id IN (
+          SELECT linked_id FROM name_links WHERE str_active AND ${councilWhere(council)})`
+        }
         ORDER BY p.name_keys + p.address_keys DESC, p.mentions DESC
         LIMIT 50`}
       columns={[
         {
-          key: 'entity_id',
-          label: 'Entity',
-          render: (r) => <EntityLink id={r.entity_id} setEntityId={setEntityId} />,
+          key: 'linked_id',
+          label: 'Id',
+          render: (r) => <IdLink id={r.linked_id} setLinkedId={setLinkedId} />,
         },
         { key: 'kind', label: 'Kind' },
         { key: 'name', label: 'Name' },
@@ -439,18 +439,18 @@ const WidestEntities: FC<{
   </Section>
 );
 
-const SharedKeys: FC<{ setEntityId: (id: string) => void }> = ({ setEntityId }) => (
+const SharedKeys: FC<{ setLinkedId: (id: string) => void }> = ({ setLinkedId }) => (
   <Section
-    title="Addresses shared by several entities"
-    note="Non-mail-drop address keys whose mentions link to more than one entity group. Often a couple, or a person and their LLC, without a relation, or a mail drop not yet recorded."
+    title="Addresses shared by several"
+    note="Non-mail-drop address keys whose mentions link to more than one owner group. Often a couple, or a person and their LLC, without a relation, or a mail drop not yet recorded."
   >
     <Table<Record<string, unknown>>
       query={`
-        SELECT r.address_key, count(DISTINCT g.group_id) AS groups, list(DISTINCT r.entity_id ORDER BY r.entity_id) AS entity_ids,
+        SELECT r.address_key, count(DISTINCT g.group_id) AS groups, list(DISTINCT r.linked_id ORDER BY r.linked_id) AS linked_ids,
           list(DISTINCT r.name ORDER BY r.name)[:6] AS example_names
-        FROM entity_mention_links r
-        JOIN entity_groups g USING (entity_id)
-        WHERE r.address_key <> '' AND r.entity_id <> 'E000000'
+        FROM name_links r
+        JOIN owner_groups g USING (linked_id)
+        WHERE r.address_key <> ''
           AND r.address_key NOT IN (SELECT address_key FROM curated_mail_drops)
         GROUP BY r.address_key HAVING count(DISTINCT g.group_id) > 1
         ORDER BY groups DESC, r.address_key LIMIT 100`}
@@ -458,9 +458,9 @@ const SharedKeys: FC<{ setEntityId: (id: string) => void }> = ({ setEntityId }) 
         { key: 'address_key', label: 'Address key' },
         { key: 'groups', label: 'Groups', numeric: true },
         {
-          key: 'entity_ids',
-          label: 'Entities',
-          render: (r) => <EntityLinks ids={r.entity_ids} setEntityId={setEntityId} />,
+          key: 'linked_ids',
+          label: 'Linked to',
+          render: (r) => <IdLinks ids={r.linked_ids} setLinkedId={setLinkedId} />,
         },
         { key: 'example_names', label: 'Names' },
       ]}
@@ -468,20 +468,19 @@ const SharedKeys: FC<{ setEntityId: (id: string) => void }> = ({ setEntityId }) 
   </Section>
 );
 
-const UnmatchedDecisions: FC = () => (
+const UnmatchedFacts: FC = () => (
   <Section
-    title="Decisions matching no mention"
-    note="A source changed its spelling, or the key functions changed. These decisions do nothing until a mention has their evidence key again."
+    title="Links matching no mention"
+    note="A source changed its spelling, or the key functions changed. These links do nothing until a mention has their evidence key again."
   >
     <Table<Record<string, unknown>>
-      query={`SELECT * FROM entity_decisions_unmatched ORDER BY seq DESC LIMIT 200`}
+      query={`SELECT * FROM name_facts_unmatched ORDER BY decided_on DESC, name_key LIMIT 200`}
       columns={[
-        { key: 'seq', label: 'Seq', numeric: true },
         { key: 'decided_by', label: 'By' },
         { key: 'name_key', label: 'Name key' },
         { key: 'address_key', label: 'Address key' },
         { key: 'verdict', label: 'Verdict' },
-        { key: 'entity_id', label: 'Entity' },
+        { key: 'linked_id', label: 'Id' },
         { key: 'example_name', label: 'Example' },
       ]}
     />
@@ -491,10 +490,10 @@ const UnmatchedDecisions: FC = () => (
 const MailDropProposals: FC = () => (
   <Section
     title="Possible mail drops"
-    note="Addresses shared by many unrelated surnames: mailbox stores, offices, apartment buildings without unit numbers. Record one with pnpm entities mail-drop so it stops joining names."
+    note="Addresses shared by many unrelated surnames: mailbox stores, offices, apartment buildings without unit numbers. Record one with pnpm names mail-drop so it stops joining names."
   >
     <Table<Record<string, unknown>>
-      query={`SELECT * FROM entity_mail_drop_proposals ORDER BY surnames DESC LIMIT 50`}
+      query={`SELECT * FROM mail_drop_proposals ORDER BY surnames DESC LIMIT 50`}
       columns={[
         { key: 'address_key', label: 'Address key' },
         { key: 'surnames', label: 'Surnames', numeric: true },
@@ -504,7 +503,7 @@ const MailDropProposals: FC = () => (
           key: 'command',
           label: 'Command',
           render: (r) => (
-            <Command text={`pnpm entities mail-drop ${shell(String(r.address_key))} --by YOU --note ''`} />
+            <Command text={`pnpm names mail-drop ${shell(String(r.address_key))} --by YOU --note ''`} />
           ),
         },
       ]}
@@ -512,18 +511,18 @@ const MailDropProposals: FC = () => (
   </Section>
 );
 
-const DecisionLog: FC = () => (
-  <Section title="Decision log" note="Decisions in force, by who made them and their verdict.">
+const ByReviewer: FC = () => (
+  <Section title="Links by reviewer" note="Links in the files, by who made them and their verdict.">
     <Table<Record<string, unknown>>
       query={`
-        SELECT decided_by, verdict, address_key = '' AS any_address, count(*) AS decisions,
+        SELECT decided_by, verdict, address_key = '' AS any_address, count(*) AS links,
           max(decided_on) AS last_decided
-        FROM entity_decisions GROUP BY ALL ORDER BY decisions DESC`}
+        FROM name_facts GROUP BY ALL ORDER BY links DESC`}
       columns={[
         { key: 'decided_by', label: 'By' },
         { key: 'verdict', label: 'Verdict' },
         { key: 'any_address', label: 'Any address' },
-        { key: 'decisions', label: 'Decisions', numeric: true },
+        { key: 'links', label: 'Links', numeric: true },
         {
           key: 'last_decided',
           label: 'Last',
@@ -534,35 +533,35 @@ const DecisionLog: FC = () => (
   </Section>
 );
 
-const EntityLookup: FC<{
-  entityId: string | null;
-  setEntityId: (id: string | null) => void;
-}> = ({ entityId, setEntityId }) => {
+const Lookup: FC<{
+  linkedId: string | null;
+  setLinkedId: (id: string | null) => void;
+}> = ({ linkedId, setLinkedId }) => {
   const [search, setSearch] = useState('');
   const term = search.trim();
   return (
-    <Section title="Look up" note="Search mentions by name or address, or open an entity by id.">
+    <Section title="Look up" note="Search mentions by name or address, or open one by id.">
       <div className="flex gap-2">
         <input
           className="bg-background w-96 rounded-md border px-2 py-1"
-          placeholder="Name, address, or E000123"
+          placeholder="Name, address, psnvoter123 or orgstate123"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key === 'Enter' && /^E\d{6}$/.test(term)) setEntityId(term);
+            if (e.key === 'Enter' && ID.test(term)) setLinkedId(term);
           }}
         />
-        {entityId && (
-          <button className="text-muted-foreground hover:text-foreground" onClick={() => setEntityId(null)}>
-            close {entityId}
+        {linkedId && (
+          <button className="text-muted-foreground hover:text-foreground" onClick={() => setLinkedId(null)}>
+            close {linkedId}
           </button>
         )}
       </div>
-      {term.length >= 3 && !/^E\d{6}$/.test(term) && (
+      {term.length >= 3 && !ID.test(term) && (
         <Table<Record<string, unknown>>
           query={`
-            SELECT source, role, name, address, name_key, address_key, status, entity_ids, str_active
-            FROM entity_mentions_resolved
+            SELECT source, role, name, address, name_key, address_key, status, linked_ids, str_active
+            FROM name_mentions_resolved
             WHERE name ILIKE ${lit(`%${term}%`)} OR address ILIKE ${lit(`%${term}%`)}
             ORDER BY str_active DESC, name LIMIT 100`}
           columns={[
@@ -573,31 +572,31 @@ const EntityLookup: FC<{
             { key: 'str_active', label: 'STR' },
             { key: 'status', label: 'Status' },
             {
-              key: 'entity_ids',
-              label: 'Entities',
-              render: (r) => <EntityLinks ids={r.entity_ids} setEntityId={setEntityId} />,
+              key: 'linked_ids',
+              label: 'Linked to',
+              render: (r) => <IdLinks ids={r.linked_ids} setLinkedId={setLinkedId} />,
             },
           ]}
         />
       )}
-      {entityId && <EntityDetail entityId={entityId} setEntityId={setEntityId} />}
+      {linkedId && <Detail linkedId={linkedId} setLinkedId={setLinkedId} />}
     </Section>
   );
 };
 
-const EntityDetail: FC<{
-  entityId: string;
-  setEntityId: (id: string) => void;
-}> = ({ entityId, setEntityId }) => (
+const Detail: FC<{
+  linkedId: string;
+  setLinkedId: (id: string) => void;
+}> = ({ linkedId, setLinkedId }) => (
   <div className="flex flex-col gap-3 rounded-md border p-3">
     <Table<Record<string, unknown>>
-      query={`SELECT * EXCLUDE (note, example_names, roles) FROM entities WHERE entity_id = ${lit(entityId)}`}
+      query={`SELECT * EXCLUDE (note, example_names, roles) FROM people_and_orgs WHERE linked_id = ${lit(linkedId)}`}
       columns={[
-        { key: 'entity_id', label: 'Entity' },
+        { key: 'linked_id', label: 'Id' },
         {
           key: 'group_id',
           label: 'Group',
-          render: (r) => <EntityLink id={r.group_id} setEntityId={setEntityId} />,
+          render: (r) => <IdLink id={r.group_id} setLinkedId={setLinkedId} />,
         },
         { key: 'kind', label: 'Kind' },
         { key: 'name', label: 'Name' },
@@ -611,23 +610,23 @@ const EntityDetail: FC<{
           label: 'Homeowner exemption at',
         },
       ]}
-      empty={`${entityId} is not in entities.csv.`}
+      empty={`${linkedId} is not in the files under curated/names/.`}
     />
     <Table<Record<string, unknown>>
       query={`
-        SELECT entity_id, relation, other_entity_id, decided_by, note FROM entity_relations
-        WHERE entity_id = ${lit(entityId)} OR other_entity_id = ${lit(entityId)}`}
+        SELECT linked_id, relation, org_id, decided_by, note FROM org_relations
+        WHERE linked_id = ${lit(linkedId)} OR org_id = ${lit(linkedId)}`}
       columns={[
         {
-          key: 'entity_id',
-          label: 'Entity',
-          render: (r) => <EntityLink id={r.entity_id} setEntityId={setEntityId} />,
+          key: 'linked_id',
+          label: 'Id',
+          render: (r) => <IdLink id={r.linked_id} setLinkedId={setLinkedId} />,
         },
         { key: 'relation', label: 'Relation' },
         {
-          key: 'other_entity_id',
+          key: 'org_id',
           label: 'Of',
-          render: (r) => <EntityLink id={r.other_entity_id} setEntityId={setEntityId} />,
+          render: (r) => <IdLink id={r.org_id} setLinkedId={setLinkedId} />,
         },
         { key: 'decided_by', label: 'By' },
         { key: 'note', label: 'Note' },
@@ -636,8 +635,8 @@ const EntityDetail: FC<{
     />
     <Table<Record<string, unknown>>
       query={`
-        SELECT source, role, record_key, name, address, community_council, str_active, linked_by, entities_named
-        FROM entity_mention_links WHERE entity_id = ${lit(entityId)}
+        SELECT source, role, record_key, name, address, community_council, str_active, linked_by, ids_named
+        FROM name_links WHERE linked_id = ${lit(linkedId)}
         ORDER BY str_active DESC, role, name LIMIT 500`}
       columns={[
         { key: 'source', label: 'Source' },
@@ -648,7 +647,7 @@ const EntityDetail: FC<{
         { key: 'community_council', label: 'Council' },
         { key: 'str_active', label: 'STR' },
         { key: 'linked_by', label: 'Linked by' },
-        { key: 'entities_named', label: 'Entities named', numeric: true },
+        { key: 'ids_named', label: 'Named', numeric: true },
       ]}
       empty="No mentions."
     />

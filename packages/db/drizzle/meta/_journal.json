@@ -232,6 +232,41 @@
       "when": 1798242545628,
       "tag": "0032_resolved_dwelling_views",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1798244106305,
+      "tag": "0033_shown_registration_elsewhere",
+      "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1798244642122,
+      "tag": "0034_keep_departed",
+      "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1798245237070,
+      "tag": "0035_drop_entities",
+      "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1798245238670,
+      "tag": "0036_people_and_orgs",
+      "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1798245251343,
+      "tag": "0037_name_views",
+      "breakpoints": true
     }
   ]
 }

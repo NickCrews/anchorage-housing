@@ -1,0 +1,13 @@
+address_key,decided_on,decided_by,note
+200 W 34TH AVE 99503,2026-12-14,claude,Mailbox store: PMB numbers in owner names
+205 E DIMOND BLVD 99515,2026-12-14,claude,Mailbox store: PMB numbers in owner names
+836 M ST 99501,2026-12-14,claude,A building whose owners give no unit number
+1120 HUFFMAN RD 99515,2026-12-14,claude,Mailbox store: PMB numbers in owner names
+1200 I ST 99501,2026-12-14,claude,A building whose owners give no unit number
+2440 E TUDOR RD 99507,2026-12-14,claude,Mailbox store: PMB numbers in owner names
+3705 ARCTIC BLVD 99503,2026-12-14,claude,"Mailbox store: owners write their PMB into the owner name, or leave it out"
+4333 SAN ERNESTO AVE 99508,2026-12-14,claude,One street address for many unrelated owners with no unit: a park or complex
+4650 REKA DR 99508,2026-12-14,claude,One street address for many unrelated owners with no unit: a park or complex
+8050 PIONEER DR 99504,2026-12-14,claude,One street address for many unrelated owners with no unit: a park or complex
+8101 PECK AVE 99504,2026-12-14,claude,One street address for many unrelated owners with no unit: a park or complex
+11324 DISCOVERY VIEW DR 99515,2026-12-14,claude,A building whose owners give no unit number

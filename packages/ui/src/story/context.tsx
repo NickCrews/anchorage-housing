@@ -1,7 +1,7 @@
 import { createContext, useContext, useMemo, type FC, type ReactNode } from 'react';
 import { isoDate } from '../format';
 import { useRow } from '../lib/query';
-import type { Assumptions, Model } from '../model/assumptions';
+import type { Assumptions, Model } from '@anchorage-housing/booking-model/assumptions';
 import { useRoomStore } from '../store';
 
 export interface Meta {

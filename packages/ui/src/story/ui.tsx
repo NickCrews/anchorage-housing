@@ -7,6 +7,7 @@ export const COLOR = {
   bookedInferred: 'hsl(12 70% 72%)',
   blocked: 'hsl(215 14% 62%)',
   available: 'hsl(173 58% 39%)',
+  unsold: 'hsl(278 45% 55%)',
   primary: 'hsl(221 70% 50%)',
   muted: 'hsl(215 16% 80%)',
   band: 'hsl(221 70% 50% / 0.18)',

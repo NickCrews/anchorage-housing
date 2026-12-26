@@ -81,12 +81,6 @@ export async function createTable(connector: DuckDbConnector, table: string, sta
   if (key) unkept.push({ key, table });
 }
 
-/** Creates a view that later tables read, so a change to it recomputes them. */
-export async function createView(connector: DuckDbConnector, statement: string): Promise<void> {
-  statements += `${statement}\n`;
-  await connector.execute(statement).result;
-}
-
 /** Computes `view` once: replaces it with a table of its rows. */
 export async function materialize(connector: DuckDbConnector, view: string): Promise<void> {
   const definition = await connector.query(`SELECT sql FROM duckdb_views() WHERE NOT internal AND database_name = current_database() AND view_name = '${view}'`);

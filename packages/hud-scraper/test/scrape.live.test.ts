@@ -14,7 +14,7 @@ import { join } from 'node:path';
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { connect } from '@anchorage-housing/db/connect';
+import { connectTest } from '@anchorage-housing/db/testDatabase';
 import type { Database } from '@anchorage-housing/db/database';
 import { todayUtc } from '@anchorage-housing/utils/dates';
 
@@ -62,7 +62,7 @@ describe('the live HUD User API', { tags: ['network', 'hud-api-key'] }, () => {
     dir = await mkdtemp(join(tmpdir(), 'anchorage-housing-hud-live-'));
     const dbPath = join(dir, 'db.duckdb');
     passed = await scrapeHud({ dbPath, scrapeDate, token });
-    db = await connect(dbPath);
+    db = await connectTest(dbPath);
   });
 
   afterAll(async () => {

@@ -1,3 +1,4 @@
+import { Link } from '@tanstack/react-router';
 import { ExternalLink, Link as LinkIcon } from 'lucide-react';
 import { useEffect, useState, type FC, type ReactNode } from 'react';
 
@@ -5,6 +6,8 @@ import { Loading } from '../components/Loading';
 import { Estimated, YourAssumptions } from '../estimates/Estimated';
 import { mediumDate } from '../format';
 import { SOURCES } from '../site/sources';
+import { Timeline } from '../estimates/Timeline';
+import { ESTIMATES_PAGE } from '../reports/paths';
 import { ListingEarnings } from './ListingEarnings';
 import { titleCaseAddress } from './address';
 import { ColumnTip } from './ColumnTip';
@@ -14,8 +17,8 @@ import { RecordMap } from './RecordMap';
 import { closeRecord, hrefOf, replaceTopRecord, useRoute, type OpenRecord } from './route';
 import { sqlString, useQuery, type Row } from './sql';
 import { TypeTip } from './TypeTip';
-import { ENTITY_KIND } from './values';
-import { isEntity, RECORDS, typeOfKind, type Column, type RecordType } from './types';
+import { PERSON_OR_ORG_KIND } from './values';
+import { isPersonOrOrg, RECORDS, type Column, type RecordType } from './types';
 
 /**
  * The record dialogs the URL lists, stacked over whatever page is open. Esc,
@@ -56,11 +59,16 @@ export const RecordDialogs: FC = () => {
 const table = (type: RecordType) => `records_${RECORDS[type].plural}`;
 
 /**
- * Where a link to a dwelling that no longer has that id leads. An id is made
- * from what identified the dwelling: a listing or registration, which is in
- * another one now, or a unit of a parcel.
+ * Where a link to a record that no longer has that id leads. A dwelling's id is
+ * made from what identified it: a listing or registration, which is in another
+ * one now, or a unit of a parcel. A person or company can turn out to be one
+ * the State has on file, whose id they then take.
  */
-function movedSql(id: string): string | null {
+function movedSql(type: RecordType, id: string): string | null {
+  if (isPersonOrOrg(type)) {
+    return `SELECT CASE WHEN starts_with(linked_id, 'psn') THEN 'person' ELSE 'company' END AS type, linked_id AS id FROM curated_former_ids WHERE former_id = ${sqlString(id)}`;
+  }
+  if (type !== 'dwelling') return null;
   const [, from, key] = /^dwl(listing|registration|parcel)([A-Z0-9]+)/.exec(id) ?? [];
   if (!from) return null;
   return from === 'parcel'
@@ -72,14 +80,8 @@ const RecordDetail: FC<{ record: OpenRecord; top: boolean; depth: number }> = ({
   const { type, id } = record;
   const info = RECORDS[type];
   const { rows, loading, error } = useQuery(`SELECT * FROM ${table(type)} WHERE id = ${sqlString(id)}`);
-  const { rows: moves } = useQuery(type === 'dwelling' && !loading && rows.length === 0 ? movedSql(id) : null);
+  const { rows: moves } = useQuery(!loading && rows.length === 0 ? movedSql(type, id) : null);
   const moved = moves[0];
-  // A link that calls a person a company, or the reverse, leads to the one it is.
-  const { rows: entities } = useQuery(isEntity(type) && !loading && rows.length === 0 ? `SELECT kind FROM records_entities WHERE id = ${sqlString(id)}` : null);
-  const kind = entities[0]?.kind as string | undefined;
-  useEffect(() => {
-    if (top && kind && typeOfKind(kind) !== type) replaceTopRecord(typeOfKind(kind), id);
-  }, [top, kind, type, id]);
   useEffect(() => {
     if (top && moved) replaceTopRecord(moved.type as RecordType, String(moved.id));
   }, [top, moved]);
@@ -94,7 +96,7 @@ const RecordDetail: FC<{ record: OpenRecord; top: boolean; depth: number }> = ({
         <div className="min-w-0 flex-1">
           <p className="text-muted-foreground flex items-center gap-1.5 text-xs">
             <TypeIcon type={type} kind={row?.kind as string | undefined} />
-            {row && isEntity(type) ? ENTITY_KIND.names![String(row.kind)] : info.singular}
+            {row && isPersonOrOrg(type) ? PERSON_OR_ORG_KIND.names![String(row.kind)] : info.singular}
             <TypeTip type={type} />
           </p>
           <h2 className="truncate text-lg font-semibold">{row ? recordName(type, String(row.label)) : loading ? '…' : id}</h2>
@@ -127,14 +129,14 @@ const RecordDetail: FC<{ record: OpenRecord; top: boolean; depth: number }> = ({
           </div>
         ) : !row ? (
           <p className="text-muted-foreground">
-            {moved ? 'What is known of this dwelling has changed; opening where it is now.' : `The database has no ${info.singular.toLowerCase()} ${id}.`}
+            {moved ? `More is known of this ${info.singular.toLowerCase()} now; opening it.` : `The database has no ${info.singular.toLowerCase()} ${id}.`}
           </p>
         ) : (
           <>
             {/* One map at a time: a browser allows a page only so many. */}
             {top ? <RecordMap type={type} row={row} /> : <div className="bg-muted mb-5 h-64 rounded-md border" />}
             <Fields type={type} row={row} />
-            {isEntity(type) && (
+            {isPersonOrOrg(type) && (
               <section className="mt-6">
                 <h3 className="mb-2 border-b pb-1 font-semibold">Locations</h3>
                 <Fields type={type} row={row} group="locations" />
@@ -157,6 +159,20 @@ const RecordDetail: FC<{ record: OpenRecord; top: boolean; depth: number }> = ({
                     <ListingEarnings id={id} />
                   </>
                 )}
+              </section>
+            )}
+            {type === 'listing' && (
+              <section className="mt-6">
+                <h3 className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 border-b pb-1 font-semibold">
+                  Booking timeline
+                  <span className="text-muted-foreground ml-auto text-xs font-normal">
+                    <Link to={ESTIMATES_PAGE} className="hover:text-foreground underline">How we tell guests from hosts</Link>
+                  </span>
+                </h3>
+                <p className="text-muted-foreground mb-3 text-xs">
+                  Airbnb never says whether a closed night was booked. This is what we saw each day we looked, and what we make of it.
+                </p>
+                <Timeline key={id} id={id} />
               </section>
             )}
             <Freshness type={type} row={row} />

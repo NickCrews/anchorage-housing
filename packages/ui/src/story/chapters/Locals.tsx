@@ -7,7 +7,7 @@ import { useStory } from '../context';
 import { useStartedMonths } from '../hooks';
 import { axisProps, Caveat, CATEGORY, ChartBox, N, Segmented, Select, tooltipProps } from '../ui';
 import { selectedListingsSql, useXf } from '../xf/context';
-import { LIVES_THERE_SQL } from '../../model/listings';
+import { LIVES_THERE_SQL } from '@anchorage-housing/booking-model/listings';
 import { TABLE_COLUMNS, valueFill } from '../xf/table';
 import { XfProvider } from '../xf/XfProvider';
 import { XfSide } from '../xf/XfSide';
@@ -21,12 +21,12 @@ const RESIDENCE = LIVES_THERE_SQL;
  * resident owner.
  */
 const noResidentSql = (month: string, where = 'true') => `
-  SELECT l.*, m.nights_available + m.nights_booked AS nights_offered, m.nights
+  SELECT l.*, m.nights_offered, m.nights
   FROM est_listing_months m JOIN est_listings l USING (listing_id)
   WHERE m.month = DATE '${month}' AND l.listing_kind = 'Entire home'
     AND ${where}
     AND l.owner_name IS NOT NULL AND NOT l.owner_occupied_exemption
-    AND (m.nights_available + m.nights_booked) >= m.nights / 2
+    AND m.nights_offered >= m.nights / 2
 `;
 
 type View = 'councils' | 'noResident';

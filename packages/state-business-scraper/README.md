@@ -167,8 +167,9 @@ Figures below are from 2026-12-14 to 2026-12-18.
   so it is a lookup by hand. See
   [#133](https://github.com/NickCrews/anchorage-housing/issues/133).
 - **Snapshots only.** Every table is replaced whole by each scrape. A
-  change of officials, a lapsed license or a dissolved entity leaves no
-  trace.
+  change of officials or a lapsed license leaves no trace. An entity that
+  leaves the file, as a dissolved one does, is kept in
+  `former_state_entities`, with its officials.
 
 ## Example rows
 

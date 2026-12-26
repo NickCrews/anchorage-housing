@@ -1,0 +1,24 @@
+{
+  "name": "@anchorage-housing/booking-model",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Estimates which nights of Airbnb listings guests booked, and the occupancy, earnings and FREHM that follow, as SQL that runs in the browser and in Node.",
+  "license": "MIT",
+  "exports": {
+    "./*": "./src/*.ts"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@anchorage-housing/utils": "workspace:*"
+  },
+  "devDependencies": {
+    "@duckdb/node-api": "1.5.5-r.4",
+    "@types/node": "^24.0.0",
+    "typescript": "5.9.2",
+    "vitest": "^4.1.11"
+  }
+}
