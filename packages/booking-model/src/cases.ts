@@ -110,7 +110,7 @@ export const CASES: Case[] = [
     ],
     settled: false,
     hard: 'These nights were closed on our first look, so we never saw them close in pieces. The calendar alone gives 18 nights and no clue.',
-    verdict: `Two guests wrote reviews, on days 12 and 21, and each stayed "a few nights": at most ${FEW}. So we count up to ${FEW} nights before each checkout, and judge what is left as shorter closings.`,
+    verdict: `Two guests wrote reviews, on days 12 and 21, and each stayed "a few nights": at most ${FEW}. So we count up to ${FEW} nights before each checkout, and count the rest at half: about that many leftovers turn out to be guests.`,
   },
   {
     id: 'short-closing',
