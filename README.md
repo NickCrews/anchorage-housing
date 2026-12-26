@@ -38,10 +38,10 @@ number.
 | HUD | Fair Market Rents for every Alaska borough and census area |
 | The State of Alaska | business licenses; companies and their members and officers; the voter list |
 
-Two things are built on top of the sources, each with a stable id:
+Two things are built on top of the sources:
 
-- **Dwellings**: every living unit the Muni counts on a residential parcel, and
-  the registrations and listings that belong to it.
+- **Dwellings**: each one that can be told apart, and the registrations and
+  listings that belong to it. The rest are counted on their parcel.
 - **Entities**: the people, companies and trusts behind the names in the
   sources, as reviewers have linked them.
 
@@ -90,7 +90,7 @@ Good places to start:
 | Table or view | One row per |
 | --- | --- |
 | `property_parcels` | Muni parcel |
-| `dwellings` | dwelling, with its parcel, owner, registrations and listings |
+| `dwellings` | dwelling that can be told apart, with its parcel, owner, registrations and listings |
 | `listings_active_with_registration` | active Airbnb listing, with the registration it shows |
 | `calendar_current` | listing and night: open or closed |
 | `registrations` | short-term rental registration |

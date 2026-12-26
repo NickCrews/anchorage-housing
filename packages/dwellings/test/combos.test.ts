@@ -3,9 +3,9 @@
 import { describe, expect, it } from 'vitest';
 
 import type { Database } from '@anchorage-housing/db/database';
-import { airbnbCalendarStatus, airbnbListingObservations, airbnbScrapeRuns, curatedDwellingDecisions } from '@anchorage-housing/db/schema';
+import { airbnbCalendarStatus, airbnbListingObservations, airbnbScrapeRuns, curatedListingDwellings, curatedListingRegistrations } from '@anchorage-housing/db/schema';
 
-import { assignDwellings } from '../src/assign.ts';
+import { resolveDwellings } from '../src/resolve.ts';
 import { freshDb, parcel, register } from './seed.ts';
 
 const TODAY = '2026-12-01';
@@ -49,8 +49,8 @@ async function sameCalendar(db: Database, listings: { id: bigint; bedrooms: numb
 
 const placed = (db: Database, listing: string) =>
   db.rows(
-    `SELECT m.rule, d.address FROM dwelling_members m JOIN dwellings d USING (dwelling_id)
-     WHERE m.source = 'listing' AND m.source_id = '${listing}' ORDER BY d.address`,
+    `SELECT l.rule, d.address FROM dwelling_listings l JOIN dwellings d USING (dwelling_id)
+     WHERE l.listing_id = '${listing}' ORDER BY d.address`,
   );
 
 /** A duplex whose units A and B are registered as STR1 and STR2. */
@@ -70,11 +70,23 @@ describe('a listing that follows smaller ones', () => {
       { id: 11n, bedrooms: 3, registrationId: 'STR1' },
       { id: 12n, bedrooms: 2, registrationId: 'STR2' },
     ]);
-    await assignDwellings(db, TODAY);
+    await resolveDwellings(db);
     expect(await placed(db, '10')).toEqual([
-      { rule: 'combo@2', address: '1 A ST #A' },
-      { rule: 'combo@2', address: '1 A ST #B' },
+      { rule: 'combo', address: '1 A ST #A' },
+      { rule: 'combo', address: '1 A ST #B' },
     ]);
+  });
+
+  it('is only in the dwelling of the registration a reviewer matched it to', async () => {
+    const db = await duplex();
+    await sameCalendar(db, [
+      { id: 10n, bedrooms: 5, registrationId: null },
+      { id: 11n, bedrooms: 3, registrationId: 'STR1' },
+      { id: 12n, bedrooms: 2, registrationId: 'STR2' },
+    ]);
+    await db.appendRows(curatedListingRegistrations, [{ listingId: 10n, registrationId: 'STR1', verdict: 'is', decidedOn: TODAY, decidedBy: 'nick', note: 'why' }]);
+    await resolveDwellings(db);
+    expect(await placed(db, '10')).toEqual([{ rule: 'matched', address: '1 A ST #A' }]);
   });
 
   it('is a listing of the one dwelling they are all in', async () => {
@@ -85,8 +97,8 @@ describe('a listing that follows smaller ones', () => {
       { id: 10n, bedrooms: 3, registrationId: 'STR1' },
       { id: 11n, bedrooms: 1, registrationId: 'STR1' },
     ]);
-    await assignDwellings(db, TODAY);
-    expect(await placed(db, '10')).toEqual([{ rule: 'printed_id@1', address: '1 A ST' }]);
+    await resolveDwellings(db);
+    expect(await placed(db, '10')).toEqual([{ rule: 'shown', address: '1 A ST' }]);
   });
 
   it('is in the dwelling of its own registration when it follows only a neighbor', async () => {
@@ -95,8 +107,8 @@ describe('a listing that follows smaller ones', () => {
       { id: 10n, bedrooms: 3, registrationId: 'STR1' },
       { id: 11n, bedrooms: 2, registrationId: 'STR2' },
     ]);
-    await assignDwellings(db, TODAY);
-    expect(await placed(db, '10')).toEqual([{ rule: 'printed_id@1', address: '1 A ST #A' }]);
+    await resolveDwellings(db);
+    expect(await placed(db, '10')).toEqual([{ rule: 'shown', address: '1 A ST #A' }]);
   });
 
   it('joins their dwelling when it shows no registration', async () => {
@@ -105,28 +117,23 @@ describe('a listing that follows smaller ones', () => {
       { id: 10n, bedrooms: 4, registrationId: null },
       { id: 11n, bedrooms: 2, registrationId: null },
     ]);
-    await assignDwellings(db, TODAY);
-    expect(await placed(db, '10')).toEqual([{ rule: 'combo@2', address: null }]);
+    await resolveDwellings(db);
+    expect(await placed(db, '10')).toEqual([{ rule: 'combo', address: null }]);
     expect(await db.rows('SELECT listing_ids FROM dwellings')).toEqual([{ listing_ids: ['10', '11'] }]);
-    expect(await assignDwellings(db, '2026-12-02')).toEqual({ minted: 0, assigned: 0, ended: 0 });
   });
 
-  it('is in the dwellings decisions put them in', async () => {
+  it('follows its parts where a reviewer puts them', async () => {
     const db = await duplex();
     await sameCalendar(db, [
       { id: 10n, bedrooms: 5, registrationId: 'STR1' },
       { id: 11n, bedrooms: 3, registrationId: 'STR1' },
       { id: 12n, bedrooms: 2, registrationId: 'STR1' },
     ]);
-    await assignDwellings(db, TODAY);
-    const [b] = await db.rows<{ dwelling_id: string }>("SELECT dwelling_id FROM dwellings WHERE unit = 'B'");
-    await db.appendRows(curatedDwellingDecisions, [
-      { seq: 1, decidedOn: TODAY, decidedBy: 'nick', source: 'listing', sourceId: '12', verdict: 'is', dwellingId: b!.dwelling_id, room: null, note: null },
-    ]);
-    await assignDwellings(db, '2026-12-02');
-    expect((await placed(db, '10')).map((p) => p.address)).toEqual([
-      '1 A ST #A',
-      '1 A ST #B',
+    await db.appendRows(curatedListingDwellings, [{ listingId: 12n, parcelId: '1', unit: 'B', decidedOn: TODAY, decidedBy: 'nick', note: null }]);
+    await resolveDwellings(db);
+    expect(await placed(db, '10')).toEqual([
+      { rule: 'combo', address: '1 A ST #A' },
+      { rule: 'combo', address: '1 A ST #B' },
     ]);
   });
 });

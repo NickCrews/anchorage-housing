@@ -1,37 +1,32 @@
 /**
  * The hand-maintained files under `curated/dwellings/`: reading, checking and
- * appending. They hold every decision a person or agent made about
- * dwellings; the rules' placements live in the database
- * (`dwelling_assignments`), and the database holds a copy of these files
- * (`anchorage-housing dwellings load`).
+ * writing. They hold what a person or agent found about dwellings that the
+ * sources do not say or get wrong; the database holds a copy
+ * (`anchorage-housing dwellings load`), and the resolver reads it.
  *
- * - `dwellings.csv`: dwellings no rule found, created by hand.
- * - `decisions.csv`: append-only. Each row places a record in a dwelling
- *   ('is') or takes it out ('is_not'). To undo one, append another.
- * - `corrections.csv`: append-only. A value for one of a dwelling's fields;
- *   an empty value clears the correction.
- * - `merges.csv`: append-only. Two dwelling ids that are one dwelling.
- *   A merge into itself undoes its earlier merge.
+ * Reviewed facts, one per row, sorted, and edited in place. Git has their
+ * history. To undo a fact, delete its row.
+ *
+ * - `listing_dwellings.csv`: the parcel and unit a listing is at. Several rows
+ *   for a listing are several dwellings it rents out together.
+ * - `registration_dwellings.csv`: the parcel and unit a registration is for.
+ * - `listing_registrations.csv`: a registration that covers a listing ('is'),
+ *   or does not ('is_not'), whatever the listing shows.
+ * - `dwellings.csv`: dwellings no listing or registration shows.
+ *
+ * Lodgings:
+ *
  * - `lodgings.csv`: hotels, motels, inns, hostels and other lodgings, each on
  *   its parcel. A lodging is not a dwelling.
  * - `lodging_decisions.csv`: append-only. Each row says a listing, or every
  *   listing of a host, is or is not in a lodging. One about a listing
  *   outranks one about its host.
- * - `registration_matches.csv`: append-only. The registration that covers a
- *   listing whose page does not show it ('is'), or one that does not ('is_not').
  */
 
-import { appendFile, readFile, writeFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
-import {
-  DWELLING_CORRECTABLE_FIELDS,
-  DWELLING_SOURCES,
-  DWELLING_VERDICTS,
-  type DwellingCorrectableField,
-  type DwellingSource,
-  type DwellingVerdict,
-} from '@anchorage-housing/db/dwellingViews';
+import { FACT_VERDICTS, type FactVerdict } from '@anchorage-housing/db/dwellingViews';
 import {
   LODGING_KINDS,
   LODGING_SOURCES,
@@ -43,67 +38,64 @@ import {
 import { formatCsvRow, parseCsv, type CsvRow } from '@anchorage-housing/entities/csv';
 import { isIsoDate, type IsoDate } from '@anchorage-housing/utils/dates';
 
-import { isDwellingId, isLodgingId } from './ids.ts';
+import { isLodgingId } from './ids.ts';
+
+const REVIEW = ['decided_on', 'decided_by', 'note'] as const;
 
 export const FILES = {
-  dwellings: { name: 'dwellings.csv', header: ['dwelling_id', 'created_on', 'created_by', 'street', 'unit', 'parcel_id', 'note'] },
-  decisions: {
-    name: 'decisions.csv',
-    header: ['decided_on', 'decided_by', 'source', 'source_id', 'verdict', 'dwelling_id', 'room', 'note'],
-  },
-  corrections: { name: 'corrections.csv', header: ['decided_on', 'decided_by', 'dwelling_id', 'field', 'value', 'note'] },
-  merges: { name: 'merges.csv', header: ['decided_on', 'decided_by', 'dwelling_id', 'merged_into', 'note'] },
+  listingDwellings: { name: 'listing_dwellings.csv', header: ['listing_id', 'parcel_id', 'unit', ...REVIEW] },
+  registrationDwellings: { name: 'registration_dwellings.csv', header: ['registration_id', 'parcel_id', 'unit', ...REVIEW] },
+  listingRegistrations: { name: 'listing_registrations.csv', header: ['listing_id', 'registration_id', 'verdict', ...REVIEW] },
+  dwellings: { name: 'dwellings.csv', header: ['parcel_id', 'unit', ...REVIEW] },
   lodgings: { name: 'lodgings.csv', header: ['lodging_id', 'name', 'lodging_kind', 'parcel_id', 'decided_on', 'decided_by', 'evidence'] },
   lodgingDecisions: {
     name: 'lodging_decisions.csv',
     header: ['decided_on', 'decided_by', 'source', 'source_id', 'verdict', 'lodging_id', 'note'],
   },
-  registrationMatches: {
-    name: 'registration_matches.csv',
-    header: ['decided_on', 'decided_by', 'listing_id', 'registration_id', 'verdict', 'note'],
-  },
 } as const;
 
 type FileName = keyof typeof FILES;
 
-export interface CuratedDwelling {
-  dwellingId: string;
-  createdOn: IsoDate;
-  createdBy: string;
-  street: string;
-  unit: string;
+/** The columns that say what a fact is about: no two rows of its file have the same. */
+const FACT_KEYS = {
+  listingDwellings: ['listing_id', 'parcel_id', 'unit'],
+  registrationDwellings: ['registration_id'],
+  listingRegistrations: ['listing_id', 'registration_id'],
+  dwellings: ['parcel_id', 'unit'],
+} as const satisfies Partial<Record<FileName, readonly string[]>>;
+
+export type FactFile = keyof typeof FACT_KEYS;
+const FACT_FILES = Object.keys(FACT_KEYS) as FactFile[];
+
+/** Who recorded a fact, when and why. */
+export interface Review {
+  decidedOn: IsoDate;
+  decidedBy: string;
+  note: string;
+}
+
+export interface Place {
   parcelId: string;
-  note: string;
+  /**
+   * What tells the dwelling from the others on its parcel: its unit designator
+   * ('A'), its own street address where that differs ('1327 MEDFRA ST'), or a
+   * short name ('LOFT'). '' when only the parcel is known.
+   */
+  unit: string;
 }
 
-export interface Decision {
-  decidedOn: IsoDate;
-  decidedBy: string;
-  source: DwellingSource;
-  /** parcel_id, registration_id or listing_id. */
-  sourceId: string;
-  verdict: DwellingVerdict;
-  dwellingId: string;
-  room: string;
-  note: string;
+export interface ListingDwelling extends Place, Review {
+  listingId: string;
 }
 
-export interface Correction {
-  decidedOn: IsoDate;
-  decidedBy: string;
-  dwellingId: string;
-  field: DwellingCorrectableField;
-  /** '' clears the correction. */
-  value: string;
-  note: string;
+export interface RegistrationDwelling extends Place, Review {
+  registrationId: string;
 }
 
-export interface Merge {
-  decidedOn: IsoDate;
-  decidedBy: string;
-  dwellingId: string;
-  mergedInto: string;
-  note: string;
+export interface ListingRegistration extends Review {
+  listingId: string;
+  registrationId: string;
+  verdict: FactVerdict;
 }
 
 export interface Lodging {
@@ -129,26 +121,13 @@ export interface LodgingDecision {
   note: string;
 }
 
-/** What a row of `registration_matches.csv` says. */
-export const MATCH_VERDICTS = ['is', 'is_not'] as const;
-
-export interface RegistrationMatch {
-  decidedOn: IsoDate;
-  decidedBy: string;
-  listingId: string;
-  registrationId: string;
-  verdict: (typeof MATCH_VERDICTS)[number];
-  note: string;
-}
-
 export interface DwellingFiles {
-  dwellings: CuratedDwelling[];
-  decisions: Decision[];
-  corrections: Correction[];
-  merges: Merge[];
+  listingDwellings: ListingDwelling[];
+  registrationDwellings: RegistrationDwelling[];
+  listingRegistrations: ListingRegistration[];
+  dwellings: (Place & Review)[];
   lodgings: Lodging[];
   lodgingDecisions: LodgingDecision[];
-  registrationMatches: RegistrationMatch[];
 }
 
 async function readRows(dir: string, file: FileName): Promise<CsvRow[]> {
@@ -160,52 +139,29 @@ async function readRows(dir: string, file: FileName): Promise<CsvRow[]> {
   return rows;
 }
 
+const review = (r: CsvRow): Review => ({ decidedOn: r.decided_on!, decidedBy: r.decided_by!, note: r.note! });
+const place = (r: CsvRow): Place => ({ parcelId: r.parcel_id!, unit: r.unit! });
+
 /** Read the files. Throws if one is missing or malformed; `checkFiles` judges the values. */
 export async function readFiles(dir: string): Promise<DwellingFiles> {
-  const [dwellings, decisions, corrections, merges, lodgings, lodgingDecisions, registrationMatches] = await Promise.all([
+  const [listingDwellings, registrationDwellings, listingRegistrations, dwellings, lodgings, lodgingDecisions] = await Promise.all([
+    readRows(dir, 'listingDwellings'),
+    readRows(dir, 'registrationDwellings'),
+    readRows(dir, 'listingRegistrations'),
     readRows(dir, 'dwellings'),
-    readRows(dir, 'decisions'),
-    readRows(dir, 'corrections'),
-    readRows(dir, 'merges'),
     readRows(dir, 'lodgings'),
     readRows(dir, 'lodgingDecisions'),
-    readRows(dir, 'registrationMatches'),
   ]);
   return {
-    dwellings: dwellings.map((r) => ({
-      dwellingId: r.dwelling_id!,
-      createdOn: r.created_on!,
-      createdBy: r.created_by!,
-      street: r.street!,
-      unit: r.unit!,
-      parcelId: r.parcel_id!,
-      note: r.note!,
+    listingDwellings: listingDwellings.map((r) => ({ listingId: r.listing_id!, ...place(r), ...review(r) })),
+    registrationDwellings: registrationDwellings.map((r) => ({ registrationId: r.registration_id!, ...place(r), ...review(r) })),
+    listingRegistrations: listingRegistrations.map((r) => ({
+      listingId: r.listing_id!,
+      registrationId: r.registration_id!,
+      verdict: r.verdict as FactVerdict,
+      ...review(r),
     })),
-    decisions: decisions.map((r) => ({
-      decidedOn: r.decided_on!,
-      decidedBy: r.decided_by!,
-      source: r.source as DwellingSource,
-      sourceId: r.source_id!,
-      verdict: r.verdict as DwellingVerdict,
-      dwellingId: r.dwelling_id!,
-      room: r.room!,
-      note: r.note!,
-    })),
-    corrections: corrections.map((r) => ({
-      decidedOn: r.decided_on!,
-      decidedBy: r.decided_by!,
-      dwellingId: r.dwelling_id!,
-      field: r.field as DwellingCorrectableField,
-      value: r.value!,
-      note: r.note!,
-    })),
-    merges: merges.map((r) => ({
-      decidedOn: r.decided_on!,
-      decidedBy: r.decided_by!,
-      dwellingId: r.dwelling_id!,
-      mergedInto: r.merged_into!,
-      note: r.note!,
-    })),
+    dwellings: dwellings.map((r) => ({ ...place(r), ...review(r) })),
     lodgings: lodgings.map((r) => ({
       lodgingId: r.lodging_id!,
       name: r.name!,
@@ -216,83 +172,62 @@ export async function readFiles(dir: string): Promise<DwellingFiles> {
       evidence: r.evidence!,
     })),
     lodgingDecisions: lodgingDecisions.map((r) => ({
-      decidedOn: r.decided_on!,
-      decidedBy: r.decided_by!,
       source: r.source as LodgingSource,
       sourceId: r.source_id!,
       verdict: r.verdict as LodgingVerdict,
       lodgingId: r.lodging_id!,
-      note: r.note!,
-    })),
-    registrationMatches: registrationMatches.map((r) => ({
-      decidedOn: r.decided_on!,
-      decidedBy: r.decided_by!,
-      listingId: r.listing_id!,
-      registrationId: r.registration_id!,
-      verdict: r.verdict as RegistrationMatch['verdict'],
-      note: r.note!,
+      ...review(r),
     })),
   };
 }
 
-/**
- * Every problem with the files' values, as 'file line N: ...'. Empty when
- * they can be loaded. `knownIds` are the dwelling ids the rules minted; a
- * decision, correction or merge must name one of those or one in
- * dwellings.csv.
- */
-export function checkFiles(files: DwellingFiles, knownIds: ReadonlySet<string>): string[] {
-  const problems: string[] = [];
-  const created = new Set<string>();
-  files.dwellings.forEach((d, i) => {
-    const at = `${FILES.dwellings.name} line ${i + 2}`;
-    if (!isDwellingId(d.dwellingId)) problems.push(`${at}: dwelling_id ${JSON.stringify(d.dwellingId)} is not dwl and 22 base64url characters`);
-    if (created.has(d.dwellingId) || knownIds.has(d.dwellingId)) problems.push(`${at}: dwelling_id ${d.dwellingId} is used twice`);
-    created.add(d.dwellingId);
-    if (!isIsoDate(d.createdOn)) problems.push(`${at}: created_on ${JSON.stringify(d.createdOn)} is not YYYY-MM-DD`);
-    if (d.createdBy.trim() === '') problems.push(`${at}: no created_by`);
-    if (d.street.trim() === '' && d.parcelId.trim() === '') problems.push(`${at}: no street and no parcel_id`);
-  });
+const lineOf = (file: FileName, index: number) => `${FILES[file].name} line ${index + 2}`;
 
-  const exists = (id: string) => created.has(id) || knownIds.has(id);
-  const decided = (at: string, row: { decidedOn: string; decidedBy: string }) => {
-    if (!isIsoDate(row.decidedOn)) problems.push(`${at}: decided_on ${JSON.stringify(row.decidedOn)} is not YYYY-MM-DD`);
-    if (row.decidedBy.trim() === '') problems.push(`${at}: no decided_by`);
+const LISTING_ID = /^\d+$/;
+const REGISTRATION_ID = /^STR\d+$/;
+const PARCEL_ID = /^\d{11}$/;
+/** As the resolver writes units, so that one dwelling has one label. */
+const UNIT = /^[A-Z0-9][A-Z0-9 /'-]*$/;
+
+function reviewProblems(at: string, row: { decidedOn: string; decidedBy: string }): string[] {
+  const problems: string[] = [];
+  if (!isIsoDate(row.decidedOn)) problems.push(`${at}: decided_on ${JSON.stringify(row.decidedOn)} is not YYYY-MM-DD`);
+  if (row.decidedBy.trim() === '') problems.push(`${at}: no decided_by`);
+  return problems;
+}
+
+/** Every problem with the files' values, as 'file line N: ...'. Empty when they can be loaded. */
+export function checkFiles(files: DwellingFiles): string[] {
+  const problems: string[] = [];
+  const expect = (at: string, column: string, value: string, pattern: RegExp, what: string) => {
+    if (!pattern.test(value)) problems.push(`${at}: ${column} ${JSON.stringify(value)} is not ${what}`);
   };
-  const common = (at: string, row: { decidedOn: string; decidedBy: string; dwellingId: string }) => {
-    decided(at, row);
-    if (!exists(row.dwellingId)) problems.push(`${at}: dwelling_id ${row.dwellingId} is not a known dwelling`);
-  };
-  files.decisions.forEach((d, i) => {
-    const at = `${FILES.decisions.name} line ${i + 2}`;
-    common(at, d);
-    if (!DWELLING_SOURCES.includes(d.source)) problems.push(`${at}: source ${JSON.stringify(d.source)} is not one of ${DWELLING_SOURCES.join(', ')}`);
-    if (!DWELLING_VERDICTS.includes(d.verdict)) problems.push(`${at}: verdict ${JSON.stringify(d.verdict)} is not one of ${DWELLING_VERDICTS.join(', ')}`);
-    if (d.sourceId.trim() === '') problems.push(`${at}: no source_id`);
-    if (d.room !== '' && d.verdict !== 'is') problems.push(`${at}: a room goes with verdict is`);
+  for (const file of FACT_FILES) {
+    const seen = new Map<string, number>();
+    files[file].forEach((fact, i) => {
+      const at = lineOf(file, i);
+      const row = toRow(fact);
+      const key = FACT_KEYS[file].map((column) => row[column]).join(' ');
+      if (seen.has(key)) problems.push(`${at}: is about the same thing as line ${seen.get(key)}`);
+      seen.set(key, i + 2);
+      if ('listingId' in fact) expect(at, 'listing_id', fact.listingId, LISTING_ID, 'a number');
+      if ('registrationId' in fact) expect(at, 'registration_id', fact.registrationId, REGISTRATION_ID, 'STR and digits');
+      if ('parcelId' in fact) {
+        expect(at, 'parcel_id', fact.parcelId, PARCEL_ID, '11 digits');
+        if (fact.unit !== '') expect(at, 'unit', fact.unit, UNIT, 'capital letters, digits and spaces');
+      }
+      if ('verdict' in fact && !FACT_VERDICTS.includes(fact.verdict)) {
+        problems.push(`${at}: verdict ${JSON.stringify(fact.verdict)} is not one of ${FACT_VERDICTS.join(', ')}`);
+      }
+      problems.push(...reviewProblems(at, fact));
+    });
+  }
+  const covered = new Set<string>();
+  files.listingRegistrations.forEach((f, i) => {
+    if (f.verdict !== 'is') return;
+    if (covered.has(f.listingId)) problems.push(`${lineOf('listingRegistrations', i)}: listing ${f.listingId} already has a registration that covers it`);
+    covered.add(f.listingId);
   });
-  files.corrections.forEach((c, i) => {
-    const at = `${FILES.corrections.name} line ${i + 2}`;
-    common(at, c);
-    if (!DWELLING_CORRECTABLE_FIELDS.includes(c.field)) {
-      problems.push(`${at}: field ${JSON.stringify(c.field)} is not one of ${DWELLING_CORRECTABLE_FIELDS.join(', ')}`);
-    }
-    if (c.field === 'bedrooms' && c.value !== '' && !/^\d+$/.test(c.value)) problems.push(`${at}: bedrooms ${JSON.stringify(c.value)} is not a whole number`);
-  });
-  files.merges.forEach((m, i) => {
-    const at = `${FILES.merges.name} line ${i + 2}`;
-    common(at, m);
-    if (!exists(m.mergedInto)) problems.push(`${at}: merged_into ${m.mergedInto} is not a known dwelling`);
-  });
-  files.registrationMatches.forEach((m, i) => {
-    const at = `${FILES.registrationMatches.name} line ${i + 2}`;
-    decided(at, m);
-    if (!/^\d+$/.test(m.listingId)) problems.push(`${at}: listing_id ${JSON.stringify(m.listingId)} is not a number`);
-    if (m.registrationId.trim() === '') problems.push(`${at}: no registration_id`);
-    if (!MATCH_VERDICTS.includes(m.verdict)) problems.push(`${at}: verdict ${JSON.stringify(m.verdict)} is not one of ${MATCH_VERDICTS.join(', ')}`);
-  });
-  const cycle = mergeCycle(files.merges);
-  if (cycle) problems.push(`${FILES.merges.name}: the merges form a cycle: ${cycle.join(' -> ')}`);
   problems.push(...lodgingProblems(files));
   return problems;
 }
@@ -300,24 +235,20 @@ export function checkFiles(files: DwellingFiles, knownIds: ReadonlySet<string>):
 function lodgingProblems({ lodgings, lodgingDecisions }: DwellingFiles): string[] {
   const problems: string[] = [];
   const known = new Set<string>();
-  const decided = (at: string, row: { decidedOn: string; decidedBy: string }) => {
-    if (!isIsoDate(row.decidedOn)) problems.push(`${at}: decided_on ${JSON.stringify(row.decidedOn)} is not YYYY-MM-DD`);
-    if (row.decidedBy.trim() === '') problems.push(`${at}: no decided_by`);
-  };
   lodgings.forEach((l, i) => {
-    const at = `${FILES.lodgings.name} line ${i + 2}`;
+    const at = lineOf('lodgings', i);
     if (!isLodgingId(l.lodgingId)) problems.push(`${at}: lodging_id ${JSON.stringify(l.lodgingId)} is not lod and 22 characters`);
     if (known.has(l.lodgingId)) problems.push(`${at}: lodging_id ${l.lodgingId} is used twice`);
     known.add(l.lodgingId);
-    decided(at, l);
+    problems.push(...reviewProblems(at, l));
     if (l.name.trim() === '') problems.push(`${at}: no name`);
     if (!LODGING_KINDS.includes(l.lodgingKind)) problems.push(`${at}: lodging_kind ${JSON.stringify(l.lodgingKind)} is not one of ${LODGING_KINDS.join(', ')}`);
-    if (!/^\d{11}$/.test(l.parcelId)) problems.push(`${at}: parcel_id ${JSON.stringify(l.parcelId)} is not 11 digits`);
+    if (!PARCEL_ID.test(l.parcelId)) problems.push(`${at}: parcel_id ${JSON.stringify(l.parcelId)} is not 11 digits`);
     if (l.evidence.trim() === '') problems.push(`${at}: no evidence`);
   });
   lodgingDecisions.forEach((d, i) => {
-    const at = `${FILES.lodgingDecisions.name} line ${i + 2}`;
-    decided(at, d);
+    const at = lineOf('lodgingDecisions', i);
+    problems.push(...reviewProblems(at, d));
     if (!LODGING_SOURCES.includes(d.source)) problems.push(`${at}: source ${JSON.stringify(d.source)} is not one of ${LODGING_SOURCES.join(', ')}`);
     if (!/^\d+$/.test(d.sourceId)) problems.push(`${at}: source_id ${JSON.stringify(d.sourceId)} is not a number`);
     if (!LODGING_VERDICTS.includes(d.verdict)) problems.push(`${at}: verdict ${JSON.stringify(d.verdict)} is not one of ${LODGING_VERDICTS.join(', ')}`);
@@ -328,105 +259,21 @@ function lodgingProblems({ lodgings, lodgingDecisions }: DwellingFiles): string[
   return problems;
 }
 
-/** A cycle among the merges that hold (the latest per dwelling, not into itself), or null. */
-function mergeCycle(merges: readonly Merge[]): string[] | null {
-  const into = new Map<string, string>();
-  for (const m of merges) {
-    if (m.mergedInto === m.dwellingId) into.delete(m.dwellingId);
-    else into.set(m.dwellingId, m.mergedInto);
-  }
-  for (const start of into.keys()) {
-    const path = [start];
-    let at = into.get(start);
-    while (at !== undefined) {
-      path.push(at);
-      if (at === start) return path;
-      if (path.length > into.size + 1) break;
-      at = into.get(at);
-    }
-  }
-  return null;
-}
+type Fact = DwellingFiles[FactFile][number];
 
-/** Append rows to a file, which must end with a newline or be empty after its header. */
-async function appendRows(dir: string, file: FileName, rows: readonly Record<string, string>[]): Promise<void> {
-  if (rows.length === 0) return;
+/** A fact as a row of its file, by column name. */
+const toRow = (fact: Fact): CsvRow =>
+  Object.fromEntries(Object.entries(fact).map(([key, value]) => [key.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`), value as string]));
+
+const inOrder = new Intl.Collator('en', { numeric: true }).compare;
+
+/** Write `facts` over the file, sorted by what they are about. */
+export async function writeFacts<F extends FactFile>(dir: string, file: F, facts: DwellingFiles[F]): Promise<void> {
   const { name, header } = FILES[file];
-  const path = join(dir, name);
-  const existing = await readFile(path, 'utf8');
-  const lines = rows.map((row) => formatCsvRow(header, row)).join('\n') + '\n';
-  await appendFile(path, existing.endsWith('\n') || existing === '' ? lines : `\n${lines}`);
-}
-
-export async function appendDwellings(dir: string, dwellings: readonly CuratedDwelling[]): Promise<void> {
-  await appendRows(
-    dir,
-    'dwellings',
-    dwellings.map((d) => ({
-      dwelling_id: d.dwellingId,
-      created_on: d.createdOn,
-      created_by: d.createdBy,
-      street: d.street,
-      unit: d.unit,
-      parcel_id: d.parcelId,
-      note: d.note,
-    })),
-  );
-}
-
-export async function appendDecisions(dir: string, decisions: readonly Decision[]): Promise<void> {
-  await appendRows(
-    dir,
-    'decisions',
-    decisions.map((d) => ({
-      decided_on: d.decidedOn,
-      decided_by: d.decidedBy,
-      source: d.source,
-      source_id: d.sourceId,
-      verdict: d.verdict,
-      dwelling_id: d.dwellingId,
-      room: d.room,
-      note: d.note,
-    })),
-  );
-}
-
-export async function appendCorrections(dir: string, corrections: readonly Correction[]): Promise<void> {
-  await appendRows(
-    dir,
-    'corrections',
-    corrections.map((c) => ({
-      decided_on: c.decidedOn,
-      decided_by: c.decidedBy,
-      dwelling_id: c.dwellingId,
-      field: c.field,
-      value: c.value,
-      note: c.note,
-    })),
-  );
-}
-
-export async function appendMerges(dir: string, merges: readonly Merge[]): Promise<void> {
-  await appendRows(
-    dir,
-    'merges',
-    merges.map((m) => ({ decided_on: m.decidedOn, decided_by: m.decidedBy, dwelling_id: m.dwellingId, merged_into: m.mergedInto, note: m.note })),
-  );
-}
-
-export async function appendRegistrationMatches(dir: string, matches: readonly RegistrationMatch[]): Promise<void> {
-  await appendRows(
-    dir,
-    'registrationMatches',
-    matches.map((m) => ({
-      decided_on: m.decidedOn,
-      decided_by: m.decidedBy,
-      listing_id: m.listingId,
-      registration_id: m.registrationId,
-      verdict: m.verdict,
-      note: m.note,
-    })),
-  );
+  const rows = (facts as Fact[]).map(toRow);
+  const keys = FACT_KEYS[file];
+  rows.sort((a, b) => keys.map((k) => inOrder(a[k]!, b[k]!)).find((order) => order !== 0) ?? 0);
+  await writeFile(join(dir, name), [header.join(','), ...rows.map((row) => formatCsvRow(header, row))].join('\n') + '\n');
 }
 
 /** Create the files with their headers, for a new checkout or a test. */

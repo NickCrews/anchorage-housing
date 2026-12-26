@@ -91,14 +91,23 @@ const TABLE_NAMES: ReadonlySet<string> = new Set(
 );
 
 /**
- * Old names of tables a migration renames, accepted before `migrate` runs.
- * After it, `rejectMismatchedTables` finds any that a migration did not
- * rename, since its new name is then missing.
+ * Tables a migration renames or drops, accepted before `migrate` runs. After
+ * it, `rejectMismatchedTables` finds any that a migration did not rename,
+ * since its new name is then missing.
  */
-const RENAMED_TABLES: ReadonlySet<string> = new Set([
+const FORMER_TABLES: ReadonlySet<string> = new Set([
   // 0007_scrape_runs
   'muni_license_runs',
   'property_parcel_imports',
+  // 0030_drop_dwelling_assignments
+  'curated_dwelling_corrections',
+  'curated_dwelling_decisions',
+  'curated_dwelling_load_runs',
+  'curated_dwelling_merges',
+  'curated_registration_matches',
+  'dwelling_assign_runs',
+  'dwelling_assignments',
+  'dwelling_ids',
 ]);
 
 /**
@@ -115,7 +124,7 @@ async function rejectUnknownTables(db: Database): Promise<void> {
     )
   )
     .map((row) => row.table_name)
-    .filter((name) => !TABLE_NAMES.has(name) && !RENAMED_TABLES.has(name));
+    .filter((name) => !TABLE_NAMES.has(name) && !FORMER_TABLES.has(name));
   if (unknown.length > 0) {
     throw new LegacySchemaError(
       `this database has tables the schema does not declare: ` +

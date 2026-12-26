@@ -85,6 +85,10 @@ jobs:
       - name: Migrate
         run: node packages/cli/src/cli.ts db migrate --db "$DB_PATH"
 
+      # A migration can leave the links empty or out of date.
+      - name: Resolve the dwellings
+        run: node packages/cli/src/cli.ts dwellings resolve --db "$DB_PATH"
+
       - name: Publish the migrated database
         uses: ./.github/actions/publish-db
         with:

@@ -1,8 +1,8 @@
 name: Load dwellings
 
 # Copies the hand-maintained files under curated/dwellings/ into the published
-# database and runs the assign step, so the views and the site follow the
-# decisions on main.
+# database and runs the resolver, so the views and the site follow the facts
+# on main.
 on:
   push:
     branches: [main]
@@ -49,8 +49,8 @@ jobs:
           api-token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
 
       # Fails on any problem in the files, before anything is written.
-      - name: Check and load the dwellings files, then assign
-        run: node packages/cli/src/cli.ts dwellings assign --db "$DB_PATH"
+      - name: Check and load the dwellings files, then resolve
+        run: node packages/cli/src/cli.ts dwellings resolve --db "$DB_PATH"
 
       - name: Publish updated database
         uses: ./.github/actions/publish-db

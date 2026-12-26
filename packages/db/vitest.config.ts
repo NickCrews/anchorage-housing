@@ -8,6 +8,7 @@ export default defineConfig({
     pool: 'forks',
     // Many tests build a database from every migration, a few seconds each on a CI runner.
     testTimeout: 30_000,
+    hookTimeout: 30_000,
     tags,
   },
 });

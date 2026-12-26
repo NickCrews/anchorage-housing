@@ -1,27 +1,43 @@
 /** A database per test, closed after it, and parcels, license page reads and listing observations to put in it. */
 
-import { mkdtemp, rm } from 'node:fs/promises';
+import { copyFile, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { afterEach } from 'vitest';
+import { afterAll, afterEach } from 'vitest';
 
 import { connect } from '@anchorage-housing/db/connect';
-import type { Database } from '@anchorage-housing/db/database';
+import { Database } from '@anchorage-housing/db/database';
 import { airbnbListingObservations, airbnbScrapeRuns, muniLicensePageReads, propertyParcels } from '@anchorage-housing/db/schema';
 
 const temporary: string[] = [];
 const open: Database[] = [];
 
+const tempDir = () => mkdtemp(join(tmpdir(), 'anchorage-housing-resolve-'));
+const remove = (dir: string) => rm(dir, { recursive: true, force: true });
+
 afterEach(async () => {
   for (const db of open.splice(0)) db.close();
-  for (const dir of temporary.splice(0)) await rm(dir, { recursive: true, force: true });
+  for (const dir of temporary.splice(0)) await remove(dir);
+});
+
+/** An empty database with every migration applied, copied for each test: applying them takes seconds. */
+let empty: Promise<string> | undefined;
+async function createEmpty(): Promise<string> {
+  const path = join(await tempDir(), 'empty.duckdb');
+  (await connect(path)).close();
+  return path;
+}
+afterAll(async () => {
+  if (empty) await remove(join(await empty, '..'));
 });
 
 export async function freshDb(): Promise<Database> {
-  const dir = await mkdtemp(join(tmpdir(), 'anchorage-housing-assign-'));
+  const dir = await tempDir();
   temporary.push(dir);
-  const db = await connect(join(dir, 't.duckdb'));
+  const path = join(dir, 't.duckdb');
+  await copyFile(await (empty ??= createEmpty()), path);
+  const db = await Database.open(path);
   open.push(db);
   return db;
 }
