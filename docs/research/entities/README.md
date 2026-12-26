@@ -116,8 +116,8 @@ parcel, the parcel's owner and the people behind an owner that is a company or
 trust. As of 2026-12-23, of 279 active listings, 277 have a known host and all
 have a parcel; all 230 parcels have a known owner, and 228 lead to a person.
 
-Condo listings often register the building, so 19 corrections in
-`curated/dwellings/corrections.csv` place them on their unit's parcel, from the unit
+Condo listings often register the building, so facts in
+`curated/dwellings/` place 19 of them on their unit's parcel, from the unit
 number in the listing's text or its registration.
 
 Not known:
