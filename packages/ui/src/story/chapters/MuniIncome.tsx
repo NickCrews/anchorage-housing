@@ -39,22 +39,23 @@ export const MuniIncome: FC = () => {
   return (
     <Chapter
       id="q9"
-      title="What do they pay the Muni in room tax?"
+      title="How much room tax do their guests pay?"
       lede={
         <>
           Guests pay the Muni a {pct1(ROOM_TAX_RATE)} room tax on stays under 30 days, and Airbnb collects it for
-          the Muni. Since the tax follows earnings, a few busy listings may pay most of it while many others
-          occupy dwellings and pay little.
+          the Muni. The tax is a share of the price, so a listing's room tax rises with its earnings. These are our
+          estimates, not the Muni's records.
         </>
       }
       steps={[
         <>
-          In <N>{month}</N>, the busiest fifth of listings earned <N>{pct1(s?.top20)}</N> of all the money, so they
-          paid that share of the room tax. The quieter half earned just <N>{pct1(s?.bottom50)}</N>.
+          In <N>{month}</N>, the highest-earning fifth of listings took in <N>{pct1(s?.top20)}</N> of all earnings, so
+          their guests
+          paid about that share of the room tax. The lower-earning half took in <N>{pct1(s?.bottom50)}</N>.
         </>,
         <>
-          <N>{int(s?.zero)}</N> of {int(s?.listings)} listings probably had no guests that month, so paid no room tax. Each
-          row of the table above holds a tenth of the listings, from the busiest to the quietest.
+          <N>{int(s?.zero)}</N> of {int(s?.listings)} listings probably had no guests that month, so no room tax was due. Each
+          row of the table above holds a tenth of the listings, from the highest earnings to the lowest.
         </>,
         <>
           Our estimate of the room tax Airbnb guests paid in {month}: about <N>{money(s?.tax)}</N>, somewhere between{' '}
@@ -87,7 +88,7 @@ const Visual: FC<{ step: number; focusMonth: string }> = ({ step, focusMonth }) 
             <Segmented
               value={state.view}
               options={[
-                { value: 'lorenz', label: 'Who pays most' },
+                { value: 'lorenz', label: 'Share by listing' },
                 { value: 'deciles', label: 'By tenths' },
                 { value: 'months', label: 'Tax by month' },
               ]}
@@ -102,7 +103,8 @@ const Visual: FC<{ step: number; focusMonth: string }> = ({ step, focusMonth }) 
           </>
         }
         chart={
-          state.view === 'lorenz' ? <Lorenz state={state} /> : state.view === 'deciles' ? <Deciles state={state} /> : <TaxByMonth />
+          state.view === 'lorenz' ? <Lorenz state={state} /> : state.view === 'deciles' ? <Deciles state={state} /> :
+          <TaxByMonth />
         }
         caption={
           state.view === 'lorenz'

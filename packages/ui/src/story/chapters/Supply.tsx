@@ -20,7 +20,7 @@ export const Supply: FC = () => {
   return (
     <Chapter
       id="q5"
-      title="How many are there, and are they registered?"
+      title="How many are there, and what registrations do they show?"
       lede={
         <>
           Everything here starts with a count of Airbnb listings. A listing is one page on Airbnb, which isn't
@@ -39,10 +39,10 @@ export const Supply: FC = () => {
         </>,
         <>
           Since July 31, 2026, the Muni has required every short-term rental listing to show its registration
-          id. Hotels, hostels and similar lodging generally don't register, and <N>{int(s?.lodging)}</N> listings are in one.
-          Of the rest, <N>{pct1(s && s.registered / (s.active - s.lodging))}</N> show an active registration,{' '}
+          id. Hotels, hostels and similar lodging generally don't register, and <N>{int(s?.lodging)}</N> listings
+          are in one. Of the rest, <N>{pct1(s && s.registered / (s.active - s.lodging))}</N> show an active registration,{' '}
           <N>{int(s?.exempt)}</N> say they are exempt, and{' '}
-          <N>{s?.noId === 0 ? 'none' : int(s?.noId)}</N> show nothing at all. We found registrations for{' '}
+          <N>{s?.noId === 0 ? 'none' : int(s?.noId)}</N> are missing one. We found registrations for{' '}
           <N>{int(s?.matched)}</N> listings that don't show theirs. Click a bar to see those listings on the map.
         </>,
         <>
@@ -50,7 +50,10 @@ export const Supply: FC = () => {
           aren't shown on any Airbnb listing: they may be rented on Vrbo or directly, listed without the id,
           or not rented at all.
         </>,
-        <>Entire-home listings are the majority in every part of town. They are the ones that can take a dwelling away from people who live here year-round.</>,
+        <>
+          Listings by part of town, split into entire homes and rooms. A room is usually in a dwelling someone lives
+          in; an entire home may be a full-time rental, or someone's home that they rent out while away.
+        </>,
       ]}
       visual={(step) => <Visual step={step} focusMonth={meta?.focusMonthSql ?? ''} />}
     />

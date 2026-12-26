@@ -290,7 +290,7 @@ const More: FC = () => {
       </Fold>
       <Fold title="Frequently rented entire homes (FREHM)">
         <p>
-          How many dwellings could short-term rentals give back to long-term housing? An entire home rented to visitors most of the
+          How many entire homes are mainly short-term rentals? An entire home rented to visitors most of the
           year is probably being used mainly as a short-term rental, not as someone's home or long-term rental that is only rented
           out now and then. Airbnb doesn't say which listings these are, so housing researchers pick them out by how often they are
           rented.

@@ -28,7 +28,7 @@ export const HostRevenue: FC = () => {
   return (
     <Chapter
       id="q2"
-      title="Who runs them, and how much do they make?"
+      title="Who runs them?"
       lede={
         <>
           Every listing is run by a host, the Airbnb account behind it, and often by co-hosts too. Either might be
@@ -40,18 +40,24 @@ export const HostRevenue: FC = () => {
       steps={[
         <>
           Of <N>{int(s?.hosts)}</N> hosts and co-hosts, <N>{pct1(s?.singleShareHosts)}</N> run just one listing.
-          Listings run only by them earned <N>{pct1(s?.singleShareRevenue)}</N> of the money.
+          Listings run only by them earned <N>{pct1(s?.singleShareRevenue)}</N> of all earnings.
         </>,
         <>
-          Those with six or more listings are only <N>{pct1(s?.bigShareHosts)}</N> of them, but the listings they
-          run earned <N>{pct1(s?.bigShareRevenue)}</N> of the money. Drag across the <em>host's listings</em> column at the top of
-          the table to see where the biggest operations are.
-          <Caveat>There is no official line between a hobby and a business; compare the groups yourself.</Caveat>
+          Those with six or more listings are <N>{pct1(s?.bigShareHosts)}</N> of them, and the listings they run
+          earned <N>{pct1(s?.bigShareRevenue)}</N> of all earnings. Drag across the <em>host's listings</em> column at
+          the top of
+          the table to see the listings of hosts of any size.
+          <Caveat>
+            A host with many listings may be managing them for many separate owners, so this shows who runs listings,
+            not who
+            owns them.
+          </Caveat>
         </>,
         <>
-          The hosts and co-hosts whose listings earned the most. The top one, <N>{s?.topHostName}</N>, ran{' '}
-          <N>{int(s?.topHostListings)}</N> listings that earned about <N>{money(s?.topHostRevenue)}</N> in the
-          month. Click a row to see that host month by month.
+          Hosts and co-hosts in order of what their listings earned. The first ran <N>{int(s?.topHostListings)}</N>{' '}
+          listings that earned about <N>{money(s?.topHostRevenue)}</N> in the month. That is what guests paid, before
+          costs
+          and before any share that goes to the listings' owners. Click a row to see that host month by month.
         </>,
         <>What one host's listings earned month by month. Faded months haven't happened yet.</>,
       ]}
@@ -86,7 +92,7 @@ const Visual: FC<{ step: number; focusMonth: string; hostId: string | null; onPi
             value={state.top}
             options={[
               { value: 'sizes', label: 'By size of host' },
-              { value: 'top', label: 'Largest hosts' },
+              { value: 'top', label: 'By earnings' },
               { value: 'host', label: 'One host' },
             ]}
             onChange={(top) => update({ top })}

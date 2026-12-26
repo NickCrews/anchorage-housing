@@ -26,11 +26,11 @@ const CHAPTERS = [
   ['q3', 'Prices'],
   ['q4', 'Occupancy'],
   ['q5', 'How many'],
-  ['q6', 'Rent long-term?'],
+  ['q6', 'Compared with rent'],
   ['q7', 'Visitors'],
   ['q8', 'Neighborhoods'],
   ['q9', 'Room tax'],
-  ['q10', 'Who earns'],
+  ['q10', 'Owners'],
 ] as const;
 
 const scrollToSection = (id: string) => document.getElementById(id)?.scrollIntoView();
@@ -135,12 +135,16 @@ const Intro: FC = () => {
     <section id="top" className="mx-auto max-w-3xl px-4 py-14 lg:py-20">
       <p className="text-muted-foreground font-mono text-xs tracking-wider uppercase">Municipality of Anchorage</p>
       <h1 className="mt-2 text-4xl font-semibold tracking-tight text-balance">
-        Who profits from short-term rentals, and what do they cost the rest of us?
+        How do short-term rentals work in Anchorage?
       </h1>
       <p className="text-muted-foreground mt-5 text-lg leading-relaxed">
         Every day we record every Airbnb listing in the Municipality of Anchorage: which nights are booked, what
         each one charges, who runs it and who owns the dwelling. Each section below asks one question. Read on
         the left; the chart, map and table follow along.
+      </p>
+      <p className="text-muted-foreground mt-4 leading-relaxed">
+        This report describes how short-term rentals operate. It doesn't measure their effect on rents, home prices or
+        the local economy, and it takes no position on how they should be regulated.
       </p>
       <p className="text-muted-foreground mt-4 leading-relaxed">
         You can explore too. Drag across a chart, click a bar, or open the menu at the top of a table column, to narrow
@@ -150,7 +154,8 @@ const Intro: FC = () => {
       <p className="text-muted-foreground mt-4 text-sm">
         Recorded daily since <strong className="text-foreground">{meta ? longDate(meta.firstRunDate) : '…'}</strong>,
         most recently on <strong className="text-foreground">{meta ? longDate(meta.latestRunDate) : '…'}</strong>.
-        Earnings and bookings are estimates. <Estimated>See how they are made</Estimated>, and change what they assume.
+        Earnings and bookings are estimates, and earnings are what guests paid, before the host's costs.{' '}
+        <Estimated>See how they are made</Estimated>, and change what they assume.
       </p>
     </section>
   );

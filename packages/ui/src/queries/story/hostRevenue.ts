@@ -45,7 +45,6 @@ export interface HostSummary {
   bigShareHosts: number;
   bigShareRevenue: number;
   topHostId: string;
-  topHostName: string;
   topHostListings: number;
   topHostRevenue: number;
 }
@@ -64,7 +63,6 @@ export const hostSummarySql = (month: string): Query<HostSummary> => `
     count(*) FILTER (WHERE listings >= 6) / count(*) AS "bigShareHosts",
     (SELECT big FROM r) AS "bigShareRevenue",
     arg_max(manager, revenue) AS "topHostId",
-    arg_max(coalesce(name, '(unnamed)'), revenue) AS "topHostName",
     arg_max(listings, revenue)::INT AS "topHostListings",
     max(revenue) AS "topHostRevenue"
   FROM h`;

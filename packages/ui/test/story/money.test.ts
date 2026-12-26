@@ -80,7 +80,7 @@ describe('what hosts earn', () => {
   it('credits a co-hosted listing to each of its hosts', async () => {
     expect(await site.one(hostSummarySql(OCTOBER))).toEqual({
       hosts: 4, singleShareHosts: 0.25, singleShareRevenue: 2000 / 12000, bigShareHosts: 0, bigShareRevenue: null,
-      topHostId: 'bob', topHostName: 'Bob', topHostListings: 2, topHostRevenue: 9000,
+      topHostId: 'bob',  topHostListings: 2, topHostRevenue: 9000,
     });
     expect(await site.read(topHostsSql(OCTOBER, 'middle', ALL))).toMatchObject([
       { hostName: 'Bob', listings: 2, revenue: 9000, share: 0.75 },
