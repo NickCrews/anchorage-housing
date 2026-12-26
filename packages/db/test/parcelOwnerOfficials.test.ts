@@ -4,7 +4,7 @@ import { join } from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { connect } from '../src/connect.ts';
+import { connectTest } from '../src/testDatabase.ts';
 import type { Database } from '../src/database.ts';
 
 let dir: string;
@@ -12,7 +12,7 @@ let db: Database;
 
 beforeEach(async () => {
   dir = mkdtempSync(join(tmpdir(), 'officials-'));
-  db = await connect(join(dir, 'db.duckdb'));
+  db = await connectTest(join(dir, 'db.duckdb'));
 });
 
 afterEach(() => {

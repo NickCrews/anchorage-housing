@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, afterEach, describe, expect, it } from 'vitest';
 
-import { connect } from '@anchorage-housing/db/connect';
+import { connectTest } from '@anchorage-housing/db/testDatabase';
 import { propertyParcels } from '@anchorage-housing/db/schema';
 import { rulesParser } from '@anchorage-housing/facebook-parser/rules';
 
@@ -31,7 +31,7 @@ const rental = post({ body: 'House for rent, 3 bed 2 bath, $2,100/mo. 1234 Examp
 describe('importFacebook', () => {
   it('writes the tables, geocodes the rental, and matches its parcel', async () => {
     const { archiveDir, dbPath } = await archiveWith([await writeBundle({ postOccurrences: [rental], groups: [group()] })]);
-    const setup = await connect(dbPath);
+    const setup = await connectTest(dbPath);
     await setup.appendRows(propertyParcels, [
       { parcelId: '00100100000', parcelAddress: '1234 EXAMPLE ST', parcelType: 'RESIDENTIAL', totalLivingUnits: 1, scrapeDate: '2026-12-01', appraisedTotalValue: 400000 },
     ]);
@@ -54,7 +54,7 @@ describe('importFacebook', () => {
     expect(ok).toBe(true);
     expect(asked).toEqual(['1234 Example St, Anchorage, AK']);
 
-    const db = await connect(dbPath);
+    const db = await connectTest(dbPath);
     try {
       expect(await db.count('SELECT count(*) FROM facebook_post_occurrences')).toBe(1);
       expect(
@@ -73,7 +73,7 @@ describe('importFacebook', () => {
     asked.length = 0;
     expect(await importFacebook({ dbPath, parser: rulesParser, archiveDir, importDate: '2026-12-07', geocode: { geocodeOne: async () => null, fetchCouncils: async () => [] } })).toBe(true);
     expect(asked).toEqual([]);
-    const again = await connect(dbPath);
+    const again = await connectTest(dbPath);
     try {
       expect(await again.rows('SELECT texts_parsed, texts_from_cache FROM facebook_import_runs ORDER BY import_date DESC LIMIT 1')).toEqual([
         { texts_parsed: 0, texts_from_cache: 1 },
@@ -87,7 +87,7 @@ describe('importFacebook', () => {
     const bad = await writeBundle({ manifest: manifest({ spec_version: 99 }), postOccurrences: [rental] });
     const { archiveDir, dbPath } = await archiveWith([bad]);
     expect(await importFacebook({ dbPath, parser: rulesParser, archiveDir, skipGeocoding: true })).toBe(false);
-    const db = await connect(dbPath);
+    const db = await connectTest(dbPath);
     try {
       expect(await db.count('SELECT count(*) FROM facebook_post_occurrences')).toBe(0);
       expect(await db.value('SELECT error_summary FROM facebook_import_runs')).toMatch(/failed validation/);
@@ -104,7 +104,7 @@ describe('saved tables', () => {
   };
 
   async function contents(dbPath: string) {
-    const db = await connect(dbPath);
+    const db = await connectTest(dbPath);
     try {
       return {
         offers: await db.rows('SELECT * FROM facebook_offers_located'),
@@ -137,7 +137,7 @@ describe('saved tables', () => {
     const saveDir = join(archiveDir, 'saved');
     await importFacebook({ dbPath, parser: rulesParser, archiveDir, skipGeocoding: true });
     const before = await contents(dbPath);
-    const db = await connect(dbPath);
+    const db = await connectTest(dbPath);
     try {
       await db.run('UPDATE facebook_import_runs SET post_occurrences_written = 2');
       await saveTables(db, saveDir);

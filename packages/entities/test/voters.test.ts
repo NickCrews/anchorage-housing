@@ -9,7 +9,7 @@ import { join } from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { connect } from '@anchorage-housing/db/connect';
+import { connectTest } from '@anchorage-housing/db/testDatabase';
 import type { Database } from '@anchorage-housing/db/database';
 import { propertyParcels, stateVoters } from '@anchorage-housing/db/schema';
 
@@ -90,7 +90,7 @@ function voter(v: VoterParts) {
 beforeEach(async () => {
   dir = await mkdtemp(join(tmpdir(), 'anchorage-housing-voters-'));
   dbPath = join(dir, 'db.duckdb');
-  db = await connect(dbPath);
+  db = await connectTest(dbPath);
   dbOpen = true;
   await initFiles(dir);
   await appendEntities(dir, [

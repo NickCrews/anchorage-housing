@@ -4,7 +4,8 @@ The voter list load: copies the State of Alaska's statewide voter list into
 `state_voters`, every column of every voter. It is a list of people with
 where they live and where they get mail, which the entities review matches
 owners and hosts against. Like `packages/parcels-scraper` it keeps only the
-current state: each load replaces the table.
+current state: each load replaces the table. Voters who leave the list are
+kept in `former_state_voters`.
 
 - `scrape.ts`: the load: read the file, check it, replace the table
 - `store.ts`: reading the CSV, the write and the run log

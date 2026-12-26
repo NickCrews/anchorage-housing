@@ -6,7 +6,7 @@ import { join } from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { connect } from '../src/connect.ts';
+import { connectTest } from '../src/testDatabase.ts';
 import type { Database } from '../src/database.ts';
 import {
   airbnbListingObservations,
@@ -28,7 +28,7 @@ afterEach(async () => {
 async function freshDb(): Promise<Database> {
   const dir = await mkdtemp(join(tmpdir(), 'anchorage-housing-dwellings-'));
   temporary.push(dir);
-  const db = await connect(join(dir, 't.duckdb'));
+  const db = await connectTest(join(dir, 't.duckdb'));
   open.push(db);
   return db;
 }
