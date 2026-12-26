@@ -64,6 +64,13 @@ const routeTree = root.addChildren([
   createRoute({ getParentRoute: () => root, path: '/admin/linkage', component: Linkage }),
   createRoute({
     getParentRoute: () => root,
+    path: '/admin',
+    beforeLoad: () => {
+      throw redirect({ to: '/admin/linkage' });
+    },
+  }),
+  createRoute({
+    getParentRoute: () => root,
     path: '/linkage',
     beforeLoad: () => {
       throw redirect({ to: '/admin/linkage' });
