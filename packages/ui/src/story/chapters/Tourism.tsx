@@ -4,7 +4,7 @@ import { int, monthName, shortDate } from '../../format';
 import { useRow, useRows } from '../../lib/query';
 import { Chapter, ChapterGrid, useStepState } from '../Chapter';
 import { useStory } from '../context';
-import { axisProps, Caveat, ChartBox, COLOR, N, Segmented, tooltipProps } from '../ui';
+import { axisProps, ChartBox, COLOR, N, Segmented, tooltipProps } from '../ui';
 import { guestsByNightSql, visitorSummarySql } from '../../queries/story/tourism';
 import { useXf } from '../xf/context';
 import { TABLE_COLUMNS } from '../xf/table';
@@ -24,9 +24,9 @@ export const Tourism: FC = () => {
       title="How many visitors do they house?"
       lede={
         <>
-          Short-term rentals are places for visitors to stay, like hotels. If there were fewer of them, would
-          their guests stay in hotels instead, or not come at all? That depends on whether hotels have empty
-          rooms on the nights rentals are busiest. We have the rental half of that picture.
+          Short-term rentals are places for visitors to stay, alongside hotels, hostels and campgrounds. Here we
+          estimate how
+          many nights they are booked and how many guests they can sleep. We don't have matching figures for hotels.
         </>
       }
       steps={[
@@ -36,17 +36,15 @@ export const Tourism: FC = () => {
           often smaller than a place sleeps, so the true number of guests is lower.
         </>,
         <>
-          The busiest night was <N>{s?.peakNight ? shortDate(s.peakNight) : '…'}</N>, with <N>{int(s?.peakListings)}</N>{' '}
+          The busiest night was <N>{s?.peakNight ? shortDate(s.peakNight) : '…'}</N>, with{' '}
+          <N>{int(s?.peakListings)}</N>{' '}
           listings booked. Nights after today show bookings made so far.
         </>,
         <>
-          To know whether rentals bring extra visitors or take them from hotels, we need information we don't
-          have yet, listed above. With it, the test is simple: on nights when hotels are full, rental guests are
-          extra visitors; on nights with empty hotel rooms, fewer rentals would mostly send guests to hotels.
-          <Caveat>
-            A year of daily records, before and after a rule change, will also show whether the remaining rentals
-            get booked more when there are fewer of them.
-          </Caveat>
+          How much rentals add to the number of visitors, and how much they share guests with hotels, needs
+          information we don't have yet, listed above. On nights when hotels are full, rentals make room for visitors who
+          might not find a place otherwise. On other nights, some of their guests might have chosen a hotel, and
+          others may have come for what a rental offers, such as a kitchen or room for a family.
         </>,
       ]}
       visual={(step) => <Visual step={step} focusMonth={focus} />}

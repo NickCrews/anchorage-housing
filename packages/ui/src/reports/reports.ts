@@ -16,9 +16,9 @@ export const REPORTS: Report[] = [
   {
     page: STR_REPORT_PAGE,
     topic: 'Short-term rentals',
-    title: 'Who profits from short-term rentals, and what do they cost the rest of us?',
+    title: 'How do short-term rentals work in Anchorage?',
     summary:
-      'Every Airbnb listing in the Municipality of Anchorage, recorded daily: what they earn, how often they are booked, who owns them, and what they take from neighborhoods.',
+      'Every Airbnb listing in the Municipality of Anchorage, recorded daily: how many there are and where, what they charge and earn, how often they are booked, and who runs and owns them.',
     preview: 'report-short-term-rentals.jpg',
   },
   {

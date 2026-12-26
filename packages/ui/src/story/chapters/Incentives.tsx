@@ -83,12 +83,13 @@ export const Incentives: FC = () => {
   return (
     <Chapter
       id="q6"
-      title="Would owners earn more renting long-term?"
+      title="How do earnings compare with long-term rent?"
       lede={
         <>
           An owner can rent a dwelling to visitors, rent it to someone who lives here, or live in it themselves.
-          Rules meant to move dwellings from one use to another work by changing which choice pays better. Here we
-          compare what an entire home earned on Airbnb, minus the costs of running it, with what it would rent for
+          Money is one part of that choice; others are using the place themselves for part of the year, steady income, and
+          the work of hosting. Here we compare what an entire home earned on Airbnb, minus the costs of running it,
+          with what it would rent for
           to a long-term tenant. You can change both of those figures above the chart.
         </>
       }
@@ -103,14 +104,15 @@ export const Incentives: FC = () => {
           </Caveat>
         </>,
         <>
-          Each dot is one entire-home listing. Dots above the dashed line earned more on Airbnb that month than the rent we
-          assumed. Dots near the line are the ones a new fee, tax or limit on nights would tip one way or the
-          other.
+          Each dot is one entire-home listing. Dots above the dashed line earned more on Airbnb that month than the
+          rent we
+          assumed. Dots near the line earned about the same as the rent.
         </>,
         <>
-          Some owners live on the parcel. <N>{int(s?.ownerOcc)}</N> of the {int(s?.withParcel)} entire-home listings we can
-          match to an owner are on a parcel the owner claims as their home. They are renting part of where they
-          live, which is a different choice from renting out a house nobody lives in.
+          Some owners live on the parcel. <N>{int(s?.ownerOcc)}</N> of the {int(s?.withParcel)} entire-home listings
+          we can
+          match to an owner are on a parcel the owner claims as their home. They may be renting out part of where they
+          live, or their whole home while away, so a long-term tenant may not be an option for them.
           <Caveat>
             We can find the owner only for listings that show a Muni registration. The homeowner claim covers the
             whole parcel, so in a duplex the owner may live in one dwelling and rent the other.
@@ -164,7 +166,8 @@ const Visual: FC<{
           </>
         }
         chart={
-          state.view === 'compare' ? <Compare {...props} /> : state.view === 'scatter' ? <EachHome {...props} /> : <ResidentOwners {...props} />
+          state.view === 'compare' ? <Compare {...props} /> : state.view === 'scatter' ? <EachHome {...props} /> :
+          <ResidentOwners {...props} />
         }
         caption={CAPTION}
         side={<XfSide colorBy="owner lives there?" columns={TABLE_COLUMNS.incentive} />}

@@ -26,17 +26,18 @@ export const Locals: FC = () => {
   return (
     <Chapter
       id="q8"
-      title="What do they take from neighborhoods?"
+      title="Where are the entire-home listings, and do their owners live there?"
       lede={
         <>
-          An entire home rented to visitors is a dwelling no neighbor lives in, at least on those nights. Where many
-          cluster, a street can have dark windows in the off-season and fewer year-round neighbors. A room rented
-          inside a lived-in dwelling doesn't take one away.
+          An entire-home listing can be a full-time rental, a second home, or a primary home rented out while its
+          owner is away. Here we show where these listings are, and what the Muni's records say about whether the
+          owner lives there. The counts leave out rooms.
         </>
       }
       steps={[
         <>
-          There are <N>{int(s?.entire)}</N> active entire-home listings on Airbnb. By community council, the most are in{' '}
+          There are <N>{int(s?.entire)}</N> active entire-home listings on Airbnb. By community council, the most are
+          in{' '}
           <N>{s?.topCouncil}</N>, with <N>{int(s?.topCouncilListings)}</N>. Click a bar to see that neighborhood's
           listings.
           <Caveat>
@@ -46,15 +47,16 @@ export const Locals: FC = () => {
         </>,
         <>
           Of the <N>{int(s?.matched)}</N> entire-home listings we can match to an owner, <N>{int(s?.exempt)}</N> are on
-          a parcel the owner claims as their own home. The rest have no owner living there on record.
+          a parcel the owner claims as their own home. The rest have no such claim on record: the owner may live
+          elsewhere, or live there and not have claimed it.
         </>,
         <>
-          A stricter count: in <N>{month}</N>, <N>{int(s?.noResident)}</N> entire-home listings had no owner living there and
-          were open to guests or booked for at least half the month. Theirs are the dwellings most likely lost to
-          people who would live in them year-round.
+          In <N>{month}</N>, <N>{int(s?.noResident)}</N> entire-home listings had a known owner with no such claim,
+          and were
+          open to guests or booked for at least half the month.
           <Caveat>
-            A long-term tenant could live in a dwelling its owner does not live in, so this doesn't prove a dwelling
-            sits empty. It shows where to look.
+            This doesn't show how a dwelling would be used if it weren't listed, or that nobody lives there: a long-term
+            tenant could, or an owner who hasn't claimed the exemption.
           </Caveat>
         </>,
       ]}
@@ -81,7 +83,7 @@ const Visual: FC<{ step: number; focusMonth: string }> = ({ step, focusMonth }) 
               value={state.view}
               options={[
                 { value: 'councils', label: 'By community council' },
-                { value: 'noResident', label: 'Nobody home?' },
+                { value: 'noResident', label: 'No owner claim, often open' },
               ]}
               onChange={(view) => update({ view })}
             />
@@ -97,7 +99,7 @@ const Visual: FC<{ step: number; focusMonth: string }> = ({ step, focusMonth }) 
         caption={
           state.view === 'councils'
             ? 'Entire-home listings on Airbnb by community council, split by whether the owner lives there. Click a bar to filter.'
-            : 'Entire-home listings whose owner may live elsewhere and that were open to guests or booked at least half the month.'
+            : "Entire-home listings with a known owner who doesn't claim the parcel as their home, and that were open to guests or booked at least half the month."
         }
         side={<XfSide colorBy="owner lives there?" columns={TABLE_COLUMNS.locals} />}
       />
