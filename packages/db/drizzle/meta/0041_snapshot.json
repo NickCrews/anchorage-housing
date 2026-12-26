@@ -1,6 +1,6 @@
 {
-  "id": "bacbba47-d244-4153-87ed-f75d041bdbe3",
-  "prevId": "03987adb-eab3-4eaa-9847-bc002cef3baa",
+  "id": "6ae0a919-1971-49ca-b4ec-86fd042cda10",
+  "prevId": "6a5d92c0-2ea4-4861-b299-44daf53213fe",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -334,18 +334,6 @@
         "registration_text": {
           "name": "registration_text",
           "type": "varchar",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "host_profile_id": {
-          "name": "host_profile_id",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "cohosts": {
-          "name": "cohosts",
-          "type": "STRUCT(host_profile_id BIGINT, name VARCHAR)[]",
           "primaryKey": false,
           "notNull": false
         }
@@ -2799,6 +2787,76 @@
       "indexes": {},
       "foreignKeys": {},
       "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.linkage_history": {
+      "name": "linkage_history",
+      "schema": "",
+      "columns": {
+        "day": {
+          "name": "day",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "link": {
+          "name": "link",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "scope": {
+          "name": "scope",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "reviewed": {
+          "name": "reviewed",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "by_rule": {
+          "name": "by_rule",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "conflict": {
+          "name": "conflict",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "unlinked": {
+          "name": "unlinked",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "not_applicable": {
+          "name": "not_applicable",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {
+        "linkage_history_day_link_scope_pk": {
+          "name": "linkage_history_day_link_scope_pk",
+          "columns": [
+            "day",
+            "link",
+            "scope"
+          ]
+        }
+      },
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},

@@ -8,6 +8,7 @@ import { getViewConfig, isPgView, type PgView } from 'drizzle-orm/pg-core';
 
 import * as dwellingViews from './dwellingViews.ts';
 import * as nameViews from './nameViews.ts';
+import * as linkageViews from './linkageViews.ts';
 import * as lodgingViews from './lodgingViews.ts';
 import { commentsOf, sqlText } from './query.ts';
 import * as views from './views.ts';
@@ -82,5 +83,5 @@ function inDependencyOrder(definitions: readonly ViewDefinition[]): ViewDefiniti
 }
 
 export const VIEWS: readonly ViewDefinition[] = inDependencyOrder(
-  [views, nameViews, dwellingViews, lodgingViews].flatMap((module) => Object.values(module).filter(isPgView).map(define)),
+  [views, nameViews, dwellingViews, lodgingViews, linkageViews].flatMap((module) => Object.values(module).filter(isPgView).map(define)),
 );

@@ -461,6 +461,12 @@ The files are the record; see
 - `name_link_proposals` *(view)*: for each unlinked key, who it
   may name, by `rule`: `same_name`, `same_address` (with `shares_word`),
   `owner_of_hosted`, or `new` with `related_keys`.
+- `linkage_coverage` *(view)*: how many of each kind of link (`link`, such as
+  `listing_dwelling` or `owner_name`) are made by a reviewer (`reviewed`) or
+  `by_rule`, in `conflict`, `unlinked`, or `not_applicable`. `scope` is `str`,
+  those behind active short-term rentals, or `all`.
+- `linkage_history`: the same as last counted on each `day`, by `names load`
+  and `dwellings resolve`. The site's `/admin/linkage` shows both.
 - `mail_drop_proposals` *(view)*: addresses used by many surnames.
 - `person_voters` *(view)*: each person who is in `state_voters`, with the
   residence and mailing address: where they live as of `list_date`.

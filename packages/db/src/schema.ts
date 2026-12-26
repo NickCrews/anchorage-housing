@@ -1359,6 +1359,23 @@ export const dwellingLinks = pgTable(
   (t) => [primaryKey({ columns: [t.source, t.sourceId, t.dwellingId] })],
 );
 
+/** `linkage_coverage` as last counted on each day: how the linking comes along. */
+export const linkageHistory = pgTable(
+  'linkage_history',
+  {
+    day: day('day').notNull(),
+    // LINKS
+    link: varchar('link').notNull(),
+    scope: varchar('scope').notNull(),
+    reviewed: integer('reviewed').notNull(),
+    byRule: integer('by_rule').notNull(),
+    conflict: integer('conflict').notNull(),
+    unlinked: integer('unlinked').notNull(),
+    notApplicable: integer('not_applicable').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.day, t.link, t.scope] })],
+);
+
 /** One row per run of the resolver. Counts are NULL on a failed run, which left dwelling_links as it was. */
 export const dwellingResolveRuns = pgTable('dwelling_resolve_runs', {
   runStartedAt: naiveTimestamp('run_started_at').notNull(),
