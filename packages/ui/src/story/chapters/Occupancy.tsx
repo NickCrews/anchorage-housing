@@ -92,7 +92,7 @@ export const Occupancy: FC = () => {
         <>
           Every night of every listing, colored by what its calendar showed the last time we looked before it. Nights
           that close together are one event: a guest, or the host closing the calendar. The longer it is, the less likely a
-          guest, so each night counts by its chance of being booked.{' '}
+          guest, unless one left a review. So each night counts by its chance of being booked.{' '}
           <Link to={ESTIMATES_PAGE} className="text-foreground underline">How we know</Link>.
         </>,
         <>
@@ -106,7 +106,7 @@ export const Occupancy: FC = () => {
           abandoned. The <em>status</em> column looks at the last 90 nights instead: <N>{int(z?.closed)}</N> active listings
           were mostly closed by their host, and <N>{int(z?.open)}</N> were open but nobody came. Most were booked between <N>{pct1(s?.p20)}</N> and <N>{pct1(s?.p80)}</N> of the time.
           <Caveat>
-            Counting only short bookings we saw happen, the typical listing was booked {pct1(s?.p50Low)} of the time;
+            Counting only short bookings we saw happen and stays guests reviewed, the typical listing was booked {pct1(s?.p50Low)} of the time;
             counting every closing of up to 60 nights as a guest, {pct1(s?.p50High)}. <Estimated>See how to choose</Estimated>.
           </Caveat>
         </>,

@@ -14,7 +14,7 @@ const AFTER = 15;
 
 export const STATE_LOOK: Record<NightState, { color: string; label: string }> = {
   booked_observed: { color: COLOR.booked, label: 'Likely booked' },
-  booked_inferred: { color: COLOR.bookedInferred, label: 'Likely booked before we first looked' },
+  booked_inferred: { color: COLOR.bookedInferred, label: 'Likely booked, though we did not see it close' },
   unsold: { color: COLOR.unsold, label: 'Closed too briefly for a stay' },
   long_closing: { color: COLOR.accent, label: 'Over a week: a long stay, or the host' },
   blocked: { color: COLOR.blocked, label: 'Over 60 nights: the host' },
@@ -28,6 +28,7 @@ const LISTINGS_SQL = `
   FROM est_nights n JOIN est_listings l USING (listing_id)
   WHERE l.is_active AND l.listing_kind = 'Entire home'
     AND n.night_date BETWEEN (SELECT latest_run_date - ${BEFORE} FROM est_run_dates) AND (SELECT latest_run_date + ${AFTER} FROM est_run_dates)
+    AND EXISTS (FROM est_reviewed_stays s WHERE s.listing_id = n.listing_id AND s.checkout BETWEEN (SELECT latest_run_date - ${BEFORE} FROM est_run_dates) AND (SELECT latest_run_date FROM est_run_dates))
   GROUP BY n.listing_id
   HAVING count(*) FILTER (WHERE n.state = 'booked_observed') BETWEEN 8 AND 35
   ORDER BY count(DISTINCT n.state) DESC, hash(n.listing_id)
@@ -41,7 +42,9 @@ export const Watched: FC = () => {
   const id = ids.length > 0 ? String(ids[at % ids.length]!.id) : null;
   const between = `BETWEEN (SELECT latest_run_date - ${BEFORE} FROM est_run_dates) AND (SELECT latest_run_date + ${AFTER} FROM est_run_dates)`;
   const { previous: nights } = useQuery(
-    id && `SELECT night_date AS night, state, closed_on AS closed, count(*) OVER (PARTITION BY closed_on, state)::INT AS together FROM est_night_states WHERE listing_id = ${id} AND night_date ${between} ORDER BY night_date`,
+    id && `SELECT night_date AS night, s.state, s.closed_on AS closed, s.reviewed, n.booked, c.checkout IS NOT NULL AS checkout
+      FROM est_night_states s JOIN est_nights n USING (listing_id, night_date) LEFT JOIN est_reviewed_stays c ON c.listing_id = s.listing_id AND c.checkout = s.night_date
+      WHERE s.listing_id = ${id} AND s.night_date ${between} ORDER BY night_date`,
     'database',
   );
   const { previous: open } = useQuery(
@@ -79,7 +82,7 @@ export const Watched: FC = () => {
       </div>
       <div className="overflow-x-auto">
         <svg
-          viewBox={`0 0 ${x(last) + cell + 4} ${bottom + 46}`}
+          viewBox={`0 0 ${x(last) + cell + 4} ${bottom + 56}`}
           className="block w-full min-w-[640px]"
           role="img"
           aria-label="A listing's calendar: nights across, the days we looked down, colored by whether each night was open or how it closed"
@@ -88,7 +91,7 @@ export const Watched: FC = () => {
           <text x={left} y={10} fontSize={10} className="fill-muted-foreground">
             Nights →
           </text>
-          {nights.map((n, i) => (i % 7 === 0 ? <text key={String(n.night)} x={x(Number(n.night))} y={bottom + 42} fontSize={9} className="fill-muted-foreground">{shortDate(Number(n.night))}</text> : null))}
+          {nights.map((n, i) => (i % 7 === 0 ? <text key={String(n.night)} x={x(Number(n.night))} y={bottom + 52} fontSize={9} className="fill-muted-foreground">{shortDate(Number(n.night))}</text> : null))}
           {runs.map((run, i) => (i % 5 === 0 ? <text key={run} x={0} y={y(run) + 6} fontSize={9} className="fill-muted-foreground">{shortDate(run)}</text> : null))}
           {runs.map((run) =>
             nights.map((n) => {
@@ -126,13 +129,21 @@ export const Watched: FC = () => {
               onPointerEnter={() => setOver({ night: Number(n.night), run: runs.at(-1)! })}
             />
           ))}
+          {nights.map((n) =>
+            n.checkout ? (
+              <text key={String(n.night)} x={x(Number(n.night)) - 0.5} y={bottom + 40} fontSize={9} textAnchor="middle" className="fill-foreground">
+                ★
+              </text>
+            ) : null,
+          )}
         </svg>
       </div>
       <p className="mt-2 min-h-10 text-sm" aria-live="polite">
         {hovered && pointed ? (
           <>
             <b className="font-medium">The night of {mediumDate(over!.night)}: {STATE_LOOK[pointed].label.toLowerCase()}.</b>{' '}
-            {pointed === 'available' ? 'It was still open the last time we looked.' : `First seen closed on ${shortDate(Number(hovered.closed))}.`}
+            {hovered.closed == null ? 'It was still open the last time we looked.' : `First seen closed on ${shortDate(Number(hovered.closed))}.`}{' '}
+            {hovered.reviewed ? 'A review shows a guest stayed.' : hovered.closed != null && `Chance of a guest: ${Math.round(100 * Number(hovered.booked))}%.`}
           </>
         ) : (
           <span className="text-muted-foreground">Point at a night. Read down a column to follow one night as it got closer.</span>
@@ -142,6 +153,7 @@ export const Watched: FC = () => {
         {LEGEND.map((s) => (
           <Swatch key={s} color={STATE_LOOK[s].color} label={STATE_LOOK[s].label} />
         ))}
+        <span>★ A guest who wrote a review checked out</span>
       </div>
     </div>
   );

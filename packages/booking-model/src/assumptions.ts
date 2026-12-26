@@ -28,12 +28,12 @@ export const MODELS: { value: Model; label: string; summary: string }[] = [
   {
     value: 'low',
     label: 'Low estimate',
-    summary: 'Counts only bookings we watched happen: up to a week of nights that were open, then closed together. Misses long stays and bookings made before we started watching.',
+    summary: 'Counts only bookings we can see: up to a week of nights that were open, then closed together, and stays a guest reviewed. Misses most long stays and bookings made before we started watching.',
   },
   {
     value: 'middle',
     label: 'Middle estimate',
-    summary: 'Counts each closed night by the chance that a guest booked it, judged by how closings like it were reviewed, and allows for last-minute bookings on days we did not look.',
+    summary: 'Counts stays that guests reviewed in full, and any other closed night by the chance that a guest booked it. Allows for last-minute bookings we did not see.',
   },
   {
     value: 'high',

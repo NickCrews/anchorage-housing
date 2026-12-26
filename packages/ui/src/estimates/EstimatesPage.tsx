@@ -24,7 +24,7 @@ export const EstimatesPage: FC = () => {
         <h1 className="text-4xl font-semibold tracking-tight text-balance">How we estimate bookings and earnings</h1>
         <p className="text-muted-foreground mt-5 text-lg leading-relaxed">
           Airbnb shows whether a night is open or closed. It never says whether a closed night was booked. We look at every
-          listing's calendar daily and work it out from <em>how</em> nights close.
+          listing's calendar daily and work it out from <em>how</em> nights close, and from the reviews guests leave.
         </p>
 
         <Part n={1} title="What Airbnb shows, and what we want to know">
@@ -34,7 +34,7 @@ export const EstimatesPage: FC = () => {
         <Part n={2} title="Watch the nights close">
           <p>
             One booking closes its nights at the same moment. So nights that closed between two of our looks are one event, and
-            guests who stay back to back show up as separate ones. This is a real listing:
+            guests who stay back to back show up as separate ones. Stars mark the days a guest who wrote a review checked out. This is a real listing:
           </p>
           <Figure>
             <Watched />
@@ -42,7 +42,10 @@ export const EstimatesPage: FC = () => {
         </Part>
 
         <Part n={3} title="Guest or host?">
-          <p>Nobody can be sure of one closing. But its length, the listing's minimum stay and when it closed say how likely a guest is. Try some.</p>
+          <p>
+            A review settles it: Airbnb dates it by the day the guest left, and often says how long they stayed. Most guests never write
+            one. Then the closing's length, the listing's minimum stay and when it closed say how likely a guest is. Try some.
+          </p>
           <Figure>
             <Decide />
           </Figure>
@@ -55,37 +58,37 @@ export const EstimatesPage: FC = () => {
 
         <Part n={4} title="How we know: guests leave reviews, hosts don't">
           <p>
-            Airbnb dates its reviews, and many guests write theirs on the day they check out. A host closing the calendar leaves none. So if
-            a closing was a guest, a review is much likelier on the day it ends than on the days around it.
+            About a third of guests write a review, and a host closing the calendar leaves none. So the more often a kind of closing ends with
+            one, the more of them were guests:
           </p>
           <Figure>
             <ReviewTest />
           </Figure>
           <p>
-            That is where the chances come from. Closings of up to a week are reviewed most, so we take them all to be guests. One of 15 to
-            60 nights is reviewed about half as often beyond the usual, so about half were guests. Those really were long stays: Airbnb
-            labels some reviews with how long the guest stayed, and {LONG_STAY_LABELS.overAWeek} of {LONG_STAY_LABELS.labelled} said over a week.
+            Closings of up to a week are reviewed most, so we take them all to be guests. Those of 15 to 60 nights are reviewed half as
+            often, so about half were guests. They really were long stays: of {LONG_STAY_LABELS.labelled} reviews that say how long the guest
+            stayed, {LONG_STAY_LABELS.overAWeek} said over a week. And some nights still open the day before got a review, so someone booked at the last minute.
           </p>
-          <p>We then scored our rule and simpler ones on listings they had not seen, by how well they predict which closings get a review:</p>
+          <p>
+            But the model now reads reviews, so they can't also be its test. Instead we hid half of them, estimated from the rest, and asked how
+            likely each hidden one was. Each idea we added made them easier to predict:
+          </p>
           <Figure>
             <RuleTest />
           </Figure>
-          <p>
-            A more complex model that also weighs weekdays, how far ahead nights closed and more did no better on later weeks, so we kept the simple one.
-          </p>
         </Part>
 
         <Part n={5} title="Filling in the days we didn't look">
           <p>
-            Some days our look fails, and bookings made after the last look before a night are never seen. We hid days on purpose
-            to see how much that matters.
+            Some days our look fails, and bookings made after the last look before a night are never seen, except when that guest writes
+            a review. We hid days on purpose to see how much that matters.
           </p>
           <Figure>
             <HiddenTest />
           </Figure>
           <p>
             So a night still open when last seen counts as part of a booking: the share of such nights that usually get booked late,
-            more for busy listings and none for those never booked. This fixes totals. It can't say which listing got the guest, so
+            more for busy listings and none for those never booked. Reviews show that even nights we looked at the day before sometimes sold. This fixes totals. It can't say which listing got the guest, so
             one listing's month is less certain than the city's.
           </p>
         </Part>
@@ -156,7 +159,7 @@ export const EstimatesPage: FC = () => {
             </li>
           </ul>
           <p>
-            The low estimate counts only short bookings we watched happen. The high one counts every closing of up to 60 nights as a guest. The
+            The low estimate counts only short bookings we watched happen, and stays a review shows. The high one counts every closing of up to 60 nights as a guest. The
             truth is most likely between them, nearer the middle.
           </p>
         </Part>

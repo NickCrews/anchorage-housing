@@ -1,53 +1,41 @@
 import { useState, type FC } from 'react';
 
-import { COLOR, Swatch } from '../story/ui';
+import { COLOR } from '../story/ui';
 import { HIDDEN_RUNS, REVIEWED, RULES, type ClosingKind } from './evidence';
 
-const ORDER: ClosingKind[] = ['short', 'dayBefore', 'long', 'longest', 'tooLong', 'gap', 'cutoff'];
+const ORDER: ClosingKind[] = ['short', 'dayBefore', 'long', 'longest', 'tooLong', 'gap', 'cutoff', 'open'];
 const SCALE = 0.4;
 
-/** How often each kind of closing was reviewed on the day it ended, beside a usual day. */
+/** How often each kind of closing was reviewed on the day it ended, beside nights that stayed open. */
 export const ReviewTest: FC = () => (
   <div>
-    <p className="text-muted-foreground mb-3 text-xs">Closings whose listing got a review that day, of every 100</p>
+    <p className="text-muted-foreground mb-3 text-xs">Reviews from guests who left that day, for every 100 closings</p>
     <ul className="space-y-3 text-sm">
       {ORDER.map((kind) => {
-        const { label, closings, thatDay, usualDay } = REVIEWED[kind];
+        const { label, count, reviewed } = REVIEWED[kind];
         return (
           <li key={kind} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)] items-center gap-3">
             <span>
               {label}
-              <span className="text-muted-foreground block text-xs">{closings.toLocaleString('en-US')} closings</span>
+              <span className="text-muted-foreground block text-xs">
+                {count.toLocaleString('en-US')} {kind === 'open' ? 'nights' : 'closings'}
+              </span>
             </span>
-            <span className="space-y-0.5 text-xs tabular-nums">
-              {[
-                { share: thatDay, color: COLOR.booked, name: 'the day it ended' },
-                { share: usualDay, color: COLOR.available, name: 'a usual day' },
-              ].map((bar) => (
-                <span key={bar.name} className="flex items-center gap-2">
-                  <span className="h-3 rounded-r" style={{ width: `${(85 * bar.share) / SCALE}%`, minWidth: 2, background: bar.color }} aria-hidden />
-                  <span>
-                    {Math.round(100 * bar.share)}
-                    <span className="sr-only"> on {bar.name}</span>
-                  </span>
-                </span>
-              ))}
+            <span className="flex items-center gap-2 text-xs tabular-nums">
+              <span className="h-4 rounded-r" style={{ width: `${(85 * reviewed) / SCALE}%`, minWidth: 2, background: kind === 'open' ? COLOR.available : COLOR.booked }} aria-hidden />
+              {(100 * reviewed).toFixed(reviewed < 0.1 ? 1 : 0)}
             </span>
           </li>
         );
       })}
     </ul>
-    <div className="text-muted-foreground mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs">
-      <Swatch color={COLOR.booked} label="On the day it ended" />
-      <Swatch color={COLOR.available} label="On a usual day around then" />
-    </div>
   </div>
 );
 
 const BEST = Math.max(...RULES.map((r) => r.gain));
 const WORST = Math.min(...RULES.map((r) => r.gain));
 
-/** How well each rule predicts the reviews of listings it was not fitted to. */
+/** How well each rule predicts reviews it was not shown. */
 export const RuleTest: FC = () => {
   const at = (gain: number) => 1 + (98 * (gain - WORST)) / (BEST - WORST);
   return (
@@ -72,7 +60,7 @@ export const RuleTest: FC = () => {
           </li>
         ))}
       </ul>
-      <p className="text-muted-foreground mt-3 text-xs">Score, compared with the 7-night rule: how much likelier the rule makes the reviews that came (log likelihood). Farther right is better.</p>
+      <p className="text-muted-foreground mt-3 text-xs">Score, compared with the 7-night rule: how much likelier it makes the hidden reviews (log likelihood). Farther right is better.</p>
     </div>
   );
 };

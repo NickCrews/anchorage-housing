@@ -21,6 +21,8 @@ export const LAKE_TABLES = [
   'airbnb_listing_photos',
   'listing_photos_current',
   'airbnb_listing_first_reviews',
+  'airbnb_reviews',
+  'airbnb_review_reads',
   'airbnb_calendar_status',
   'calendar_current',
   'airbnb_scrape_runs',

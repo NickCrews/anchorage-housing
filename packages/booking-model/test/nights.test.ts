@@ -1,7 +1,7 @@
 import {DuckDBInstance, type DuckDBConnection} from '@duckdb/node-api';
 import {afterEach, beforeEach, expect, test} from 'vitest';
 
-import {LATE_STATEMENTS, LONG_NIGHTS, LONGEST_NIGHTS, NIGHT_STATEMENTS, NIGHTS_VIEW, SHORT_NIGHTS, STATES_VIEW, STAY_CHANCE} from '../src/nights.ts';
+import {exampleChances, LATE_STATEMENTS, LONG_NIGHTS, LONGEST_NIGHTS, NIGHT_STATEMENTS, NIGHTS_VIEW, SHORT_NIGHTS, STATES_VIEW, STAY_CHANCE} from '../src/nights.ts';
 
 const DAY = 86_400_000;
 const START = Date.UTC(2026, 0, 1);
@@ -13,6 +13,8 @@ beforeEach(async () => {
   await con.run(`
     CREATE TABLE airbnb_scrape_runs (scrape_date DATE);
     CREATE TABLE airbnb_calendar_status (listing_id BIGINT, night_date DATE, available BOOLEAN, min_nights INTEGER, valid_from DATE, valid_to DATE);
+    CREATE TABLE airbnb_reviews (review_id BIGINT, listing_id BIGINT, created_at TIMESTAMP, stay_length VARCHAR);
+    CREATE TABLE airbnb_review_reads (listing_id BIGINT, scrape_date DATE, review_count INTEGER);
     CREATE VIEW calendar_current AS SELECT DISTINCT listing_id, night_date FROM airbnb_calendar_status;`);
 });
 afterEach(() => con.closeSync());
@@ -35,6 +37,14 @@ async function listing(id: number, nights: number, minNights: number, closed: Re
       await row(false, on, null);
     }
   }
+}
+
+/** A listing's reviews, by the day each was posted, all read on day `readOn`. */
+async function reviews(id: number, readOn: number, posted: Record<number, string | null>) {
+  const days = Object.entries(posted);
+  // 20:00 UTC is still the same day in Anchorage.
+  for (const [day, length] of days) await con.run(`INSERT INTO airbnb_reviews VALUES (${id * 1000 + Number(day)}, ${id}, TIMESTAMP '${date(Number(day))} 20:00', ${length === null ? 'NULL' : `'${length}'`})`);
+  await con.run(`INSERT INTO airbnb_review_reads VALUES (${id}, DATE '${date(readOn)}', ${days.length})`);
 }
 
 const span = (from: number, to: number, on: number) => Object.fromEntries(Array.from({length: to - from + 1}, (_, i) => [from + i, on]));
@@ -121,8 +131,62 @@ test('a past night not read for days counts its chance of a late booking, and no
   expect(one[35]!.state).toBe('available');
   expect(one[35]!.booked).toBeGreaterThan(0);
   expect(one[35]!.booked).toBeLessThan(1);
-  expect(one[28]!.booked).toBe(0);
+  // Read the day before, it can only have been booked later still.
+  expect(one[28]!.booked).toBeGreaterThan(0);
+  expect(one[28]!.booked).toBeLessThan(one[35]!.booked);
   expect(two[35]!.booked).toBe(0);
   // Nights to come show only the bookings made so far.
   expect(one[44]!.booked).toBe(0);
+});
+
+test('a review shows which nights before it were booked, whatever the calendar said', async () => {
+  await runs(daily(60));
+  await listing(1, 60, 1, span(20, 49, 1));
+  // The end of the closing, a checkout inside it, and a night still open the day before.
+  await reviews(1, 60, {50: 'few-nights', 30: null, 11: 'one-night'});
+  const night = await states(1);
+  expect(night[10]).toMatchObject({state: 'booked_inferred', booked: 1, low: 1});
+  expect(night[9]!.state).toBe('available');
+  for (const n of [20, 29, 44, 49]) expect(night[n]).toMatchObject({state: 'booked_observed', booked: 1, low: 1, offered: 1});
+  // Between them, the fourteen nights no review speaks for.
+  for (const n of [30, 43]) expect(night[n]).toMatchObject({state: 'long_closing', booked: STAY_CHANCE.long});
+});
+
+test('no review lowers the chance of a closing, once one would show and if the listing’s guests leave them', async () => {
+  await runs(daily(90));
+  const stays = [3, 8, 13, 18, 23, 28].map(n => span(n, n + 1, 1));
+  const closed = Object.assign({}, ...stays, span(40, 49, 1), span(78, 87, 1));
+  for (const id of [1, 2, 3]) await listing(id, 90, 1, closed);
+  await reviews(1, 90, Object.fromEntries([5, 10, 15, 20, 25, 30].map(d => [d, 'few-nights'])));
+  await reviews(2, 90, {});
+  const [often, never, unread] = [await states(1), await states(2), await states(3)];
+  expect(often[40]!.booked).toBeLessThan(never[40]!.booked);
+  expect(never[40]!.booked).toBeLessThan(STAY_CHANCE.long);
+  expect(often[78]!.booked).toBe(STAY_CHANCE.long);
+  expect(unread[40]!.booked).toBe(STAY_CHANCE.long);
+  // However sure we are that short closings are stays, a missing review says nothing against it.
+  expect(never[8]!.booked).toBe(1);
+});
+
+test.each([
+  {nights: 20, minNights: 1, closedDayBefore: false, review: 'few-nights'},
+  {nights: 9, minNights: 1, closedDayBefore: false, review: 'one-night'},
+  {nights: 30, minNights: 1, closedDayBefore: false, review: 'over-a-week'},
+  {nights: 12, minNights: 1, closedDayBefore: false, review: 'reviewed'},
+  {nights: 3, minNights: 1, closedDayBefore: true, review: 'one-night'},
+  {nights: 3, minNights: 1, closedDayBefore: true, review: 'none'},
+  {nights: 10, minNights: 1, closedDayBefore: false, review: 'none'},
+  {nights: 2, minNights: 3, closedDayBefore: false, review: 'none'},
+  {nights: 2, minNights: 3, closedDayBefore: false, review: 'unknown'},
+  {nights: 61, minNights: 1, closedDayBefore: false, review: 'unknown'},
+] as const)('the example gives $nights nights, reviewed "$review", the chances the statements do', async closing => {
+  await runs(daily(110));
+  const end = 20 + closing.nights;
+  await listing(1, 110, closing.minNights, span(20, end - 1, closing.closedDayBefore ? 19 : 2));
+  if (closing.review !== 'unknown') await reviews(1, 110, closing.review === 'none' ? {} : {[end]: closing.review === 'reviewed' ? null : closing.review});
+  const night = await states(1);
+  const share = (await con.runAndReadAll('SELECT max(review_share) FROM est_review_habit')).getRows()[0]![0];
+  const chances = exampleChances({...closing, reviewShare: Number(share ?? 0)});
+  expect(chances).toHaveLength(closing.nights);
+  chances.forEach((chance, i) => expect(night[20 + i]!.booked).toBeCloseTo(chance));
 });

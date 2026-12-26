@@ -38,8 +38,8 @@ def statements():
     return json.loads(subprocess.run(["node", str(HERE / "statements.ts")], check=True, capture_output=True, text=True).stdout)
 
 
-def build(hidden=()):
-    """The estimates, in memory, as if the runs on the `hidden` dates had failed."""
+def build(hidden=(), before=""):
+    """The estimates, in memory, as if the runs on the `hidden` dates had failed. `before` is SQL to run on the source tables first."""
     con = duckdb.connect()
     con.execute(f"ATTACH '{DB}' AS a (READ_ONLY)")
     for (t,) in con.execute("SELECT table_name FROM information_schema.tables WHERE table_catalog = 'a' AND table_schema = 'main'").fetchall():
@@ -56,6 +56,8 @@ def build(hidden=()):
                        FROM a.main.airbnb_calendar_status c JOIN seen_on f ON f.d = c.valid_from LEFT JOIN seen_on t ON t.d = c.valid_to
                        WHERE t.s IS DISTINCT FROM f.s AND c.night_date >= f.s""")
         con.execute("CREATE OR REPLACE VIEW airbnb_calendar_status AS SELECT * FROM seen_status")
+    if before:
+        con.execute(before)
     for _, sql in statements():
         con.execute(sql)
     con.execute(FORMER)

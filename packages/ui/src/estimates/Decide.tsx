@@ -1,51 +1,81 @@
 import { useId, useState, type FC } from 'react';
 
-import { LONG_NIGHTS, LONGEST_NIGHTS, SHORT_NIGHTS, STAY_CHANCE } from '@anchorage-housing/booking-model/nights';
+import { exampleChances, LONG_NIGHTS, LONGEST_NIGHTS, SHORT_NIGHTS, type ExampleClosing } from '@anchorage-housing/booking-model/nights';
 import { COLOR } from '../story/ui';
-import { REVIEWED, type ClosingKind } from './evidence';
+import { REVIEW_SHARE } from './evidence';
 
-const VERDICTS: Record<Exclude<ClosingKind, 'cutoff'>, { chance: number; title: string; why: string }> = {
-  gap: { chance: STAY_CHANCE.gap, title: 'Almost surely not a stay', why: "Too short for the listing's minimum stay. It is a gap nobody could book, unless the host made an exception." },
-  dayBefore: { chance: STAY_CHANCE.dayBefore, title: 'Probably a guest', why: 'Someone may have booked late, or the host gave up on selling the night.' },
-  short: { chance: STAY_CHANCE.short, title: 'A guest', why: 'The nights closed together, as they do when one guest books them. These are the closings most often reviewed, so we take all of them to be stays.' },
-  long: { chance: STAY_CHANCE.long, title: 'More likely a guest than not', why: 'Some guests stay this long. Some hosts take a break.' },
-  longest: { chance: STAY_CHANCE.longest, title: 'Could be either', why: "A long stay, or the host's own use, a season off or a long-term tenant." },
-  tooLong: { chance: 0, title: 'The host', why: 'Closings this long hardly ever end with a review.' },
-};
+const REVIEWS: { value: ExampleClosing['review']; label: string }[] = [
+  { value: 'unknown', label: 'Too soon to tell' },
+  { value: 'none', label: 'No review came' },
+  { value: 'one-night', label: 'Review: stayed one night' },
+  { value: 'few-nights', label: 'Review: stayed a few nights' },
+  { value: 'about-a-week', label: 'Review: stayed about a week' },
+  { value: 'over-a-week', label: 'Review: stayed over a week' },
+  { value: 'reviewed', label: 'Review: no word on how long' },
+];
 
-/** A closing the reader makes up, the chance the middle estimate gives it, and how often ones like it were reviewed. */
+function why({ nights, minNights, closedDayBefore, review }: ExampleClosing, reviewed: number): string {
+  if (reviewed === nights) return 'A guest wrote a review on the day the closing ended, and their stay fills it.';
+  if (reviewed > 0) return `A guest left on the last day, but stayed ${reviewed === 1 ? 'one night' : `at most ${reviewed} nights`}. The ${nights - reviewed} before that were someone else, or the host.`;
+  const calendar =
+    nights < minNights
+      ? "Too short for the listing's minimum stay: likely a gap nobody could book."
+      : nights > LONGEST_NIGHTS
+        ? 'Closings this long hardly ever end with a review.'
+        : nights > LONG_NIGHTS
+          ? "It could be a long stay, or the host's own use, a season off or a long-term tenant."
+          : nights > SHORT_NIGHTS
+            ? 'Some guests stay this long. Some hosts take a break.'
+            : closedDayBefore
+              ? 'Someone may have booked late, or the host gave up on selling the night.'
+              : 'Ordinary short closings are the ones most often reviewed, so we take all of them to be guests.';
+  if (review !== 'none' || nights > LONGEST_NIGHTS) return calendar;
+  return `${calendar} ${nights >= minNights && nights <= SHORT_NIGHTS && !closedDayBefore ? 'Many guests never write one, so a missing review does not change that.' : 'No review makes a guest less likely, more so where guests usually write one.'}`;
+}
+
+/** A closing the reader makes up, and the chance the middle estimate gives each of its nights. */
 export const Decide: FC = () => {
-  const [nights, setNights] = useState(3);
-  const [min, setMin] = useState(2);
-  const [late, setLate] = useState(false);
-  const kind =
-    nights < min ? 'gap' : nights > LONGEST_NIGHTS ? 'tooLong' : nights > LONG_NIGHTS ? 'longest' : nights > SHORT_NIGHTS ? 'long' : late ? 'dayBefore' : 'short';
-  const { chance, title, why } = VERDICTS[kind];
-  const { thatDay } = REVIEWED[kind];
+  const [closing, setClosing] = useState<ExampleClosing>({ nights: 12, minNights: 2, closedDayBefore: false, review: 'unknown', reviewShare: REVIEW_SHARE });
+  const set = (change: Partial<ExampleClosing>) => setClosing({ ...closing, ...change });
+  const id = useId();
+  const chances = exampleChances(closing);
+  const hasReview = closing.review !== 'none' && closing.review !== 'unknown';
+  const booked = chances.reduce((sum, chance) => sum + chance, 0);
   return (
-    <div className="grid gap-6 rounded-lg border p-4 sm:grid-cols-2 sm:p-5">
-      <div className="space-y-4 text-sm">
-        <Slider label="Nights that closed together" value={nights} max={70} onChange={setNights} />
-        <Slider label="The listing's minimum stay" value={min} max={7} onChange={setMin} />
-        <label className="flex cursor-pointer items-center gap-2">
-          <input type="checkbox" checked={late} onChange={(e) => setLate(e.target.checked)} />
-          They closed the day before the first night
+    <div className="space-y-5 rounded-lg border p-4 text-sm sm:p-5">
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Slider label="Nights that closed together" value={closing.nights} max={70} onChange={(nights) => set({ nights })} />
+        <Slider label="The listing's minimum stay" value={closing.minNights} max={7} onChange={(minNights) => set({ minNights })} />
+        <div>
+          <label htmlFor={id}>On the day it ended</label>
+          <select id={id} value={closing.review} onChange={(e) => set({ review: e.target.value as ExampleClosing['review'] })} className="bg-background mt-1 block w-full rounded-md border px-2 py-1.5">
+            {REVIEWS.map((r) => (
+              <option key={r.value} value={r.value}>
+                {r.label}
+              </option>
+            ))}
+          </select>
+        </div>
+        <Slider label="How many of this listing's guests write a review" value={Math.round(100 * closing.reviewShare)} min={0} max={90} unit="%" onChange={(n) => set({ reviewShare: n / 100 })} />
+        <label className="flex cursor-pointer items-center gap-2 sm:col-span-2">
+          <input type="checkbox" checked={closing.closedDayBefore} onChange={(e) => set({ closedDayBefore: e.target.checked })} />
+          It closed the day before the first night
         </label>
       </div>
-      <div aria-live="polite">
-        <p className="text-lg font-semibold">{title}</p>
-        <div className="mt-2 flex h-5 gap-0.5" aria-hidden>
-          {chance > 0 && <span className="rounded-sm transition-all duration-200 motion-reduce:transition-none" style={{ background: COLOR.booked, flexGrow: chance, flexBasis: 0 }} />}
-          {chance < 1 && <span className="rounded-sm transition-all duration-200 motion-reduce:transition-none" style={{ background: kind === 'gap' || kind === 'dayBefore' ? COLOR.unsold : COLOR.blocked, flexGrow: 1 - chance, flexBasis: 0 }} />}
+      <div className="border-t pt-4" aria-live="polite">
+        <div className="flex flex-wrap items-end gap-1" aria-hidden>
+          {chances.map((chance, i) => (
+            <span key={i} className="bg-muted relative h-9 w-5 overflow-hidden rounded-sm" title={`Night ${i + 1}: ${Math.round(100 * chance)}%`}>
+              <span className="absolute inset-x-0 bottom-0 transition-all duration-200 motion-reduce:transition-none" style={{ height: `${100 * chance}%`, background: COLOR.booked }} />
+            </span>
+          ))}
+          {hasReview && <span className="text-base leading-9">★</span>}
         </div>
-        <p className="mt-2 text-sm">
-          Chance of a guest: <b className="font-semibold tabular-nums">{Math.round(100 * chance)}%</b>, so {nights === 1 ? 'the night counts' : `the ${nights} nights count`} as{' '}
-          <b className="font-semibold tabular-nums">{Number((nights * chance).toFixed(1))}</b> booked.
+        <p className="text-muted-foreground mt-1 text-xs">Each bar is one night, filled to the chance that a guest booked it.{hasReview && ' ★ is the review.'}</p>
+        <p className="mt-3">
+          We count {closing.nights === 1 ? 'the night' : `the ${closing.nights} nights`} as <b className="text-lg font-semibold tabular-nums">{Number(booked.toFixed(1))}</b> booked.
         </p>
-        <p className="text-muted-foreground mt-1 text-sm">{why}</p>
-        <p className="mt-3 border-t pt-3 text-sm">
-          Of every 100 closings like this, <b className="font-semibold tabular-nums">{Math.round(100 * thatDay)}</b> were reviewed on the day they ended.
-        </p>
+        <p className="text-muted-foreground mt-1">{why(closing, hasReview ? chances.filter((chance) => chance === 1).length : 0)}</p>
       </div>
     </div>
   );
