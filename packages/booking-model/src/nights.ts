@@ -152,11 +152,14 @@ export const NIGHT_STATEMENTS: [table: string, sql: string][] = [
        FROM keyed
        WINDOW closing AS (PARTITION BY listing_id, available, seen_open, closed_on, closing_key)
      ),
-     -- A reviewed stay's checkout starts a new part of a closing, and so does the earliest night it can have begun.
+     -- A reviewed stay's checkout starts a new part of a closing, and so does the earliest night it can have begun,
+     -- unless the reviewed guest before was still there.
      cuts AS (
        SELECT listing_id, checkout AS night_date FROM est_reviewed_stays
        UNION
-       SELECT listing_id, checkout - max_nights FROM est_reviewed_stays WHERE max_nights IS NOT NULL
+       SELECT listing_id, checkout - max_nights
+       FROM (SELECT *, lag(checkout, 1, DATE '1970-01-01') OVER (PARTITION BY listing_id ORDER BY checkout) AS before FROM est_reviewed_stays)
+       WHERE checkout - max_nights > before
      ),
      parts AS (
        SELECT c.*, k.night_date IS NOT NULL AS cut,

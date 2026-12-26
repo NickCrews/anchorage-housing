@@ -117,6 +117,17 @@ test('a review shows which nights before it were booked, whatever the calendar s
   for (const n of [30, 43]) expect(night[n]).toMatchObject({state: 'long_closing', booked: STAY_CHANCE.long});
 });
 
+test('a reviewed stay is not split where the next guest could only have come after it', async () => {
+  await runs(daily(60));
+  await listing(1, 60, 1, span(10, 22, 2));
+  // The guest who left on day 23 had 7 to 10 nights, but the one before was there until day 16.
+  await reviews(1, 60, {16: 'few-nights', 23: 'about-a-week'});
+  const night = await states(1);
+  for (let n = 10; n <= 22; n++) expect(night[n]!.booked, `night ${n}`).toBe(1);
+  const parts = await con.runAndReadAll(`SELECT DISTINCT closing_nights FROM est_night_history WHERE NOT available ORDER BY 1`);
+  expect(parts.getRows().map(([n]) => Number(n))).toEqual([6, 7]);
+});
+
 test('no review lowers the chance of a closing, once one would show and if the listing’s guests leave them', async () => {
   await runs(daily(90));
   const stays = [3, 8, 13, 18, 23, 28].map(n => span(n, n + 1, 1));
