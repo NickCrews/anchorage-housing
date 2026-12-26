@@ -70,6 +70,11 @@ jobs:
       - name: Resolve dwellings
         run: node packages/cli/src/cli.ts dwellings resolve --db "$DB_PATH"
 
+      # Links the names in the sources to people and companies; see
+      # "People and organizations" in CONTRIBUTING.md.
+      - name: Link the names
+        run: node packages/cli/src/cli.ts names load --db "$DB_PATH"
+
       # Reached only if the quality checks passed.
       - name: Publish updated database
         uses: ./.github/actions/publish-db

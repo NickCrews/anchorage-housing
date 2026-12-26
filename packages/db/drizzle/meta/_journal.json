@@ -267,6 +267,20 @@
       "when": 1798245251343,
       "tag": "0037_name_views",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1798246982980,
+      "tag": "0038_name_rules",
+      "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1798246996688,
+      "tag": "0039_name_rule_views",
+      "breakpoints": true
     }
   ]
 }

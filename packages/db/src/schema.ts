@@ -1266,7 +1266,7 @@ export const curatedNameLoadRuns = pgTable('curated_name_load_runs', {
 });
 
 // --------------------------------------------------------------------------
-// Derived: caches of the name views' keys
+// Derived: caches of the name views' keys, and the links made by rule
 
 /** `nameKeySql` of each raw name a mention is made from. */
 export const derivedNameKeys = pgTable('derived_name_keys', {
@@ -1285,6 +1285,23 @@ export const derivedAddressKeys = pgTable(
     addressKey: varchar('address_key').notNull(),
   },
   (t) => [primaryKey({ columns: [t.line, t.zip, t.pmb] })],
+);
+
+/**
+ * Who a name is, where a rule can tell and no reviewer has said: one row per
+ * evidence key. Worked out afresh by each `names load`, from the sources and
+ * the reviewed facts (`linkNamesSql`).
+ */
+export const derivedNameLinks = pgTable(
+  'derived_name_links',
+  {
+    nameKey: varchar('name_key').notNull(),
+    addressKey: varchar('address_key').notNull(),
+    linkedId: varchar('linked_id').notNull(),
+    // NAME_RULES
+    rule: varchar('rule').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.nameKey, t.addressKey] })],
 );
 
 // --------------------------------------------------------------------------

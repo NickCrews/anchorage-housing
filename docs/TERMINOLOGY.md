@@ -278,9 +278,14 @@ the name at one address outranks it.
 
 **Linked**, **conflict**, **ignored**, **unlinked**:
 A mention's status in `name_mentions_resolved`. Linked: its links name one with
-`is`, or several with `includes`. Conflict: they name more than one with `is`,
+`is`, or several with `includes`, or a rule names one. Conflict: they name more than one with `is`,
 or mix `is` and `includes`, at the same specificity, and a reviewer has to
-settle it. Ignored: the name names nobody. Unlinked: no link covers its key.
+settle it. Ignored: the name names nobody. Unlinked: no link or rule covers its key.
+
+**Rule**:
+What links a mention: a reviewer's link (`reviewed_at_address`,
+`reviewed_name`), or, where there is none, exactly one State filing with the name
+(`one_filing`) or exactly one voter with the name at the address (`one_voter`).
 
 **Proposal**:
 Someone an unlinked evidence key might be, suggested by `name_link_proposals`
