@@ -1,6 +1,6 @@
 import { DeckJsonMap, type DeckDatasetInput, type DeckJsonMapProps } from '@sqlrooms/deck';
 import { Field, FixedSizeList, Float64, Int32, makeData, RecordBatch, Schema, Struct, Table, Uint8 } from 'apache-arrow';
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FC } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FC, type PointerEvent } from 'react';
 import { Loading } from '../components/Loading';
 import { openRecord } from '../records/route';
 import { stamped } from '../lib/stamp';
@@ -21,6 +21,8 @@ type ViewState = typeof VIEW_STATE;
 /** The closest a map moves in on its own, so one dwelling is seen among its streets. */
 const MAX_ZOOM = 16;
 const PADDING = 40;
+/** How far a tap may land from a mark, px. A mouse must be on it. */
+const TOUCH_RADIUS = window.matchMedia('(pointer: coarse)').matches ? 20 : 0;
 
 /** The view that shows all of `bounds` in a map of this size. */
 function viewOf(bounds: Bounds, width: number, height: number): ViewState {
@@ -284,9 +286,10 @@ function releaseGraphics(canvases: HTMLCanvasElement[]): void {
 
 /**
  * Tables as map layers, drawn in the order given. Clicking a mark opens its
- * record, and pointing at one shows its card. Clicking a council's total
- * filters the table to that council, and clicking a legend category filters to
- * it. The record under the pointer, here or in a table, is ringed.
+ * record, and pointing at one shows its card. A tap takes the closest mark.
+ * Clicking a council's total filters the table to that council, and clicking a
+ * legend category filters to it. The record under the pointer, here or in a
+ * table, is ringed.
  */
 export const LayerMap: FC<LayerMapProps> = (props) => {
   const box = useRef<HTMLDivElement>(null);
@@ -397,7 +400,8 @@ const DrawnMap: FC<LayerMapProps & { start: ViewState }> = ({ layers: all, fit, 
               stroked: !k.endsWith(' backdrop'),
               // An area's edge is its own color, darker for lying over the fill.
               getLineColor: inMeters.has(k) || fillOf[k] === 'hollow' ? '@@=color' : fillOf[k] === 'ringed' ? DARK_RING : [255, 255, 255, 160],
-              lineWidthMinPixels: inMeters.has(k) ? 2 : fillOf[k] === 'hollow' ? 3 : fillOf[k] === 'ringed' ? 1.75 : 0.5,
+              lineWidthUnits: 'pixels',
+              getLineWidth: inMeters.has(k) ? 2 : fillOf[k] === 'hollow' ? 3 : fillOf[k] === 'ringed' ? 1.75 : 0.5,
               radiusUnits: inMeters.has(k) ? 'meters' : 'pixels',
               getRadius: '@@=radius',
               getFillColor: fillOf[k] === 'hollow' && !inMeters.has(k) ? [255, 255, 255, 230] : '@@=color',
@@ -420,6 +424,12 @@ const DrawnMap: FC<LayerMapProps & { start: ViewState }> = ({ layers: all, fit, 
   const [mark, setMark] = useState<Mark | null>(null);
   /** Where on the screen the pointer is, which deck.gl does not say. */
   const pointer = useRef({ x: 0, y: 0 });
+  /** Whether the pointer is a finger, which cannot hover. A browser still sends a mouse move after a tap. */
+  const touching = useRef(false);
+  const track = (e: PointerEvent) => {
+    pointer.current = { x: e.clientX, y: e.clientY };
+    touching.current = e.pointerType === 'touch';
+  };
   // Moving the map takes the mark out from under the pointer.
   useEffect(() => {
     if (!map) return;
@@ -427,19 +437,41 @@ const DrawnMap: FC<LayerMapProps & { start: ViewState }> = ({ layers: all, fit, 
     map.on('move', hide);
     return () => map.off('move', hide);
   }, [map]);
+  // A finger never leaves a mark, so its next touch anywhere, such as to scroll the page, puts the card away.
+  useEffect(() => {
+    const hide = (e: globalThis.PointerEvent) => e.pointerType === 'touch' && setMark(null);
+    window.addEventListener('pointerdown', hide);
+    return () => window.removeEventListener('pointerdown', hide);
+  }, []);
 
   const deckProps = useMemo<DeckJsonMapProps['deckProps']>(() => {
-    type Picked = { object?: Record<string, unknown>; layer?: { id: string } | null };
+    type Hit = NonNullable<ReturnType<typeof lookup>>;
+    type Picked = { object?: Record<string, unknown>; layer?: PickedLayer | null };
+    type PickedLayer = { id: string; context: { deck?: { pickObject(options: { x: number; y: number; radius: number; layerIds: string[] }): Picked | null } } };
+    const markOf = ({ layer, id, name, count }: Hit): Mark | null =>
+      id ? { source: layer.view.source, council: layer.style.shape === 'councils', id, name, count, at: pointer.current } : null;
+    /** The point near a tap that landed on an area: the area is under the finger, so it always is the closer of the two. */
+    const pointNear = ({ layer, x, y }: Picked & { x: number; y: number }): Hit | null => {
+      const { data: all, layers: current } = live.current;
+      const layerIds = current.filter((l) => !l.style.inMeters && !all[l.view.source.noun]?.outlines).map((l) => l.view.source.noun);
+      const near = layerIds.length ? layer?.context.deck?.pickObject({ x, y, radius: TOUCH_RADIUS, layerIds }) : null;
+      return near ? lookup(near.object, near.layer?.id) : null;
+    };
     return {
-      onClick: ({ object, layer }: Picked) => {
-        const hit = lookup(object, layer?.id);
-        if (!hit?.id) return;
+      pickingRadius: TOUCH_RADIUS,
+      onClick: (picked: Picked & { x: number; y: number }) => {
+        const under = lookup(picked.object, picked.layer?.id);
+        const hit = (touching.current && under && pointNear(picked)) || under;
         // The record's dialog opens under the pointer, which then never leaves the mark.
         setMark(null);
+        if (!hit?.id) return;
         if (hit.layer.style.shape === 'councils') hit.layer.view.toggle('community_council', hit.id);
         else if (hit.layer.view.source.type) openRecord(hit.layer.view.source.type, hit.id);
+        // A mark with no record to open has only its card to show.
+        else if (touching.current) setMark(markOf(hit));
       },
       onHover: ({ object, layer }: Picked) => {
+        if (touching.current) return;
         const hit = lookup(object, layer?.id);
         const type = hit?.layer.view.source.type;
         const councils = hit?.layer.style.shape === 'councils';
@@ -447,7 +479,7 @@ const DrawnMap: FC<LayerMapProps & { start: ViewState }> = ({ layers: all, fit, 
         if (map) map.getCanvas().style.cursor = hit?.id && (type || councils) ? 'pointer' : '';
         if (hit?.id && type && !councils) setHovered({ on: 'map', type, id: hit.id });
         else clearHovered('map');
-        const next: Mark | null = hit?.id ? { source: hit.layer.view.source, council: councils, id: hit.id, name: hit.name, count: hit.count, at: pointer.current } : null;
+        const next = hit && markOf(hit);
         // The card follows the pointer itself, so the map is drawn again only for another mark.
         setMark((now) => (now && next && now.source.noun === next.source.noun && now.id === next.id ? now : next));
       },
@@ -472,9 +504,8 @@ const DrawnMap: FC<LayerMapProps & { start: ViewState }> = ({ layers: all, fit, 
   return (
     <div
       className="absolute inset-0 overflow-hidden"
-      onPointerMoveCapture={(e) => {
-        pointer.current = { x: e.clientX, y: e.clientY };
-      }}
+      onPointerDownCapture={track}
+      onPointerMoveCapture={track}
       onPointerLeave={() => {
         clearHovered('map');
         setMark(null);
