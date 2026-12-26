@@ -58,7 +58,10 @@ export const Timeline: FC<{ id: string }> = ({ id }) => {
   if (!loading && nights.length === 0) return <p className="text-muted-foreground text-sm">No calendar was recorded for these weeks.</p>;
   if (nights.length === 0 || runRows.length === 0) return <div className="relative h-80"><Loading /></div>;
 
-  const runs = runRows.map((r) => Number(r.run));
+  // Days before the listing was first read say nothing about it.
+  const known = Math.min(...nights.map((n) => Number(n.first_read)));
+  const runs = runRows.map((r) => Number(r.run)).filter((run) => run >= known);
+  if (runs.length === 0) return <p className="text-muted-foreground text-sm">No calendar was recorded for these weeks.</p>;
   const first = Number(nights[0]!.night);
   const start = Math.min(runs[0]!, first);
   const cell = 11;
@@ -87,7 +90,7 @@ export const Timeline: FC<{ id: string }> = ({ id }) => {
       <div className="overflow-x-auto">
         <svg
           viewBox={`0 0 ${width} ${bottom + 56}`}
-          className="block w-full"
+          className="focus-visible:outline-ring block w-full rounded outline-none focus-visible:outline-2"
           style={{ minWidth: Math.min(width, 640), maxWidth: width * 1.4 }}
           role="group"
           tabIndex={0}
