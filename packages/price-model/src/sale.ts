@@ -1,6 +1,6 @@
 /**
  * The sale model: asking price as a multiple of the Muni's appraised value,
- * from sale offers whose address matched exactly one parcel. The multiple
+ * from sale offers whose address matched a parcel or a condo building. The multiple
  * is the median for the parcel's type and community council when that cell
  * has `minAreaCount` offers, else for its type, else overall; the interval
  * is that cell's spread of multiples. An estimate for any parcel is its

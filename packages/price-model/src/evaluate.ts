@@ -5,7 +5,7 @@
  * or sells for can differ.
  */
 
-import { crossValidate, fitRent } from './rent.ts';
+import { crossValidate, fitRent, parcelExamples, parcelSettings } from './rent.ts';
 import { crossValidateSale, saleExamples } from './sale.ts';
 import { foldOf, median, prepare, type Example } from './prepare.ts';
 import type { FmrRow, OfferRow } from './rows.ts';
@@ -36,18 +36,41 @@ function metrics(actual: readonly number[], estimate: readonly number[], low?: r
 const bedroomKey = (b: number | null) => (b === null ? 'unknown' : String(Math.min(4, Math.round(b))));
 
 export interface Evaluation {
-  rent: { model: Metrics; bedroomMedian: Metrics; hudFmr: Metrics | null; dropped: Record<string, number> };
+  rent: {
+    model: Metrics;
+    /** `model` on the offers matched to a parcel. */
+    modelOnParcels: Metrics;
+    /** The model that knows only the parcel's facts, on the same offers. Null with too few to fit. */
+    parcelOnly: Metrics | null;
+    bedroomMedian: Metrics; hudFmr: Metrics | null;
+    dropped: Record<string, number>;
+  };
   sale: { model: Metrics; dropped: Record<string, number>; offersWithParcel: number };
+}
+
+/** Fewest offers matched to a parcel that the parcel-only model is scored on. */
+const MIN_PARCEL_OFFERS = 50;
+
+/** Out-of-fold rents, with the interval a fit on every example gives. */
+function rentPredictions(examples: readonly Example[], settings: ModelSettings) {
+  const oof = crossValidate(examples, settings).map(Math.exp);
+  const { residualLow, residualHigh } = fitRent(examples, settings);
+  return {
+    actual: examples.map((e) => e.price),
+    oof,
+    low: oof.map((p) => p * Math.exp(residualLow)),
+    high: oof.map((p) => p * Math.exp(residualHigh)),
+  };
 }
 
 export function evaluate(rows: readonly OfferRow[], fmr: readonly FmrRow[], settings: ModelSettings): Evaluation {
   const rent = prepare(rows, 'for_rent', settings);
   const ex = rent.examples;
-  const actual = ex.map((e) => e.price);
-  const oof = crossValidate(ex, settings).map(Math.exp);
-  const fitted = fitRent(ex, settings);
-  const low = oof.map((p) => p * Math.exp(fitted.residualLow));
-  const high = oof.map((p) => p * Math.exp(fitted.residualHigh));
+  const { actual, oof, low, high } = rentPredictions(ex, settings);
+  const onParcel = ex.map((e, i) => [e, i] as const).filter(([e]) => e.appraisedValue !== null).map(([, i]) => i);
+  const pick = (values: readonly number[]) => onParcel.map((i) => values[i]!);
+  const matched = parcelExamples(ex);
+  const parcel = matched.length >= MIN_PARCEL_OFFERS ? rentPredictions(matched, parcelSettings(settings)) : null;
 
   const baseline = ex.map((e) => {
     const train = ex.filter((t) => foldOf(t.group, settings.folds) !== foldOf(e.group, settings.folds));
@@ -70,7 +93,14 @@ export function evaluate(rows: readonly OfferRow[], fmr: readonly FmrRow[], sett
   const usable = saleExamples(sale.examples, settings);
   const saleOof = crossValidateSale(sale.examples, settings);
   return {
-    rent: { model: metrics(actual, oof, low, high), bedroomMedian: metrics(actual, baseline), hudFmr: hud, dropped: rent.dropped },
+    rent: {
+      model: metrics(actual, oof, low, high),
+      modelOnParcels: metrics(pick(actual), pick(oof), pick(low), pick(high)),
+      parcelOnly: parcel && metrics(parcel.actual, parcel.oof, parcel.low, parcel.high),
+      bedroomMedian: metrics(actual, baseline),
+      hudFmr: hud,
+      dropped: rent.dropped,
+    },
     sale: {
       model: metrics(
         usable.map((e) => e.price),

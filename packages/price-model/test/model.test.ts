@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest';
 
 import { evaluate } from '../src/evaluate.ts';
 import { marketOf } from '../src/markets.ts';
-import { prepare } from '../src/prepare.ts';
-import { fitRent } from '../src/rent.ts';
+import { median, prepare } from '../src/prepare.ts';
+import { errorByFact, rentMisses } from '../src/misses.ts';
+import { hasDwelling, rentQueryOf, saleQueryOf, type ParcelRow } from '../src/parcel.ts';
+import { fitParcelRent, fitRent } from '../src/rent.ts';
 import { fitRidge } from '../src/ridge.ts';
 import type { OfferRow } from '../src/rows.ts';
 import { fitSale } from '../src/sale.ts';
@@ -13,26 +15,27 @@ import { withDefaults } from '../src/settings.ts';
 function offer(overrides: Partial<OfferRow> = {}): OfferRow {
   return {
     post_occurrence_id: `p${Math.random()}`,
+    offer_index: 0,
     offer_kind: 'for_rent',
     posted_on: '2026-06-01',
     normalized_text_key: null,
-    housing_probability: 0.9,
     building_kind: 'apartment',
-    building_kind_confidence: 0.9,
     bedrooms: 2,
-    bedrooms_confidence: 0.9,
     bathrooms: 1,
-    bathrooms_confidence: 0.9,
     sqft: null,
-    sqft_confidence: null,
     furnished: null,
     utilities_included: null,
     place_hint: 'Anchorage',
     group_place_hint: 'anchorage',
     community_council: null,
+    geocoded_address: null,
     parcel_id: null,
     parcel_type: null,
     parcel_appraised_total_value: null,
+    parcel_appraised_land_value: null,
+    parcel_appraised_building_value: null,
+    parcel_total_living_units: null,
+    parcel_year_built: null,
     monthly_rent: 1500,
     sale_price: null,
     ...overrides,
@@ -64,23 +67,95 @@ describe('prepare', () => {
       offer({ normalized_text_key: 'same', posted_on: '2026-05-01', monthly_rent: 1500 }),
       offer({ normalized_text_key: 'same', posted_on: '2026-06-01', monthly_rent: 1450 }),
       offer({ monthly_rent: 50 }),
-      offer({ place_hint: 'Juneau' }),
+      // Its street address matched a parcel in Anchorage.
+      offer({ place_hint: 'Juneau', parcel_id: '9', parcel_appraised_total_value: 300_000 }),
     ];
     const { examples, dropped } = prepare(rows, 'for_rent', withDefaults());
     expect(examples.map((e) => e.price)).toEqual([1450]);
     expect(dropped).toEqual({ repost: 1, 'price out of range': 1, 'other market': 1 });
   });
 
-  it('treats a value below the confidence threshold as missing', () => {
-    const { examples } = prepare([offer({ bedrooms: 5, bedrooms_confidence: 0.2 })], 'for_rent', withDefaults());
-    expect(examples[0]!.bedrooms).toBeNull();
+  it('keeps each dwelling one post offers, and counts its reposts once', () => {
+    const rows = ['2026-01-01', '2026-02-01'].flatMap((posted_on) =>
+      [900, 1100].map((monthly_rent, offer_index) => offer({ post_occurrence_id: posted_on, posted_on, normalized_text_key: 'k', offer_index, monthly_rent })),
+    );
+    const { examples, dropped } = prepare(rows, 'for_rent', withDefaults());
+    expect(examples.map((e) => [e.price, e.postedOn])).toEqual([[900, '2026-02-01'], [1100, '2026-02-01']]);
+    expect(dropped).toEqual({ repost: 2 });
+    expect(examples[0]!.group).toBe(examples[1]!.group);
+  });
+});
+
+describe('prepare, on parcels', () => {
+  const at = (overrides: Partial<OfferRow>) =>
+    offer({ geocoded_address: '1 Example St, Anchorage, AK, 99501', parcel_id: '1', parcel_appraised_total_value: 300_000, ...overrides });
+
+  it('counts a home advertised for sale in other words once, at its latest price', () => {
+    const sale = { offer_kind: 'for_sale' as const, monthly_rent: null };
+    const { examples, dropped } = prepare(
+      [
+        at({ ...sale, normalized_text_key: 'a', posted_on: '2026-05-01', sale_price: 400_000 }),
+        at({ ...sale, normalized_text_key: 'b', posted_on: '2026-06-01', sale_price: 390_000 }),
+      ],
+      'for_sale',
+      withDefaults(),
+    );
+    expect(examples.map((e) => e.price)).toEqual([390_000]);
+    expect(dropped).toEqual({ repost: 1 });
+  });
+
+  it('keeps the different dwellings a parcel rents, in one fold', () => {
+    const rows = [at({ normalized_text_key: 'a', bedrooms: 1, monthly_rent: 1200 }), at({ normalized_text_key: 'b', bedrooms: 2, monthly_rent: 1600 })];
+    const { examples } = prepare(rows, 'for_rent', withDefaults());
+    expect(examples).toHaveLength(2);
+    expect(new Set(examples.map((e) => e.group)).size).toBe(1);
+  });
+});
+
+describe('fitParcelRent', () => {
+  /** Rent = 1% of the value of each dwelling. */
+  const rows = Array.from({ length: 200 }, (_, i) => {
+    const units = 1 + (i % 4);
+    const each = 100_000 + 1_000 * ((i * 37) % 200);
+    return offer({
+      post_occurrence_id: `p${i}`,
+      normalized_text_key: `t${i}`,
+      bedrooms: null,
+      monthly_rent: each * 0.01,
+      parcel_type: 'RESIDENTIAL',
+      parcel_appraised_total_value: units * each * 1.25,
+      parcel_appraised_land_value: units * each * 0.25,
+      parcel_appraised_building_value: units * each,
+      parcel_total_living_units: units,
+      parcel_year_built: 1980,
+    });
+  });
+  const parcel: ParcelRow = {
+    parcel_id: '1', parcel_address: '1 EXAMPLE ST', condo_unit_number: null, parcel_type: 'RESIDENTIAL', community_council: null,
+    total_living_units: 2, year_built: 1980, appraised_total_value: 500_000, appraised_land_value: 100_000, appraised_building_value: 400_000,
+  };
+
+  it('prices one dwelling of a parcel it never saw, from the value of each', () => {
+    const settings = withDefaults();
+    const unmatched = syntheticRents(50);
+    const model = fitParcelRent(prepare([...rows, ...unmatched], 'for_rent', settings).examples, settings);
+    expect(model.n).toBe(200);
+    const { estimate } = model.predict(rentQueryOf(parcel));
+    expect(estimate).toBeGreaterThan(1900);
+    expect(estimate).toBeLessThan(2100);
+  });
+
+  it('knows a parcel without a dwelling or a value', () => {
+    expect(hasDwelling({ ...parcel, total_living_units: 0 })).toBe(false);
+    expect(saleQueryOf({ ...parcel, appraised_total_value: 0 })).toBeNull();
   });
 });
 
 describe('marketOf', () => {
   it("uses the post's place, then the group's", () => {
     expect(marketOf('Eagle River', 'juneau')).toBe('anchorage');
-    expect(marketOf('Downtown', 'juneau')).toBe('juneau');
+    expect(marketOf('Sitka', 'anchorage')).toBe('other');
+    expect(marketOf(null, 'juneau')).toBe('juneau');
     expect(marketOf(null, null)).toBe('other');
   });
 });
@@ -94,6 +169,27 @@ describe('fitRent', () => {
     expect(two.estimate).toBeLessThan(900 * 1.69 * 1.05);
     expect(two.low).toBeLessThan(two.estimate);
     expect(two.high).toBeGreaterThan(two.estimate);
+  });
+});
+
+describe('explain', () => {
+  it('multiplies the typical rent by each feature into the estimate', () => {
+    const model = fitRent(prepare(syntheticRents(200), 'for_rent', withDefaults()).examples, withDefaults());
+    const query = { bedrooms: 3, bathrooms: 1 };
+    const { typical, factors } = model.explain(query);
+    expect(factors.reduce((rent, f) => rent * f.factor, typical)).toBeCloseTo(model.predict(query).estimate, 6);
+    expect(factors.find((f) => f.name === 'bedrooms')!.factor).toBeGreaterThan(1.3);
+  });
+});
+
+describe('misses', () => {
+  it('gives the median error that evaluate reports, and less of it once bedrooms are known', () => {
+    const rows = syntheticRents(200).map((r) => ({ ...r, parcel_type: 'RESIDENTIAL', parcel_appraised_total_value: 300_000 }));
+    const { examples } = prepare(rows, 'for_rent', withDefaults());
+    const errors = rentMisses(examples, withDefaults()).map((m) => m.error);
+    expect(median(errors)).toBeCloseTo(evaluate(rows, [], withDefaults()).rent.model.medianAbsPctError, 9);
+    const steps = errorByFact(examples, withDefaults());
+    expect(steps.at(-1)!.error).toBeLessThan(steps[0]!.error);
   });
 });
 

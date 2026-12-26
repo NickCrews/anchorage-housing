@@ -70,8 +70,10 @@ with hashes, and publishes no authors, photos or contact details
 ([facebook-import](../packages/facebook-import/README.md#what-is-published)).
 A street address is published only on an advertisement to rent or sell,
 and is geocoded with the Muni's geocoder like a license address; an offer
-whose matched address belongs to exactly one parcel gets that `parcel_id`
-in `facebook_offers_located`.
+is matched to the parcel at its address in `facebook_offers_located`, by its
+unit in a condo building. When the unit is not given, it gets the building's
+median values and no `parcel_id`. Most posts give no street address, so most
+offers have no parcel.
 
 **HUD.** HUD sets a Fair Market Rent each fiscal year for each FMR area by
 bedroom count. The HUD scrape reads every Alaska borough and census area
@@ -345,10 +347,9 @@ The database records what the sources publish, and which records are about the
 same dwelling, person or company. It holds no estimates of occupancy, earnings
 or price. Facebook is the one source that
 cannot be published as it was read, because its text names people, so
-`facebook_offers` holds what a parser read from each post in place of the
-text: every value with its confidence and the excerpt it came from, and no
-threshold applied. Which posts are housing, which readings to trust, and
-how to treat reposts are the price model's decisions. The site
+`facebook_offers` holds what an agent read in each post in place of the
+text, with the excerpt each value came from. Which offers to use, and how to
+treat reposts, are the price model's decisions. The site
 ([`packages/ui`](../packages/ui/README.md)) does the interpreting in the
 browser, from the published tables:
 
@@ -365,7 +366,8 @@ browser, from the published tables:
 - **Rent and sale prices.** The price model
   ([`packages/price-model`](../packages/price-model/README.md)) fits rent and
   sale estimates from Facebook offers, HUD's Fair Market Rents and the
-  parcels, with every filter and threshold a setting the site's prices
+  parcels. It estimates any parcel, advertised or not, from what the Muni
+  records of it, with every filter and threshold a setting the site's prices
   report (`/reports/prices`) can change and re-fit.
 
 ## Limitations

@@ -14,9 +14,11 @@ import { join } from 'node:path';
 
 import { connect } from '@anchorage-housing/db/connect';
 import type { Database } from '@anchorage-housing/db/database';
+import { todayUtc } from '@anchorage-housing/utils/dates';
 import { log } from '@anchorage-housing/utils/log';
 
-import { emptyTable } from './store.ts';
+import { addressesInMuni, geocodeOfferAddresses, type GeocodeOptions, type PlacedOffers } from './geocode.ts';
+import { emptyTable, geocodedAddresses, recordGeocodes } from './store.ts';
 
 /** The tables an import replaces whole. */
 export const REPLACED_TABLES = [
@@ -56,7 +58,7 @@ async function columnsOf(db: Database, from: string): Promise<string> {
 
 /**
  * Replace the `facebook_` tables with the files `saveTables` wrote to `dir`,
- * add the geocodes the database lacks, and log the import they came from, in
+ * add the geocodes the database lacks a match for, and log the import they came from, in
  * one transaction. Throws, leaving the database as it was, when a file's
  * columns differ from its table's or the posts are not the number the import
  * wrote. Loading the same files again changes nothing.
@@ -82,6 +84,10 @@ export async function loadFacebookTables(options: { dbPath: string; dir: string 
         await db.run(`INSERT INTO ${table} FROM ${fileOf(dir, table)}`);
       }
       await db.run(
+        `DELETE FROM ${GEOCODES} WHERE matched_address IS NULL
+           AND address IN (SELECT address FROM ${fileOf(dir, GEOCODES)} WHERE matched_address IS NOT NULL)`,
+      );
+      await db.run(
         `INSERT INTO ${GEOCODES} FROM ${fileOf(dir, GEOCODES)} WHERE address NOT IN (SELECT address FROM ${GEOCODES})`,
       );
       await db.run(
@@ -89,6 +95,32 @@ export async function loadFacebookTables(options: { dbPath: string; dir: string 
       );
     });
     log.info(`loaded ${posts} posts from ${dir}`);
+    return true;
+  } finally {
+    db.close();
+  }
+}
+
+/**
+ * Ask the geocoder about the saved offers' addresses that have no match in
+ * the database, after loading the files into it, and save the answers in
+ * `dir`. This needs only the files, not the private archive.
+ */
+export async function geocodeSavedTables(options: { dbPath: string; dir: string; geocode?: GeocodeOptions }): Promise<boolean> {
+  const { dbPath, dir } = options;
+  await loadFacebookTables({ dbPath, dir });
+  const db = await connect(dbPath);
+  try {
+    const placed: PlacedOffers = {
+      groups: await db.rows('SELECT group_id AS "groupId", place_hint AS "placeHint" FROM facebook_groups'),
+      postOccurrences: await db.rows('SELECT post_occurrence_id AS "postOccurrenceId", group_id AS "groupId" FROM facebook_post_occurrences'),
+      offers: await db.rows('SELECT post_occurrence_id AS "postOccurrenceId", address, place_hint AS "placeHint" FROM facebook_offers'),
+    };
+    const addresses = addressesInMuni(placed, await geocodedAddresses(db));
+    const geocodes = await geocodeOfferAddresses(addresses, todayUtc(), options.geocode);
+    await db.transaction(() => recordGeocodes(db, geocodes));
+    await saveTables(db, dir);
+    log.info(`geocoded ${geocodes.filter((g) => g.matchedAddress).length} of ${addresses.length} addresses without a match; saved in ${dir}`);
     return true;
   } finally {
     db.close();

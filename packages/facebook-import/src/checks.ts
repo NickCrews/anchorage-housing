@@ -110,7 +110,7 @@ export function runChecks(rows: Rows, merged: Merged): CheckResult[] {
     name: 'facebook_housing_share',
     severity: 'warn',
     passed: parsed.length === 0 || housing / parsed.length >= 0.5,
-    detail: `${housing} of ${parsed.length} parsed posts are probably about housing (${percent(parsed.length ? housing / parsed.length : 0)}); a low share suggests a parser fault`,
+    detail: `${housing} of ${parsed.length} posts read are about housing (${percent(parsed.length ? housing / parsed.length : 0)}); a low share suggests a reading fault`,
   });
 
   const badPrices = rows.prices.filter((p) => !(p.amount > 0) || (p.role === 'rent' && p.period === 'month' && p.amount > 50_000));

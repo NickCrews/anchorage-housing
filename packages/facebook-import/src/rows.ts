@@ -31,7 +31,7 @@ import type {
   facebookPostClassifications,
   facebookPostOccurrences,
 } from '@anchorage-housing/db/schema';
-import { postText, type Extracted, type OfferKind, type ParsedPost } from '@anchorage-housing/facebook-parser/types';
+import { postText, type Extracted, type OfferKind, type ParsedPost, type PostText } from '@anchorage-housing/facebook-parser/types';
 
 import { normalizeText, excerpt, hashText } from './anonymize.ts';
 
@@ -133,12 +133,23 @@ export interface Rows {
   fetchWindows: FetchWindowRow[];
 }
 
+/** Each distinct text among the posts, by its key. */
+export function postTexts(merged: Merged): PostText[] {
+  const texts = new Map<string, PostText>();
+  for (const { post, text } of merged.posts) {
+    if (!text) continue;
+    const textKey = hashText(text);
+    if (!texts.has(textKey)) texts.set(textKey, { textKey, text, postedOn: post.posted_at?.slice(0, 10) ?? null });
+  }
+  return [...texts.values()];
+}
+
 /**
  * Build every published row. `parsed` holds results by text key; a post
- * whose text has none (no text, or past a parse limit) gets a posts row and
+ * whose text has none (no text, or not read yet) gets a posts row and
  * no offer.
  */
-export function buildRows(merged: Merged, parsed: ReadonlyMap<string, ParsedPost>, parserName: string): Rows {
+export function buildRows(merged: Merged, parsed: ReadonlyMap<string, ParsedPost>): Rows {
   const rows: Rows = { postOccurrences: [], offers: [], prices: [], excerpts: [], classifications: [], groups: [], fetchWindows: [] };
 
   for (const { post, bundleId, text, bodySource, recoveredBy } of merged.posts) {
@@ -164,7 +175,7 @@ export function buildRows(merged: Merged, parsed: ReadonlyMap<string, ParsedPost
       recoveredBy,
       photoCount: post.photo_count,
       housingProbability: result?.housingProbability ?? null,
-      parser: result ? parserName : null,
+      parser: result?.parser ?? null,
       bundleId,
     });
     if (!result) continue;

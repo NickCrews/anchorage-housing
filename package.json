@@ -17,6 +17,7 @@
     "names": "node packages/cli/src/cli.ts names",
     "dwellings": "node packages/cli/src/cli.ts dwellings",
     "db": "node packages/cli/src/cli.ts db",
+    "readings": "node packages/facebook-import/src/readings.ts",
     "model": "node packages/price-model/src/cli.ts"
   },
   "devDependencies": {

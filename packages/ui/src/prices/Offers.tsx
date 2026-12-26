@@ -17,14 +17,14 @@ const OFFERS: Source = {
   columns: [
     { key: 'label', label: 'Place', kind: 'text', width: 220, address: true, help: 'The address or area the post gives. Many posts name only a neighborhood.' },
     { key: 'offer', label: 'Offer', kind: 'tag', width: 110, values: ['For rent', 'For sale'], help: 'Whether the place is for rent or for sale.' },
-    { key: 'rent', label: 'Monthly rent', kind: 'money', width: 130, help: 'The rent asked. What was agreed may differ, and utilities may or may not be included.' },
+    { key: 'rent', label: 'Monthly rent', kind: 'money', width: 130, help: 'The rent asked: when a post gives several amounts, the most repeated. What was agreed may differ, and utilities may or may not be included.' },
     { key: 'sale', label: 'Sale price', kind: 'money', width: 120, help: 'The price asked, not the price paid.' },
-    { key: 'building_kind', label: 'Building', kind: 'tag', width: 130, help: 'The kind of building, read from the post by software, so a few are wrong.' },
+    { key: 'building_kind', label: 'Building', kind: 'tag', width: 130, help: 'The kind of building, read from the post by an AI model, so a few are wrong.' },
     { key: 'bedrooms', label: 'Bedrooms', kind: 'int', width: 115, help: 'As the post states.' },
     { key: 'bathrooms', label: 'Bathrooms', kind: 'int', width: 120, help: 'As the post states.' },
     { key: 'sqft', label: 'Square feet', kind: 'int', width: 125, help: 'As the post states. Most leave it out.' },
-    { ...COUNCIL, key: 'community_council', label: 'Council', kind: 'tag', width: 160, help: 'The community council the place is in. Empty when the post gives too little to locate it.' },
-    { key: 'parcel_id', label: 'Parcel', kind: 'link', to: 'parcel', width: 190, help: 'The parcel at the address, when the post gives a full one.' },
+    { ...COUNCIL, key: 'community_council', label: 'Council', kind: 'tag', width: 160, help: 'The community council the place is in. A post that says only Girdwood is in Girdwood; otherwise empty when the post gives too little to locate it.' },
+    { key: 'parcel_id', label: 'Parcel', kind: 'link', to: 'parcel', width: 190, help: 'The parcel at the address, when the post gives a full one. Empty for a condo when the post leaves out the unit.' },
     { key: 'posted_on', label: 'Posted', kind: 'date', width: 120, help: 'When it was posted, or collected if the post shows no date.' },
     { key: 'url', label: 'Post', kind: 'url', width: 80, help: 'The post on Facebook. It may need a group membership, or be gone.' },
   ],
@@ -41,8 +41,8 @@ export const Offers: FC = () => {
   const [layers] = useState({ style: STYLE, backdrop: true });
   return (
     <section className="border-t p-6">
-      <h2 className="text-lg font-semibold">The offers</h2>
-      <p className="mt-1 max-w-3xl text-sm text-gray-600">
+      <h2 className="text-lg font-semibold">The posts</h2>
+      <p className="mt-1 max-w-3xl text-sm text-muted-foreground">
         Every post's asking price. Filtering here narrows the map, charts and table, not the posts the model learns from.
       </p>
       <div className="mt-4 grid gap-4 lg:grid-cols-[1fr_18rem]">

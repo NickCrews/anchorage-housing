@@ -39,6 +39,10 @@ const SOURCE_COLUMNS: readonly (readonly [source: string, type: string, column?:
   ['exemption_types_all', 'VARCHAR'],
   ['appraised_total_value', 'DOUBLE'],
   ['geom_wkb', 'BLOB'],
+  ['condo_unit_number', 'VARCHAR'],
+  ['appraised_land_value', 'DOUBLE'],
+  ['appraised_building_value', 'DOUBLE'],
+  ['year_built_min', 'INTEGER', 'year_built'],
 ];
 
 /** The temporary table a read stages the source's parcels in. */
@@ -84,6 +88,8 @@ export async function readSource(db: Database, url: string): Promise<SourceRead>
           SOURCE_COLUMNS.map(([source, type, column]) => `CAST(${source} AS ${type}) AS ${column ?? source}`).join(', ') +
           ` FROM ${SOURCE_ALIAS}.main.${SOURCE_TABLE}`,
       );
+      // The source writes a blank for a parcel that is not a condo unit.
+      await db.run(`UPDATE ${STAGED_PARCELS} SET condo_unit_number = NULL WHERE trim(condo_unit_number) = ''`);
     }
 
     return { missingColumns, newestIngestRun: await newestIngestRun(db) };
