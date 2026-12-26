@@ -10,6 +10,7 @@ import { existsSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 
 import { connect } from '@anchorage-housing/db/connect';
+import { recordCoverageSql } from '@anchorage-housing/db/linkageViews';
 import { todayUtc } from '@anchorage-housing/utils/dates';
 import { describeError } from '@anchorage-housing/utils/log';
 
@@ -146,6 +147,7 @@ export async function dwellingsMain(argv: string[], defaults: DwellingsPaths): P
       }
       case 'resolve': {
         const result = await resolveDwellings(db);
+        await db.transaction(() => db.run(recordCoverageSql(todayUtc())));
         process.stdout.write(`${result.dwellings} dwellings identified, ${result.links} links\n`);
         return 0;
       }
