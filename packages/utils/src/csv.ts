@@ -20,6 +20,9 @@ export function parseCsv(text: string): { header: string[]; rows: CsvRow[] } {
   return { header, rows };
 }
 
+/** A field's value, or null when it is empty or only whitespace. */
+export const blank = (value: string): string | null => (value.trim() === '' ? null : value);
+
 function splitRecords(text: string): string[][] {
   const records: string[][] = [];
   let fields: string[] = [];

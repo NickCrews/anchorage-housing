@@ -8,40 +8,13 @@
  */
 
 import { muniAddressGeocodes } from '@anchorage-housing/db/schema';
+import { MUNI_PLACES } from '@anchorage-housing/facebook-parser/rules';
 import { councilAt, fetchCommunityCouncils, type CouncilPolygon } from '@anchorage-housing/muni-gis-client/councils';
 import { geocodeAddresses, isAddressMatch, liveGeocoder, type GeocodeOne } from '@anchorage-housing/muni-gis-client/geocoder';
 import type { IsoDate } from '@anchorage-housing/utils/dates';
 import { log } from '@anchorage-housing/utils/log';
 
 import type { Rows } from './rows.ts';
-
-/** Place hints, as the rules parser spells them, inside the Muni. */
-export const MUNI_PLACES: ReadonlySet<string> = new Set([
-  'Anchorage',
-  'Eagle River',
-  'Chugiak',
-  'Girdwood',
-  'Indian',
-  'Peters Creek',
-  'Birchwood',
-  'Muldoon',
-  'Mountain View',
-  'Midtown',
-  'Downtown',
-  'Spenard',
-  'Fairview',
-  'Government Hill',
-  'Airport Heights',
-  'Rogers Park',
-  'Turnagain',
-  'Sand Lake',
-  'Huffman',
-  'Hillside',
-  'South Anchorage',
-  'East Anchorage',
-  'West Anchorage',
-  'JBER',
-]);
 
 /** Group place hints, as the export writes them, inside the Muni. */
 export const MUNI_GROUP_PLACES: ReadonlySet<string> = new Set(['anchorage', 'girdwood']);

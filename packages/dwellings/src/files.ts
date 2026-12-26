@@ -35,7 +35,7 @@ import {
   type LodgingSource,
   type LodgingVerdict,
 } from '@anchorage-housing/db/lodgingViews';
-import { formatCsvRow, parseCsv, type CsvRow } from '@anchorage-housing/names/csv';
+import { formatCsvRow, parseCsv, type CsvRow } from '@anchorage-housing/utils/csv';
 import { isIsoDate, type IsoDate } from '@anchorage-housing/utils/dates';
 
 import { isLodgingId } from './ids.ts';
