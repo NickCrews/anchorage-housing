@@ -1,0 +1,258 @@
+/**
+ * Loading the files and resolving mentions through them, against a database
+ * with a few parcels and state licenses. No network.
+ */
+
+import { readFile, rm, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+
+import { connect } from '@anchorage-housing/db/connect';
+import type { Database } from '@anchorage-housing/db/database';
+import { propertyParcels, stateBusinessLicenses } from '@anchorage-housing/db/schema';
+
+import { NameFilesError } from '../src/files.ts';
+import { loadNames } from '../src/load.ts';
+import { proposals } from '../src/review.ts';
+
+import { company, id, link, openEmpty, person, relation, REVIEW, trust, write } from './facts.ts';
+
+let dir: string;
+let db: Database;
+
+beforeEach(async () => {
+  ({ dir, db } = await openEmpty());
+});
+
+afterEach(async () => {
+  db.close();
+  await rm(dir, { recursive: true, force: true });
+});
+
+function parcel(parcelId: string, ownerName: string, ownerAddress: string, ownerZip = '99587') {
+  return {
+    parcelId,
+    parcelAddress: `${parcelId} ALYESKA HWY`,
+    parcelType: 'RESIDENTIAL',
+    totalLivingUnits: 1,
+    landUse: null,
+    zoningDistrict: null,
+    centroidLat: null,
+    centroidLon: null,
+    validFrom: null,
+    scrapeDate: '2026-12-14',
+    ownerName,
+    ownerAddress,
+    ownerCity: 'GIRDWOOD',
+    ownerState: 'AK',
+    ownerZip,
+    exemptionTypesAll: null,
+    appraisedTotalValue: null,
+  };
+}
+
+function stateLicense(licenseNumber: string, owners: string, businessName: string, mailingLine1: string) {
+  return {
+    licenseNumber, owners, businessName, status: 'Active', issueDate: null, renewDate: null, expireDate: null, hasTelemedicine: false,
+    physicalLine1: null, physicalLine2: null, physicalCity: null, physicalState: null, physicalZip: null, physicalCountry: null,
+    mailingLine1, mailingLine2: null, mailingCity: 'Girdwood', mailingState: 'AK', mailingZip: '99587', mailingCountry: 'UNITED STATES',
+    scrapeDate: '2026-12-14',
+  };
+}
+
+async function statusOf(source: string, recordKey: string, role = 'owner') {
+  const [row] = await db.rows<{ status: string; linked_ids: string[] | null; conflict_ids: string[] | null; name_key: string; address_key: string }>(
+    'SELECT status, linked_ids, conflict_ids, name_key, address_key FROM name_mentions_resolved WHERE source = ? AND record_key = ? AND role = ?',
+    [source, recordKey, role],
+  );
+  return row;
+}
+
+describe('evidence keys', () => {
+  it('match spellings of one name and address', async () => {
+    await db.appendRows(propertyParcels, [
+      parcel('1', 'TRIPLE D LLC', 'PO BOX 1064'),
+      parcel('2', 'Triple D, L.L.C.', 'P.O. Box 1064', '99587-1064'),
+      parcel('3', 'SMITH JOHN & JANE  PMB 715', '200 W 34TH AVENUE', '99503'),
+      parcel('4', 'HAWK ELBERT 50% & SMALL SANDRA 50% % REAL ESTATE UNLIMITED', '1 MAIN STREET'),
+      parcel('5', "LET'S GO, INC.", 'PO BOX 1075'),
+      parcel('6', 'LETS GO INC', 'PO BOX 1075'),
+    ]);
+    expect(await statusOf('property_parcels', '1')).toMatchObject({ name_key: 'D LLC TRIPLE', address_key: 'PO BOX 1064 99587' });
+    expect(await statusOf('property_parcels', '2')).toMatchObject({ name_key: 'D LLC TRIPLE', address_key: 'PO BOX 1064 99587' });
+    expect(await statusOf('property_parcels', '3')).toMatchObject({ name_key: 'JANE JOHN SMITH', address_key: '200 W 34TH AVE 99503 PMB 715' });
+    expect(await statusOf('property_parcels', '4')).toMatchObject({ name_key: 'ELBERT HAWK SANDRA SMALL', address_key: '1 MAIN ST 99587' });
+    expect(await statusOf('property_parcels', '5')).toMatchObject({ name_key: 'GO INC LETS' });
+    expect(await statusOf('property_parcels', '6')).toMatchObject({ name_key: 'GO INC LETS' });
+
+    // Computed inline above; reopening caches them, and the cached keys are the same.
+    const inline = await db.rows('SELECT record_key, name_key, address_key FROM name_mentions ORDER BY record_key');
+    db.close();
+    db = await connect(join(dir, 'db.duckdb'));
+    expect(await db.count('SELECT count(*) FROM derived_name_keys')).toBe(6);
+    expect(await db.count('SELECT count(*) FROM derived_address_keys')).toBe(5);
+    expect(await db.rows('SELECT record_key, name_key, address_key FROM name_mentions ORDER BY record_key')).toEqual(inline);
+  });
+});
+
+describe('name links', () => {
+  it('link every mention with a known key, including ones that arrive later', async () => {
+    await write(dir, { orgs: [company(1, 'Triple D, LLC')], nameLinks: [link('D LLC TRIPLE', 'PO BOX 1064 99587', id('org', 1))] });
+    await loadNames(db, dir);
+    await db.appendRows(propertyParcels, [parcel('1', 'TRIPLE D LLC', 'PO BOX 1064'), parcel('3', 'TRIPLE D LLC', '150 DORAN LN')]);
+    await db.appendRows(stateBusinessLicenses, [stateLicense('9', 'TRIPLE D, LLC', 'Alyeska Hideaway', 'P.O. Box 1064')]);
+
+    expect(await statusOf('property_parcels', '1')).toMatchObject({ status: 'linked', linked_ids: [id('org', 1)] });
+    expect(await statusOf('state_business_licenses', '9', 'licensee')).toMatchObject({ status: 'linked', linked_ids: [id('org', 1)] });
+    // Another address is another key, and is proposed rather than linked.
+    expect(await statusOf('property_parcels', '3')).toMatchObject({ status: 'unlinked', linked_ids: null });
+    const all = await proposals(db, { all: true, limit: 50 });
+    expect(all.filter((p) => p.name_key === 'D LLC TRIPLE')).toMatchObject([
+      { address_key: '150 DORAN LN 99587', rule: 'same_name', linked_id: id('org', 1) },
+    ]);
+    // The trade name at the known address is proposed for the company, sharing no word with it.
+    expect(all.filter((p) => p.name_key === 'ALYESKA HIDEAWAY')).toMatchObject([
+      { rule: 'same_address', linked_id: id('org', 1), shares_word: false },
+    ]);
+  });
+
+  it('prefer what is known of the name at an address to what is known of it anywhere', async () => {
+    await write(dir, {
+      people: [person(1, 'John Smith of Girdwood'), person(2, 'John Smith of Eagle River')],
+      nameLinks: [
+        link('JOHN SMITH', '', id('psn', 1)),
+        link('JOHN SMITH', '1 RIVER RD 99587', id('psn', 2)),
+        link('JOHN SMITH', '2 LAKE RD 99587', id('psn', 1), 'is_not'),
+      ],
+    });
+    await loadNames(db, dir);
+    await db.appendRows(propertyParcels, [
+      parcel('1', 'SMITH JOHN', 'PO BOX 1'),
+      parcel('2', 'SMITH JOHN', '1 RIVER RD'),
+      parcel('3', 'SMITH JOHN', '2 LAKE RD'),
+    ]);
+    expect(await statusOf('property_parcels', '1')).toMatchObject({ status: 'linked', linked_ids: [id('psn', 1)] });
+    expect(await statusOf('property_parcels', '2')).toMatchObject({ status: 'linked', linked_ids: [id('psn', 2)] });
+    // Ruling the one out at the address cancels the name-wide link there.
+    expect(await statusOf('property_parcels', '3')).toMatchObject({ status: 'unlinked' });
+  });
+
+  it('set aside names that name nobody', async () => {
+    await write(dir, { ignoredNames: [{ nameKey: 'NONE', ...REVIEW }] });
+    await loadNames(db, dir);
+    await db.appendRows(propertyParcels, [parcel('1', 'None', 'PO BOX 3')]);
+    expect(await statusOf('property_parcels', '1')).toMatchObject({ status: 'ignored', linked_ids: null });
+    expect(await db.count('SELECT count(*) FROM people_and_orgs')).toBe(0);
+  });
+
+  it('link a name that lists several people to each, and count a shared parcel once per group', async () => {
+    await write(dir, {
+      people: [person(1, 'John Smith'), person(2, 'Jane Smith')],
+      orgs: [company(1, 'Smith Rentals LLC')],
+      nameLinks: [
+        link('JANE JOHN SMITH', '', id('psn', 1), 'includes'),
+        link('JANE JOHN SMITH', '', id('psn', 2), 'includes'),
+        link('JOHN SMITH', '', id('psn', 1)),
+        link('LLC RENTALS SMITH', '', id('org', 1)),
+      ],
+      orgRelations: [relation(id('psn', 1), 'member_of', id('org', 1)), relation(id('psn', 2), 'member_of', id('org', 1))],
+    });
+    await loadNames(db, dir);
+    await db.appendRows(propertyParcels, [
+      parcel('1', 'SMITH JOHN & JANE', 'PO BOX 1'),
+      parcel('2', 'SMITH JOHN', 'PO BOX 1'),
+      parcel('3', 'SMITH RENTALS LLC', 'PO BOX 1'),
+    ]);
+
+    expect(await statusOf('property_parcels', '1')).toMatchObject({ status: 'linked', linked_ids: [id('psn', 1), id('psn', 2)] });
+    expect(await db.rows("SELECT linked_id, ids_named FROM name_links WHERE record_key = '1' ORDER BY linked_id")).toEqual([
+      { linked_id: id('psn', 1), ids_named: 2 },
+      { linked_id: id('psn', 2), ids_named: 2 },
+    ]);
+    expect(await db.rows('SELECT person_id, parcels FROM people ORDER BY person_id')).toEqual([
+      { person_id: id('psn', 1), parcels: 2 },
+      { person_id: id('psn', 2), parcels: 1 },
+    ]);
+    expect(await db.rows('SELECT org_id, kind, parcels FROM orgs')).toEqual([{ org_id: id('org', 1), kind: 'company', parcels: 1 }]);
+    expect(await db.rows('SELECT group_id, members, parcels FROM owner_group_holdings')).toEqual([
+      { group_id: id('org', 1), members: 3, parcels: 3 },
+    ]);
+  });
+
+  it('do not propose one ruled out, nor a shared mail drop', async () => {
+    await write(dir, {
+      people: [person(1, 'Jane Doe')],
+      nameLinks: [link('DOE JANE', '3705 ARCTIC BLVD 99503', id('psn', 1)), link('DOE JANE', '9 ELM ST 99587', id('psn', 1), 'is_not')],
+      mailDrops: [{ addressKey: '3705 ARCTIC BLVD 99503', ...REVIEW, note: 'mailbox store' }],
+    });
+    await loadNames(db, dir);
+    await db.appendRows(propertyParcels, [
+      parcel('1', 'DOE JANE', '3705 ARCTIC BLVD', '99503'),
+      parcel('2', 'ROE RICHARD', '3705 ARCTIC BLVD', '99503'),
+      parcel('3', 'DOE JANE', '9 ELM ST'),
+    ]);
+    const all = await proposals(db, { all: true, limit: 50 });
+    expect(all.map((p) => [p.name_key, p.address_key, p.rule])).toEqual([
+      ['DOE JANE', '9 ELM ST 99587', 'new'],
+      ['RICHARD ROE', '3705 ARCTIC BLVD 99503', 'new'],
+    ]);
+  });
+});
+
+describe('people and organizations the State has on file', () => {
+  it('have the name it gives until a reviewer gives another, also once it no longer lists them', async () => {
+    await db.run(`INSERT INTO state_voters (voter_id, first_name, middle_name, last_name, list_date) VALUES
+      ('7', 'JANE', 'ANN', 'MCDOE', '2026-04-08'), ('8', 'BOB', NULL, 'ROE', '2026-04-08'), ('9', 'NOT', NULL, 'NAMED', '2026-04-08')`);
+    await db.run(`INSERT INTO state_entities (entity_number, legal_name, entity_type, scrape_date) VALUES ('66426F', 'Birch, LLC', 'Limited Liability Company', '2026-01-01')`);
+    await write(dir, {
+      people: [
+        { personId: 'psnvoter7', name: '', ...REVIEW, note: 'mailing address' },
+        { personId: 'psnvoter8', name: 'Bobby Roe', ...REVIEW },
+      ],
+      orgs: [{ orgId: 'orgstate66426F', kind: '', name: '', ...REVIEW, note: 'mailing address' }],
+      nameLinks: [link('ANN JANE MCDOE', '', 'psnvoter7'), link('BIRCH LLC', '', 'orgstate66426F')],
+    });
+    await loadNames(db, dir);
+    expect(await db.rows('SELECT linked_id, kind, name FROM linked_names ORDER BY 1')).toEqual([
+      { linked_id: 'orgstate66426F', kind: 'company', name: 'Birch, LLC' },
+      { linked_id: 'psnvoter7', kind: 'person', name: 'Jane Ann McDoe' },
+      { linked_id: 'psnvoter8', kind: 'person', name: 'Bobby Roe' },
+    ]);
+    expect(await db.rows('SELECT * FROM org_filings')).toEqual([{ org_id: 'orgstate66426F', entity_number: '66426F' }]);
+  });
+});
+
+describe('owner groups', () => {
+  it('join people and organizations by member_of and trustee_of, not manages_for', async () => {
+    await write(dir, {
+      people: [person(1, 'Patrick Doran')],
+      orgs: [company(2, 'Triple D, LLC'), trust(3, 'Doran trust'), company(4, 'A manager')],
+      orgRelations: [
+        relation(id('psn', 1), 'member_of', id('org', 2)),
+        relation(id('psn', 1), 'trustee_of', id('org', 3)),
+        relation(id('org', 4), 'manages_for', id('org', 2)),
+      ],
+    });
+    await loadNames(db, dir);
+    expect(await db.rows('SELECT linked_id, group_id FROM owner_groups ORDER BY linked_id')).toEqual([
+      { linked_id: id('org', 2), group_id: id('org', 2) },
+      { linked_id: id('org', 3), group_id: id('org', 2) },
+      { linked_id: id('org', 4), group_id: id('org', 4) },
+      { linked_id: id('psn', 1), group_id: id('org', 2) },
+    ]);
+  });
+});
+
+describe('loadNames', () => {
+  it('leaves the tables as they were when the files have a problem', async () => {
+    await write(dir, { orgs: [company(1, 'A')] });
+    await loadNames(db, dir);
+    const path = join(dir, 'name_links.csv');
+    await writeFile(path, `${await readFile(path, 'utf8')}X,,${id('org', 99)},is,,,2026-12-14,test,\n`);
+    await expect(loadNames(db, dir)).rejects.toBeInstanceOf(NameFilesError);
+    expect(await db.count('SELECT count(*) FROM curated_orgs')).toBe(1);
+    expect(await db.count('SELECT count(*) FROM curated_name_links')).toBe(0);
+    expect(await db.count('SELECT count(*) FROM curated_name_load_runs')).toBe(1);
+  });
+});

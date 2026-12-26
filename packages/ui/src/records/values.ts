@@ -33,7 +33,7 @@ export const LIVES_HERE: Values = { ...LIVES_THERE, names: { 'Owner lives there'
 /** The same on a dwelling, which can be one of several on its parcel. */
 export const LIVES_IN: Values = { values: ['Owner lives here', 'Owner may live elsewhere', 'Owner lives on the parcel'], neutral: ['Owner not known'] };
 export const DWELLING_TYPE: Values = { values: ['Single-family house', 'Condo', 'Apartment', 'Duplex', 'Triplex', 'Fourplex', 'House with ADU', 'Mobile home'] };
-export const ENTITY_KIND: Values = { values: ['person', 'company', 'trust'], names: { person: 'Person', company: 'Company', trust: 'Trust' } };
+export const PERSON_OR_ORG_KIND: Values = { values: ['person', 'company', 'trust'], names: { person: 'Person', company: 'Company', trust: 'Trust' } };
 export const FILING_STATUS: Values = { values: ['Good Standing', 'Non-Compliant'] };
 export const FREHM: Values = { values: ['No', 'Yes'], neutral: ['Unknown'] };
 export const BEDROOMS: Values = {

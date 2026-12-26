@@ -6,7 +6,7 @@
 import { useEffect, useSyncExternalStore } from 'react';
 
 import { queryRows, sqlString } from './sql';
-import { isEntity, type LinkTarget } from './types';
+import { isPersonOrOrg, type LinkTarget } from './types';
 
 export interface Label {
   /** The record's name, as its dialog is titled. */
@@ -17,7 +17,7 @@ export interface Label {
   detail: string | null;
   /** Whether a listing, registration or host is active; true for the types that always are. */
   active: boolean;
-  /** An entity's kind, which picks its icon. */
+  /** A person or organization's kind, which picks its icon. */
   kind: string | null;
   /** The ids of a company or trust's owners, trustees and managers, in that order; empty for every other record. */
   members: string[];
@@ -33,8 +33,8 @@ const listeners = new Set<() => void>();
 let version = 0;
 let scheduled = false;
 
-/** The type a record has in `records_labels`, which holds people and companies as entities. */
-export const labelType = (type: LinkTarget) => (isEntity(type) ? 'entity' : type);
+/** The type a record has in `records_labels`, which holds people and companies as one type. */
+export const labelType = (type: LinkTarget) => (isPersonOrOrg(type) ? 'person_or_org' : type);
 const keyOf = (type: LinkTarget, id: string) => `${labelType(type)}:${id}`;
 
 function flush(): void {

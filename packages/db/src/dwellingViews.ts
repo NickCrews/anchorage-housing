@@ -12,7 +12,7 @@ import { sql, type SQL, type SQLWrapper } from 'drizzle-orm';
 import { boolean, doublePrecision, integer, varchar } from 'drizzle-orm/pg-core';
 
 import { day, id, idList, varcharList } from './columnTypes.ts';
-import { entityMentionLinks } from './entityViews.ts';
+import { nameLinks } from './nameViews.ts';
 import {
   aliased,
   columnsOf,
@@ -645,9 +645,9 @@ export const dwellings = defineView(
     ownerMailingAddress: varchar('owner_mailing_address'),
     ownerMailOutsideAlaska: boolean('owner_mail_outside_alaska'),
     hasHomeownerExemption: boolean('has_homeowner_exemption'),
-    ownerEntityIds: varcharList('owner_entity_ids'),
-    registrantEntityIds: varcharList('registrant_entity_ids'),
-    hostEntityIds: varcharList('host_entity_ids'),
+    ownedBy: varcharList('owned_by'),
+    registeredBy: varcharList('registered_by'),
+    hostedBy: varcharList('hosted_by'),
     note: varchar('note'),
   },
   () => {
@@ -758,8 +758,8 @@ export const dwellings = defineView(
       ),
     );
 
-    const links = cte('links', select(columnsOf(entityMentionLinks), sql`FROM ${entityMentionLinks}`));
-    const link = { dwellingId: core.dwellingId, role: links.role, entityId: links.entityId };
+    const links = cte('links', select(columnsOf(nameLinks), sql`FROM ${nameLinks}`));
+    const link = { dwellingId: core.dwellingId, role: links.role, linkedId: links.linkedId };
     const coreRegistrations = subquery(
       'core_registrations',
       select({ dwellingId: core.dwellingId, recordKey: sql`unnest(${core.registrationIds})` }, sql`FROM ${core}`),
@@ -788,16 +788,16 @@ export const dwellings = defineView(
         ),
       ),
     );
-    const entityIdsOf = (role: string) =>
-      sql`list(DISTINCT ${x.entityId} ORDER BY ${x.entityId}) FILTER (WHERE ${x.role} = ${role})`;
+    const linkedIdsOf = (role: string) =>
+      sql`list(DISTINCT ${x.linkedId} ORDER BY ${x.linkedId}) FILTER (WHERE ${x.role} = ${role})`;
     const e = cte(
-      'entity_ids',
+      'linked_ids',
       select(
         {
           dwellingId: x.dwellingId,
-          ownerEntityIds: entityIdsOf('owner'),
-          registrantEntityIds: entityIdsOf('registrant'),
-          hostEntityIds: entityIdsOf('host'),
+          ownedBy: linkedIdsOf('owner'),
+          registeredBy: linkedIdsOf('registrant'),
+          hostedBy: linkedIdsOf('host'),
         },
         sql`FROM ${x} GROUP BY ${x.dwellingId}`,
       ),
@@ -834,9 +834,9 @@ export const dwellings = defineView(
           ownerMailOutsideAlaska: sql`${p.parcelId} IS NOT NULL
             AND upper(trim(${p.ownerState})) IS DISTINCT FROM 'AK'`,
           hasHomeownerExemption: hasHomeownerExemption(p.exemptionTypesAll),
-          ownerEntityIds: orEmpty(e.ownerEntityIds),
-          registrantEntityIds: orEmpty(e.registrantEntityIds),
-          hostEntityIds: orEmpty(e.hostEntityIds),
+          ownedBy: orEmpty(e.ownedBy),
+          registeredBy: orEmpty(e.registeredBy),
+          hostedBy: orEmpty(e.hostedBy),
         },
         sql`FROM ${core}
           LEFT JOIN ${p} ON ${p.parcelId} = ${core.parcelId}
@@ -847,7 +847,7 @@ export const dwellings = defineView(
   },
   {
     comment:
-"One row per identified dwelling: one that can be told apart from the others on its parcel. A parcel the Muni counts one living unit on has one by itself; elsewhere a registration, a listing or a reviewer has to single it out, and parcel_dwellings counts the rest. Its address and parcel, the records linked to it, its STR status (listed_whole, listed_rooms, registered, none), listing_ids, every active listing that rents it out, alone or together with other dwellings, bedrooms and listing counts from the listings of it alone, its parcel's facts and owner of record, and the entities linked to its owner, registrants and hosts. dwelling_id is made from what identifies it, so it changes when that does. counted_only: nothing but the Muni's count of living units says it exists.",
+"One row per identified dwelling: one that can be told apart from the others on its parcel. A parcel the Muni counts one living unit on has one by itself; elsewhere a registration, a listing or a reviewer has to single it out, and parcel_dwellings counts the rest. Its address and parcel, the records linked to it, its STR status (listed_whole, listed_rooms, registered, none), listing_ids, every active listing that rents it out, alone or together with other dwellings, bedrooms and listing counts from the listings of it alone, its parcel's facts and owner of record, and the people and organizations linked to its owner, registrants and hosts. dwelling_id is made from what identifies it, so it changes when that does. counted_only: nothing but the Muni's count of living units says it exists.",
   },
 );
 

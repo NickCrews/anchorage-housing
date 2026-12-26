@@ -5,7 +5,7 @@ import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 
 const PACKAGE = dirname(dirname(fileURLToPath(import.meta.url)));
-const VIEW_FILES = ['views.ts', 'entityViews.ts', 'dwellingViews.ts'].map((file) => join(PACKAGE, 'src', file));
+const VIEW_FILES = ['views.ts', 'nameViews.ts', 'dwellingViews.ts'].map((file) => join(PACKAGE, 'src', file));
 
 /**
  * The exported declarations or functions in the view files that have a type
@@ -52,10 +52,10 @@ describe('renaming a column', { timeout: 60_000 }, () => {
   it('in a table is a type error in each view that uses it', () => {
     expect(brokenBy('schema.ts', renameKey('export const propertyParcels =', 'parcelAddress'))).toEqual([
       'facebookOffersLocated',
-      'entities',
-      'entityGroupHoldings',
-      'entityVoterProposals',
-      'entityPlaces',
+      'peopleAndOrgs',
+      'ownerGroupHoldings',
+      'personVoterProposals',
+      'linkedPlaces',
       'registrationAddresses',
       'parcelAddresses',
       'parcelDwellings',

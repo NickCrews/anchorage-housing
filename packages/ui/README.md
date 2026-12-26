@@ -92,10 +92,11 @@ on its map (`RecordMap.tsx`), not a dot. On a person's or company's map, a mark'
 color is its type, and its fill is what they are to it: solid if they own it,
 hollow if they host it, and ringed dark if both. The key below hides each group.
 
-People and companies are two record types over one table, `records_entities`,
+People and companies are two record types over one table, `records_people_and_orgs`,
 since an owner, a registrant or a host can be either; trusts are with the
-companies. A column that links to either has `to: 'entity'`, and its badge opens
-the type its record's kind gives. A URL with `entity:E000123` opens the right one.
+companies. A column that links to either has `to: 'person_or_org'`, and its badge opens
+the type its id gives. A URL with an id no longer used opens the one that took
+its place.
 
 The record types, their columns and the `records_*` tables behind them are in
 `src/records/`. A new column there appears in the grid, the filters, the
@@ -112,11 +113,11 @@ known: in the magnifying glass at the top right of its card (`Proof.tsx`), and
 for a person or company also in a list at the end of the profile
 (`Evidence.tsx`). `Proof.tsx` reads `records_links`, which has each pair of
 records linked directly and what the link rests on, and follows it through the
-records between two that are not. The words come from the notes in `curated/entities/*.csv`
+records between two that are not. The words come from the notes in `curated/names/*.csv`
 through `notes.ts`, which rewrites the review scripts' stock phrases, links the
 State filings they cite and takes out street addresses. The site says where a
 person lives or gets mail only by community council or city, from the view
-`entity_places`, in the profile's Locations section and on voter records.
+`linked_places`, in the profile's Locations section and on voter records.
 A State filing's profile gives the company's addresses as filed.
 The State's site has no address for one company's page, so a
 filing links to its search.
@@ -256,7 +257,7 @@ in production the Worker serves that path from R2.
 
 [`src/dataInitSlice.ts`](src/dataInitSlice.ts) opens the file, attaches it
 read-only, creates a view in the main schema for each name in `LAKE_TABLES`,
-and builds the estimate tables. The entity views and `records_*` tables
+and builds the estimate tables. The name views and `records_*` tables
 ([`src/linkage/prepare.ts`](src/linkage/prepare.ts),
 [`src/records/prepare.ts`](src/records/prepare.ts)) follow. A component that
 needs data starts the load by calling `useDatabase` or running a query, and
@@ -277,6 +278,6 @@ seconds:
   days old is replaced before opening, as is one kept by a site built for other
   migrations, which may lack a view this one reads.
 - **The computed tables** ([`src/lib/keptTables.ts`](src/lib/keptTables.ts)):
-  the estimates, entities and `records_*`, as Arrow files. Each is keyed by the
+  the estimates, names and `records_*`, as Arrow files. Each is keyed by the
   file's ETag and the SQL that made it and every table before it, so new data
   or changed SQL computes it again. Create such tables with `createTable`.
