@@ -10,7 +10,7 @@ third-party library belongs in the package that uses it.
 | module | what it is |
 | --- | --- |
 | `dates` | ISO `YYYY-MM-DD` dates, the representation used throughout |
-| `csv` | `parseCsv` and `formatCsvRow`: the CSV of the hand-maintained files, every value text; `blank`: an empty field as null. Imports nothing, so the browser UI can use it too |
+| `csv` | `parseCsv` and `formatCsvRow`: the CSV of the hand-maintained files, every value text; `blank`: an empty field as null. Imports nothing, so browser code can use it too |
 | `git` | `gitCommit`: the commit a folder is checked out at. Runs `git`, so only Node code can import it |
 | `log` | leveled logging to stderr; `describeError` and `rootCause` for run logs |
 | `checks` | `CheckResult` and `report`: the data-quality checks a run ends with, logged, and whether any error-severity one failed |

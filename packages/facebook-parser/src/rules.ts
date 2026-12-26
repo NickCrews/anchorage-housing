@@ -60,7 +60,7 @@ const BUILDING_PATTERNS: [BuildingKind, RegExp][] = [
   ['house', /\b(house|home|single[- ]family|ranch|cottage|bungalow)\b/i],
 ];
 
-/** The places inside the Muni, as `placeHint` spells them. */
+/** The places inside the Muni, as the rules parser spells them. */
 export const MUNI_PLACES: ReadonlySet<string> = new Set([
   'Anchorage',
   'Eagle River',
@@ -88,7 +88,7 @@ export const MUNI_PLACES: ReadonlySet<string> = new Set([
   'JBER',
 ]);
 
-/** Every place `placeHint` can name. */
+/** Every place the rules parser recognizes. */
 const PLACES = [
   ...MUNI_PLACES,
   'Wasilla',
