@@ -23,8 +23,11 @@ of trouble gets a case.
 
 - `est_night_history`: each listing-night's state on the last run before it, and
   the closing it is part of: the nights that closed with it
+- `est_reviewed_stays`, `est_reviews_known`, `est_review_habit`: the stays that reviews
+  show, for which checkouts a missing review means something, and how often each listing's stays are reviewed
+- `est_shared_closings`: closings seen on more than one listing of a host
 - `est_listing_notice`: how many days ahead a listing stops taking bookings
-- `est_night_states`, `est_nights` *(views)*: what each night looks like (open, unsold,
+- `est_night_states`, `est_nights`: what each night looks like (open, unsold,
   in a short closing, in a long one, or closed by the host), the chance that a
   guest booked it, and how much of a booked night each estimate counts it as. The rules
   and chances are in [`src/nights.ts`](src/nights.ts)
@@ -47,12 +50,16 @@ of trouble gets a case.
 
 ## Tests
 
-- `test/` checks each rule on made-up calendars.
-- `backtest/` measures the rules on the real database, against evidence they do not
-  read. Run it after changing one. `evaluate.py` scores the chances and other rules
-  on listings and weeks they were not fitted to, by whether a closing's listing
-  was reviewed on the day it ended (`airbnb_reviews`). It prints the chances to copy
-  into `STAY_CHANCE`. `backtest.py` tests the rest: missed runs, prices, double counting.
+- `test/` runs the SQL on made-up calendars. It holds two kinds of test, kept apart:
+  - **Wanted behavior**, in `nights.test.ts`. If one fails, the change is wrong.
+  - **What happens today**, in `unsettled.test.ts`, for calendars where nobody can say what
+    happened, such as one long closing. The numbers there are not goals. They show that the case
+    was considered, and make a change to it deliberate.
+
+  The made-up listings in `src/cases.ts` say which kind they are with `settled`.
+- `backtest/` measures the rules on the real database. Run it after changing one.
+  `evaluate.py` hides half of the reviews, estimates from the rest, and scores each rule by
+  how likely it made the hidden ones. It prints the chances to copy into `nights.ts`. `backtest.py` tests the rest: missed runs, prices, double counting.
 
   ```sh
   pip install duckdb numpy pandas scipy

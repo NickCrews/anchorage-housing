@@ -2,7 +2,7 @@ import { isWasmDuckDbConnector } from '@sqlrooms/duckdb';
 import type { RoomShellSliceState } from '@sqlrooms/room-shell';
 import type { StateCreator } from 'zustand';
 import { forgetDatabaseFile, hasDatabaseFile, openDatabaseFile } from './lib/databaseFile';
-import { createTable, createView, startTables } from './lib/keptTables';
+import { createTable, startTables } from './lib/keptTables';
 import { DEFAULT_ASSUMPTIONS } from '@anchorage-housing/booking-model/assumptions';
 import { assumedStatements, ESTIMATE_STATEMENTS, type Statement } from '@anchorage-housing/booking-model/estimates';
 
@@ -172,9 +172,9 @@ export function createDataInitSlice(): StateCreator<
 
         report({ message: 'Estimating bookings and earnings' });
         const create = async (statements: Statement[]) => {
-          for (const { name, sql, view } of statements) {
+          for (const { name, sql } of statements) {
             try {
-              await (view ? createView(connector, sql) : createTable(connector, name, sql));
+              await createTable(connector, name, sql);
             } catch (err) {
               const message = err instanceof Error ? err.message : String(err);
               throw new Error(`Could not build ${name}: ${message}`);

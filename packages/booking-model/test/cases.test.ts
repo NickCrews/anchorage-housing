@@ -3,7 +3,8 @@ import {expect, test} from 'vitest';
 import {CASE_FIRST_LOOK, CASE_NIGHTS, CASES, lateChance} from '../src/cases.ts';
 import {addListing, addReviews, addRuns, emptyCalendars, estimate} from './calendar.ts';
 
-test.each(CASES)('$title counts as the statements count it', async c => {
+// A settled case is counted as we want. The others record what the estimates do today, right or wrong.
+test.each(CASES.map(c => ({...c, claim: c.settled ? 'as we want' : 'today, unsettled'})))('$title counts as shown ($claim)', async c => {
   const con = await emptyCalendars();
   try {
     const missed = (day: number) => c.missed !== undefined && day >= c.missed.from && day < c.missed.from + c.missed.nights;

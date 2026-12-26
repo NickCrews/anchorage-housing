@@ -1,6 +1,6 @@
 import {DuckDBInstance, type DuckDBConnection} from '@duckdb/node-api';
 
-import {LATE_STATEMENTS, NIGHT_STATEMENTS, NIGHTS_VIEW, STATES_VIEW} from '../src/nights.ts';
+import {NIGHT_STATEMENTS} from '../src/nights.ts';
 
 const DAY = 86_400_000;
 const START = Date.UTC(2026, 0, 1);
@@ -14,6 +14,7 @@ export async function emptyCalendars(): Promise<DuckDBConnection> {
     CREATE TABLE airbnb_calendar_status (listing_id BIGINT, night_date DATE, available BOOLEAN, min_nights INTEGER, valid_from DATE, valid_to DATE);
     CREATE TABLE airbnb_reviews (review_id BIGINT, listing_id BIGINT, created_at TIMESTAMP, stay_length VARCHAR);
     CREATE TABLE airbnb_review_reads (listing_id BIGINT, scrape_date DATE, review_count INTEGER);
+    CREATE TABLE listings (listing_id BIGINT, host_id VARCHAR, valid_from DATE);
     CREATE VIEW calendar_current AS SELECT DISTINCT listing_id, night_date FROM airbnb_calendar_status;`);
   return con;
 }
@@ -49,9 +50,6 @@ export async function addReviews(con: DuckDBConnection, id: number, posted: [day
 /** What the statements make of each night of a listing, by its number. */
 export async function estimate(con: DuckDBConnection, id: number) {
   for (const [, sql] of NIGHT_STATEMENTS) await con.run(sql);
-  await con.run(STATES_VIEW);
-  for (const [, sql] of LATE_STATEMENTS) await con.run(sql);
-  await con.run(NIGHTS_VIEW);
   const rows = (await con.runAndReadAll(`SELECT (night_date - DATE '${date(0)}')::INTEGER AS night, state, booked, booked_low, booked_high, offered, price_share FROM est_nights WHERE listing_id = ${id} ORDER BY night`)).getRowObjects();
   return Object.fromEntries(rows.map(r => [Number(r.night), {state: String(r.state), booked: Number(r.booked), low: Number(r.booked_low), high: Number(r.booked_high), offered: Number(r.offered), priceShare: Number(r.price_share)}]));
 }

@@ -43,6 +43,11 @@ export const STAY_CHANCE = {
   /** Up to `SHORT_NIGHTS` left of a closing that a reviewed stay had the rest of. */
   rest: 0.8,
 } as const;
+/**
+ * What is left of the chance of a closing of up to `SHORT_NIGHTS` when another listing of the host closed for
+ * the same nights between the same two runs: one stay shown twice, or the host closing both. Fitted like `STAY_CHANCE`.
+ */
+export const SHARED_CLOSING = 0.75;
 export const SHORT_NIGHTS = 7;
 export const LONG_NIGHTS = 14;
 /** A closing longer than this is the host's. */
@@ -93,7 +98,7 @@ const stayNights = (bound: 'min' | 'max'): string =>
  * night with calendar data from a run before the night. Past nights are
  * settled; future nights are on the books.
  */
-export const NIGHT_STATEMENTS: [table: string, sql: string][] = [
+const HISTORY_STATEMENTS: [table: string, sql: string][] = [
   [
     // One row per listing per day a reviewed stay ended, with the fewest and most nights it had (NULL when not known).
     'est_reviewed_stays',
@@ -208,6 +213,21 @@ export const NIGHT_STATEMENTS: [table: string, sql: string][] = [
      LEFT JOIN est_reviews_known w ON w.listing_id = s.listing_id`,
   ],
   [
+    // Closings seen on more than one listing of a host: the same nights, between the same two runs.
+    'est_shared_closings',
+    `CREATE OR REPLACE TABLE est_shared_closings AS
+     WITH hosts AS (SELECT listing_id, arg_max(host_id, valid_from) AS host_id FROM listings GROUP BY listing_id),
+     closings AS (
+       SELECT h.listing_id, any_value(o.host_id) AS host_id, closed_on, closing_end_lead, count(*) AS nights
+       FROM est_night_history h JOIN hosts o USING (listing_id)
+       WHERE NOT h.available AND h.seen_open AND NOT h.under_min_stay AND o.host_id IS NOT NULL
+       GROUP BY h.listing_id, closed_on, closing_end_lead
+     )
+     SELECT listing_id, closed_on, closing_end_lead
+     FROM closings
+     QUALIFY count(*) OVER (PARTITION BY host_id, closed_on, closing_end_lead, nights) > 1`,
+  ],
+  [
     // How many days before a night each listing stops taking bookings, 0 where no cutoff shows.
     'est_listing_notice',
     `CREATE OR REPLACE TABLE est_listing_notice AS
@@ -288,9 +308,9 @@ export function exampleChances({ nights, minNights, closedDayBefore, review, rev
 const unreviewed = (p: string): string => `(CASE WHEN review_known THEN (${p}) * (1 - review_share) / (1 - (${p}) * review_share) ELSE ${p} END)`;
 
 /** Each night with its state, and the chance that a closing it is part of was a stay. */
-export const STATES_VIEW = `CREATE OR REPLACE VIEW est_night_states AS
+const STATES = `CREATE OR REPLACE TABLE est_night_states AS
    WITH states AS (
-     SELECT h.* EXCLUDE (review_known), h.review_known AND r.review_share IS NOT NULL AS review_known, coalesce(r.review_share, 0) AS review_share,
+     SELECT h.* EXCLUDE (review_known), h.seen_open AND c.listing_id IS NOT NULL AS shared, h.review_known AND r.review_share IS NOT NULL AS review_known, coalesce(r.review_share, 0) AS review_share,
        CASE
          WHEN h.reviewed THEN CASE WHEN h.available OR NOT h.seen_open THEN 'booked_inferred' ELSE 'booked_observed' END
          WHEN h.available THEN 'available'
@@ -303,6 +323,7 @@ export const STATES_VIEW = `CREATE OR REPLACE VIEW est_night_states AS
      FROM est_night_history h
      LEFT JOIN est_listing_notice n USING (listing_id)
      LEFT JOIN est_review_habit r USING (listing_id)
+     LEFT JOIN est_shared_closings c ON c.listing_id = h.listing_id AND c.closed_on = h.closed_on AND c.closing_end_lead = h.closing_end_lead
    ),
    chances AS (
      SELECT *,
@@ -314,7 +335,7 @@ export const STATES_VIEW = `CREATE OR REPLACE VIEW est_night_states AS
          WHEN is_part THEN ${STAY_CHANCE.rest}
          WHEN seen_open AND closing_end_lead = closing_nights THEN ${STAY_CHANCE.dayBefore}
          ELSE ${STAY_CHANCE.short}
-       END)::DOUBLE AS kind_chance
+       END * CASE WHEN shared AND NOT reviewed AND state = 'booked_observed' THEN ${SHARED_CLOSING} ELSE 1 END)::DOUBLE AS kind_chance
      FROM states
    )
    SELECT *,
@@ -337,7 +358,7 @@ const MAX_UNREAD_DAYS = 10;
  * the listing's own booked share (`est_listing_demand`). Only reviews show those
  * booked later still (`SAME_DAY_PER_SHARE`).
  */
-export const LATE_STATEMENTS: [table: string, sql: string][] = [
+const LATE_STATEMENTS: [table: string, sql: string][] = [
   [
     'est_listing_demand',
     `CREATE OR REPLACE TABLE est_listing_demand AS
@@ -375,7 +396,7 @@ export const LATE_STATEMENTS: [table: string, sql: string][] = [
  * - A night in a long closing was on offer if a guest took it, and otherwise the
  *   host's, so `offered` is the same chance.
  */
-export const NIGHTS_VIEW = `CREATE OR REPLACE VIEW est_nights AS
+const NIGHTS = `CREATE OR REPLACE TABLE est_nights AS
    SELECT s.listing_id, s.night_date, s.month, s.is_past, s.state, s.price_share,
      CASE WHEN s.reviewed THEN 1 WHEN s.state = 'booked_observed' THEN s.stay_chance ELSE 0 END::DOUBLE AS booked_low,
      (s.stay_chance + s.late)::DOUBLE AS booked,
@@ -386,9 +407,13 @@ export const NIGHTS_VIEW = `CREATE OR REPLACE VIEW est_nights AS
      SELECT * EXCLUDE (late), ${unreviewed('late')} AS late
      FROM (
        SELECT n.*,
-         CASE WHEN n.is_past AND n.state = 'available' THEN least((coalesce(b.booked_per_share, 0) + ${SAME_DAY_PER_SHARE}) * coalesce(d.booked_share, 0), 1) ELSE 0 END AS late
+         -- Booked by the day before, or else after that.
+         CASE WHEN n.is_past AND n.state = 'available' THEN 1 - (1 - least(coalesce(b.booked_per_share * d.booked_share, 0), 1)) * (1 - ${SAME_DAY_PER_SHARE} * coalesce(d.booked_share, 0)) ELSE 0 END AS late
        FROM est_night_states n
        LEFT JOIN est_late_bookings b ON b.days_unread = least(n.days_unread, ${MAX_UNREAD_DAYS})
        LEFT JOIN est_listing_demand d USING (listing_id)
      )
    ) s`;
+
+/** Statements that create every table above, in order. No assumption of the reader's changes them. */
+export const NIGHT_STATEMENTS: [table: string, sql: string][] = [...HISTORY_STATEMENTS, ['est_night_states', STATES], ...LATE_STATEMENTS, ['est_nights', NIGHTS]];

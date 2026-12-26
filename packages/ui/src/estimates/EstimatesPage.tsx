@@ -64,7 +64,8 @@ export const EstimatesPage: FC = () => {
           <p>
             We count each night by that chance. Ten nights with a 70% chance count as 7 booked nights: wrong for that listing either
             way, but right on average over many. Some listings also shut each night a day or more ahead, booked or not. Where we see
-            that habit, those closings count as no one.
+            that habit, those closings count as no one. And when two of a host's listings close for the same nights at once, each counts
+            for a quarter less: it may be one stay shown twice, or the host closing both.
           </p>
         </Part>
 

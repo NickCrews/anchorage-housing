@@ -27,8 +27,8 @@ export type EstimatesSliceState = {
 };
 
 async function rebuild(connector: DuckDbConnector, assumptions: Assumptions): Promise<void> {
-  for (const { name, sql, view } of assumedStatements(assumptions)) {
-    if (!view) replacing(name);
+  for (const { name, sql } of assumedStatements(assumptions)) {
+    replacing(name);
     await connector.execute(sql).result;
   }
   await rebuildRecordEstimates(connector, assumptions);

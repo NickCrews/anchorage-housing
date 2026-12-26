@@ -34,6 +34,8 @@ export type Case = {
   stories: { title: string; spans: (Span & { who: Who; name: string })[] }[];
   /** How much of a booked night each of these nights counts as. Any other night is open, and counts as `lateChance`. */
   counted: (Span & { chance: number; long?: true })[];
+  /** Whether the evidence settles it, so that `counted` is what we want. If not, it only records what the estimates do. */
+  settled: boolean;
   hard: string;
   verdict: string;
 };
@@ -66,6 +68,7 @@ export const CASES: Case[] = [
       { title: 'The host, three times', spans: [{ from: 5, nights: 4, who: 'host', name: 'Host' }, { from: 9, nights: 5, who: 'host', name: 'Host' }, { from: 14, nights: 6, who: 'host', name: 'Host' }] },
     ],
     counted: [{ from: 5, nights: 15, chance: STAY_CHANCE.short }],
+    settled: true,
     hard: 'On any one day the calendar shows 15 closed nights in a row, just as it would if the host had left for two weeks.',
     verdict: 'The nights closed on three different days, in three pieces. Bookings arrive like that. Hosts seldom close a calendar that way, so we count three stays.',
   },
@@ -81,6 +84,7 @@ export const CASES: Case[] = [
       { title: "The host's own use", spans: [{ from: 8, nights: 12, who: 'host', name: "The host's parents visit" }] },
     ],
     counted: [{ from: 8, nights: 12, chance: STAY_CHANCE.long, long: true }],
+    settled: false,
     hard: 'Twelve nights closed at once. A guest booking them and a host closing them look exactly the same.',
     verdict: 'We cannot tell, so we count the chance: about 7 in 10 closings this long are guests. That is wrong for this listing either way, and right on average.',
   },
@@ -104,6 +108,7 @@ export const CASES: Case[] = [
       { from: 12, nights: 21 - FEW - 12, chance: STAY_CHANCE.rest },
       { from: 21 - FEW, nights: FEW, chance: 1 },
     ],
+    settled: false,
     hard: 'These nights were closed on our first look, so we never saw them close in pieces. The calendar alone gives 18 nights and no clue.',
     verdict: `Two guests wrote reviews, on days 12 and 21, and each stayed "a few nights": at most ${FEW}. So we count up to ${FEW} nights before each checkout, and judge what is left as shorter closings.`,
   },
@@ -120,6 +125,7 @@ export const CASES: Case[] = [
       { title: 'The host', spans: [{ from: 12, nights: 3, who: 'host', name: 'Cousins' }] },
     ],
     counted: [{ from: 12, nights: 3, chance: STAY_CHANCE.short }],
+    settled: false,
     hard: 'Nothing on Airbnb tells these apart. If a booking on another site closes the Airbnb calendar, it looks like one made here.',
     verdict: 'We count every ordinary short closing as a guest. Most are, but this is where the estimates read high, and nothing we collect can correct it.',
   },
@@ -143,6 +149,7 @@ export const CASES: Case[] = [
       { from: 9, nights: 1, chance: STAY_CHANCE.gap },
       { from: 10, nights: 5, chance: STAY_CHANCE.short },
     ],
+    settled: true,
     hard: 'Two bookings leave one night between them, and this host takes no fewer than two. Airbnb shows it closed, just like a booked night.',
     verdict: 'Too short for the minimum stay, so it was almost surely empty. Now and then the guest before or after adds it.',
   },
@@ -158,6 +165,7 @@ export const CASES: Case[] = [
       { title: 'The host gave up', spans: [{ from: 13, nights: 2, who: 'host', name: 'Too late to clean' }] },
     ],
     counted: [{ from: 13, nights: 2, chance: STAY_CHANCE.dayBefore }],
+    settled: false,
     hard: 'Guests book late, and hosts stop taking bookings late. Both close the night just before it comes.',
     verdict: 'Closings like this are reviewed about three quarters as often as earlier ones, so that is the chance we give them.',
   },
@@ -176,6 +184,7 @@ export const CASES: Case[] = [
       { from: 4, nights: 3, chance: STAY_CHANCE.short },
       { from: 17, nights: 1, chance: 1 },
     ],
+    settled: false,
     hard: 'We look early in the morning. A guest who books that evening leaves no mark: every look we took showed night 17 open.',
     verdict: 'A review on day 18 from someone who stayed one night gives it away. Pat wrote none, so we give every open night a small chance that someone like Pat came. It is larger on busier listings.',
   },
@@ -200,6 +209,7 @@ export const CASES: Case[] = [
       { from: 10, nights: 4, chance: STAY_CHANCE.short },
       { from: 14, nights: 15, chance: 0 },
     ],
+    settled: true,
     hard: 'This host takes no booking later than three days ahead. So every night closes two days before it comes, and looks as if someone booked it.',
     verdict: "Nearly all of the listing's nights close at the same lead. Guests would not all book exactly two days ahead, so we take it as the host's cutoff and count only the nights that closed earlier.",
   },
@@ -217,6 +227,7 @@ export const CASES: Case[] = [
       { title: 'The host', spans: [{ from: 14, nights: 9, who: 'host', name: 'Repairs' }] },
     ],
     counted: [{ from: 14, nights: 9, chance: STAY_CHANCE.long, long: true }],
+    settled: false,
     hard: 'Our scrape failed for nine days. Bookings made on different days in that time all turn up at once, as one long closing.',
     verdict: 'Two short bookings here would count as less than they were. Looking every day is what keeps this rare.',
   },

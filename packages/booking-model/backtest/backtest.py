@@ -158,8 +158,8 @@ def main():
         now = per(part, estimate).reindex(full.index).fillna(0)
         was, was_full = (per(cn, f"SELECT listing_id, sum(booked::INT) b FROM former WHERE {nights} GROUP BY 1").reindex(full.index).fillna(0) for cn in (part, con))
         pct = lambda a, b: f"{100 * (a.sum() / b.sum() - 1):+.0f}%"
-        out.append({"hidden": name, "nights booked": int(full.s.sum()), "former rule": pct(was.b, was_full.b), "without late bookings": pct(now.s, full.s), "as the site does": pct(now.b, full.s),
-                    "mean error per listing, without": round((now.s - full.s).abs().mean(), 2), "with": round((now.b - full.s).abs().mean(), 2)})
+        out.append({"hidden": name, "nights booked": int(full.b.sum()), "former rule": pct(was.b, was_full.b), "without late bookings": pct(now.s, full.s), "as the site does": pct(now.b, full.b),
+                    "mean error per listing, without": round((now.s - full.s).abs().mean(), 2), "with": round((now.b - full.b).abs().mean(), 2)})
     show("Hiding runs: error in nights booked", pd.DataFrame(out))
 
     show("Asking price just before a night was booked, over the listing's median for the month", con.execute("""

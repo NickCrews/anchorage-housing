@@ -21,6 +21,9 @@ from scipy.optimize import minimize
 
 from backtest import build, show
 
+# `SHARED_CLOSING`, to score the rules without it.
+SHARED = 0.75
+
 POSTED = "CAST(created_at AT TIME ZONE 'UTC' AT TIME ZONE 'America/Anchorage' AS DATE)"
 
 # A listing's oldest review stays, since it marks how far back its reviews are known.
@@ -84,7 +87,7 @@ def nights(reads, half):
 
 
 def log_loss(y, p):
-    p = np.clip(p, 1e-6, 1 - 1e-6)
+    p = np.clip(p, 1e-7, 1 - 1e-6)
     return -np.where(y, np.log(p), np.log(1 - p))
 
 
@@ -95,10 +98,16 @@ def predict(n, booked):
     for place in n.place.unique():
         part = (n.place == place).values
 
+        x, found = habit[part] * booked[part], y[part]
+
         def loss(w):
-            return log_loss(y[part], np.exp(w[0]) * habit[part] * booked[part] + np.exp(w[1])).sum()
-        w = minimize(loss, [0, -6], method="Nelder-Mead").x
-        p[part] = np.exp(w[0]) * habit[part] * booked[part] + np.exp(w[1])
+            q = np.clip(w[0] * x + w[1], 1e-7, 1 - 1e-6)
+            slope = np.where(found, -1 / q, 1 / (1 - q))
+            return log_loss(found, q).sum(), [(slope * x).sum(), slope.sum()]
+        # The loss is convex, so where it starts does not matter.
+        start = [0.5, max(found.mean() / 2, 1e-6)]
+        w = minimize(loss, start, jac=True, method="L-BFGS-B", bounds=[(0, 5), (1e-7, 0.9)], options={"ftol": 1e-12, "maxiter": 500}).x
+        p[part] = np.clip(w[0] * x + w[1], 1e-7, 1 - 1e-6)
     return p
 
 
@@ -117,8 +126,8 @@ def kind(n):
     size = n.closing_nights.fillna(0).astype(int)
     under, seen, part = (n[k].fillna(False).astype(bool) for k in ("under_min_stay", "seen_open", "is_part"))
     return pd.Series(np.select(
-        [under, n.state == "unsold", size > 60, size > 14, size > 7, part, seen & (n.closing_end_lead.fillna(-1) == size)],
-        ["gap", "cutoff", "over 60 nights", "15 to 60", "8 to 14", "rest of a split closing", "closed the day before"], "short"), n.index)
+        [under, n.state == "unsold", size > 60, size > 14, size > 7, n.shared.astype(bool), part, seen & (n.closing_end_lead.fillna(-1) == size)],
+        ["gap", "cutoff", "over 60 nights", "15 to 60", "8 to 14", "shared", "rest of a split closing", "closed the day before"], "short"), n.index)
 
 
 def compare(data):
@@ -129,7 +138,8 @@ def compare(data):
         "closings of up to 7 nights": (base, up_to(base, 7)),
         "closings of up to 14 nights": (base, up_to(base, 14)),
         "closings of up to 60 nights": (base, up_to(base, 60)),
-        "a chance for each kind of closing": (base, base.kind_chance.values),
+        "a chance for each kind of closing": (base, np.where(base.shared & (base.state == "booked_observed"), base.kind_chance / SHARED, base.kind_chance)),
+        "less for dates shared with the host's other listings": (base, base.kind_chance.values),
         "and late bookings": (base, base.booked.values),
         "and the dates of reviews": (data["dates"], data["dates"].booked.values),
         "and stay lengths (in use)": (data["dates and lengths"], data["dates and lengths"].booked.values),
@@ -157,7 +167,9 @@ def chances(title, n):
     ids = list(groups)
     rng = np.random.default_rng(0)
     draws = [np.concatenate([groups[ids[i]] for i in rng.integers(0, len(ids), len(ids))]) for _ in range(60)]
-    y, habit, kinds = n.found.values, n.habit.values, n.kind.values
+    # A shared closing's chance is relative to what it would have had alone.
+    usual = np.where(n.kind == "shared", n.kind_chance / SHARED, 1)
+    y, habit, kinds = n.found.values, n.habit.values * usual, n.kind.values
     share = n.booked_share.fillna(0).values
 
     def fit(at, name):
@@ -166,11 +178,11 @@ def chances(title, n):
     every = np.arange(len(n))
     base, bases = fit(every, "short"), [fit(d, "short") for d in draws]
     rows = []
-    for name in ["short", "closed the day before", "8 to 14", "15 to 60", "over 60 nights", "gap", "cutoff", "rest of a split closing"]:
+    for name in ["short", "closed the day before", "8 to 14", "15 to 60", "over 60 nights", "gap", "cutoff", "rest of a split closing", "shared"]:
         if not (kinds == name).any():
             continue
         spread = [fit(d, name) / b for d, b in zip(draws, bases)]
-        rows.append({"closing": name, "closings": (kinds == name).sum(), "reviewed": round(y[kinds == name].mean(), 3), "chance": round(fit(every, name) / base, 2), "from": round(np.quantile(spread, 0.025), 2), "to": round(np.quantile(spread, 0.975), 2), "the site's": round(n.kind_chance[n.kind == name].mean(), 2)})
+        rows.append({"closing": name, "closings": (kinds == name).sum(), "reviewed": round(y[kinds == name].mean(), 3), "chance": round(fit(every, name) / base, 2), "from": round(np.quantile(spread, 0.025), 2), "to": round(np.quantile(spread, 0.975), 2), "the site's": round((n.kind_chance / usual)[n.kind == name].mean(), 2)})
     show(title, pd.DataFrame(rows))
 
     # A stay booked after the last run before its first night has at most two nights read open the day before.

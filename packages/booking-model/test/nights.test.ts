@@ -1,7 +1,8 @@
+/** Behavior we want of the estimates. What they merely happen to do is in `unsettled.test.ts`. */
 import type {DuckDBConnection} from '@duckdb/node-api';
 import {afterEach, beforeEach, expect, test} from 'vitest';
 
-import {exampleChances, LONG_NIGHTS, LONGEST_NIGHTS, SHORT_NIGHTS, STAY_CHANCE} from '../src/nights.ts';
+import {exampleChances, LONG_NIGHTS, LONGEST_NIGHTS, SHARED_CLOSING, SHORT_NIGHTS, STAY_CHANCE} from '../src/nights.ts';
 import {addListing, addReviews, addRuns, date, emptyCalendars, estimate} from './calendar.ts';
 
 let con: DuckDBConnection;
@@ -126,6 +127,32 @@ test('a reviewed stay is not split where the next guest could only have come aft
   for (let n = 10; n <= 22; n++) expect(night[n]!.booked, `night ${n}`).toBe(1);
   const parts = await con.runAndReadAll(`SELECT DISTINCT closing_nights FROM est_night_history WHERE NOT available ORDER BY 1`);
   expect(parts.getRows().map(([n]) => Number(n))).toEqual([6, 7]);
+});
+
+test('an open night can be booked by the day before or after it, but not both', async () => {
+  await runs(daily(60).filter(d => d < 40 || d > 49));
+  // Always booked three days ahead, but for the nights of the gap.
+  await listing(1, 60, 1, Object.fromEntries(daily(36).slice(5).map((n, i) => [n, n - 3 - (i % 2)])));
+  const night = await states(1);
+  for (let n = 41; n <= 49; n++) {
+    expect(night[n]!.state).toBe('available');
+    expect(night[n]!.booked).toBeLessThanOrEqual(1);
+    expect(night[n]!.booked).toBeGreaterThanOrEqual(night[40]!.booked);
+  }
+});
+
+test('a closing on two listings of one host counts for less on each', async () => {
+  await runs(daily(40));
+  await listing(1, 40, 1, {...span(10, 13, 2), ...span(20, 23, 5)});
+  await listing(2, 40, 1, {...span(10, 13, 2), ...span(20, 23, 6), ...span(30, 32, 7)});
+  await listing(3, 40, 1, span(30, 32, 7));
+  await con.run(`INSERT INTO listings VALUES (1, 'a', DATE '${date(0)}'), (2, 'a', DATE '${date(0)}'), (3, 'b', DATE '${date(0)}')`);
+  const [one, two] = [await states(1), await states(2)];
+  expect(one[10]!.booked).toBeCloseTo(SHARED_CLOSING);
+  expect(two[13]!.booked).toBeCloseTo(SHARED_CLOSING);
+  // Seen to close on different days, or on another host's listing.
+  expect(one[20]!.booked).toBe(1);
+  expect(two[30]!.booked).toBe(1);
 });
 
 test('no review lowers the chance of a closing, once one would show and if the listing’s guests leave them', async () => {

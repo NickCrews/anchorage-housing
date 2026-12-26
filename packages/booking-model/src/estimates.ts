@@ -4,7 +4,7 @@ import { sqlList, sqlLiteral } from '@anchorage-housing/utils/sql';
 import type { Assumptions } from './assumptions.ts';
 import { FREHM_STATEMENT } from './freh.ts';
 import { COMPANY_WORDS, TRUST_WORDS } from './nameKind.ts';
-import { LATE_STATEMENTS, NIGHT_STATEMENTS, NIGHTS_VIEW, STATES_VIEW } from './nights.ts';
+import { NIGHT_STATEMENTS } from './nights.ts';
 import { LISTING_USE_STATEMENT } from './use.ts';
 
 /**
@@ -159,16 +159,13 @@ export const ESTIMATE_STATEMENTS: [table: string, sql: string][] = [
   ],
 ];
 
-/** A statement that makes a table, or a view that later tables read. */
-export type Statement = { name: string; sql: string; view?: true };
+/** A statement that makes a table. */
+export type Statement = { name: string; sql: string };
 
 const tables = (statements: [table: string, sql: string][]): Statement[] => statements.map(([name, sql]) => ({ name, sql }));
 
-/** Statements that create the tables and views that follow the assumptions, in order. */
+/** Statements that create the tables that follow the assumptions, in order. */
 export const assumedStatements = ({ pricePercent }: Assumptions): Statement[] => [
-  { name: 'est_night_states', sql: STATES_VIEW, view: true },
-  ...tables(LATE_STATEMENTS),
-  { name: 'est_nights', sql: NIGHTS_VIEW, view: true },
   ...tables([
     [
       // One row per listing per month with calendar data.

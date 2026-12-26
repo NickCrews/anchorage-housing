@@ -27,6 +27,12 @@ A piece of a closing that reviews split. Each part is judged as a closing of
 its own. `is_part` on `est_night_history`.
 _Avoid_: segment, sub-closing
 
+**Shared closing**:
+A closing seen on two or more listings of one host: the same nights, between
+the same two runs. One stay shown twice, or the host closing both. `shared` on
+`est_night_states`.
+_Avoid_: duplicate, linked closing
+
 **Lead**:
 How many days before a night something happened to it, such as its closing.
 _Avoid_: notice (see notice cutoff), advance
