@@ -15,16 +15,19 @@ that a host broke a rule, and what is left out is counted, with the reason.
   and views. Run `SETUP_SQL` once first: it creates the tables the others
   share. `LISTING_OUTCOMES` gives each active listing one outcome: a kind of
   case, a reason it was left out, or nothing wrong.
-- [`src/problems.ts`](src/problems.ts) finds nearby registrations that may be
-  the listing's, and writes each case's explanation, step by step
-  (`walkthrough`). `PROBLEMS` explains the kinds, and `LEFT_OUT` the reasons.
+- [`src/problems.ts`](src/problems.ts) finds the nearby registrations that may
+  be the listing's, and the one that stands out (`best`). `PROBLEMS` explains
+  the kinds, and `LEFT_OUT` the reasons.
+- [`src/story.ts`](src/story.ts) says what probably happened to each case, how
+  sure that is, and the records it rests on.
 - [`src/places.ts`](src/places.ts) says where a case's records go on its map.
 
-`classify` takes a row of `CASES_SQL` as plain values: lists as arrays, structs
+`classifyAll` takes the rows of `CASES_SQL` as plain values: lists as arrays, structs
 as objects and dates as epoch milliseconds.
 
 A listing with a matched registration (`listing_registration_matches`) is a
-case of its own kind, with the evidence recorded for the match.
+case of its own kind. The evidence recorded for the match is not shown, since it
+can name private people.
 
 Hotels, hostels and other lodging come from the `listing_lodgings` view. To
 leave out a lodging's listings, record it in `curated/dwellings/`; see
@@ -34,4 +37,4 @@ Dwellings in [CONTRIBUTING.md](../../CONTRIBUTING.md#dwellings).
 
 [`test/`](test) runs the queries on small databases, one per way a listing can
 be a case or be left out, and checks how nearby registrations are matched, what
-a case's steps say and what its map shows.
+a case's story says and what its map shows.

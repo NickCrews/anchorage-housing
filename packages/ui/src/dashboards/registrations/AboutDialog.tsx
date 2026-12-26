@@ -5,7 +5,7 @@ import type { FC, ReactNode } from 'react';
 import { int, longDate } from '../../format';
 import { CONTACT_EMAIL } from '../../site/links';
 import type { Checked } from './cases';
-import { kindsOf, Out, ProblemTag } from './parts';
+import { ABOUT, focusDialog, kindsOf, Out, ProblemTag, returnFocus } from './parts';
 
 const PROGRAM_URL = 'https://www.muni.org/Departments/Assembly/Clerk/Licensing/Pages/Short-Term-Rental-Registration-Program.aspx';
 const LICENSING_EMAIL = 'MuniLicenses@anchorageak.gov';
@@ -14,7 +14,11 @@ const LICENSING_PHONE = '907-343-4311';
 /** What the page is, the kinds of problem and how each is found, for a reader who knows nothing of the rules. */
 export const AboutDialog: FC<{ checked: Checked | null; onClose: () => void }> = ({ checked, onClose }) => (
   <Dialog open onOpenChange={(open) => !open && onClose()}>
-    <DialogContent className="flex max-h-[calc(100dvh-3rem)] w-[min(44rem,calc(100vw-1.5rem))] max-w-none flex-col gap-0 rounded-lg p-0">
+    <DialogContent
+      onOpenAutoFocus={focusDialog}
+      onCloseAutoFocus={(e) => returnFocus(e, ABOUT)}
+      className="flex max-h-[calc(100dvh-3rem)] w-[min(44rem,calc(100vw-1.5rem))] max-w-none flex-col gap-0 rounded-lg p-0 outline-none"
+    >
       <header className="border-b px-5 py-3.5 pr-12">
         <DialogTitle>What this page shows, and how we found it</DialogTitle>
         <DialogDescription className="mt-1.5">Being listed here does not mean a host broke a rule. Only the Muni decides that.</DialogDescription>
@@ -23,15 +27,20 @@ export const AboutDialog: FC<{ checked: Checked | null; onClose: () => void }> =
         <Section title="The rule">
           <p>
             In Anchorage, a home or room rented for stays of under {SHORT_TERM_NIGHTS} days must be{' '}
-            <Out href={PROGRAM_URL}>registered with the Municipality</Out> (the Muni). Each registration has an id, such as STR20260001,
-            that must appear on the listing. Hotels, hostels and similar lodging generally don't register, and can say “Exempt” instead.
+            <Out href={PROGRAM_URL}>registered with the Municipality</Out> (“the Muni”). Each registration has a number, such as
+            STR20260001 (STR stands for short-term rental), and the listing must show it. Hotels, hostels and similar lodging generally
+            don't register, and can say “Exempt” instead.
           </p>
         </Section>
         <Section title="How we check">
           <p>
             Every day we read {checked ? `all ${int(checked.summary.active)}` : 'all the'} Airbnb listings in Anchorage, and the
-            registrations the Muni publishes. For each listing we ask: does it show an id, is that id on file and current, and is the
-            registered address where the listing is? A listing is here when the answer is no and nothing in the records explains it.
+            registrations the Muni publishes. We look up the number each listing shows, and compare the registered address with where
+            Airbnb's map shows the rental. This page has the listings that don't match, where the records don't explain it.
+          </p>
+          <p>
+            When the number seems wrong, we look for the right one: registrations close by that no listing shows, under the same
+            business, the host's name or the listing's name.
           </p>
           {checked && checked.summary.listing_date !== null && checked.summary.license_date !== null && (
             <p className="text-muted-foreground">
@@ -43,13 +52,14 @@ export const AboutDialog: FC<{ checked: Checked | null; onClose: () => void }> =
         {checked && <LeftOut checked={checked} />}
         <Section title="What can go wrong">
           <p>
-            Airbnb's map pins and the Muni's addresses can be wrong, and so can our matches between names. We read only Airbnb, so
+            Airbnb's map and the Muni's addresses can be wrong. So can our guesses at what happened, which a computer makes from public
+            records. We read only Airbnb, so
             rentals on other sites are not here.
           </p>
         </Section>
         <Section title="Is one of these yours?">
           <p>
-            If the id on your listing is wrong, correct it on Airbnb. If your registration is wrong or missing, contact the Muni's
+            If the number on your listing is wrong, correct it on Airbnb. If your registration is wrong or missing, contact the Muni's
             licensing office at <Mail to={LICENSING_EMAIL} /> or {LICENSING_PHONE}. If our data is wrong, tell us at{' '}
             <Mail to={CONTACT_EMAIL} />.
           </p>

@@ -140,13 +140,16 @@ which name people.
 ## The registrations dashboard
 
 `/dashboards/registrations` lists the active listings whose registration does
-not line up with the Muni's records, in a table beside a map. Opening one shows
-a dialog that walks through what the problem is and how it was found, and "About
-this page" explains the kinds of problem to a reader who knows nothing of the
-rules. [`packages/registration-problems`](../registration-problems/README.md)
-decides what is a case and writes the text about it; the components in
-`src/dashboards/registrations/` only show it. Its wording is part of the
-content: a case is a lead to check, not a finding.
+not match the Muni's records, in a table beside a map. Opening one shows a
+dialog that says what probably happened and how sure that is, lists the nearby
+registrations that could be the listing's, the likeliest first, and gives the
+records behind it. "About this page" explains the kinds of problem to a reader
+who knows nothing of the rules.
+[`packages/registration-problems`](../registration-problems/README.md) decides
+what is a case and writes the text about it; the components in
+`src/dashboards/registrations/` only show it. The wording is for the general
+public: it says "registration number" and "where Airbnb shows it", not "id" or
+"pin", and never that a host broke a rule.
 
 The page's maps draw a listing at its Airbnb pin and a registration at its
 registered address, since the distance between the two is what is in question.

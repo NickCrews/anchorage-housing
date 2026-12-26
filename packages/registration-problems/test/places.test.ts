@@ -38,9 +38,10 @@ describe('placesOf', () => {
     expect(ids(places.listing)).toEqual(['11']);
     expect(ids(places.sibling)).toEqual(['12']);
     expect(ids(places.registered)).toEqual(['STR20260455']);
-    expect(ids(places.match)).toEqual(['STR20260001']);
+    expect(ids(places.best)).toEqual(['STR20260001']);
+    expect(ids(places.match)).toEqual([]);
     expect(ids(places.other)).toEqual(['STR20260002']);
-    expect(places.line[0]!.label).toBe('2.8 mi from the Airbnb pin to the registered address');
+    expect(places.line[0]!.label).toBe('2.8 mi from where Airbnb shows it to the registered address');
     for (const dot of places.line) {
       expect(dot.lat).toBeGreaterThan(61.2);
       expect(dot.lat).toBeLessThan(61.241);

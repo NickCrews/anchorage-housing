@@ -11,16 +11,20 @@ import { fixedView } from '../../workspace/view';
 
 const COLUMN: Column = {
   key: 'problem',
-  label: 'To check',
+  label: "What doesn't match",
   kind: 'tag',
   values: PROBLEMS.map((p) => p.key),
   names: Object.fromEntries(PROBLEMS.map((p) => [p.key, p.label])),
-  help: 'What does not line up.',
+  help: 'What does not match.',
 };
 
 export const problemColor = (problem: Problem): Rgb => valueColor(COLUMN, problem);
 
-export const ProblemTag: FC<{ problem: Problem }> = ({ problem }) => <Tag column={COLUMN} value={problem} />;
+export const ProblemTag: FC<{ problem: Problem }> = ({ problem }) => (
+  <span className="[&>span]:rounded-xl [&>span]:whitespace-normal">
+    <Tag column={COLUMN} value={problem} />
+  </span>
+);
 
 /** The kinds that have cases, and how many. */
 export const kindsOf = (cases: Case[]) =>
@@ -41,3 +45,19 @@ export const layerOf = (noun: string, places: Place[], style: Pick<LayerStyle, '
   ),
   style: { shape: 'points', colorBy: null, opacity: 0.9, ...style },
 });
+
+/** Gives the keyboard back to the button that opened a dialog, marked with `data-opens`, unless another dialog took its place. */
+export function returnFocus(e: Event, hash: string): void {
+  e.preventDefault();
+  if (document.querySelector('[role=dialog]')) return;
+  document.querySelector<HTMLElement>(`[data-opens="${hash}"]`)?.focus();
+}
+
+/** Starts the keyboard at the dialog itself, not at its first link. */
+export function focusDialog(e: Event): void {
+  e.preventDefault();
+  (e.currentTarget as HTMLElement).focus();
+}
+
+export const ABOUT = 'about';
+export const caseHash = (id: string) => `case-${id}`;

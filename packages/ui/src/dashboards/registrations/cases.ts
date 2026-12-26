@@ -1,5 +1,5 @@
 import type { DuckDbConnector } from '@sqlrooms/duckdb';
-import { classify, sortCases, type Case } from '@anchorage-housing/registration-problems/problems';
+import { classifyAll, type Case } from '@anchorage-housing/registration-problems/problems';
 import {
   CASES_SQL,
   LEFT_OUT_SQL,
@@ -32,7 +32,7 @@ async function check(): Promise<Checked> {
   const cases = await rows<CaseRow>(CASES_SQL);
   const [summary] = await rows<SummaryRow>(SUMMARY_SQL);
   return {
-    cases: sortCases(cases.map(classify)),
+    cases: classifyAll(cases),
     summary: summary!,
     leftOut: await rows<LeftOutRow>(LEFT_OUT_SQL),
   };
@@ -47,7 +47,11 @@ export function useChecked(): { checked: Checked | null; error: string | null } 
     let live = true;
     (checked ??= check()).then(
       (found) => live && setState({ checked: found, error: null }),
-      (err: unknown) => live && setState({ checked: null, error: err instanceof Error ? err.message : String(err) }),
+      (err: unknown) => {
+        // The next visit to the page tries again.
+        checked = null;
+        if (live) setState({ checked: null, error: err instanceof Error ? err.message : String(err) });
+      },
     );
     return () => {
       live = false;

@@ -194,7 +194,7 @@ other_street AS (
 ),
 measured AS (
   SELECT
-    l.listing_id, l.name, l.url, l.listing_type, l.bedrooms, l.guest_capacity,
+    l.listing_id, l.name, l.url, l.listing_type,
     l.location_lat AS lat, l.location_lng AS lng, l.location_is_exact AS pin_is_exact,
     l.host_id, l.host_name, l.page_seen_date, l.registration_id, l.claims_exempt, l.building_type,
     r.registration_id IS NOT NULL AS on_file,
@@ -210,8 +210,7 @@ measured AS (
     g.listing_id IS NOT NULL AS in_lodging,
     s.min_nights,
     t.registration_text,
-    x.registration_id AS matched_registration_id,
-    x.note AS match_note
+    x.registration_id AS matched_registration_id
   FROM checked_listings l
   LEFT JOIN checked_registrations r USING (registration_id)
   LEFT JOIN nearness w ON w.listing_id = l.listing_id
@@ -220,7 +219,7 @@ measured AS (
   LEFT JOIN shortest_stay s ON s.listing_id = l.listing_id
   LEFT JOIN shown_text t ON t.listing_id = l.listing_id
   LEFT JOIN (
-    SELECT m.listing_id, m.registration_id, m.note
+    SELECT m.listing_id, m.registration_id
     FROM listing_registration_matches m
     JOIN checked_registrations a USING (registration_id)
     WHERE a.is_active
@@ -231,6 +230,7 @@ measured AS (
     coalesce(n.newest_id, (SELECT max(newest_id) FROM newest)) AS newest_registration_id,
     CASE
       WHEN registration_id IS NULL AND in_lodging THEN 'lodging'
+      WHEN matched_registration_id IS NULL AND license_page_read AND registration_is_active AND meters_now <= ${FAR_METERS} THEN NULL
       WHEN min_nights >= ${SHORT_TERM_NIGHTS} THEN 'long-stay'
       WHEN page_seen_date IS NULL OR page_seen_date < (SELECT scrape_date FROM latest_run) - ${STALE_PAGE_DAYS} THEN 'unread'
       WHEN matched_registration_id IS NOT NULL THEN 'not-shown'
@@ -268,7 +268,7 @@ export const SETUP_SQL = [
 export type Problem = 'not-shown' | 'no-id' | 'doubtful-exemption' | 'not-on-file' | 'lapsed' | 'far';
 const PROBLEM_KEYS: Problem[] = ['not-shown', 'no-id', 'doubtful-exemption', 'not-on-file', 'lapsed', 'far'];
 
-/** Why a listing that does not plainly match a registration is not a case, in the order the page lists them. */
+/** Why a listing that does not plainly match a registration is not a case. */
 export type LeftOut = 'lodging' | 'maybe-lodging' | 'not-a-home' | 'pin-moved' | 'other-street' | 'hidden-page' | 'unmapped' | 'maybe-near' | 'long-stay' | 'unread';
 
 /** Every case. Airbnb listing and host ids exceed 2^53, so they are text. */
@@ -279,7 +279,7 @@ WITH cases AS (
 geocoded AS (
   SELECT
     registration_id, business_name, coalesce(place_address, registered_address) AS registered_address,
-    place_lat AS geocoded_lat, place_lng AS geocoded_lng, status_url, airbnb_listings_active
+    registered_address AS license_address, place_lat AS geocoded_lat, place_lng AS geocoded_lng, status_url, airbnb_listings_active
   FROM checked_registrations
   WHERE is_active AND place_lat IS NOT NULL
 )
@@ -288,6 +288,7 @@ SELECT
   p.listing_id::VARCHAR AS listing_id,
   p.name AS listing_name,
   p.url AS listing_url,
+  p.listing_type,
   p.lat AS listing_lat,
   p.lng AS listing_lng,
   coalesce(p.pin_is_exact, false) AS listing_pin_is_exact,
@@ -296,16 +297,12 @@ SELECT
   p.claims_exempt,
   p.building_type,
   -- For a doubtful exemption claim: every active listing the host has in the
-  -- Municipality, this one first, so the claim can be read against the rest.
+  -- Municipality, so the claim can be read against the rest.
   (
     SELECT list({
       'listing_id': o.listing_id::VARCHAR,
-      'name': o.name,
-      'url': o.url,
-      'registration_id': o.registration_id,
-      'claims_exempt': o.claims_exempt,
-      'building_type': o.building_type
-    } ORDER BY o.listing_id <> p.listing_id, o.claims_exempt DESC NULLS LAST, o.name)
+      'claims_exempt': o.claims_exempt
+    } ORDER BY o.listing_id)
     FROM listing_outcomes o
     WHERE p.problem = 'doubtful-exemption' AND o.host_id = p.host_id
   ) AS host_listings,
@@ -321,13 +318,11 @@ SELECT
   p.registration_id,
   p.newest_registration_id,
   p.matched_registration_id,
-  p.match_note,
   r.status AS registration_status,
   r.business_name,
   CASE WHEN len(r.license_addresses) > 1 THEN array_to_string(r.license_addresses, '; ') ELSE r.registered_address END AS registered_address,
   r.place_source,
   r.place_address,
-  r.place_parcel_id,
   r.place_lat AS registered_lat,
   r.place_lng AS registered_lng,
   r.status_url AS license_url,
@@ -335,12 +330,9 @@ SELECT
     SELECT list({
       'listing_id': o.listing_id::VARCHAR,
       'name': o.name,
-      'url': o.url,
       'lat': o.lat,
       'lng': o.lng,
-      'pin_is_exact': coalesce(o.pin_is_exact, false),
       'host_id': o.host_id::VARCHAR,
-      'host_name': o.host_name,
       'distance_m': round(o.meters)::INT
     } ORDER BY o.meters)
     FROM listing_outcomes o
@@ -351,10 +343,19 @@ SELECT
       'registration_id': g.registration_id,
       'business_name': g.business_name,
       'address': g.registered_address,
+      'license_address': g.license_address,
       'lat': g.geocoded_lat,
       'lng': g.geocoded_lng,
       'license_url': g.status_url,
       'listings_showing': g.airbnb_listings_active,
+      'shown_by': (
+        SELECT list({'listing_id': o.listing_id::VARCHAR, 'name': o.name, 'host_id': o.host_id::VARCHAR} ORDER BY o.host_id = p.host_id DESC NULLS LAST, o.name)
+        FROM listing_outcomes o
+        WHERE o.registration_id = g.registration_id
+      ),
+      'matched_elsewhere': g.registration_id IN (
+        SELECT m.registration_id FROM listing_registration_matches m WHERE m.listing_id <> p.listing_id
+      ),
       'distance_m': round(${metersSql('p.lat', 'p.lng', 'g.geocoded_lat', 'g.geocoded_lng')})::INT
     } ORDER BY ${metersSql('p.lat', 'p.lng', 'g.geocoded_lat', 'g.geocoded_lng')}, g.registration_id)
     FROM geocoded g
@@ -389,22 +390,15 @@ export type LeftOutRow = { reason: LeftOut; listings: number };
 export type ListingOnRegistration = {
   listing_id: string;
   name: string | null;
-  url: string | null;
   lat: number;
   lng: number;
-  pin_is_exact: boolean;
   host_id: string | null;
-  host_name: string | null;
   distance_m: number | null;
 };
 
 export type HostListing = {
   listing_id: string;
-  name: string | null;
-  url: string | null;
-  registration_id: string | null;
   claims_exempt: boolean | null;
-  building_type: string | null;
 };
 
 export type NearbyRegistration = {
@@ -414,8 +408,14 @@ export type NearbyRegistration = {
   lat: number;
   lng: number;
   license_url: string | null;
+  /** The address as the license gives it, which can have a unit that `address` lacks. */
+  license_address: string | null;
   /** How many active listings show its id. */
   listings_showing: number;
+  /** Those listings, the host's own first. */
+  shown_by: { listing_id: string; name: string | null; host_id: string | null }[] | null;
+  /** Matched to another listing, which does not show it. */
+  matched_elsewhere: boolean;
   distance_m: number;
 };
 
@@ -424,6 +424,8 @@ export type CaseRow = {
   listing_id: string;
   listing_name: string | null;
   listing_url: string | null;
+  /** 'entire_home', 'private_room', ... */
+  listing_type: string | null;
   listing_lat: number;
   listing_lng: number;
   listing_pin_is_exact: boolean;
@@ -439,9 +441,8 @@ export type CaseRow = {
   photo_url: string | null;
   distance_m: number | null;
   registration_id: string | null;
-  /** The active registration a person or agent matched the listing to, which it does not show, and why. */
+  /** The active registration a person or agent matched the listing to, which it does not show. */
   matched_registration_id: string | null;
-  match_note: string | null;
   newest_registration_id: string;
   registration_status: string | null;
   business_name: string | null;
@@ -450,7 +451,6 @@ export type CaseRow = {
   place_source: 'parcel' | 'geocoder' | 'layer' | null;
   /** The parcel's address, or the geocoder's or the layer's match. */
   place_address: string | null;
-  place_parcel_id: string | null;
   registered_lat: number | null;
   registered_lng: number | null;
   license_url: string | null;

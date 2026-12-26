@@ -172,6 +172,15 @@ describe('a listing with no id', () => {
     ]);
     expect(await outcome()).toBe('long-stay');
   });
+
+  it('is fine at its registered address even when it takes only long stays', async () => {
+    await register('STR20260100');
+    await list({ registrationId: 'STR20260100' });
+    await db.appendRows(airbnbCalendarStatus, [
+      { listingId: 11n, nightDate: '2026-12-25', available: true, minNights: 30, statusHash: 'x', validFrom: TODAY, validTo: null, isCurrent: true },
+    ]);
+    expect(await outcome()).toBeNull();
+  });
 });
 
 describe('an id not on file', () => {
@@ -183,6 +192,7 @@ describe('an id not on file', () => {
     ['STR20270501', 'not-on-file'],
     ['STR20290001', 'not-on-file'],
     ['STR20250001', 'not-on-file'],
+    ['STR2026010', 'not-on-file'],
   ])('%s is %s when the newest is STR20260100', async (registrationId, expected) => {
     await register('STR20260100');
     // Early in the new year, before any of its registrations is published.

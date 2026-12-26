@@ -44,7 +44,7 @@ export const DASHBOARDS: Dashboard[] = [
   {
     slug: REGISTRATIONS_SLUG,
     title: 'Registrations to check',
-    summary: "Airbnb listings whose short-term rental registration doesn't line up with the Muni's records.",
+    summary: "Airbnb listings whose registration doesn't match the Municipality of Anchorage's public records.",
     preview: 'dashboard-registration.jpg',
   },
   {

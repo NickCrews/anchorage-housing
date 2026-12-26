@@ -18,7 +18,9 @@ export type PlaceRole =
   | 'sibling'
   /** The address of the registration the listing shows. */
   | 'registered'
-  /** A registration near the pin that may be the listing's. */
+  /** The registration near the pin that is most likely the listing's. */
+  | 'best'
+  /** Another that may be. */
   | 'match'
   /** Any other registration near the pin. */
   | 'other'
@@ -47,9 +49,10 @@ export function placesOf(c: Case): Record<PlaceRole, Place[]> {
     c.registration_id !== null && c.registered_lat !== null && c.registered_lng !== null
       ? { id: c.registration_id, label: title(c.registered_address), lng: c.registered_lng, lat: c.registered_lat }
       : null;
-  const near = (matches: boolean) =>
+  const fits = new Set(c.suggested_registrations.map((r) => r.registration_id));
+  const near = (role: 'best' | 'match' | 'other') =>
     c.registrations_near_listing
-      .filter((r) => r.reasons.length > 0 === matches)
+      .filter((r) => role === (r.registration_id === c.best?.registration_id ? 'best' : fits.has(r.registration_id) ? 'match' : 'other'))
       .map((r) => ({ id: r.registration_id, label: title(r.address), lng: r.lng, lat: r.lat }));
   const line =
     registered && c.distance_m !== null && c.distance_m > NEAR_METERS
@@ -57,7 +60,7 @@ export function placesOf(c: Case): Record<PlaceRole, Place[]> {
           const share = (i + 1) / (LINE_DOTS + 1);
           return {
             id: String(i),
-            label: `${distance(c.distance_m)} from the Airbnb pin to the registered address`,
+            label: `${distance(c.distance_m)} from where Airbnb shows it to the registered address`,
             lng: listing.lng + share * (registered.lng - listing.lng),
             lat: listing.lat + share * (registered.lat - listing.lat),
           };
@@ -69,8 +72,9 @@ export function placesOf(c: Case): Record<PlaceRole, Place[]> {
       .filter((o) => o.listing_id !== c.listing_id)
       .map((o) => ({ id: o.listing_id, label: title(o.name), lng: o.lng, lat: o.lat })),
     registered: registered ? [registered] : [],
-    match: near(true),
-    other: near(false),
+    best: near('best'),
+    match: near('match'),
+    other: near('other'),
     line,
   };
 }
