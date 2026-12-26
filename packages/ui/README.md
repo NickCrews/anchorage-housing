@@ -17,6 +17,7 @@ run in the browser with
 | `/reports/short-term-rentals` | the short-term rentals report, below. `#q3` after it opens the third section |
 | `/reports/prices` | the prices report: rent and sale estimates from [`packages/price-model`](../price-model/README.md), then the offers behind them |
 | `/about` | the sources, how to use the database with an AI agent (`/about#ai`), what is estimated, privacy and contact |
+| `/how-we-estimate` | how bookings and earnings are estimated and tested, with interactive figures |
 | `/linkage` | the admin linkage page; nothing on the site links to it |
 
 `src/router.tsx` maps these paths to pages with TanStack Router. The site is
@@ -175,31 +176,14 @@ The long-term rents and running costs in "Rent long-term?" are editable.
 
 ## Estimates
 
-Revenue and occupancy are not in the database, which records only what
-Airbnb publishes: one open/closed bit per night and a price for an open
-stay. [`src/model/estimates.ts`](src/model/estimates.ts) builds the `est_*`
-tables after the database loads:
+Revenue and occupancy are not in the database. The site builds them as `est_*`
+tables after the database loads, with the SQL in
+[`packages/booking-model`](../booking-model/README.md), which says what each
+table holds and how the rules are tested. `src/estimates/evidence.ts` has the test
+results `/how-we-estimate` shows; update it when they change.
 
-- `est_night_runs`: each listing-night's state on the last run before it, and
-  how many nights in a row were like it
-- `est_nights` *(view)*: the same, classified as open, blocked (in a run of
-  more than 14 closed nights), booked and observed (seen open earlier), or
-  booked and inferred
-- `est_quotes`, `est_listing_rate`: median quoted nightly price per listing
-  per check-in month, and overall
-- `est_listing_months`: per listing per month, nights by state, the nightly
-  rate, and occupancy and revenue with low and high bounds
-- `est_listings`: each listing's latest version with its host,
-  registration, area, parcel and parcel owner
-- `est_listing_frehm`, in [`src/model/freh.ts`](src/model/freh.ts): per listing per model, whether it is FREHM (the
-  FREH test over the past nights on record, thresholds scaled to them), the
-  nights it was open, booked and needed, and the reason in words. Every
-  chapter's table has a `FREHM?` column, and a `FREHM reason` column that
-  the "Occupancy" section shows. It counts listings, not dwellings
-
-A reader can change what they assume: which closed nights count as booked, how
-long a closed stretch can be and still be guests, and what guests pay compared
-with the asking price ([`src/model/assumptions.ts`](src/model/assumptions.ts)).
+A reader can change what they assume: which closed nights count as booked, and
+what guests pay compared with the asking price (`DEFAULT_ASSUMPTIONS`).
 One dialog, `src/estimates/EstimatesDialog.tsx`, explains the estimates, works
 them through for a listing and holds those choices, for the report and every
 other page. `Estimated` makes any words a button that opens it, and a column
@@ -220,7 +204,7 @@ use. The nightly price is recorded, not estimated, and no choice changes it.
 - `src/explorer/`, `src/dashboards/`: the explorer page and the dashboards
 - `src/records/`: record types, their tables, badges and dialogs, and the
   URL's page and dialog stack (`route.ts`)
-- `src/model/`, `src/estimates/`: the estimates, above
+- `src/estimates/`: the choices, dialog and page that go with the estimates, above
 - `src/reports/`: the reports' descriptions and paths
 - `src/prices/`: the prices report
 - `src/story/Story.tsx`: the short-term rentals report: banner, header,

@@ -1,5 +1,5 @@
 /** The tables rebuilt when the reader changes what the estimates assume. */
-const ESTIMATED = /\b(est_nights|est_listing_months|est_listing_frehm|records_listings|records_dwellings)\b/;
+const ESTIMATED = /\b(est_listing_months|est_listing_frehm|est_listing_use|records_listings|records_dwellings)\b/;
 
 /**
  * `sql`, marked with the version of the estimates it reads. Results are kept

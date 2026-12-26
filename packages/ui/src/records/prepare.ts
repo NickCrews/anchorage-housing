@@ -1,9 +1,10 @@
 import type { DuckDbConnector } from '@sqlrooms/duckdb';
 
-import { MODEL_COLUMNS, type Assumptions } from '../model/assumptions';
-import { LAST_MONTH_SQL } from '../model/estimates';
-import { LIVES_THERE_SQL, REGISTRATION_SQL } from '../model/listings';
-import { COMPANY_WORDS } from '../model/nameKind';
+import { bookedNightCol, MODEL_COLUMNS, type Assumptions } from '@anchorage-housing/booking-model/assumptions';
+import { LAST_MONTH_SQL } from '@anchorage-housing/booking-model/estimates';
+import { LIVES_THERE_SQL, REGISTRATION_SQL } from '@anchorage-housing/booking-model/listings';
+import { COMPANY_WORDS } from '@anchorage-housing/booking-model/nameKind';
+import { dwellingUseStatement } from '@anchorage-housing/booking-model/use';
 import { createTable, materialize } from '../lib/keptTables';
 import { ensureEntities } from '../linkage/prepare';
 import type { LinkTarget } from './types';
@@ -559,14 +560,14 @@ async function prepareRecords(connector: DuckDbConnector, assumptions: Assumptio
  * closed whole has no estimate: earning nothing would say nobody came.
  */
 function estimateStatements({ model }: Assumptions): string[] {
-  const { revenue, booked, occupancy } = MODEL_COLUMNS[model];
-  const offered = model === 'high' ? 'nights' : '(nights_available + nights_booked)';
+  const { revenue, booked, occupancy, offered } = MODEL_COLUMNS[model];
   return [
     `CREATE OR REPLACE TABLE listing_estimates AS
      SELECT listing_id::VARCHAR AS id, CASE WHEN ${offered} > 0 THEN round(${revenue}) END AS revenue, round(100 * ${occupancy}) AS occupancy, round(nightly_rate) AS nightly_price,
-            nights::INTEGER AS calendar_nights, ${booked}::INTEGER AS nights_booked,
+            nights::INTEGER AS calendar_nights, ${booked} AS nights_booked,
             ${offered}::INTEGER AS nights_offered
      FROM est_listing_months WHERE month = ${LAST_MONTH_SQL}`,
+    dwellingUseStatement(bookedNightCol(model)),
     `CREATE OR REPLACE TABLE dwelling_estimates AS
      WITH parts AS (
         SELECT d.id AS dwelling_id, l.listing_kind = 'Room' AS is_room, e.*
@@ -577,14 +578,14 @@ function estimateStatements({ model }: Assumptions): string[] {
      ways AS (
         SELECT dwelling_id, id AS estimate_listing_id, revenue, nightly_price, calendar_nights, nights_booked, nights_offered FROM parts WHERE NOT is_room
         UNION ALL
-        SELECT dwelling_id, arg_max(id, coalesce(revenue, 0)), sum(revenue), round(avg(nightly_price)), sum(calendar_nights)::INTEGER, sum(nights_booked)::INTEGER, sum(nights_offered)::INTEGER
+        SELECT dwelling_id, arg_max(id, coalesce(revenue, 0)), sum(revenue), round(avg(nightly_price)), sum(calendar_nights)::INTEGER, sum(nights_booked), sum(nights_offered)::INTEGER
         FROM parts WHERE is_room GROUP BY 1
      )
      SELECT *, round(100 * nights_booked / nullif(nights_offered, 0)) AS occupancy
      FROM ways
      QUALIFY row_number() OVER (PARTITION BY dwelling_id ORDER BY revenue DESC NULLS LAST, nights_booked DESC, estimate_listing_id) = 1`,
-    `CREATE OR REPLACE VIEW records_listings AS SELECT r.* REPLACE (coalesce(s.lng, r.lng) AS lng, coalesce(s.lat, r.lat) AS lat), e.* EXCLUDE (id) FROM listing_records r LEFT JOIN records_spots s ON s.type = 'listing' AND s.id = r.id LEFT JOIN listing_estimates e ON e.id = r.id`,
-    `CREATE OR REPLACE VIEW records_dwellings AS SELECT r.* EXCLUDE (near_lng, near_lat), s.lng, s.lat, e.* EXCLUDE (dwelling_id) FROM dwelling_records r LEFT JOIN records_spots s ON s.type = 'dwelling' AND s.id = r.id LEFT JOIN dwelling_estimates e ON e.dwelling_id = r.id`,
+    `CREATE OR REPLACE VIEW records_listings AS SELECT r.* REPLACE (coalesce(s.lng, r.lng) AS lng, coalesce(s.lat, r.lat) AS lat), e.* EXCLUDE (id), CASE WHEN r.is_active THEN coalesce(u.status, 'Too new to say') END AS status FROM listing_records r LEFT JOIN records_spots s ON s.type = 'listing' AND s.id = r.id LEFT JOIN listing_estimates e ON e.id = r.id LEFT JOIN est_listing_use u ON u.listing_id::VARCHAR = r.id`,
+    `CREATE OR REPLACE VIEW records_dwellings AS SELECT r.* EXCLUDE (near_lng, near_lat), s.lng, s.lat, e.* EXCLUDE (dwelling_id), u.* EXCLUDE (dwelling_id) FROM dwelling_records r LEFT JOIN records_spots s ON s.type = 'dwelling' AND s.id = r.id LEFT JOIN dwelling_estimates e ON e.dwelling_id = r.id LEFT JOIN dwelling_use u ON u.dwelling_id = r.id`,
   ];
 }
 

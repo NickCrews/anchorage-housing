@@ -2,11 +2,13 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle, Spinner } from '
 import { useEffect, useId, useState, type FC, type ReactNode } from 'react';
 
 import { int, longDate, money, monthName, pct1 } from '../format';
-import { DEFAULT_ASSUMPTIONS, isDefault, MODEL_COLUMNS, modelLabel, MODELS, type Assumptions } from '../model/assumptions';
-import { LAST_MONTH_SQL, ROOM_TAX_RATE } from '../model/estimates';
-import { FREH_BOOKED_NIGHTS, FREH_OFFERED_NIGHTS, FREH_WINDOW_NIGHTS, FREHM_MIN_NIGHTS } from '../model/freh';
+import { DEFAULT_ASSUMPTIONS, isDefault, MODEL_COLUMNS, modelLabel, MODELS, type Assumptions } from '@anchorage-housing/booking-model/assumptions';
+import { LAST_MONTH_SQL, ROOM_TAX_RATE } from '@anchorage-housing/booking-model/estimates';
+import { FREH_BOOKED_NIGHTS, FREH_OFFERED_NIGHTS, FREH_WINDOW_NIGHTS, FREHM_MIN_NIGHTS } from '@anchorage-housing/booking-model/freh';
 import { sqlString, useQuery } from '../records/sql';
+import { ESTIMATES_PAGE } from '../reports/paths';
 import { REPO_URL } from '../site/links';
+import { Link } from '@tanstack/react-router';
 import { useRoomStore } from '../store';
 
 /**
@@ -22,7 +24,8 @@ export const EstimatesDialog: FC = () => {
       <DialogContent className="flex max-h-[calc(100dvh-3rem)] w-[min(44rem,calc(100vw-1.5rem))] max-w-none flex-col gap-0 rounded-lg p-0">
         <header className="border-b px-5 py-3.5 pr-12">
           <DialogTitle>How bookings and earnings are estimated</DialogTitle>
-          <DialogDescription className="mt-1.5">Change what the estimates assume, and every page of the site follows.</DialogDescription>
+          <DialogDescription className="mt-1.5">Change what the estimates assume, and every page of the site follows.{' '}
+            <Link to={ESTIMATES_PAGE} onClick={close} className="text-foreground underline">See it explained in pictures, and tested</Link>.</DialogDescription>
         </header>
         <div className="text-muted-foreground min-h-0 flex-1 space-y-6 overflow-y-auto px-5 py-4 text-[13px] leading-relaxed">
           <Known />
@@ -67,11 +70,11 @@ const useAssumptions = () => useRoomStore((s) => s.estimates.assumptions);
 /** The two sums, with one listing's numbers for the last full month. */
 const Sums: FC<{ listing: string | null }> = ({ listing }) => {
   const assumptions = useAssumptions();
-  const { booked, occupancy, revenue } = MODEL_COLUMNS[assumptions.model];
+  const { booked, occupancy, revenue, offered: offeredCol } = MODEL_COLUMNS[assumptions.model];
   const { previous, error } = useQuery(
     listing === null
       ? null
-      : `SELECT l.name, m.month, m.nights::INTEGER AS nights, m.nights_available::INTEGER AS open, m.${booked}::INTEGER AS booked, m.nightly_rate AS price,
+      : `SELECT l.name, m.month, m.nights::INTEGER AS nights, m.nights_available::INTEGER AS open, m.${booked} AS booked, m.${offeredCol} AS offered, m.nightly_rate AS price,
                 m.rate_from_month, m.${occupancy} AS occupancy, m.${revenue} AS revenue
          FROM est_listing_months m JOIN est_listings l USING (listing_id)
          WHERE m.month = ${LAST_MONTH_SQL} AND m.listing_id = TRY_CAST(${sqlString(listing)} AS BIGINT)`,
@@ -80,11 +83,12 @@ const Sums: FC<{ listing: string | null }> = ({ listing }) => {
   const row = previous[0];
   const n = (key: string) => (row?.[key] == null ? null : Number(row[key]));
   const [nights, open, taken, price] = [n('nights') ?? 0, n('open') ?? 0, n('booked') ?? 0, n('price')];
-  const closed = nights - open;
-  const uncounted = closed - taken;
-  // The low estimate leaves closed nights that may be bookings in the nights offered.
+  const offered = n('offered') ?? 0;
   const share = n('occupancy');
-  const offered = share ? Math.round(taken / share) : open + taken;
+  // Nights count by their chance of being booked, so a listing can have part of a night.
+  const count = (x: number) => (Number.isInteger(x) ? int(x) : x.toFixed(1));
+  const earned = n('revenue');
+  const discounted = price !== null && earned !== null && earned < taken * price * (assumptions.pricePercent / 100) - 1;
   const percent = assumptions.pricePercent === 100 ? '' : ` × ${assumptions.pricePercent}%`;
   return (
     <Section title="The arithmetic">
@@ -97,24 +101,23 @@ const Sums: FC<{ listing: string | null }> = ({ listing }) => {
         </p>
       </div>
       <p>
-        Nights offered are those that were open or taken to be booked by a guest. Nights the host closed are left out. Earnings are
-        before costs, Airbnb's fees and room tax.
-        {assumptions.model === 'low' && ' The low estimate still counts a night as offered when the middle one would call it booked.'}
+        Nights offered are those a guest could have booked, whether or not one did. Nights the host closed are left out. Earnings
+        are before costs, Airbnb's fees and room tax.
       </p>
       {error && <p className="text-destructive text-xs">{error}</p>}
       {row && (
         <div className="rounded-md border px-3 py-2">
           <p>
             <b className="text-foreground font-medium">{String(row.name ?? 'This listing')}</b> in {monthName(Number(row.month))}: of{' '}
-            {int(nights)} nights, {int(open)} were open and {int(closed)} closed.{' '}
-            {closed > 0 && (uncounted === 0 ? 'All the closed nights are counted as booked.' : `${int(taken)} of the closed nights are counted as booked.`)}
+            {int(nights)} nights, {int(open)} were open and {int(nights - open)} closed. We count {count(taken)} as booked and {count(nights - offered)} as
+            closed by the host.
           </p>
           <ul className="text-foreground mt-1.5 space-y-0.5 tabular-nums">
             <li>
-              Occupancy: {int(taken)} ÷ {int(offered)} = {share === null ? 'none, since it offered no nights' : pct1(share)}
+              Occupancy: {count(taken)} ÷ {count(offered)} = {share === null ? 'none, since it offered no nights' : pct1(share)}
             </li>
             <li>
-              Earnings: {price === null ? 'unknown, since no asking price was recorded' : `${int(taken)} × ${money(price)}${percent} = ${money(n('revenue'))}`}
+              Earnings: {price === null ? 'unknown, since no asking price was recorded' : `${count(taken)} × ${money(price)}${percent}${discounted ? ', less discounts for long stays,' : ''} = ${money(earned)}`}
             </li>
           </ul>
           {price !== null && row.rate_from_month === false && <p className="mt-1.5">No price was recorded for that month, so this one is from all the months we have.</p>}
@@ -130,7 +133,7 @@ const Choices: FC = () => {
   return (
     <Section title="What to assume">
       <fieldset className="space-y-2">
-        <legend className="text-foreground mb-1.5 font-medium">Which closed nights were booked?</legend>
+        <legend className="text-foreground mb-1.5 font-medium">How should closed nights count?</legend>
         {MODELS.map((m) => (
           <label
             key={m.value}
@@ -147,22 +150,8 @@ const Choices: FC = () => {
           </label>
         ))}
       </fieldset>
-      <Range
-        name="blockRunNights"
-        label="How long can a closed stretch be and still be guests?"
-        unit={(n) => `${n} nights`}
-        min={3}
-        max={60}
-        step={1}
-        disabled={assumptions.model === 'high'}
-      >
-        {assumptions.model === 'high'
-          ? 'Not used by the high estimate, which counts every closed night.'
-          : 'A longer stretch of closed nights is taken to be the host closing the calendar: a season off, a stay of their own, or a long-term tenant.'}
-      </Range>
       <Range name="pricePercent" label="What do guests pay, compared with the asking price?" unit={(n) => `${n}%`} min={50} max={150} step={5}>
-        We see only the prices of stays still open, which include last-minute discounts, so a booked night may have earned more. A
-        long stay may have earned less.
+        We never see what a guest paid. Prices asked just before a night was booked match the listing's usual price, so we use that. Long stays already have Airbnb's usual discount taken off.
       </Range>
     </Section>
   );
@@ -307,15 +296,15 @@ const More: FC = () => {
           name each parcel's owner. We started on {date('first')}. The latest look was on {date('latest')}.
         </p>
         <p>
-          A night counts by what its calendar showed the day before, because Airbnb closes most nights on their own date whether or
-          not anyone booked them.
+          A night counts by what its calendar showed the last time we looked before it, because Airbnb closes most nights on their
+          own date whether or not anyone booked them. When that was days before, we add the last-minute bookings such nights usually get.
         </p>
       </Fold>
       <Fold title="Low, middle and high in charts and text">
         <p>
           Charts, maps, tables and cards show the {modelLabel(model).toLowerCase()}, as chosen above. Where one shows a range, it
           runs from the low estimate to the high one. The text of the short-term rentals report always quotes the middle estimate.
-          Everything uses the length of a closed stretch and the price chosen above. Your choices last until you reload the page.
+          Everything uses the price chosen above. Your choices last until you reload the page.
         </p>
       </Fold>
       <Fold title="Frequently rented entire homes (FREHM)">
@@ -338,8 +327,8 @@ const More: FC = () => {
         </p>
         <p>
           Which nights count as booked follows the choice above. Our nights so far leave out the summer, so FREHM leans toward
-          listings that are busy the rest of the year. It counts listings, not dwellings: one listed twice counts twice, and a
-          listing that rents several dwellings together counts on top of the listings for each one.
+          listings that are busy the rest of the year. A listing's answer counts listings: a dwelling listed twice counts twice. A
+          dwelling's own answer puts all its listings together, so it counts once.
         </p>
       </Fold>
       <Fold title="Other assumptions">

@@ -5,8 +5,9 @@ import { DashboardPage } from './dashboards/DashboardPage';
 import { Explorer } from './explorer/Explorer';
 import { Linkage } from './linkage/Linkage';
 import { PricesPage } from './prices/PricesPage';
+import { EstimatesPage } from './estimates/EstimatesPage';
 import { history, parseSearch, stringifySearch, validateSearch } from './records/route';
-import { PRICES_REPORT_PAGE, STR_REPORT_PAGE } from './reports/paths';
+import { ESTIMATES_PAGE, PRICES_REPORT_PAGE, STR_REPORT_PAGE } from './reports/paths';
 import { Room } from './room';
 import { About } from './site/About';
 import { Home } from './site/Home';
@@ -59,6 +60,7 @@ const routeTree = root.addChildren([
   // One route with or without a type, so changing tables keeps the explorer's filters and map.
   createRoute({ getParentRoute: () => root, path: '/explore/{-$type}', component: Explorer }),
   createRoute({ getParentRoute: () => root, path: '/about', component: About }),
+  createRoute({ getParentRoute: () => root, path: ESTIMATES_PAGE, component: EstimatesPage }),
   createRoute({ getParentRoute: () => root, path: '/linkage', component: Linkage }),
   createRoute({ getParentRoute: () => root, path: STR_REPORT_PAGE, component: Story }),
   createRoute({ getParentRoute: () => root, path: PRICES_REPORT_PAGE, component: PricesPage }),

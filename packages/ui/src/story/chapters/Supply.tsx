@@ -6,7 +6,7 @@ import { Chapter, ChapterGrid, useStepState } from '../Chapter';
 import { useStory } from '../context';
 import { axisProps, Caveat, ChartBox, COLOR, N, Segmented, tooltipProps } from '../ui';
 import { selectedListingsSql, useXf } from '../xf/context';
-import { REGISTRATION_VALUES } from '../../model/listings';
+import { REGISTRATION_VALUES } from '@anchorage-housing/booking-model/listings';
 import { TABLE_COLUMNS, valueFill } from '../xf/table';
 import { XfProvider } from '../xf/XfProvider';
 import { XfSide } from '../xf/XfSide';

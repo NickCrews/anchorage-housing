@@ -2,7 +2,7 @@ import { BadgeCheck, BedDouble, Building2, FileText, House, KeyRound, Landmark, 
 import { Fragment, type FC, type ReactNode } from 'react';
 
 import { int, mediumDate, money } from '../format';
-import { nameKind } from '../model/nameKind';
+import { nameKind } from '@anchorage-housing/booking-model/nameKind';
 import { css, softColor, TYPE_COLOR, valueColor } from '../workspace/palette';
 import { titleCaseAddress } from './address';
 import { evidenceText } from './notes';

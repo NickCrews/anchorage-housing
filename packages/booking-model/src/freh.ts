@@ -30,10 +30,9 @@ export const FREHM_MIN_NIGHTS = 28;
  * test reads, and the reason in words. `is_freh` stays NULL until the
  * listing has a full window of past nights.
  *
- * TODO: test dwellings, not listings. A dwelling with several listings
- * counts once per listing, and a combo listing counts again on top of
- * its component listings, so the count of FREHM listings is not a count
- * of dwellings taken off the long-term market.
+ * A dwelling with several listings counts once per listing, and a combo
+ * listing counts again on top of its component listings. The same test of
+ * dwellings, each counted once, is `dwellingUseStatement` in `use.ts`.
  */
 export const FREHM_STATEMENT: [table: string, sql: string] = [
   'est_listing_frehm',
@@ -45,8 +44,11 @@ export const FREHM_STATEMENT: [table: string, sql: string] = [
        max(night_date) AS last_night,
        count(*) AS nights,
        count(*) FILTER (WHERE state = 'available') AS nights_available,
-       count(*) FILTER (WHERE state = 'booked_observed') AS nights_booked_observed,
-       count(*) FILTER (WHERE state = 'booked_inferred') AS nights_booked_inferred
+       CAST(round(sum(offered)) AS INTEGER) AS nights_offered,
+       CAST(sum(offered_high) AS INTEGER) AS nights_offered_high,
+       CAST(round(sum(booked_low)) AS INTEGER) AS nights_booked_low,
+       CAST(round(sum(booked)) AS INTEGER) AS nights_booked,
+       CAST(round(sum(booked_high)) AS INTEGER) AS nights_booked_high
      FROM est_nights
      WHERE is_past
        AND night_date >= (SELECT latest_run_date - ${FREH_WINDOW_NIGHTS} FROM est_run_dates)
@@ -65,10 +67,11 @@ export const FREHM_STATEMENT: [table: string, sql: string] = [
        coalesce(w.nights, 0) AS nights,
        coalesce(w.nights_available, 0) AS nights_available,
        CASE m.model
-         WHEN 'low' THEN coalesce(w.nights_booked_observed, 0)
-         WHEN 'middle' THEN coalesce(w.nights_booked_observed + w.nights_booked_inferred, 0)
-         ELSE coalesce(w.nights - w.nights_available, 0)
-       END AS nights_booked
+         WHEN 'low' THEN coalesce(w.nights_booked_low, 0)
+         WHEN 'middle' THEN coalesce(w.nights_booked, 0)
+         ELSE coalesce(w.nights_booked_high, 0)
+       END AS nights_booked,
+       coalesce(CASE m.model WHEN 'high' THEN w.nights_offered_high ELSE w.nights_offered END, 0) AS nights_offered
      FROM est_listings l
      CROSS JOIN models m
      LEFT JOIN window_counts w USING (listing_id)
@@ -76,7 +79,6 @@ export const FREHM_STATEMENT: [table: string, sql: string] = [
    tested AS (
      SELECT
        *,
-       nights_available + nights_booked AS nights_offered,
        CAST(ceil(${FREH_OFFERED_NIGHTS} * nights / ${FREH_WINDOW_NIGHTS}) AS INTEGER) AS nights_offered_needed,
        CAST(ceil(${FREH_BOOKED_NIGHTS} * nights / ${FREH_WINDOW_NIGHTS}) AS INTEGER) AS nights_booked_needed,
        listing_type = ${sqlLiteral('entire_home' satisfies ListingType)} AS is_entire_home,

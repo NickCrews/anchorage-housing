@@ -338,9 +338,11 @@ browser, from the published tables:
 
 - **Occupancy and revenue.** A night is available or not available; the
   calendar does not say whether a not-available night was booked or blocked
-  by the host. The site classifies runs of closed nights and prices them
-  from the quotes, with low, middle and high models
-  (`packages/ui/src/model/estimates.ts`).
+  by the host. The site gives each closed night a chance of having been booked,
+  from which nights closed together and how closings like them were reviewed, prices
+  them from the quotes, and gives low, middle and high estimates
+  ([`packages/booking-model`](../packages/booking-model/README.md)). They are tested against reviews in
+  [occupancy-backtest](research/occupancy-backtest/README.md).
 - **Owner kind and residence**: company, trust or person from the owner
   name, and whether the mailing address is in the Muni.
 - **Where a casual host ends and a commercial one begins.**

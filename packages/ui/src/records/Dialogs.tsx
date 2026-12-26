@@ -1,3 +1,4 @@
+import { Link } from '@tanstack/react-router';
 import { ExternalLink, Link as LinkIcon } from 'lucide-react';
 import { useEffect, useState, type FC, type ReactNode } from 'react';
 
@@ -5,6 +6,8 @@ import { Loading } from '../components/Loading';
 import { Estimated, YourAssumptions } from '../estimates/Estimated';
 import { mediumDate } from '../format';
 import { SOURCES } from '../site/sources';
+import { Timeline } from '../estimates/Timeline';
+import { ESTIMATES_PAGE } from '../reports/paths';
 import { ListingEarnings } from './ListingEarnings';
 import { titleCaseAddress } from './address';
 import { ColumnTip } from './ColumnTip';
@@ -157,6 +160,20 @@ const RecordDetail: FC<{ record: OpenRecord; top: boolean; depth: number }> = ({
                     <ListingEarnings id={id} />
                   </>
                 )}
+              </section>
+            )}
+            {type === 'listing' && (
+              <section className="mt-6">
+                <h3 className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 border-b pb-1 font-semibold">
+                  Booking timeline
+                  <span className="text-muted-foreground ml-auto text-xs font-normal">
+                    <Link to={ESTIMATES_PAGE} className="hover:text-foreground underline">How we tell guests from hosts</Link>
+                  </span>
+                </h3>
+                <p className="text-muted-foreground mb-3 text-xs">
+                  Airbnb never says whether a closed night was booked. This is what we saw each day we looked, and what we make of it.
+                </p>
+                <Timeline key={id} id={id} />
               </section>
             )}
             <Freshness type={type} row={row} />

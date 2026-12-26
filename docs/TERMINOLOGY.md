@@ -9,9 +9,10 @@ identifiers, comments, docs and UI copy. When a word here has an `_Avoid_`
 list, the alternatives are not synonyms to reach for on a second mention —
 they are wrong. Adding a concept means adding it here first.
 
-A source whose words reach no other source keeps them in its package's own
+A source or model whose words reach no other keeps them in its package's own
 TERMINOLOGY.md, which extends this one, and a package that uses them says
-so: [Facebook](../packages/facebook-parser/TERMINOLOGY.md).
+so: [Facebook](../packages/facebook-parser/TERMINOLOGY.md),
+[booking model](../packages/booking-model/TERMINOLOGY.md).
 
 One exception: a source's own label, quoted as the source writes it, stays
 verbatim — the ArcGIS field `RegistrationNumber`, the license page's
@@ -735,6 +736,24 @@ figure derived from it.
 _Avoid_: for available — open, free, vacant, unbooked; for booked — reserved,
 occupied, sold
 
+**Unsold**:
+Of a night: offered to guests and, as far as the estimates tell, not booked. It
+includes nights that closed because too few were left for the listing's minimum stay,
+or on reaching its cutoff for bookings. Probably empty, unless booked another way.
+_Avoid_: vacant, empty
+
+**Listing status**:
+What a listing's last 90 nights show: `Has guests`, `Open, no bookings` or
+`Closed by host`. Separate from **active**, which is about being in Airbnb's search.
+_Avoid_: dormant, dead
+
+**Nights with guests, unsold, closed**:
+The split of all of a dwelling's past nights on record, over every listing that
+rents the whole of it, each night counted once. Occupancy is of a listing and
+leaves out closed nights; this is of a dwelling and keeps them. On a closed
+night the owner, a tenant or nobody may have slept there.
+_Avoid_: vacancy rate, dwelling occupancy
+
 **Report**:
 A page of the site covering one topic, such as short-term
 rentals, as evidence for weighing policy options or as background. Listed in
@@ -785,5 +804,7 @@ FREH modified: the FREH test over the past nights on record, up to the
 last 365, with both thresholds scaled to that many nights. No answer below
 28 nights. Equal to FREH at 365 nights. `est_listing_frehm.is_frehm` on
 the site, one row per listing per model, with the counts the test reads
-and the reason in words (`frehm_reason`).
+and the reason in words (`frehm_reason`). A dwelling has its own answer
+(`dwelling_frehm`): the same test on its nights with guests, unsold and closed, so one
+listed twice counts once.
 _Avoid_: FREH (for this), provisional FREH, estimated FREH
