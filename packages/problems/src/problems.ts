@@ -411,7 +411,7 @@ export function caseText(c: Case): string {
     case 'not-shown': {
       const [match] = s;
       return (
-        `${name} ${c.registration_id ? `shows ${c.registration_id}, which is not on file` : c.claims_exempt ? 'says “Exempt” where the id goes' : 'shows no registration id'}. ` +
+        `${name} ${c.registration_id ? `shows ${c.registration_id}, which is ${c.registered_address ? 'for another dwelling' : 'not on file'}` : c.claims_exempt ? 'says “Exempt” where the id goes' : 'shows no registration id'}. ` +
         `It may be registered as ${c.matched_registration_id}` +
         (match ? `, ${quoted(match.business_name)} at ${street(match.address)}, ${distance(match.distance_m)} away` : '') +
         `.${c.match_note ? ` Why we think so: ${c.match_note}.` : ''}`
