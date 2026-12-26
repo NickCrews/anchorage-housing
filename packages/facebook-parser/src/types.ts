@@ -103,6 +103,8 @@ export interface Classification {
 
 export interface ParsedPost {
   textKey: string;
+  /** Who read the text, and the version of the instructions: `claude@1`. */
+  parser: string;
   /** Probability that the post offers or seeks housing at all. */
   housingProbability: number;
   offers: ParsedOffer[];
@@ -116,18 +118,6 @@ export interface PostText {
   text: string;
   /** When the post was made, for resolving relative dates. */
   postedOn: string | null;
-}
-
-/**
- * Extracts offers from a batch of posts. A parser takes many posts per call
- * so a remote backend can batch requests; results come back in input order.
- */
-export interface Parser {
-  /** Names the backend and model, e.g. `rules` or `workers-ai:clairic+clef-flash`. */
-  readonly name: string;
-  /** Changes whenever the parser's output for the same text could change. */
-  readonly version: string;
-  parse(posts: readonly PostText[]): Promise<ParsedPost[]>;
 }
 
 /**

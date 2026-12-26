@@ -1,8 +1,7 @@
 /**
  * Markets: the regions whose prices are modeled separately. A judgement,
  * so it lives here: an offer's market comes from the place its post names,
- * else from its group's place. "Downtown" alone says nothing, so it falls
- * through to the group.
+ * else from its group's place.
  */
 
 const PLACE_MARKETS: Record<string, string> = {
@@ -16,6 +15,7 @@ const PLACE_MARKETS: Record<string, string> = {
   muldoon: 'anchorage',
   'mountain view': 'anchorage',
   midtown: 'anchorage',
+  downtown: 'anchorage',
   spenard: 'anchorage',
   fairview: 'anchorage',
   'government hill': 'anchorage',
@@ -35,6 +35,7 @@ const PLACE_MARKETS: Record<string, string> = {
   houston: 'mat_su',
   willow: 'mat_su',
   talkeetna: 'mat_su',
+  'trapper creek': 'mat_su',
   sutton: 'mat_su',
   butte: 'mat_su',
   knik: 'mat_su',
@@ -52,6 +53,10 @@ const PLACE_MARKETS: Record<string, string> = {
   sterling: 'kenai_peninsula',
   nikiski: 'kenai_peninsula',
   homer: 'kenai_peninsula',
+  'anchor point': 'kenai_peninsula',
+  ninilchik: 'kenai_peninsula',
+  kasilof: 'kenai_peninsula',
+  hope: 'kenai_peninsula',
   seward: 'kenai_peninsula',
   kenai_peninsula: 'kenai_peninsula',
 };
@@ -60,10 +65,5 @@ export const MARKETS = ['anchorage', 'mat_su', 'juneau', 'fairbanks', 'kenai_pen
 
 /** The market for an offer, from the place its post names and its group's place hint. */
 export function marketOf(placeHint: string | null, groupPlaceHint: string | null): string {
-  for (const place of [placeHint, groupPlaceHint]) {
-    if (!place) continue;
-    const market = PLACE_MARKETS[place.toLowerCase()];
-    if (market) return market;
-  }
-  return 'other';
+  return PLACE_MARKETS[(placeHint ?? groupPlaceHint ?? '').toLowerCase()] ?? 'other';
 }

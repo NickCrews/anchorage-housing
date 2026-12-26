@@ -246,7 +246,7 @@ describe('charts', () => {
 describe('dashboards', () => {
   it('have a figure for each of their numbers', async () => {
     for (const { slug, preset } of DASHBOARDS) {
-      for (const stat of preset.stats ?? []) {
+      for (const stat of preset?.stats ?? []) {
         const { n } = await site.one(figureSql(stat.sql, { table: recordsTable(stat.type), predicate: 'true' }));
         expect(n, `${slug}: ${stat.label}`).toEqual(expect.any(Number));
       }

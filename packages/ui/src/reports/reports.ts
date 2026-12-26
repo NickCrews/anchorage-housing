@@ -24,8 +24,8 @@ export const REPORTS: Report[] = [
   {
     page: PRICES_REPORT_PAGE,
     topic: 'Rents and sale prices',
-    title: 'What does a place rent or sell for?',
+    title: 'How do we estimate what a place rents or sells for?',
     summary:
-      "Estimates by size, area and building kind, from asking prices in Facebook housing posts, the Muni's parcel appraisals and HUD's Fair Market Rents.",
+      "No one publishes what homes in Anchorage rent or sell for. How we estimate it from Facebook posts and the Muni's records, how far off we are, and an estimate for any address.",
   },
 ];

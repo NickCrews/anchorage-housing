@@ -130,7 +130,6 @@ export const HEALTH_SQL: Query<{
   dwellings_error: string | null;
   dwellings: number | null;
   conflicts: number;
-  private_linked: number;
   missing: number;
   unresolved: number;
 }> = `
@@ -144,7 +143,6 @@ export const HEALTH_SQL: Query<{
     (SELECT arg_max(coalesce(error_summary, ''), run_finished_at) FROM str.dwelling_resolve_runs) AS dwellings_error,
     (SELECT count(DISTINCT dwelling_id) FROM str.dwelling_links)::INT AS dwellings,
     (SELECT coalesce(sum(conflict), 0) FROM str.linkage_history WHERE scope = 'all' AND day = (SELECT max(day) FROM str.linkage_history))::INT AS conflicts,
-    (SELECT count(*) FROM str.derived_name_links l JOIN str.state_voters v ON l.linked_id = 'psnvoter' || v.voter_id WHERE upper(v.residence_address) = 'PRIVATE')::INT AS private_linked,
     (SELECT count(*) FROM known WHERE (starts_with(id, 'psnvoter')
         AND id[9:] NOT IN (SELECT voter_id FROM str.state_voters UNION ALL SELECT voter_id FROM str.former_state_voters))
       OR (starts_with(id, 'orgstate')

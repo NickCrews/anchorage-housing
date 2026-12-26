@@ -22,7 +22,7 @@ number.
 | --- | --- |
 | Look around | the [explorer](https://anchoragehousing.info/explore): parcels, dwellings, listings, registrations, people and companies on one map and in linked tables |
 | See one topic | the dashboards and reports on the [homepage](https://anchoragehousing.info), such as [short-term rentals](https://anchoragehousing.info/reports/short-term-rentals) |
-| Find listings whose registration doesn't line up with the Muni's records | the [registration problems site](https://anchorage-str-problems.nickcrews.workers.dev) |
+| Find listings whose registration doesn't line up with the Muni's records | the [registrations dashboard](https://anchoragehousing.info/dashboards/registrations) |
 | Ask in plain words | [an AI agent](#query-it-from-an-ai-agent) connected to the database |
 | Write SQL | [the database file](#query-it-with-sql) |
 
@@ -170,10 +170,12 @@ mailing address, party and voting history. The list is a public record; the
 Division provides it to anyone who asks, for a $20 fee. It is how an owner of
 record or a host is matched to a person and a primary residence. A voter
 whose residence address is confidential is listed with `PRIVATE` in its
-place, and this repo has no other address for them. The site says where a
+place. They are still matched, by name and the mailing address on the list, to
+parcels they own under their own name. The site says where a
 person votes, and where their voter, tax and business mail goes, only as a
 community council in the Muni or a city elsewhere, and for a confidential voter
-not where they vote, get voter mail or claim a primary residence. Its table of voter records holds only the
+only the State House district the list gives, not where they get voter mail or claim a
+primary residence. Its table of voter records holds only the
 voters matched to a person on the site, with their name as listed, their
 ascension number (the Division's number for a voter) and registration date, and
 leaves out party, gender and voting history. A company's State filing is shown with

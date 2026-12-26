@@ -14,8 +14,7 @@ import { parseArgs } from 'node:util';
 import { scrapeAirbnb } from '@anchorage-housing/airbnb-scraper/scrape';
 import { dbMain } from '@anchorage-housing/db/cli';
 import { DEFAULT_ARCHIVE_DIR, importFacebook } from '@anchorage-housing/facebook-import/import';
-import { loadFacebookTables } from '@anchorage-housing/facebook-import/files';
-import { DEFAULT_CLEF_URL, makeParser, PARSER_NAMES, type ParserName } from '@anchorage-housing/facebook-import/parsers';
+import { geocodeSavedTables, loadFacebookTables } from '@anchorage-housing/facebook-import/files';
 import { scrapeHud } from '@anchorage-housing/hud-scraper/scrape';
 import { GEOCODE_BUDGET_MS } from '@anchorage-housing/licenses-scraper/geocode';
 import { LICENSE_READ_BUDGET_MS, scrapeLicenses } from '@anchorage-housing/licenses-scraper/scrape';
@@ -56,39 +55,30 @@ export interface ScrapeOptions {
   sourcePath?: string;
   /** voters only: the date the Division of Elections produced the list. */
   listDate?: IsoDate;
-  /** facebook only: which parser reads the posts. */
-  parser?: ParserName;
-  /** facebook only, parser local: the Clef endpoint. */
-  clefUrl?: string;
-  /** facebook only: also extract fields with Clairic. */
-  clairic?: boolean;
   /** facebook only: the private archive. */
   archiveDir?: string;
-  /** facebook only: parse at most this many new texts. */
-  parseLimit?: number;
   /** facebook only: skip geocoding. */
   skipGeocoding?: boolean;
   /** facebook only: also save the published tables as files here. */
   saveDir?: string;
   /** facebook only: load the tables saved here, in place of an import. */
   loadDir?: string;
+  /** facebook only, with loadDir: also geocode the addresses without a match, and save them there. */
+  geocodeSaved?: boolean;
 }
 
 /** Each source's run. Resolves to true iff its error-severity checks passed. */
 export type Scrapers = Record<Source, (options: ScrapeOptions) => Promise<boolean>>;
 
 async function scrapeFacebook(options: ScrapeOptions): Promise<boolean> {
-  if (options.loadDir) return loadFacebookTables({ dbPath: options.dbPath, dir: options.loadDir });
+  if (options.loadDir) {
+    const load = options.geocodeSaved ? geocodeSavedTables : loadFacebookTables;
+    return load({ dbPath: options.dbPath, dir: options.loadDir });
+  }
   return importFacebook({
     dbPath: options.dbPath,
-    parser: await makeParser({
-      name: options.parser ?? 'rules',
-      ...(options.clefUrl ? { clefUrl: options.clefUrl } : {}),
-      ...(options.clairic ? { clairic: true } : {}),
-    }),
     ...(options.scrapeDate ? { importDate: options.scrapeDate } : {}),
     ...(options.archiveDir ? { archiveDir: options.archiveDir } : {}),
-    ...(options.parseLimit !== undefined ? { parseLimit: options.parseLimit } : {}),
     ...(options.skipGeocoding ? { skipGeocoding: true } : {}),
     ...(options.saveDir ? { saveDir: options.saveDir } : {}),
   });
@@ -158,15 +148,12 @@ voters options:
                   in the file name, as in voterlist20260408.csv)
 
 facebook options:
-  --parser NAME   ${PARSER_NAMES.join(', ')} (default: rules)
-  --clef-url URL  the Clef-Flash /v1/systemone server for --parser local
-                  (default: ${DEFAULT_CLEF_URL})
-  --clairic       also extract fields with Clairic (slow)
   --archive DIR   the private archive (default: ${DEFAULT_ARCHIVE_DIR})
-  --parse-limit N parse at most N new texts; the rest get no offers
   --no-geocode    skip geocoding offer addresses
   --save DIR      also save the published tables as files in DIR
   --load DIR      load the tables saved in DIR; no import, no private archive
+  --geocode       with --load: ask the geocoder about the addresses without a
+                  match, and save the answers in DIR
 `;
 
 /** Options that only some sources take. */
@@ -175,14 +162,11 @@ const SOURCE_OPTIONS = {
   'geocode-budget-seconds': ['licenses'],
   source: ['parcels', 'voters'],
   'list-date': ['voters'],
-  parser: ['facebook'],
-  'clef-url': ['facebook'],
-  clairic: ['facebook'],
   archive: ['facebook'],
-  'parse-limit': ['facebook'],
   'no-geocode': ['facebook'],
   save: ['facebook'],
   load: ['facebook'],
+  geocode: ['facebook'],
 } as const satisfies Record<string, readonly Source[]>;
 
 function usageError(message: string): number {
@@ -209,14 +193,11 @@ export async function main(argv: string[], scrapers: Scrapers = SCRAPERS): Promi
         'geocode-budget-seconds': { type: 'string' },
         source: { type: 'string' },
         'list-date': { type: 'string' },
-        parser: { type: 'string' },
-        'clef-url': { type: 'string' },
-        clairic: { type: 'boolean' },
         archive: { type: 'string' },
-        'parse-limit': { type: 'string' },
         'no-geocode': { type: 'boolean' },
         save: { type: 'string' },
         load: { type: 'string' },
+        geocode: { type: 'boolean' },
         verbose: { type: 'boolean', short: 'v', default: false },
         help: { type: 'boolean', short: 'h', default: false },
       },
@@ -275,17 +256,11 @@ export async function main(argv: string[], scrapers: Scrapers = SCRAPERS): Promi
     budgetsMs[key] = seconds * 1000;
   }
 
-  if (values.parser !== undefined && !PARSER_NAMES.includes(values.parser as ParserName)) {
-    return usageError(`--parser: not one of ${PARSER_NAMES.join(', ')}: ${values.parser}`);
-  }
-  const parseLimit = values['parse-limit'] === undefined ? undefined : Number(values['parse-limit']);
-  if (parseLimit !== undefined && !(Number.isInteger(parseLimit) && parseLimit >= 0)) {
-    return usageError(`--parse-limit: not a whole number: ${values['parse-limit']}`);
-  }
-
   if (values.load !== undefined) {
-    const others = (['parser', 'clef-url', 'clairic', 'archive', 'parse-limit', 'no-geocode', 'save', 'date'] as const).filter((o) => values[o] !== undefined);
+    const others = (['archive', 'no-geocode', 'save', 'date'] as const).filter((o) => values[o] !== undefined);
     if (others.length) return usageError(`--load does not take --${others[0]}`);
+  } else if (values.geocode !== undefined) {
+    return usageError('--geocode needs --load');
   }
 
   const dbPath = values.db;
@@ -298,14 +273,11 @@ export async function main(argv: string[], scrapers: Scrapers = SCRAPERS): Promi
       ...budgetsMs,
       ...(values.source === undefined ? {} : chosen === 'voters' ? { sourcePath: values.source } : { sourceUrl: values.source }),
       ...(listDate === undefined ? {} : { listDate }),
-      ...(values.parser === undefined ? {} : { parser: values.parser as ParserName }),
-      ...(values['clef-url'] === undefined ? {} : { clefUrl: values['clef-url'] }),
-      ...(values.clairic ? { clairic: true } : {}),
       ...(values.archive === undefined ? {} : { archiveDir: values.archive }),
-      ...(parseLimit === undefined ? {} : { parseLimit }),
       ...(values['no-geocode'] ? { skipGeocoding: true } : {}),
       ...(values.save === undefined ? {} : { saveDir: values.save }),
       ...(values.load === undefined ? {} : { loadDir: values.load }),
+      ...(values.geocode ? { geocodeSaved: true } : {}),
     });
     return ok ? 0 : 1;
   } catch (err) {

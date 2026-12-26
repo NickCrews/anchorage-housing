@@ -1,36 +1,36 @@
 /**
- * The Facebook import: validate every bundle in the private archive, parse
- * each distinct post text (reusing cached results), build the published
+ * The Facebook import: validate every bundle in the private archive, look
+ * up the committed reading of each distinct post text, build the published
  * rows, geocode the addresses of offers in the Muni, check the rows, then
  * replace the facebook_ tables and log the import in one transaction.
  *
  * The archive is `data/private/facebook` by default:
  *
  * - `exports/<bundle_id>/`: bundles, as `packages/facebook-export` specifies.
- * - `parse-cache/`: parse results by parser and text key.
+ * - `unread/`: posts to read and their answers; see `readings.ts`.
  *
- * None of it is published. With `saveDir`, the published tables are also
+ * A post whose text has no reading is published without offers. None of
+ * the archive is published. With `saveDir`, the published tables are also
  * written there as files, which `loadFacebookTables` loads elsewhere. Each import rebuilds the tables from every
  * bundle, so dropping a bundle from the archive drops its posts.
  */
 
-import { readdirSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { connect } from '@anchorage-housing/db/connect';
 import { Database } from '@anchorage-housing/db/database';
 import { readBundle, type Bundle } from '@anchorage-housing/facebook-export/bundle';
 import { validateBundle } from '@anchorage-housing/facebook-export/validate';
-import { parseWithCache } from '@anchorage-housing/facebook-parser/cache';
-import type { Parser, PostText } from '@anchorage-housing/facebook-parser/types';
+import { parsedPost, READINGS_PATH, readReadings, type Reading } from '@anchorage-housing/facebook-parser/readings';
+import type { ParsedPost } from '@anchorage-housing/facebook-parser/types';
 import { report } from '@anchorage-housing/utils/checks';
 import { toSqlTimestamp, todayUtc, type IsoDate } from '@anchorage-housing/utils/dates';
 import { describeError, log } from '@anchorage-housing/utils/log';
 
-import { hashText } from './anonymize.ts';
 import { runChecks } from './checks.ts';
 import { addressesInMuni, geocodeOfferAddresses, type GeocodeOptions } from './geocode.ts';
-import { buildRows, mergeBundles } from './rows.ts';
+import { buildRows, mergeBundles, postTexts } from './rows.ts';
 import { saveTables } from './files.ts';
 import { geocodedAddresses, logRun, recordGeocodes, replaceFacebookTables, type RunRow } from './store.ts';
 
@@ -38,16 +38,20 @@ export const DEFAULT_ARCHIVE_DIR = 'data/private/facebook';
 
 export interface ImportFacebookOptions {
   dbPath: string;
-  parser: Parser;
+  /** The readings file. Default the committed one. */
+  readingsPath?: string;
   archiveDir?: string;
   importDate?: IsoDate;
-  /** Parse at most this many new texts; the rest are published without offers. Default no limit. */
-  parseLimit?: number;
   /** Skip geocoding, e.g. offline. */
   skipGeocoding?: boolean;
   geocode?: GeocodeOptions;
   /** Also save the published tables as files in this directory; see `files.ts`. */
   saveDir?: string;
+}
+
+/** The readings in a file, by text key; none when there is no file. */
+export function savedReadings(path = READINGS_PATH): Map<string, Reading> {
+  return existsSync(path) ? readReadings(readFileSync(path, 'utf8')) : new Map();
 }
 
 /** Bundle directories in the archive, by name. */
@@ -67,14 +71,12 @@ export async function importFacebook(options: ImportFacebookOptions): Promise<bo
   const importDate = options.importDate ?? todayUtc();
   const archiveDir = options.archiveDir ?? DEFAULT_ARCHIVE_DIR;
   const startedAt = toSqlTimestamp(new Date());
-  const parser = options.parser;
-  const parserName = `${parser.name}@${parser.version}`;
-  log.info(`=== anchorage-housing Facebook import: ${importDate}, parser ${parserName} ===`);
+  log.info(`=== anchorage-housing Facebook import: ${importDate} ===`);
 
   const db = await connect(options.dbPath);
   const failed = async (summary: string, bundleIds: string | null) => {
     log.error(summary);
-    await logRun(db, failedRun(importDate, startedAt, bundleIds, parserName, summary));
+    await logRun(db, failedRun(importDate, startedAt, bundleIds, summary));
     log.info(`=== Facebook import ${importDate}: FAILED ===`);
     return false;
   };
@@ -98,15 +100,17 @@ export async function importFacebook(options: ImportFacebookOptions): Promise<bo
     const bundleIds = merged.bundleIds.join(',');
     log.info(`${merged.posts.length} posts from ${bundles.length} bundles`);
 
-    // ---- parse phase -------------------------------------------------------
-    const texts: PostText[] = merged.posts
-      .filter((p) => p.text)
-      .map((p) => ({ textKey: hashText(p.text), text: p.text, postedOn: p.post.posted_at?.slice(0, 10) ?? null }));
-    const parse = await parseWithCache(parser, texts, join(archiveDir, 'parse-cache'), {
-      ...(options.parseLimit !== undefined ? { limit: options.parseLimit } : {}),
-    });
+    // ---- readings phase ----------------------------------------------------
+    const readings = savedReadings(options.readingsPath);
+    const texts = postTexts(merged);
+    const parsed = new Map<string, ParsedPost>();
+    for (const { textKey, text } of texts) {
+      const reading = readings.get(textKey);
+      if (reading) parsed.set(textKey, parsedPost(reading, text));
+    }
+    log.info(`${parsed.size} of ${texts.length} distinct texts have a reading; \`pnpm readings unread\` lists the rest`);
 
-    const rows = buildRows(merged, parse.parsed, parserName);
+    const rows = buildRows(merged, parsed);
     const checks = runChecks(rows, merged);
     if (!report(checks)) {
       const names = checks.filter((c) => !c.passed && c.severity === 'error').map((c) => c.name);
@@ -127,11 +131,11 @@ export async function importFacebook(options: ImportFacebookOptions): Promise<bo
         runStartedAt: startedAt,
         runFinishedAt: toSqlTimestamp(new Date()),
         bundleIds,
-        parser: parserName,
+        parser: [...new Set([...parsed.values()].map((p) => p.parser))].sort().join(',') || null,
         postOccurrencesWritten: rows.postOccurrences.length,
         offersWritten: rows.offers.length,
-        textsParsed: parse.parsedNow,
-        textsFromCache: parse.fromCache,
+        textsParsed: parsed.size,
+        textsFromCache: null,
         addressesGeocoded: geocodes.length,
         errorSummary: null,
       });
@@ -148,20 +152,20 @@ export async function importFacebook(options: ImportFacebookOptions): Promise<bo
     return true;
   } catch (err) {
     log.error(`Facebook import failed: ${describeError(err)}`);
-    await logRun(db, failedRun(importDate, startedAt, null, parserName, describeError(err)));
+    await logRun(db, failedRun(importDate, startedAt, null, describeError(err)));
     throw err;
   } finally {
     db.close();
   }
 }
 
-function failedRun(importDate: IsoDate, startedAt: string, bundleIds: string | null, parser: string, errorSummary: string): RunRow {
+function failedRun(importDate: IsoDate, startedAt: string, bundleIds: string | null, errorSummary: string): RunRow {
   return {
     importDate,
     runStartedAt: startedAt,
     runFinishedAt: toSqlTimestamp(new Date()),
     bundleIds,
-    parser,
+    parser: null,
     postOccurrencesWritten: null,
     offersWritten: null,
     textsParsed: null,

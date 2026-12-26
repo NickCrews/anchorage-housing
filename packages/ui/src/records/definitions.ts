@@ -76,7 +76,7 @@ export const DEFINITIONS: Record<RecordType, Definition> = {
     caution: 'Shows only the name on the account, often just a first name, and only listings in the Muni. Someone who only co-hosts has no record here: their name is on the listing, and on the person or company a reviewer matched them to.',
   },
   person: {
-    about: 'One real person, matched to the names found in different sources by a reviewer, or by a rule where only one voter fits the name and address. It gathers everything under one record, however each source spells the name.',
+    about: 'One real person, matched to the names found in different sources by a reviewer, or by a rule where only one person fits. It gathers everything under one record, however each source spells the name.',
     examples: ['Someone who owns a house in their own name and rents out another through an LLC', 'A manager who hosts dwellings that others own', 'Two spouses who own a house together: two people, both linked to it'],
     counterexamples: ['An Airbnb account. That is a host, which may belong to a person or a company.', 'An LLC with one owner. The company is its own record, linked to its owner.', 'A name not matched to anyone yet. It still shows as plain text on the records that give it.'],
     related: [
@@ -120,6 +120,6 @@ export const DEFINITIONS: Record<RecordType, Definition> = {
     examples: ['The entry of a homeowner registered to vote in the council where their house is', 'The entry of a rental’s owner who votes in another Alaska city'],
     counterexamples: ['The person. One person’s record gathers this and every other source.', 'Proof of where someone lives now. A voter can move without registering again.'],
     related: [{ type: 'person', text: 'appear on a voter record under the name they registered with. The two are matched by name and address.' }],
-    caution: 'Holds only voters matched to a name in the housing records, not the whole list. Party, gender, voting history and street addresses are left out, and a confidential address is not placed at all.',
+    caution: 'Holds only voters matched to a name in the housing records, not the whole list. Party, gender, voting history and street addresses are left out, and a confidential address has only its State House district.',
   },
 };

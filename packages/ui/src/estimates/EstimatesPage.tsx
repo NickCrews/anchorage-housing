@@ -10,6 +10,7 @@ import { REPO_URL } from '../site/links';
 import { SiteHeader } from '../site/SiteHeader';
 import { useRoomStore } from '../store';
 import { COLOR, Segmented, Swatch } from '../story/ui';
+import { B, Figure, Part } from '../components/Explainer';
 import { Cases } from './Cases';
 import { Decide, Slider } from './Decide';
 import { BlindSpot, ChanceByLength, HidingTest } from './Diagrams';
@@ -204,18 +205,6 @@ export const EstimatesPage: FC = () => {
     </main>
   );
 };
-
-const Part: FC<{ n: number; title: string; children: ReactNode }> = ({ n, title, children }) => (
-  <section className="mt-14">
-    <h2 className="flex items-baseline gap-3 text-xl font-semibold tracking-tight">
-      <span className="text-muted-foreground text-base font-normal tabular-nums">{n}</span>
-      {title}
-    </h2>
-    <div className="text-muted-foreground mt-3 space-y-4 leading-relaxed">{children}</div>
-  </section>
-);
-const Figure: FC<{ children: ReactNode }> = ({ children }) => <div className="text-foreground py-2">{children}</div>;
-const B: FC<{ children: ReactNode }> = ({ children }) => <strong className="text-foreground font-medium">{children}</strong>;
 
 type Kind = 'guest' | 'guest2' | 'open' | 'gap' | 'host';
 const KINDS: Record<Kind, { color: string; label: string }> = {

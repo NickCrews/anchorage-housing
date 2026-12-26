@@ -57,7 +57,7 @@ describe('the review of names', () => {
 describe('the overview', () => {
   it('says whether the runs work and what they made', async () => {
     const health = await site.one(linkage.HEALTH_SQL);
-    expect(health).toMatchObject({ names_facts: expect.any(Number), dwellings_error: '', dwellings: 5, conflicts: 0, private_linked: 0, missing: 0, unresolved: 0 });
+    expect(health).toMatchObject({ names_facts: expect.any(Number), dwellings_error: '', dwellings: 5, conflicts: 0, missing: 0, unresolved: 0 });
     expect(health.names_days).toBeLessThan(1);
     expect(health.dwellings_days).toBeLessThan(1);
   });

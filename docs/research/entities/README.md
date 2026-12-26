@@ -109,6 +109,47 @@ Its docstring gives the rules. Of 220 relations, 100 are now `member_of` or
 `trustee_of` with a source, 11 are `manages_for`, and 109 are
 `associated_with`: a shared address does not say that one owns the other.
 
+# The fifth review: voters, and the hosts no rule links
+
+[`review_accounts.ts`](review_accounts.ts) gives people already recorded their
+voter, and looks for who the hosts and co-hosts are that no rule links, by an
+agent (`decided_by` `claude`). Its docstring gives the rules. It was run on
+2026-12-26 against that day's published database, with the voter list of
+2026-04-08.
+
+- **Voters**: 357 people recorded without a voter are the one voter of their name
+  with an address that agrees.
+- **Hosts and co-hosts**: 169 of the 641 unlinked accounts behind active listings:
+
+| evidence | accounts |
+| --- | ---: |
+| a record gives their full name, and an address agrees | 55 |
+| a record gives their full name, or their surname and an address agrees | 72 |
+| an address alone | 31 |
+| a rare surname alone | 11 |
+
+## How far to trust it
+
+- **Chance.** With the accounts' names shuffled, four runs link 7, 5, 2 and 4
+  accounts, about 3 in 100 of the real ones. Most of those are names swapped
+  within one household.
+- **An address alone** can be a tenant or a relative of the owner who has the
+  host's first name. Each `note` says what the link rests on.
+
+The rules added with it were checked the same way, as of the same day:
+
+| rule | check | result |
+| --- | --- | --- |
+| `each_voter` | 316 names a reviewer had linked, with those links taken away | 299 the same people or names; the other 17 are spellings, or people the reviewer had not found or had misread |
+| `only_voter` | 143 the same way | 142 the same people or names; the other is one person under two surnames |
+| `only_voter` | how often a voter linked by address has exactly one namesake in Alaska, so would be linked wrongly if they were not a voter | 5 in 100 with a middle name, 8 without |
+| `owner_registered` | 54 the same way | 53 the same; in the other the rule has a fuller answer |
+| `host_first_name` | 600 reviewed hosts and co-hosts the same way | 591 the same people or names; the other 9 look like one person under another spelling or surname |
+| `host_first_name` | host names shuffled, five runs | links 0 to 4 accounts, against 167 |
+
+The check of `host_first_name` is partly circular: the reviewed hosts were found from
+the same owners.
+
 # Girdwood, listing by listing
 
 Every active listing in Girdwood was then traced by hand to its host, its

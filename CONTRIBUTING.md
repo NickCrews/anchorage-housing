@@ -27,19 +27,19 @@ The workspace packages share the compiler options in `tsconfig.base.json`:
 | `packages/parcels-scraper` | the parcel scrape from anchorage-property's published database: reads it, checks it, gives each parcel its community council, replaces `property_parcels` | `db`, `muni-gis-client`, `utils` |
 | `packages/permits-scraper` | the permit scrape: chooses which monthly permit reports to read, checks each against its totals, writes | `db`, `permits-client`, `utils` |
 | `packages/facebook-export` | the Facebook export bundle format and its DuckDB SQL validator, the contract with the separate Facebook scraper | `db`, `utils` |
-| `packages/facebook-parser` | reads offers from post text: regex rules, optionally with Clef-Flash and Clairic-Flash run locally | `utils`, `@mlx-node/lm` |
-| `packages/facebook-import` | the Facebook import: validates bundles, parses, strips personal information, checks, geocodes, replaces the `facebook_` tables | `db`, `facebook-export`, `facebook-parser`, `muni-gis-client`, `utils` |
+| `packages/facebook-parser` | what each Facebook post offers: the instructions for reading posts, and the committed readings | `utils` |
+| `packages/facebook-import` | the Facebook import: validates bundles, looks up each post's reading, strips personal information, checks, geocodes, replaces the `facebook_` tables | `db`, `facebook-export`, `facebook-parser`, `muni-gis-client`, `utils` |
 | `packages/price-model` | rent and sale estimates from Facebook, HUD and parcels, with every setting changeable at runtime; runs in Node and the browser | `db` |
 | `packages/booking-model` | estimates of bookings, occupancy, earnings and FREHM from Airbnb calendars, and what a listing's records say of its registration and owner, as SQL, and their backtest; runs in Node and the browser | `utils` |
+| `packages/registration-problems` | which active listings have a registration problem and why, as SQL and rules; runs in Node and the browser | none |
 | `packages/db` | the DuckDB schema (Drizzle), its migrations, the views, and the connection | `utils`, `@duckdb/node-api`, `drizzle-orm`, `@duckdbfan/drizzle-duckdb` |
 | `packages/licenses-client` | fetches and parses the Muni's CityView license pages, and finds the newest license id | `utils` |
 | `packages/permits-client` | lists Development Services' monthly building permit reports and parses each PDF | `utils`, `pdfjs-dist` |
 | `packages/muni-gis-client` | queries the Muni's ArcGIS services: feature layers, the address geocoder, community councils | `utils` |
 | `packages/utils` | dates, CSV, the git commit, logging, check results, concurrency, request pacing and retries, `fetch`, the Muni's boundary | none |
-| `packages/ui` | the site at anchoragehousing.info: the map explorer, dashboards, and the reports on short-term rentals and prices | `utils`, `booking-model`, `price-model`, SQLRooms (DuckDB-WASM, deck.gl), Recharts, React |
+| `packages/ui` | the site at anchoragehousing.info: the map explorer, dashboards, and the reports on short-term rentals and prices | `utils`, `booking-model`, `price-model`, `registration-problems`, SQLRooms (DuckDB-WASM, deck.gl), Recharts, React |
 | `packages/worker` | the Cloudflare Worker at anchoragehousing.info: the site, the database file, and the SQL MCP server at mcp.anchoragehousing.info | `sql-server`, MCP TypeScript SDK, Wrangler |
 | `packages/sql-server` | read-only DuckDB query service that runs in a Cloudflare Container behind the MCP server | DuckDB |
-| `packages/problems` | the registration problems site, on a Cloudflare Worker | `@duckdb/duckdb-wasm`, Leaflet, React |
 
 A source that takes work to read is split in two. A client works in memory: it returns typed
 records and never touches DuckDB, so it can be tested and debugged without a
@@ -72,7 +72,7 @@ pnpm scrape permits        # the Muni's monthly building permit reports, same da
 pnpm scrape voters --source packages/voters-scraper/voter_lists/voterlist20260408.csv.gz  # the statewide voter list
 pnpm scrape hud            # HUD's Fair Market Rents for Alaska; needs HUD_API_TOKEN in .env
 pnpm scrape facebook       # every export bundle in data/private/facebook/exports/
-pnpm scrape facebook --parser local --db /tmp/scratch.duckdb
+pnpm readings unread       # list the Facebook posts nobody has read yet; see "The Facebook import"
 pnpm scrape facebook --save packages/facebook-import/tables  # and save the published tables, to commit
 pnpm model evaluate        # cross-validate the price model on the database
 pnpm names --help       # review who names are; see "People and organizations"
@@ -153,8 +153,7 @@ not run it again.
 The scrapers and the database keep third-party runtime dependencies few:
 `airbnb-dlp`, `@duckdb/node-api`, `drizzle-orm` and `@duckdbfan/drizzle-duckdb`,
 which adapts Drizzle's Postgres support to DuckDB, `node-html-parser` for the
-license pages, `pdfjs-dist`, Mozilla's PDF.js, for the permit reports, and
-`@mlx-node/lm` for the optional local Facebook parser. The site and the Worker
+license pages, and `pdfjs-dist`, Mozilla's PDF.js, for the permit reports. The site and the Worker
 have their own, in the table above.
 
 Arguments are parsed with `node:util.parseArgs`.
@@ -199,21 +198,22 @@ What the import publishes, and the privacy checks that stop it, are in
 an import, run it with `--save packages/facebook-import/tables` and commit the files in
 [`packages/facebook-import/tables/`](packages/facebook-import/tables/README.md).
 
-The parser is chosen with `--parser`:
+What each post offers is a **reading**, committed in
+[`packages/facebook-parser`](packages/facebook-parser/README.md) under a hash
+of the post's text. Agents write the readings, so a new bundle needs only its
+new texts read:
 
-- `rules` (the default): regular expressions, instant, no model.
-- `local`: the rules, then Clef-Flash for whether a post is housing and
-  what it offers, through a local `llama-server`; with `--clairic`, also
-  Clairic-Flash for every field, in-process through `@mlx-node/lm` on Apple
-  silicon. Setup and speeds are in
-  [`packages/facebook-parser`](packages/facebook-parser/README.md).
-- `workers-ai`: the same models on Cloudflare Workers AI, with
-  `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN`.
-
-Results are cached per parser and version in
-`data/private/facebook/parse-cache/`, so a slow parser's work survives an
-interrupted run and a re-import parses only new texts. `--parse-limit N`
-parses at most N new texts and leaves the rest to the rules.
+1. Put the bundle in `data/private/facebook/exports/`.
+2. `pnpm readings unread` writes the posts without a reading to batch files in
+   `data/private/facebook/unread/`.
+3. Have agents (a small, cheap model is enough) read the batches as
+   [`INSTRUCTIONS.md`](packages/facebook-parser/INSTRUCTIONS.md) says. Each
+   writes `<batch>.jsonl` beside its `<batch>.txt`. Several can work at once.
+4. `pnpm readings check` lists answers that are missing, malformed, or give a
+   price or address the text lacks. Compare a sample with the posts too.
+5. `pnpm readings add` adds the answers to the readings.
+6. `pnpm scrape facebook --save packages/facebook-import/tables`, then commit
+   the readings and the tables.
 
 ## The price model
 
@@ -292,14 +292,36 @@ Each `pnpm names load` works out `derived_name_links` afresh, after the files:
 - `one_filing`: exactly one company at the State has the name. Alaska requires
   distinguishable names.
 - `one_voter`: exactly one voter has the name and lives or gets mail at the
-  address. The name must hold their first name, surname and suffix, and nothing
-  but those and their middle name or its initial.
+  address. The name must hold their first name, or a nickname of it, and surname,
+  and nothing but those and their middle name or its initial. The street type can
+  differ, as `Rd` for `St`, and either can lack a `Jr` or `Sr`. When several voters
+  fit, the one with the address, name and suffix as written is taken, and a tie
+  links nobody: a father and son at one address, for a name that says neither.
+- `each_voter`: the same for each person in a name that lists several, such as a
+  couple on a deed. Those it does not find are kept in `unlinked_people`. The name of
+  a trust or company is linked only when all it lists are found.
+- `only_voter`: the owner of a listing's parcel is the only voter in Alaska with
+  their name, when the listing's host or co-host has their first name, and the owner gets mail in
+  Alaska.
+- `owner_registered`: a registrant is an owner of the parcel they registered. The
+  name they gave holds the owner's first name, or a nickname of it, and surname, or is the trade name of
+  the one State licensee who is that owner. A trade name has to lead to the
+  owner of every parcel registered under it whose owner is known.
+- `host_first_name`: a host or co-host is the one person with their first name, or
+  a nickname of it, among the owners and registrants behind their listings, or else a voter with an
+  owner's surname at the owner's mailing address. They have to be behind at least
+  half of the listings.
 
-Neither links a name that goes on to a second owner after an `&`.
+Each builds on the links before it, the reviewed ones included. Nicknames are in the
+`nicknames` table, from the `nicknames-curated` package; compare first names with
+`sameFirstNameSql`, not a list of your own.
 
-What a reviewer recorded outranks both, `is_not` included. A mail drop is no
-evidence of a person. **No rule links a voter whose residence is `PRIVATE`**: a
-link to a dwelling could publish the address they asked to keep confidential.
+What a reviewer recorded outranks them all, `is_not` included. A mail drop is no
+evidence of a person. A voter whose residence is `PRIVATE` is matched by the
+mailing address the list gives, and **nothing infers their home**: the site gives the
+State House district the list gives and no closer. Do not use
+their precinct or a parcel they own as evidence of a home, and do not say in a
+note, which is public, which address agrees.
 A voter or company known only from a State license is left out, as it has no
 known tie to housing here. `linkNamesSql` in `packages/db/src/nameViews.ts` has
 the rules, and the `rule` column of `name_links` says what made each link.
@@ -327,7 +349,9 @@ An agent reviewing proposals records itself in `--by`, so its links can
 be audited or reverted as a set. Prefer leaving a key unlinked to guessing:
 an unlinked key stays in the backlog, a wrong link hides there.
 [`docs/research/entities/review_girdwood.py`](docs/research/entities/review_girdwood.py)
-is the first such review, with its rules.
+is the first such review, with its rules, and
+[`review_accounts.ts`](docs/research/entities/review_accounts.ts) finds the voters
+behind hosts and co-hosts from licensees, company officials and addresses.
 
 ### Professional licenses
 
@@ -478,9 +502,8 @@ keeps one pending run and cancels the rest; a new workflow that writes the
 database must use the same three settings. The schedules are spread to keep a
 run from waiting behind another.
 
-The site, the registration problems site and the MCP server read that
-same file, so a source's data is live once its run succeeds. The table of
-sources on the site's homepage reads the `source_freshness` view, which has each
+The site and the MCP server read that same file, so a source's data is live
+once its run succeeds. The table of sources on the site's homepage reads the `source_freshness` view, which has each
 source's latest successful run. Two more workflows use the file:
 
 - [`deploy.yml`](.github/workflows/deploy.yml) deploys the code to

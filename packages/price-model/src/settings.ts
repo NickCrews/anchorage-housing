@@ -5,16 +5,13 @@
  */
 
 export interface ModelSettings {
-  /** Offers from posts below this probability of being about housing are dropped. */
-  minHousingProbability: number;
-  /** A value the parser is less sure of than this is treated as missing. */
-  minFieldConfidence: number;
   /**
-   * How reposts are combined. `normalized_text`: the same text with a
-   * changed price or date counts once, at its latest price. `none`: every
+   * How reposts are combined. `reposts`: the same text with a changed price
+   * or date, or the same parcel advertised again in other words, counts once,
+   * at its latest price. `none`: every
    * post counts.
    */
-  dedupe: 'normalized_text' | 'none';
+  dedupe: 'reposts' | 'none';
   /** Which markets to train on; see `markets.ts`. Empty for all. */
   markets: string[];
   /** Offers posted before this date are dropped. */
@@ -47,13 +44,17 @@ export interface ModelSettings {
     furnished: boolean;
     utilitiesIncluded: boolean;
     postedYear: boolean;
+    /** The parcel's appraised land and building values, each per dwelling. */
+    landValue: boolean;
+    buildingValue: boolean;
+    livingUnits: boolean;
+    yearBuilt: boolean;
+    parcelType: boolean;
   };
 }
 
 export const DEFAULT_SETTINGS: ModelSettings = {
-  minHousingProbability: 0.5,
-  minFieldConfidence: 0.5,
-  dedupe: 'normalized_text',
+  dedupe: 'reposts',
   markets: ['anchorage'],
   postedSince: '2024-01-01',
   rentRange: [300, 8000],
@@ -72,6 +73,11 @@ export const DEFAULT_SETTINGS: ModelSettings = {
     furnished: true,
     utilitiesIncluded: true,
     postedYear: true,
+    landValue: true,
+    buildingValue: true,
+    livingUnits: true,
+    yearBuilt: true,
+    parcelType: true,
   },
 };
 

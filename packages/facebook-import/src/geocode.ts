@@ -8,7 +8,7 @@
  */
 
 import { muniAddressGeocodes } from '@anchorage-housing/db/schema';
-import { MUNI_PLACES } from '@anchorage-housing/facebook-parser/rules';
+import { MUNI_PLACES } from '@anchorage-housing/facebook-parser/places';
 import { councilAt, fetchCommunityCouncils, type CouncilPolygon } from '@anchorage-housing/muni-gis-client/councils';
 import { geocodeAddresses, isAddressMatch, liveGeocoder, type GeocodeOne } from '@anchorage-housing/muni-gis-client/geocoder';
 import type { IsoDate } from '@anchorage-housing/utils/dates';
@@ -16,11 +16,18 @@ import { log } from '@anchorage-housing/utils/log';
 
 import type { Rows } from './rows.ts';
 
+/** What `addressesInMuni` reads of an import's rows. */
+export interface PlacedOffers {
+  groups: Pick<Rows['groups'][number], 'groupId' | 'placeHint'>[];
+  postOccurrences: Pick<Rows['postOccurrences'][number], 'postOccurrenceId' | 'groupId'>[];
+  offers: Pick<Rows['offers'][number], 'postOccurrenceId' | 'address' | 'placeHint'>[];
+}
+
 /** Group place hints, as the export writes them, inside the Muni. */
 export const MUNI_GROUP_PLACES: ReadonlySet<string> = new Set(['anchorage', 'girdwood']);
 
-/** The offer addresses to geocode: in the Muni, published, and not geocoded before. */
-export function addressesInMuni(rows: Rows, known: ReadonlySet<string>): string[] {
+/** The offer addresses to geocode: in the Muni, published, and not in `known`. */
+export function addressesInMuni(rows: PlacedOffers, known: ReadonlySet<string>): string[] {
   const groupPlaces = new Map(rows.groups.map((g) => [g.groupId, g.placeHint ?? null]));
   const postGroups = new Map(rows.postOccurrences.map((p) => [p.postOccurrenceId, p.groupId ?? null]));
   const addresses = new Set<string>();
@@ -42,8 +49,19 @@ export interface GeocodeOptions {
 }
 
 /**
- * Geocode `addresses`, with ', Anchorage, AK' added to each query since a
- * post rarely writes the city. Returns rows for `muni_address_geocodes`
+ * The text to ask the geocoder about: the address as the post writes it,
+ * without what the locator cannot read, a country and a ZIP+4's last four
+ * digits, which Marketplace adds. A post rarely names the town, and none is
+ * added: the locator finds a street in any of the Muni's towns without one,
+ * and finds nothing for a Girdwood or Eagle River street said to be in
+ * Anchorage.
+ */
+export function offerAddressQuery(address: string): string {
+  return address.replace(/,?\s*United States$/i, '').replace(/(\d{5})-\d{4}$/, '$1');
+}
+
+/**
+ * Geocode `addresses`. Returns rows for `muni_address_geocodes`
  * keyed by the offer's address as published; a failed request has none.
  */
 export async function geocodeOfferAddresses(
@@ -56,7 +74,7 @@ export async function geocodeOfferAddresses(
   const councils = await (options.fetchCouncils ?? fetchCommunityCouncils)();
   const one = options.geocodeOne ?? liveGeocoder();
   const results = await geocodeAddresses(addresses, {
-    geocodeOne: (address) => one(`${address}, Anchorage, AK`),
+    geocodeOne: (address) => one(offerAddressQuery(address)),
     budgetMs: options.budgetMs ?? 10 * 60_000,
   });
   return results
