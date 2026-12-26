@@ -1,5 +1,5 @@
 import { RECORDS, type RecordType } from '../records/types';
-import type { Filters } from './filters';
+import type { Filters } from '../queries/filters';
 import type { LayerStyle } from './layerStyle';
 import { TYPE_COLOR } from './palette';
 import type { Source } from './view';

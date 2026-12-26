@@ -238,7 +238,8 @@ Three different parties, and none is an identity across sources:
   owner dwelling portfolio, and only for the registered listings whose
   license names a parcel. The mailing address is where tax notices go, not
   necessarily where the owner lives; `exemption_types_all` containing
-  `OWNERS PRIMARY RESIDENCE` is the owner's claim to live there (801 active
+  `OWNERS PRIMARY RESIDENCE` or `SENIOR SELF: PRIMARY RESI`, the seniors' own,
+  is the owner's claim to live there (801 active
   registrations' parcels, 2026-11-25).
 
 ### People and organizations

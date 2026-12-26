@@ -1,16 +1,17 @@
+import { sqlLiteral } from '@anchorage-housing/utils/sql';
 import { useCallback, useEffect, useMemo, useRef, useState, type FC } from 'react';
 
 import { Loading } from '../components/Loading';
 import { renderValue } from '../records/Badge';
 import { openRecord } from '../records/route';
 import { stamped } from '../lib/stamp';
-import { queryRows, sqlString, useQuery, type Row } from '../records/sql';
+import { queryRows, useQuery, type Row } from '../records/sql';
 import { useRoomStore } from '../store';
 import type { Column } from '../records/types';
 import { CellMenu } from './CellMenu';
 import { HeaderChart } from './charts';
 import { useColumnLayout } from './columnLayout';
-import { ident } from './filters';
+import { ident } from '../queries/filters';
 import { clearHovered, linkedIds, setHovered, useHovered } from './hover';
 import { HeaderMenu } from './HeaderMenu';
 import { useColumnDrag } from './useColumnDrag';
@@ -112,7 +113,7 @@ export const Grid: FC<{ view: View; /** The columns to show, by key, in order; e
   // Rows under the header or past the bottom are drawn but out of sight.
   const marked = visible.some(({ index, row }) => isHovered(row) && index * ROW_HEIGHT >= port.top && (index + 1) * ROW_HEIGHT + HEADER_HEIGHT <= port.top + port.height);
   const { rows: found } = useQuery(
-    onMap && onMap.type === type && !marked ? `SELECT * FROM ${source.table} WHERE ${ident(source.idKey)} = ${sqlString(onMap.id)}` : null,
+    onMap && onMap.type === type && !marked ? `SELECT * FROM ${source.table} WHERE ${ident(source.idKey)} = ${sqlLiteral(onMap.id)}` : null,
     source.needs,
   );
   useEffect(() => () => clearHovered('table'), []);

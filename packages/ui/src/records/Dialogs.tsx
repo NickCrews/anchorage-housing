@@ -15,7 +15,8 @@ import { recordName, renderValue, TypeIcon } from './Badge';
 import { KeyFacts, Linked } from './Linked';
 import { RecordMap } from './RecordMap';
 import { closeRecord, hrefOf, replaceTopRecord, useRoute, type OpenRecord } from './route';
-import { sqlString, useQuery, type Row } from './sql';
+import { movedSql, recordSql } from '../queries/profile';
+import { useQuery, type Row } from './sql';
 import { TypeTip } from './TypeTip';
 import { PERSON_OR_ORG_KIND } from './values';
 import { isPersonOrOrg, RECORDS, type Column, type RecordType } from './types';
@@ -58,28 +59,10 @@ export const RecordDialogs: FC = () => {
 
 const table = (type: RecordType) => `records_${RECORDS[type].plural}`;
 
-/**
- * Where a link to a record that no longer has that id leads. A dwelling's id is
- * made from what identified it: a listing or registration, which is in another
- * one now, or a unit of a parcel. A person or company can turn out to be one
- * the State has on file, whose id they then take.
- */
-function movedSql(type: RecordType, id: string): string | null {
-  if (isPersonOrOrg(type)) {
-    return `SELECT CASE WHEN starts_with(linked_id, 'psn') THEN 'person' ELSE 'company' END AS type, linked_id AS id FROM curated_former_ids WHERE former_id = ${sqlString(id)}`;
-  }
-  if (type !== 'dwelling') return null;
-  const [, from, key] = /^dwl(listing|registration|parcel)([A-Z0-9]+)/.exec(id) ?? [];
-  if (!from) return null;
-  return from === 'parcel'
-    ? `SELECT 'parcel' AS type, id FROM records_parcels WHERE id = ${sqlString(key!)}`
-    : `SELECT 'dwelling' AS type, dwelling_ids[1] AS id FROM records_${from}s WHERE id = ${sqlString(key!)} AND len(dwelling_ids) > 0`;
-}
-
 const RecordDetail: FC<{ record: OpenRecord; top: boolean; depth: number }> = ({ record, top, depth }) => {
   const { type, id } = record;
   const info = RECORDS[type];
-  const { rows, loading, error } = useQuery(`SELECT * FROM ${table(type)} WHERE id = ${sqlString(id)}`);
+  const { rows, loading, error } = useQuery(recordSql(type, id));
   const { rows: moves } = useQuery(!loading && rows.length === 0 ? movedSql(type, id) : null);
   const moved = moves[0];
   useEffect(() => {

@@ -2,11 +2,10 @@ import type { FC } from 'react';
 import { int, money, monthName, pct1 } from '../../format';
 import { useRow } from '../../lib/query';
 import { Estimated } from '../../estimates/Estimated';
-import { NO_GUESTS_SQL } from '@anchorage-housing/booking-model/estimates';
 import { Chapter, ChapterGrid, useStepState } from '../Chapter';
 import { useStory } from '../context';
 import { useStartedMonths } from '../hooks';
-import { listingMonthsSql } from '../sql';
+import { revenueSummarySql } from '../../queries/story/listingRevenue';
 import { Caveat, N, Select } from '../ui';
 import { REVENUE_CAP, TABLE_COLUMNS } from '../xf/table';
 import { XfHistogram } from '../xf/XfHistogram';
@@ -17,30 +16,7 @@ export const ListingRevenue: FC = () => {
   const { meta } = useStory();
   const focus = meta?.focusMonthSql ?? '';
 
-  const { row: s } = useRow<{
-    listings: number;
-    p20: number;
-    p50: number;
-    p80: number;
-    zero: number;
-    topShare: number;
-    p50Low: number;
-    p50High: number;
-  }>(
-    `WITH m AS (${listingMonthsSql(focus)}),
-     ranked AS (SELECT *, ntile(10) OVER (ORDER BY revenue DESC) AS decile FROM m WHERE revenue IS NOT NULL)
-     SELECT
-       count(*)::INT AS listings,
-       quantile_cont(revenue, 0.2) AS p20,
-       quantile_cont(revenue, 0.5) AS p50,
-       quantile_cont(revenue, 0.8) AS p80,
-       count(*) FILTER (WHERE ${NO_GUESTS_SQL})::INT AS zero,
-       sum(revenue) FILTER (WHERE decile = 1) / sum(revenue) AS "topShare",
-       quantile_cont(revenue_low, 0.5) AS "p50Low",
-       quantile_cont(revenue_high, 0.5) AS "p50High"
-     FROM ranked`,
-    { enabled: !!focus },
-  );
+  const { row: s } = useRow(revenueSummarySql(focus), { enabled: !!focus });
 
   const month = meta ? monthName(meta.focusMonth) : '…';
 

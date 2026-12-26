@@ -1,5 +1,6 @@
+import { sqlLiteral } from '@anchorage-housing/utils/sql';
 import { useEffect, useReducer, useState, type FC } from 'react';
-import { queryRows, sqlString } from '../records/sql';
+import { queryRows } from '../records/sql';
 import type { RecordType } from '../records/types';
 import { linkedIds, useHovered, type Hovered } from './hover';
 import { TYPE_COLOR } from './palette';
@@ -44,7 +45,7 @@ const TABLE: Record<RecordType, string> = {
 
 async function placesOf({ type, id, row, source }: Hovered): Promise<Places> {
   if (type === 'parcel') {
-    const [shape] = await queryRows(`SELECT geom FROM parcel_shapes WHERE parcel_id = ${sqlString(id)}`);
+    const [shape] = await queryRows(`SELECT geom FROM parcel_shapes WHERE parcel_id = ${sqlLiteral(id)}`);
     if (shape?.geom) return { points: [], outlines: decodeWkb(shape.geom as Uint8Array) };
   }
   const by = SHOWN_BY[type];
@@ -52,7 +53,7 @@ async function placesOf({ type, id, row, source }: Hovered): Promise<Places> {
   const shown = by ? by.map((t) => ({ type: t, ids: row && source ? linkedIds(source, row, t) : [] })) : [{ type, ids: [id] }];
   const queries = shown
     .filter((s) => s.ids.length > 0)
-    .map((s) => `SELECT '${s.type}' AS type, lng, lat FROM ${TABLE[s.type]} WHERE id IN (${s.ids.map(sqlString).join(', ')}) AND lng IS NOT NULL AND lat IS NOT NULL`);
+    .map((s) => `SELECT '${s.type}' AS type, lng, lat FROM ${TABLE[s.type]} WHERE id IN (${s.ids.map(sqlLiteral).join(', ')}) AND lng IS NOT NULL AND lat IS NOT NULL`);
   if (queries.length === 0) return { points: [], outlines: [] };
   const rows = await queryRows(queries.join(' UNION '));
   return { points: rows.map((r) => ({ type: r.type as RecordType, lng: Number(r.lng), lat: Number(r.lat) })), outlines: [] };

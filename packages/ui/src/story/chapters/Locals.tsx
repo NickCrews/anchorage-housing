@@ -6,28 +6,11 @@ import { Chapter, ChapterGrid, useStepState } from '../Chapter';
 import { useStory } from '../context';
 import { useStartedMonths } from '../hooks';
 import { axisProps, Caveat, CATEGORY, ChartBox, N, Segmented, Select, tooltipProps } from '../ui';
-import { selectedListingsSql, useXf } from '../xf/context';
-import { LIVES_THERE_SQL } from '@anchorage-housing/booking-model/listings';
+import { councilsSql, localsSummarySql, noResidentByCouncilSql } from '../../queries/story/locals';
+import { useXf } from '../xf/context';
 import { TABLE_COLUMNS, valueFill } from '../xf/table';
 import { XfProvider } from '../xf/XfProvider';
 import { XfSide } from '../xf/XfSide';
-
-/** Whether anyone is likely to live in an entire-home listing's dwelling, from its parcel. */
-const RESIDENCE = LIVES_THERE_SQL;
-
-/**
- * Entire-home listings with no residence exemption whose calendar was open or
- * booked for at least half the month: run as rentals, with no sign of a
- * resident owner.
- */
-const noResidentSql = (month: string, where = 'true') => `
-  SELECT l.*, m.nights_offered, m.nights
-  FROM est_listing_months m JOIN est_listings l USING (listing_id)
-  WHERE m.month = DATE '${month}' AND l.listing_kind = 'Entire home'
-    AND ${where}
-    AND l.owner_name IS NOT NULL AND NOT l.owner_occupied_exemption
-    AND m.nights_offered >= m.nights / 2
-`;
 
 type View = 'councils' | 'noResident';
 interface VisualState {
@@ -38,25 +21,7 @@ interface VisualState {
 export const Locals: FC = () => {
   const { meta } = useStory();
   const focus = meta?.focusMonthSql ?? '';
-  const { row: s } = useRow<{
-    entire: number;
-    matched: number;
-    exempt: number;
-    noResident: number;
-    topCouncil: string;
-    topCouncilListings: number;
-  }>(
-    `WITH e AS (SELECT * FROM est_listings l WHERE is_active AND listing_kind = 'Entire home'),
-     nr AS (${noResidentSql(focus)}),
-     c AS (SELECT community_council, count(*) AS n FROM e WHERE community_council IS NOT NULL GROUP BY ALL)
-     SELECT (SELECT count(*) FROM e)::INT AS entire,
-       (SELECT count(*) FROM e WHERE owner_name IS NOT NULL)::INT AS matched,
-       (SELECT count(*) FROM e WHERE owner_occupied_exemption)::INT AS exempt,
-       (SELECT count(*) FROM nr)::INT AS "noResident",
-       (SELECT arg_max(community_council, n) FROM c) AS "topCouncil",
-       (SELECT max(n) FROM c)::INT AS "topCouncilListings"`,
-    { enabled: !!focus },
-  );
+  const { row: s } = useRow(localsSummarySql(focus), { enabled: !!focus });
   const month = meta ? monthName(meta.focusMonth) : '…';
   return (
     <Chapter
@@ -143,16 +108,7 @@ const Visual: FC<{ step: number; focusMonth: string }> = ({ step, focusMonth }) 
 const Councils: FC = () => {
   const xf = useXf();
   const picked = xf.view.picked('community council');
-  const { rows, isLoading, error } = useRows<{ council: string; exempt: number; notExempt: number; noParcel: number }>(
-    `SELECT l.community_council AS council,
-       count(*) FILTER (WHERE ${RESIDENCE} = 'Owner lives there')::INT AS exempt,
-       count(*) FILTER (WHERE ${RESIDENCE} = 'Owner may live elsewhere')::INT AS "notExempt",
-       count(*) FILTER (WHERE ${RESIDENCE} = 'Owner not known')::INT AS "noParcel"
-     FROM est_listings l
-     WHERE l.listing_kind = 'Entire home' AND l.community_council IS NOT NULL
-       AND l.listing_id IN (SELECT listing_id::BIGINT FROM ${xf.table} WHERE ${xf.view.predicateWithout({ column: 'community council' })})
-     GROUP BY ALL ORDER BY count(*) DESC LIMIT 25`,
-  );
+  const { rows, isLoading, error } = useRows(councilsSql({ table: xf.table, predicate: xf.view.predicateWithout({ column: 'community council' }) }));
   return (
     <ChartBox isLoading={isLoading} error={error}>
       <ResponsiveContainer width="100%" height="100%">
@@ -185,13 +141,7 @@ const Councils: FC = () => {
 
 const NoResident: FC<{ month: string }> = ({ month }) => {
   const xf = useXf();
-  const { rows, isLoading, error } = useRows<{ council: string; listings: number; share: number }>(
-    `WITH nr AS (${noResidentSql(month, selectedListingsSql(xf, 'l'))}),
-     e AS (SELECT community_council, count(*) AS n FROM est_listings l WHERE is_active AND listing_kind = 'Entire home' GROUP BY ALL)
-     SELECT coalesce(nr.community_council, 'Unknown') AS council, count(*)::INT AS listings, count(*) / any_value(e.n) AS share
-     FROM nr LEFT JOIN e USING (community_council)
-     GROUP BY ALL ORDER BY listings DESC LIMIT 25`,
-  );
+  const { rows, isLoading, error } = useRows(noResidentByCouncilSql(month, xf));
   return (
     <ChartBox isLoading={isLoading} error={error}>
       <ResponsiveContainer width="100%" height="100%">

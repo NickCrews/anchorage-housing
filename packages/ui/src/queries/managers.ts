@@ -1,5 +1,11 @@
 import type { Statement } from '@anchorage-housing/booking-model/estimates';
 
+/** The latest name of each host. */
+export const HOST_NAMES_SQL = `
+     SELECT host_id, name
+     FROM hosts
+     QUALIFY row_number() OVER (PARTITION BY host_id ORDER BY valid_from DESC) = 1`;
+
 /**
  * The statement for `est_listing_managers`: each listing's host and co-hosts,
  * all equal evidence of managing it. An account keeps one `manager` across the
@@ -10,11 +16,7 @@ import type { Statement } from '@anchorage-housing/booking-model/estimates';
 export const LISTING_MANAGERS: Statement = {
   name: 'est_listing_managers',
   sql: `CREATE OR REPLACE TABLE est_listing_managers AS
-   WITH host_names AS (
-     SELECT host_id, name
-     FROM hosts
-     QUALIFY row_number() OVER (PARTITION BY host_id ORDER BY valid_from DESC) = 1
-   ),
+   WITH host_names AS (${HOST_NAMES_SQL}),
    managers AS (
      SELECT listing_id, host_id, NULL::BIGINT AS host_profile_id, NULL::VARCHAR AS name FROM est_listings WHERE host_id IS NOT NULL
      UNION ALL

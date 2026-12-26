@@ -6,7 +6,7 @@ import { openRecord } from '../records/route';
 import { stamped } from '../lib/stamp';
 import { queryRows, queryTable } from '../records/sql';
 import { useRoomStore } from '../store';
-import { ident, isCategory, numberLabel, valueName, valueSql, type Bounds } from './filters';
+import { ident, isCategory, numberLabel, valueName, valueSql, type Bounds } from '../queries/filters';
 import { clearHovered, setHovered } from './hover';
 import { Highlight, type MapInstance } from './Highlight';
 import { isMarked, type MapLayer } from './layerStyle';

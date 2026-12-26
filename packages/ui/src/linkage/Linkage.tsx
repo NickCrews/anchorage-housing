@@ -3,10 +3,26 @@ import { useEffect, useState, type FC, type ReactNode } from 'react';
 import { Loading } from '../components/Loading';
 import { useRoomStore } from '../store';
 import { Overview } from './Overview';
-import { ensureLinkage } from './prepare';
+import { ensureLinkage } from '../lib/siteDatabase';
 import { Section } from './Section';
 import { int, isoDate, pct1 } from '../format';
 import { useRows } from '../lib/query';
+import {
+  BY_REVIEWER_SQL,
+  CONFLICTS_SQL,
+  COUNCIL_COVERAGE_SQL,
+  COUNCILS_SQL,
+  MAIL_DROP_PROPOSALS_SQL,
+  mentionsOfSql,
+  mentionsSql,
+  personSql,
+  proposalsSql,
+  relationsSql,
+  SHARED_ADDRESSES_SQL,
+  SOURCE_STATS_SQL,
+  UNMATCHED_SQL,
+  widestSql,
+} from '../queries/linkage';
 import { Select } from '../story/ui';
 
 /**
@@ -78,15 +94,12 @@ const Review: FC = () => {
 /** An id of a person or organization. */
 const ID = /^(psn|org)(voter|state|manual)\S+$/;
 
-const lit = (s: string) => `'${s.replaceAll("'", "''")}'`;
 const shell = (s: string) => `'${s.replaceAll("'", `'\\''`)}'`;
 
 const ALL = '(all)';
 
 const CouncilSelect: FC<{ value: string; onChange: (v: string) => void }> = ({ value, onChange }) => {
-  const { rows } = useRows<{ council: string }>(`
-    SELECT DISTINCT community_council AS council FROM name_mentions
-    WHERE str_active AND community_council IS NOT NULL ORDER BY 1`);
+  const { rows } = useRows(COUNCILS_SQL);
   return (
     <Select
       label="Community council"
@@ -96,9 +109,6 @@ const CouncilSelect: FC<{ value: string; onChange: (v: string) => void }> = ({ v
     />
   );
 };
-
-const councilWhere = (council: string, column = 'community_council') =>
-  council === ALL ? 'true' : `${column} = ${lit(council)}`;
 
 type Column<Row> = {
   key: string;
@@ -216,7 +226,7 @@ const SourceStats: FC = () => (
     note="A mention is one appearance of a name in a source. STR mentions are those on a parcel, registration, host or co-host with an active STR."
   >
     <Table<StatRow>
-      query={`SELECT * FROM name_link_stats ORDER BY source, role`}
+      query={SOURCE_STATS_SQL}
       columns={[
         { key: 'source', label: 'Source' },
         { key: 'role', label: 'Role' },
@@ -251,19 +261,7 @@ const CouncilCoverage: FC = () => (
     note="Share of each role's active-STR mentions that are linked or ignored."
   >
     <Table<Record<string, number | string>>
-      query={`
-        SELECT community_council,
-          count(*) FILTER (role = 'owner') AS owners,
-          count(*) FILTER (role = 'owner' AND status IN ('linked', 'ignored')) AS owners_done,
-          count(*) FILTER (role = 'registrant') AS registrants,
-          count(*) FILTER (role = 'registrant' AND status IN ('linked', 'ignored')) AS registrants_done,
-          count(*) FILTER (role = 'host') AS hosts,
-          count(*) FILTER (role = 'host' AND status IN ('linked', 'ignored')) AS hosts_done,
-          count(*) FILTER (status = 'conflict') AS conflicts
-        FROM name_mentions_resolved
-        WHERE str_active
-        GROUP BY ALL
-        ORDER BY owners + registrants + hosts DESC`}
+      query={COUNCIL_COVERAGE_SQL}
       columns={[
         { key: 'community_council', label: 'Council' },
         { key: 'owners', label: 'Owners', numeric: true },
@@ -330,11 +328,7 @@ const Proposals: FC<{ council: string; choose: ReactNode }> = ({ council, choose
     }
   >
     <Table<ProposalRow>
-      query={`
-        SELECT * FROM name_link_proposals
-        WHERE ${council === ALL ? 'true' : `list_contains(str_community_councils, ${lit(council)})`}
-        ORDER BY priority DESC, name_key, address_key, rule
-        LIMIT 200`}
+      query={proposalsSql(council === ALL ? null : council)}
       columns={[
         { key: 'example_name', label: 'Name' },
         { key: 'example_address', label: 'Address' },
@@ -365,11 +359,7 @@ const Conflicts: FC<{ setLinkedId: (id: string) => void }> = ({ setLinkedId }) =
     note="Evidence keys whose links at the same specificity disagree: is for more than one, or is beside includes. Settle each with an is_not for the wrong one, or with includes for each a name lists."
   >
     <Table<Record<string, unknown>>
-      query={`
-        SELECT name_key, address_key, any_value(name) AS example_name, any_value(address) AS example_address,
-          count(*) AS mentions, any_value(conflict_ids) AS linked_ids
-        FROM name_mentions_resolved WHERE status = 'conflict'
-        GROUP BY name_key, address_key ORDER BY mentions DESC`}
+      query={CONFLICTS_SQL}
       columns={[
         { key: 'example_name', label: 'Name' },
         { key: 'example_address', label: 'Address' },
@@ -393,16 +383,7 @@ const WidestLinked: FC<{
     note="The people and organizations linked to the most distinct names and addresses. One that is really several shows unrelated example names or mailing places here."
   >
     <Table<Record<string, unknown>>
-      query={`
-        SELECT p.* FROM people_and_orgs p
-        WHERE ${
-          council === ALL
-            ? 'true'
-            : `p.linked_id IN (
-          SELECT linked_id FROM name_links WHERE str_active AND ${councilWhere(council)})`
-        }
-        ORDER BY p.name_keys + p.address_keys DESC, p.mentions DESC
-        LIMIT 50`}
+      query={widestSql(council === ALL ? null : council)}
       columns={[
         {
           key: 'linked_id',
@@ -427,15 +408,7 @@ const SharedKeys: FC<{ setLinkedId: (id: string) => void }> = ({ setLinkedId }) 
     note="Non-mail-drop address keys whose mentions link to more than one owner group. Often a couple, or a person and their LLC, without a relation, or a mail drop not yet recorded."
   >
     <Table<Record<string, unknown>>
-      query={`
-        SELECT r.address_key, count(DISTINCT g.group_id) AS groups, list(DISTINCT r.linked_id ORDER BY r.linked_id)[:8] AS linked_ids,
-          list(DISTINCT r.name ORDER BY r.name)[:6] AS example_names
-        FROM name_links r
-        JOIN owner_groups g USING (linked_id)
-        WHERE r.address_key <> ''
-          AND r.address_key NOT IN (SELECT address_key FROM curated_mail_drops)
-        GROUP BY r.address_key HAVING count(DISTINCT g.group_id) > 1
-        ORDER BY groups DESC, r.address_key LIMIT 100`}
+      query={SHARED_ADDRESSES_SQL}
       columns={[
         { key: 'address_key', label: 'Address key' },
         { key: 'groups', label: 'Groups', numeric: true },
@@ -456,7 +429,7 @@ const UnmatchedFacts: FC = () => (
     note="A source changed its spelling, or the key functions changed. These links do nothing until a mention has their evidence key again."
   >
     <Table<Record<string, unknown>>
-      query={`SELECT * FROM name_facts_unmatched ORDER BY decided_on DESC, name_key LIMIT 200`}
+      query={UNMATCHED_SQL}
       columns={[
         { key: 'decided_by', label: 'By' },
         { key: 'name_key', label: 'Name key' },
@@ -475,7 +448,7 @@ const MailDropProposals: FC = () => (
     note="Addresses shared by many unrelated surnames: mailbox stores, offices, apartment buildings without unit numbers. Record one with pnpm names mail-drop so it stops joining names."
   >
     <Table<Record<string, unknown>>
-      query={`SELECT * FROM mail_drop_proposals ORDER BY surnames DESC LIMIT 50`}
+      query={MAIL_DROP_PROPOSALS_SQL}
       columns={[
         { key: 'address_key', label: 'Address key' },
         { key: 'surnames', label: 'Surnames', numeric: true },
@@ -496,10 +469,7 @@ const MailDropProposals: FC = () => (
 const ByReviewer: FC = () => (
   <Section title="Links by reviewer" note="Links in the files, by who made them and their verdict.">
     <Table<Record<string, unknown>>
-      query={`
-        SELECT decided_by, verdict, address_key = '' AS any_address, count(*) AS links,
-          max(decided_on) AS last_decided
-        FROM name_facts GROUP BY ALL ORDER BY links DESC`}
+      query={BY_REVIEWER_SQL}
       columns={[
         { key: 'decided_by', label: 'By' },
         { key: 'verdict', label: 'Verdict' },
@@ -541,11 +511,7 @@ const Lookup: FC<{
       </div>
       {term.length >= 3 && !ID.test(term) && (
         <Table<Record<string, unknown>>
-          query={`
-            SELECT source, role, name, address, name_key, address_key, status, linked_ids, str_active
-            FROM name_mentions_resolved
-            WHERE name ILIKE ${lit(`%${term}%`)} OR address ILIKE ${lit(`%${term}%`)}
-            ORDER BY str_active DESC, name LIMIT 100`}
+          query={mentionsSql(term)}
           columns={[
             { key: 'source', label: 'Source' },
             { key: 'role', label: 'Role' },
@@ -572,7 +538,7 @@ const Detail: FC<{
 }> = ({ linkedId, setLinkedId }) => (
   <div className="flex flex-col gap-3 rounded-md border p-3">
     <Table<Record<string, unknown>>
-      query={`SELECT * EXCLUDE (note, example_names, roles) FROM people_and_orgs WHERE linked_id = ${lit(linkedId)}`}
+      query={personSql(linkedId)}
       columns={[
         { key: 'linked_id', label: 'Id' },
         {
@@ -595,9 +561,7 @@ const Detail: FC<{
       empty={`${linkedId} is not in the files under curated/names/.`}
     />
     <Table<Record<string, unknown>>
-      query={`
-        SELECT linked_id, relation, org_id, decided_by, note FROM org_relations
-        WHERE linked_id = ${lit(linkedId)} OR org_id = ${lit(linkedId)}`}
+      query={relationsSql(linkedId)}
       columns={[
         {
           key: 'linked_id',
@@ -616,10 +580,7 @@ const Detail: FC<{
       empty="No relations."
     />
     <Table<Record<string, unknown>>
-      query={`
-        SELECT source, role, record_key, name, address, community_council, str_active, rule, ids_named
-        FROM name_links WHERE linked_id = ${lit(linkedId)}
-        ORDER BY str_active DESC, role, name LIMIT 500`}
+      query={mentionsOfSql(linkedId)}
       columns={[
         { key: 'source', label: 'Source' },
         { key: 'role', label: 'Role' },

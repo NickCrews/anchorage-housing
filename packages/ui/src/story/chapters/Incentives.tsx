@@ -17,23 +17,12 @@ import { useRow, useRows } from '../../lib/query';
 import { Chapter, ChapterGrid, useStepState } from '../Chapter';
 import { useStory } from '../context';
 import { useStartedMonths } from '../hooks';
-import { revenueCol } from '@anchorage-housing/booking-model/assumptions';
 import { axisProps, Caveat, CATEGORY, ChartBox, COLOR, N, Segmented, Select, tooltipProps } from '../ui';
-import { selectedListingsSql, useXf } from '../xf/context';
+import { BEDROOM_BINS, eachHomeSql, rentByBedroomsSql, rentByOwnerSql, rentSummarySql, type BedroomBin } from '../../queries/story/incentives';
+import { useXf } from '../xf/context';
 import { TABLE_COLUMNS } from '../xf/table';
 import { XfProvider } from '../xf/XfProvider';
 import { XfSide } from '../xf/XfSide';
-
-/** Bedroom bins for entire-home listings; studios count with one bedroom. */
-const BEDROOM_BINS = ['1', '2', '3', '4+'] as const;
-type BedroomBin = (typeof BEDROOM_BINS)[number];
-
-const BEDROOM_BIN_SQL = `CASE
-  WHEN l.bedrooms ILIKE 'studio%' OR l.bedroom_count <= 1 THEN '1'
-  WHEN l.bedroom_count = 2 THEN '2'
-  WHEN l.bedroom_count = 3 THEN '3'
-  WHEN l.bedroom_count >= 4 THEN '4+'
-END`;
 
 /**
  * Monthly long-term rent by bedrooms, editable. The defaults are HUD's
@@ -52,41 +41,13 @@ interface VisualState {
   month: string;
 }
 
-const rentCase = (rent: Record<BedroomBin, number>) => `CASE
-  WHEN l.bedrooms ILIKE 'studio%' OR l.bedroom_count <= 1 THEN ${rent['1']}
-  WHEN l.bedroom_count = 2 THEN ${rent['2']}
-  WHEN l.bedroom_count = 3 THEN ${rent['3']}
-  WHEN l.bedroom_count >= 4 THEN ${rent['4+']}
-END`;
-
-const entireHomeListingsSql = (where: string, month: string, col: string, rent: Record<BedroomBin, number>, costShare: number) => `
-  SELECT m.listing_id, l.name, ${BEDROOM_BIN_SQL} AS bedroom_bin,
-    coalesce(m.${col}, 0) * ${1 - costShare} AS str_net,
-    ${rentCase(rent)} AS rent,
-    l.owner_occupied_exemption, l.owner_name IS NOT NULL AS has_parcel
-  FROM est_listing_months m JOIN est_listings l USING (listing_id)
-  WHERE m.month = DATE '${month}' AND l.listing_kind = 'Entire home'
-    AND ${where}
-    AND ${BEDROOM_BIN_SQL} IS NOT NULL
-`;
-
 export const Incentives: FC = () => {
   const { meta } = useStory();
   const focus = meta?.focusMonthSql ?? '';
   const [rent, setRent] = useState(DEFAULT_RENT);
   const [costShare, setCostShare] = useState(DEFAULT_COST_SHARE);
 
-  const { row: s } = useRow<{ listings: number; beatsRent: number; beatsRentHigh: number; ownerOcc: number; withParcel: number }>(
-    `WITH h AS (${entireHomeListingsSql('true', focus, 'revenue', rent, costShare)}),
-     hi AS (${entireHomeListingsSql('true', focus, 'revenue_high', rent, costShare)})
-     SELECT count(*)::INT AS listings,
-       count(*) FILTER (WHERE str_net > rent) / count(*) AS "beatsRent",
-       (SELECT count(*) FILTER (WHERE str_net > rent) / count(*) FROM hi) AS "beatsRentHigh",
-       count(*) FILTER (WHERE owner_occupied_exemption)::INT AS "ownerOcc",
-       count(*) FILTER (WHERE has_parcel)::INT AS "withParcel"
-     FROM h`,
-    { enabled: !!focus },
-  );
+  const { row: s } = useRow(rentSummarySql({ month: focus, rent, costShare }), { enabled: !!focus });
   const month = meta ? monthName(meta.focusMonth) : '…';
 
   const assumptions = (
@@ -229,14 +190,7 @@ const CAPTION = (
 const Compare: FC<PanelProps> = ({ state, rent, costShare }) => {
   const xf = useXf();
   const { model } = useStory();
-  const { rows, isLoading, error } = useRows<{ bin: string; listings: number; p20: number; p50: number; p80: number; rent: number; beats: number }>(
-    `SELECT bedroom_bin AS bin, count(*)::INT AS listings,
-       quantile_cont(str_net, 0.2) AS p20, quantile_cont(str_net, 0.5) AS p50, quantile_cont(str_net, 0.8) AS p80,
-       any_value(rent) AS rent, count(*) FILTER (WHERE str_net > rent) / count(*) AS beats
-     FROM (${entireHomeListingsSql(selectedListingsSql(xf, 'l'), state.month, revenueCol(model), rent, costShare)})
-     GROUP BY bedroom_bin ORDER BY bedroom_bin`,
-    { enabled: !!state.month },
-  );
+  const { rows, isLoading, error } = useRows(rentByBedroomsSql({ month: state.month, model, rent, costShare }, xf), { enabled: !!state.month });
   const data = rows.map((r) => ({ ...r, label: `${r.bin === '1' ? 'Studio or 1' : r.bin} bedroom${r.bin === '1' ? '' : 's'} (${r.listings})`, err: r.p80 > r.p20 ? [r.p50 - r.p20, r.p80 - r.p50] : null }));
   return (
     <ChartBox isLoading={isLoading} error={error}>
@@ -274,11 +228,7 @@ const Compare: FC<PanelProps> = ({ state, rent, costShare }) => {
 const EachHome: FC<PanelProps> = ({ state, rent, costShare }) => {
   const xf = useXf();
   const { model } = useStory();
-  const { rows, isLoading, error } = useRows<{ name: string; bin: string; rent: number; strNet: number }>(
-    `SELECT name, bedroom_bin AS bin, rent, str_net AS "strNet"
-     FROM (${entireHomeListingsSql(selectedListingsSql(xf, 'l'), state.month, revenueCol(model), rent, costShare)})`,
-    { enabled: !!state.month },
-  );
+  const { rows, isLoading, error } = useRows(eachHomeSql({ month: state.month, model, rent, costShare }, xf), { enabled: !!state.month });
   const xMax = Math.max(...Object.values(rent)) * 1.25;
   const max = xMax * 2.5;
   const byBin = BEDROOM_BINS.map((b) => rows.filter((r) => r.bin === b).map((r) => ({ ...r, strNet: Math.min(r.strNet, max) })));
@@ -338,13 +288,7 @@ const EachHome: FC<PanelProps> = ({ state, rent, costShare }) => {
 const ResidentOwners: FC<PanelProps> = ({ state, rent, costShare }) => {
   const xf = useXf();
   const { model } = useStory();
-  const { rows, isLoading, error } = useRows<{ group: string; listings: number; p50: number; beats: number }>(
-    `SELECT CASE WHEN NOT has_parcel THEN 'Owner not known' WHEN owner_occupied_exemption THEN 'Owner lives there' ELSE 'Owner may live elsewhere' END AS "group",
-       count(*)::INT AS listings, median(str_net) AS p50, count(*) FILTER (WHERE str_net > rent) / count(*) AS beats
-     FROM (${entireHomeListingsSql(selectedListingsSql(xf, 'l'), state.month, revenueCol(model), rent, costShare)})
-     GROUP BY ALL ORDER BY listings DESC`,
-    { enabled: !!state.month },
-  );
+  const { rows, isLoading, error } = useRows(rentByOwnerSql({ month: state.month, model, rent, costShare }, xf), { enabled: !!state.month });
   return (
     <ChartBox isLoading={isLoading} error={error}>
       <ResponsiveContainer width="100%" height="100%">
