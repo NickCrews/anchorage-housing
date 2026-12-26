@@ -58,6 +58,11 @@ jobs:
       - name: Scrape state business licenses and entities + quality gate
         run: node packages/cli/src/cli.ts scrape state-business --db "$DB_PATH" --verbose
 
+      # Links the names in the sources to people and companies; see
+      # "People and organizations" in CONTRIBUTING.md.
+      - name: Link the names
+        run: node packages/cli/src/cli.ts names load --db "$DB_PATH"
+
       # Reached only if the downloads passed their checks and the scrape wrote.
       - name: Publish updated database
         uses: ./.github/actions/publish-db

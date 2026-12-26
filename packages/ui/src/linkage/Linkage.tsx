@@ -635,7 +635,7 @@ const Detail: FC<{
     />
     <Table<Record<string, unknown>>
       query={`
-        SELECT source, role, record_key, name, address, community_council, str_active, linked_by, ids_named
+        SELECT source, role, record_key, name, address, community_council, str_active, rule, ids_named
         FROM name_links WHERE linked_id = ${lit(linkedId)}
         ORDER BY str_active DESC, role, name LIMIT 500`}
       columns={[
@@ -646,7 +646,7 @@ const Detail: FC<{
         { key: 'address', label: 'Address' },
         { key: 'community_council', label: 'Council' },
         { key: 'str_active', label: 'STR' },
-        { key: 'linked_by', label: 'Linked by' },
+        { key: 'rule', label: 'Rule' },
         { key: 'ids_named', label: 'Named', numeric: true },
       ]}
       empty="No mentions."

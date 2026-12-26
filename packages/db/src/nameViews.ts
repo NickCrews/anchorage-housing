@@ -53,6 +53,7 @@ import {
   curatedPeople,
   derivedAddressKeys,
   derivedNameKeys,
+  derivedNameLinks,
   formerStateEntities,
   formerStateVoters,
   propertyParcels,
@@ -108,6 +109,16 @@ export type OrgRelation = (typeof ORG_RELATIONS)[number];
  */
 export const VERDICTS = ['is', 'includes', 'is_not'] as const;
 export type Verdict = (typeof VERDICTS)[number];
+
+/**
+ * What says who a name is, first to last. reviewed_at_address: a reviewer, of
+ * the name at the address. reviewed_name: a reviewer, of the name anywhere.
+ * one_filing: exactly one company at the State has the name, and Alaska
+ * requires distinguishable names. one_voter: exactly one voter with the name
+ * lives or gets mail at the address.
+ */
+export const NAME_RULES = ['reviewed_at_address', 'reviewed_name', 'one_filing', 'one_voter'] as const;
+export type NameRule = (typeof NAME_RULES)[number];
 
 /** A relation, or the columns of one, that has at least the columns `K`. */
 type With<K extends string> = SQLWrapper & { readonly [P in K]: SQLWrapper };
@@ -599,12 +610,13 @@ function properNameSql(name: SQLWrapper): SQL {
     ELSE upper(w[1]) || w[2:] END), ' ')`;
 }
 
-/** Everyone the facts name, with the name to show: a reviewer's, else the State's. */
+/** Everyone the facts or the rules name, with the name to show: a reviewer's, else the State's. */
 const knownLinked = () => {
   const p = aliased(curatedPeople, 'p');
   const o = aliased(curatedOrgs, 'o');
   const f = aliased(nameFacts, 'f');
   const r = aliased(curatedOrgRelations, 'r');
+  const l = aliased(derivedNameLinks, 'l');
   const known = cte(
     'known',
     union(
@@ -613,6 +625,7 @@ const knownLinked = () => {
       select({ linkedId: f.linkedId }, sql`FROM ${f} WHERE ${f.verdict} <> 'is_not' AND ${f.linkedId} <> ${NOBODY}`),
       select({ linkedId: r.linkedId }, sql`FROM ${r}`),
       select({ linkedId: r.orgId }, sql`FROM ${r}`),
+      select({ linkedId: l.linkedId }, sql`FROM ${l}`),
     ),
   );
   const v = aliased(stateVoters, 'v');
@@ -677,7 +690,8 @@ export const linkedNames = defineView(
  * Every mention with who its key is linked to. status: 'linked' to linked_ids,
  * one or the several a name lists; 'conflict' when the facts disagree, with
  * those they name in conflict_ids; 'ignored' for a name that names nobody;
- * 'unlinked' when no fact covers its key.
+ * 'unlinked' when nothing covers its key. rule says what links it
+ * (NAME_RULES): a reviewer's facts outrank the rules.
  *
  * A fact about a name at one address is more specific than one about the name
  * at any address (address_key ''), and the most specific level with a fact
@@ -693,13 +707,14 @@ export const nameMentionsResolved = defineView(
     ...mentionColumns,
     linkedIds: varcharList('linked_ids'),
     conflictIds: varcharList('conflict_ids'),
-    linkedBy: varchar('linked_by'),
+    rule: varchar('rule'),
     status: varchar('status'),
   },
   () => {
     const m = cte('m', select(columnsOf(nameMentions), sql`FROM ${nameMentions}`));
     const k = cte('keys', selectDistinct({ nameKey: m.nameKey, addressKey: m.addressKey }, sql`FROM ${m}`));
     const d = aliased(nameFacts, 'd');
+    const ruled = aliased(derivedNameLinks, 'ruled');
     const c = cte(
       'candidates',
       select(
@@ -746,7 +761,7 @@ export const nameMentionsResolved = defineView(
             WHEN count(*) FILTER (${linked.verdict} = 'is') = 0 THEN 'linked'
             ELSE 'conflict'
           END`,
-          linkedBy: sql`CASE max(${linked.specificity}) WHEN 2 THEN 'name_and_address' ELSE 'name' END`,
+          rule: sql<NameRule>`CASE max(${linked.specificity}) WHEN 2 THEN 'reviewed_at_address' ELSE 'reviewed_name' END`,
         },
         sql`FROM ${linked} GROUP BY ${linked.nameKey}, ${linked.addressKey}`,
       ),
@@ -756,18 +771,21 @@ export const nameMentionsResolved = defineView(
       select(
         {
           ...columnsOf(m),
-          linkedIds: sql`CASE WHEN ${l.status} = 'linked' THEN ${l.linkedIds} END`,
+          linkedIds: sql`CASE WHEN ${l.status} = 'linked' THEN ${l.linkedIds}
+            WHEN ${l.status} IS NULL AND ${ruled.linkedId} IS NOT NULL THEN [${ruled.linkedId}] END`,
           conflictIds: sql`CASE WHEN ${l.status} = 'conflict' THEN ${l.linkedIds} END`,
-          linkedBy: l.linkedBy,
-          status: sql`coalesce(${l.status}, 'unlinked')`,
+          rule: sql`coalesce(${l.rule}, ${ruled.rule})`,
+          status: sql`coalesce(${l.status}, CASE WHEN ${ruled.linkedId} IS NOT NULL THEN 'linked' END, 'unlinked')`,
         },
-        sql`FROM ${m} LEFT JOIN ${l} ON ${l.nameKey} = ${m.nameKey} AND ${l.addressKey} = ${m.addressKey}`,
+        sql`FROM ${m}
+          LEFT JOIN ${l} ON ${l.nameKey} = ${m.nameKey} AND ${l.addressKey} = ${m.addressKey}
+          LEFT JOIN ${ruled} ON ${ruled.nameKey} = ${m.nameKey} AND ${ruled.addressKey} = ${m.addressKey}`,
       ),
     );
   },
   {
     comment:
-      'name_mentions with the people and organizations that name_facts links its evidence key to (linked_ids), and status: linked, conflict, ignored or unlinked.',
+      'name_mentions with the people and organizations its evidence key is linked to (linked_ids), the rule that links it (reviewed_at_address, reviewed_name, one_filing or one_voter), and status: linked, conflict, ignored or unlinked.',
   },
 );
 
@@ -780,7 +798,7 @@ export const nameLinks = defineView(
   'name_links',
   {
     ...mentionColumns,
-    linkedBy: varchar('linked_by'),
+    rule: varchar('rule'),
     linkedId: varchar('linked_id'),
     idsNamed: integer('ids_named'),
   },
@@ -864,6 +882,117 @@ function votersKeyed(words: SQL) {
     { ...columnsOf(v), nameKey: nameKeySql(voterNameSql(v)), addressKey: voterAddressKeySql(v) },
     sql`FROM ${v} WHERE ${nameWordsSql(v.lastName)}[1] IN (${words})`,
   );
+}
+
+/** Words a voter goes by, from a name: 'MARY ANN' is two. */
+const nameWords = (...names: SQLWrapper[]): SQL => sql`list_filter(${sql.join(
+  names.map((n) => nameWordsSql(n)),
+  sql` || `,
+)}, lambda w: w <> '')`;
+
+/**
+ * Work out `derived_name_links` afresh, for the keys no reviewer has linked,
+ * set aside or left in conflict, and without anyone a reviewer ruled out.
+ *
+ * one_filing: the name is a company's in `state_company_names`, and does not
+ * go on to another owner after it.
+ *
+ * one_voter: the address is where the voter lives or gets mail, and the name is
+ * theirs: their first name, surname and suffix, and nothing but those and their
+ * middle name or its initial, with no 'and' or '&' in it. So 'DOE JANE' and 'JANE A DOE' are Jane
+ * Ann Doe where she is the only one it could be. Two voters it could be,
+ * as a father and son, are left to a reviewer, and so is a mail drop. A voter
+ * whose residence is confidential counts as one it could be but is never
+ * linked, since the link could show where they live.
+ *
+ * Only those with a mention besides a State license, or whom a reviewer
+ * linked, are linked: the State licenses all of Alaska, and someone found
+ * nowhere else has no known tie to housing here.
+ */
+export function linkNamesSql(): string {
+  const m = aliased(nameMentions, 'm');
+  const f = aliased(nameFacts, 'f');
+  const covers = (key: With<'nameKey' | 'addressKey'>) =>
+    sql`${f.nameKey} = ${key.nameKey} AND ${f.addressKey} IN (${key.addressKey}, '')`;
+  // A key drops the '&', a repeated word and what follows a '%', so only the name as written shows a second owner.
+  const joined = String.raw`(&|;|/|\bAND\b)\s*\w`;
+  const joinedToCompany = String.raw`(%|\b(LLC|INC|CORP|CO|LP|LTD|TRUST)\b).*(&|;|/|\bAND\b)\s*\w`;
+  const keys = cte(
+    'keys',
+    select(
+      {
+        nameKey: m.nameKey,
+        addressKey: m.addressKey,
+        joined: sql`bool_or(regexp_matches(upper(${m.name}), ${joined}))`,
+        joinedToCompany: sql`bool_or(regexp_matches(upper(${m.name}), ${joinedToCompany}))`,
+      },
+      sql`FROM ${m} WHERE ${m.nameKey} IS NOT NULL
+        AND NOT EXISTS (SELECT 1 FROM ${f} WHERE ${covers(m)} AND ${f.verdict} <> 'is_not')
+        GROUP BY ${m.nameKey}, ${m.addressKey}`,
+    ),
+  );
+  const key = { nameKey: keys.nameKey, addressKey: keys.addressKey };
+  const s = aliased(stateCompanyNames, 's');
+  const byFiling = cte(
+    'by_filing',
+    select(
+      { ...key, linkedId: sql`${ID_PREFIXES.filing} || ${s.entityNumber}`, rule: sql<NameRule>`'one_filing'` },
+      sql`FROM ${keys} JOIN ${s} ON ${s.nameKey} = ${keys.nameKey} WHERE NOT ${keys.joinedToCompany}`,
+    ),
+  );
+  const v = aliased(stateVoters, 'v');
+  const voter = {
+    voterId: v.voterId,
+    isPrivate: residenceIsPrivate(v),
+    needed: sql`${nameWords(v.firstName, v.lastName, v.suffixName)}`,
+    allowed: sql`${nameWords(v.firstName, v.middleName, v.lastName, v.suffixName)}
+      || list_transform(${nameWords(v.middleName)}, lambda w: w[1])`,
+  };
+  const named = sql`nullif(trim(${v.firstName}), '') IS NOT NULL`;
+  const voters = cte(
+    'voters',
+    union(
+      select({ ...voter, addressKey: addressKeySql(residenceSql(v), v.residenceZip) }, sql`FROM ${v} WHERE ${named} AND NOT ${residenceIsPrivate(v)}`),
+      select({ ...voter, addressKey: addressKeySql(v.mailingAddress1, v.mailingZip) }, sql`FROM ${v} WHERE ${named}`),
+    ),
+  );
+  const words = sql`string_split(${keys.nameKey}, ' ')`;
+  const byVoter = cte(
+    'by_voter',
+    select(
+      { ...key, linkedId: sql`${ID_PREFIXES.voter} || min(${voters.voterId})`, rule: sql<NameRule>`'one_voter'` },
+      sql`FROM ${keys} JOIN ${voters} ON ${voters.addressKey} = ${keys.addressKey}
+        WHERE NOT ${keys.joined} AND ${keys.addressKey} <> '' AND ${notAMailDrop(keys.addressKey)}
+          AND list_has_all(${words}, ${voters.needed}) AND list_has_all(${voters.allowed}, ${words})
+        GROUP BY ALL
+        HAVING count(DISTINCT ${voters.voterId}) = 1 AND NOT bool_or(${voters.isPrivate})`,
+    ),
+  );
+  const found = cte('found', unionAll(select(columnsOf(byFiling), sql`FROM ${byFiling}`), select(columnsOf(byVoter), sql`FROM ${byVoter}`)));
+  const fm = aliased(nameMentions, 'fm');
+  const here = cte(
+    'here',
+    union(
+      select({ linkedId: found.linkedId }, sql`FROM ${found} JOIN ${fm} ON ${fm.nameKey} = ${found.nameKey} AND ${fm.addressKey} = ${found.addressKey}
+        WHERE ${fm.source} <> 'state_business_licenses'`),
+      select({ linkedId: f.linkedId }, sql`FROM ${f} WHERE ${f.verdict} <> 'is_not'`),
+    ),
+  );
+  const links = withCtes(
+    [keys, byFiling, voters, byVoter, found, here],
+    select(
+      columnsOf(found),
+      sql`FROM ${found}
+        WHERE ${found.linkedId} IN (SELECT ${here.linkedId} FROM ${here})
+          AND NOT EXISTS (SELECT 1 FROM ${f} WHERE ${covers(found)} AND ${f.linkedId} = ${found.linkedId})
+        QUALIFY count(*) OVER (PARTITION BY ${found.nameKey}, ${found.addressKey}) = 1`,
+    ),
+  );
+  const { nameKey, addressKey, linkedId, rule } = derivedNameLinks;
+  const columns = sql.join([nameKey, addressKey, linkedId, rule].map((c) => sql.identifier(c.name)), sql`, `);
+  return [sql`DELETE FROM ${derivedNameLinks}`, sql`INSERT INTO ${derivedNameLinks} (${columns}) ${renderQuery(links)}`]
+    .map((statement) => `${sqlText(statement)};`)
+    .join('\n');
 }
 
 /** `votersKeyed` as text, for a query built as a string. */
@@ -1916,8 +2045,8 @@ export const nameLinkProposals = defineView(
 );
 
 /**
- * Mentions by source and role: how many are linked, in conflict, not an
- * person or organization, or unlinked; overall and for those behind active short-term rentals.
+ * Mentions by source and role: how many are linked, and of those by a rule
+ * rather than a reviewer, in conflict, naming nobody, or unlinked; overall and for those behind active short-term rentals.
  */
 export const nameLinkStats = defineView(
   'name_link_stats',
@@ -1926,27 +2055,32 @@ export const nameLinkStats = defineView(
     role: varchar('role'),
     mentions: integer('mentions'),
     linked: integer('linked'),
+    linkedByRule: integer('linked_by_rule'),
     conflict: integer('conflict'),
     ignored: integer('ignored'),
     unlinked: integer('unlinked'),
     strMentions: integer('str_mentions'),
     strLinked: integer('str_linked'),
+    strLinkedByRule: integer('str_linked_by_rule'),
     strUnlinked: integer('str_unlinked'),
   },
   () => {
     const m = aliased(nameMentionsResolved, 'm');
     const countWhere = (condition: SQLWrapper) => sql`count(*) FILTER (WHERE ${condition})::INTEGER`;
+    const byRule = sql`${m.status} = 'linked' AND ${m.rule} IN ('one_filing', 'one_voter')`;
     return select(
       {
         source: m.source,
         role: m.role,
         mentions: sql`count(*)::INTEGER`,
         linked: countWhere(sql`${m.status} = 'linked'`),
+        linkedByRule: countWhere(byRule),
         conflict: countWhere(sql`${m.status} = 'conflict'`),
         ignored: countWhere(sql`${m.status} = 'ignored'`),
         unlinked: countWhere(sql`${m.status} = 'unlinked'`),
         strMentions: countWhere(m.strActive),
         strLinked: countWhere(sql`${m.strActive} AND ${m.status} = 'linked'`),
+        strLinkedByRule: countWhere(sql`${m.strActive} AND ${byRule}`),
         strUnlinked: countWhere(sql`${m.strActive} AND ${m.status} = 'unlinked'`),
       },
       sql`FROM ${m} GROUP BY ${m.source}, ${m.role}`,

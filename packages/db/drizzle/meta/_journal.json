@@ -271,15 +271,29 @@
     {
       "idx": 38,
       "version": "7",
-      "when": 1798251186005,
-      "tag": "0038_airbnb_cohosts",
+      "when": 1798246982980,
+      "tag": "0038_name_rules",
       "breakpoints": true
     },
     {
       "idx": 39,
       "version": "7",
-      "when": 1798251200757,
-      "tag": "0039_cohost_views",
+      "when": 1798246996688,
+      "tag": "0039_name_rule_views",
+      "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1798251830992,
+      "tag": "0040_airbnb_cohosts",
+      "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1798251845538,
+      "tag": "0041_cohost_views",
       "breakpoints": true
     }
   ]

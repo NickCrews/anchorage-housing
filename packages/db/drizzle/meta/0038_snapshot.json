@@ -1,5 +1,5 @@
 {
-  "id": "f5e45104-f9ca-463d-8f29-1d578db79935",
+  "id": "50e72123-6477-49a0-be9d-a6a327f9d13f",
   "prevId": "a462d5fa-fbb2-4c70-b0a1-30f0f0e33b45",
   "version": "7",
   "dialect": "postgresql",
@@ -334,18 +334,6 @@
         "registration_text": {
           "name": "registration_text",
           "type": "varchar",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "host_profile_id": {
-          "name": "host_profile_id",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "cohosts": {
-          "name": "cohosts",
-          "type": "STRUCT(host_profile_id BIGINT, name VARCHAR)[]",
           "primaryKey": false,
           "notNull": false
         }
@@ -1450,6 +1438,51 @@
       "indexes": {},
       "foreignKeys": {},
       "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.derived_name_links": {
+      "name": "derived_name_links",
+      "schema": "",
+      "columns": {
+        "name_key": {
+          "name": "name_key",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "address_key": {
+          "name": "address_key",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "linked_id": {
+          "name": "linked_id",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "rule": {
+          "name": "rule",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {
+        "derived_name_links_name_key_address_key_pk": {
+          "name": "derived_name_links_name_key_address_key_pk",
+          "columns": [
+            "name_key",
+            "address_key"
+          ]
+        }
+      },
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},

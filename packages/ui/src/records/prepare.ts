@@ -390,7 +390,7 @@ export const RECORD_TABLES: [name: string, sql: string][] = [
      LEFT JOIN officials o USING (entity_number)
      WHERE w.entity_number IS NOT NULL OR c.entity_number IS NOT NULL OR p.entity_number IS NOT NULL`,
   ],
-  // Why each name in a source, and each voter, is taken for the person or company it is linked to: the reviewed fact that links it.
+  // Why each name in a source, and each voter, is taken for the person or company it is linked to: the reviewed fact that links it, or the rule.
   [
     'records_evidence',
     `WITH named AS (
@@ -401,6 +401,12 @@ export const RECORD_TABLES: [name: string, sql: string][] = [
      JOIN name_facts d ON d.name_key = n.name_key AND d.linked_id = n.linked_id AND d.address_key IN (n.address_key, '') AND d.verdict <> 'is_not'
      -- A fact about the name at its address counts before one about the name anywhere.
      QUALIFY row_number() OVER (PARTITION BY n.source, n.record_key, n.name, n.linked_id ORDER BY d.address_key = '') = 1
+     UNION ALL
+     SELECT source, record_key, linked_id, name,
+            CASE rule WHEN 'one_filing' THEN 'It is the only company at the State with this name.'
+                      ELSE 'They are the only voter with this name who lives or gets mail at the address given.' END,
+            NULL, NULL
+     FROM name_links WHERE rule IN ('one_filing', 'one_voter')
      UNION ALL
      SELECT 'state_voters', v.voter_id, v.person_id, v.voter_name, p.note, p.decided_by, p.decided_on
      FROM person_voters v LEFT JOIN curated_people p USING (person_id)`,

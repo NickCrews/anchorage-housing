@@ -244,12 +244,15 @@ Three different parties, and none is an identity across sources:
 ### People and organizations
 
 Reviewers record in `curated/names/` which person or organization a name is.
-Matching is not automatic. Each source's names are reduced to an evidence key:
+Rules link the names that can be only one. Each source's names are reduced to an evidence key:
 the name with word order, punctuation and company-suffix spelling removed, and
 the mailing address with street abbreviations and unit words normalized. A
 reviewer, a person or an agent, says that a key is someone, includes them among
 others (a couple on one deed), or is not them, and that applies to every mention
-with the key, including ones a later scrape adds. `name_link_proposals` suggests
+with the key, including ones a later scrape adds. Where no reviewer has said, a name is the
+company when exactly one at the State has it, and the voter when exactly one with
+that name lives or gets mail at the address, unless their residence is
+confidential. `name_link_proposals` suggests
 links from shared names, shared addresses that are not mail drops, and the
 owners of a host's listings.
 
@@ -273,8 +276,8 @@ What they can tell you, in `people` and `orgs`:
   exemption, is the best evidence of a primary residence. `mailing_places` is
   where tax notices go, which may be an office, a manager or a mailbox store.
 
-Coverage is what reviewers have done; `name_link_stats` shows it. An
-unlinked mention is not someone of its own: it has not been reviewed.
+`name_link_stats` shows the coverage, by rule and by reviewer. An unlinked
+mention is not someone of its own: nobody has said who it is.
 
 The State's filings name a company's members, managers and officers
 (`state_entity_officials`), and `parcel_owner_officials` follows them from each

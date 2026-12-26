@@ -59,8 +59,8 @@ in `src/workspace/`:
   that is missing or zero says why, from `empty` and `zero` in `records/types.ts`.
 - A company's or trust's badge holds the badges of its owners, trustees and
   managers, each under the word for its role (`records/Badge.tsx`), three levels deep in a profile and two in a cell; a
-  company left closed says how many are behind it. A solid outline is a record a
-  reviewer matched. A dashed one is a name from a source, holding whom the State's
+  company left closed says how many are behind it. A solid outline is a record the
+  name is matched to. A dashed one is a name from a source, holding whom the State's
   filing names; it opens nothing, and a column's `unlinked` says where it comes from.
 - `charts.tsx` charts a column as bars or a histogram, in the headers and in
   the charts panel; clicking a bar or dragging across the histogram filters.

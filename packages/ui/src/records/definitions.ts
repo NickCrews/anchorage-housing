@@ -76,9 +76,9 @@ export const DEFINITIONS: Record<RecordType, Definition> = {
     caution: 'Shows only the name on the account, often just a first name, and only listings in the Muni. Someone who only co-hosts has no record here: their name is on the listing.',
   },
   person: {
-    about: 'One real person whom a reviewer has matched to the names found in different sources. It gathers everything under one record, however each source spells the name.',
+    about: 'One real person, matched to the names found in different sources by a reviewer, or by a rule where only one voter fits the name and address. It gathers everything under one record, however each source spells the name.',
     examples: ['Someone who owns a house in their own name and rents out another through an LLC', 'A manager who hosts dwellings that others own', 'Two spouses who own a house together: two people, both linked to it'],
-    counterexamples: ['An Airbnb account. That is a host, which may belong to a person or a company.', 'An LLC with one owner. The company is its own record, linked to its owner.', 'A name nobody has reviewed yet. It still shows as plain text on the records that give it.'],
+    counterexamples: ['An Airbnb account. That is a host, which may belong to a person or a company.', 'An LLC with one owner. The company is its own record, linked to its owner.', 'A name not matched to anyone yet. It still shows as plain text on the records that give it.'],
     related: [
       { type: 'company', text: 'are owned, managed or held in trust by people.' },
       { type: 'parcel', text: 'are owned by people, some of whom claim one as their primary residence.' },
@@ -88,10 +88,10 @@ export const DEFINITIONS: Record<RecordType, Definition> = {
       { type: 'filing', text: 'name people as members, managers and officers of a company.' },
       { type: 'voter', text: 'are where a person appears on the State’s voter list, which says where they are registered to vote.' },
     ],
-    caution: 'Covers mostly those involved in short-term rentals, not every parcel owner. Every match is a judgment: the magnifying glass on each linked record gives its reason. Where people are is shown only by community council or city.',
+    caution: 'Covers those involved in short-term rentals best, and other parcel owners only where the match is plain. A match can be wrong: the magnifying glass on each linked record gives its reason. Where people are is shown only by community council or city.',
   },
   company: {
-    about: 'One company or trust that a reviewer has matched to the names found in different sources. It can own dwellings, but it does not live anywhere: the people behind it do.',
+    about: 'One company or trust, matched to the names found in different sources by a reviewer, or by a rule where only one company at the State has the name. It can own dwellings, but it does not live anywhere: the people behind it do.',
     examples: ['An LLC written three ways in the parcel records', 'A family trust that holds a house, with its trustees', 'A company that manages rentals for other owners'],
     counterexamples: ['Its filing with the State. That is one source about it, and a trust has none.', 'The people who own it. They are records of their own, linked to it.', 'A trade name on a listing. It may be a person’s or a company’s.'],
     related: [
@@ -102,7 +102,7 @@ export const DEFINITIONS: Record<RecordType, Definition> = {
       { type: 'host', text: 'are Airbnb accounts they run. Their listings lead to the dwellings they host.' },
       { type: 'registration', text: 'are made under a company’s name.' },
     ],
-    caution: 'Covers mostly those involved in short-term rentals. Alaska keeps no public list of trusts, so who is behind one comes from the parcel records.',
+    caution: 'Alaska keeps no public list of trusts, so who is behind one comes from the parcel records.',
   },
   filing: {
     about: 'What a company has told the State of Alaska about itself: its legal name, and who its members, managers and officers are.',
@@ -116,10 +116,10 @@ export const DEFINITIONS: Record<RecordType, Definition> = {
     caution: 'Holds only filings of companies that own a parcel or are tied to a short-term rental. The State’s download leaves out dissolved companies, and members can be companies themselves.',
   },
   voter: {
-    about: 'One entry in the State’s list of registered voters, for a voter whom a reviewer has matched to a person here. Each has an ascension number, which the Division of Elections gives the voter.',
+    about: 'One entry in the State’s list of registered voters, for a voter whose name is in the housing records here. Each has an ascension number, which the Division of Elections gives the voter.',
     examples: ['The entry of a homeowner registered to vote in the council where their house is', 'The entry of a rental’s owner who votes in another Alaska city'],
     counterexamples: ['The person. One person’s record gathers this and every other source.', 'Proof of where someone lives now. A voter can move without registering again.'],
-    related: [{ type: 'person', text: 'appear on a voter record under the name they registered with. A reviewer matches the two by name and address.' }],
-    caution: 'Holds only voters matched to a person here, not the whole list. Party, gender, voting history and street addresses are left out, and a confidential address is not placed at all.',
+    related: [{ type: 'person', text: 'appear on a voter record under the name they registered with. The two are matched by name and address.' }],
+    caution: 'Holds only voters matched to a name in the housing records, not the whole list. Party, gender, voting history and street addresses are left out, and a confidential address is not placed at all.',
   },
 };

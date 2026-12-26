@@ -81,9 +81,6 @@ psnmanual0e98b346-c082-4caa-9591-6b248ce7eab5,trustee_of,orgmanuale6f6c5b4-54e4-
 psnmanual0ebcf5e8-21bf-4841-aa3a-8c0961fc016a,member_of,orgstate10257186,is,2026-12-23,claude,Member in state entity 10257186
 psnmanual00ececad-5a08-48c9-937e-421d071d1841,manages_for,orgstate10174457,is,2026-12-23,claude,Manager in state entity 10174457
 psnmanual0f371cbd-8cd8-48fc-bc65-197055e13489,member_of,orgstate10103311,is,2026-12-23,claude,Member in state entity 10103311
-psnmanual0ff3ffe9-1a1e-44a5-a10d-91a40add4eff,associated_with,orgstate10381623,is,2026-12-23,claude,shares its mailing address
-psnmanual0ff3ffe9-1a1e-44a5-a10d-91a40add4eff,member_of,orgstate10191769,is,2026-12-23,claude,Member in state entity 10191769
-psnmanual0ff3ffe9-1a1e-44a5-a10d-91a40add4eff,member_of,orgstate10381623,is_not,2026-12-23,claude,proposed from a shared mailing address: no document says so
 psnmanual1b904830-5fb9-4e72-a350-7346b43d6123,manages_for,orgstate10029050,is,2026-12-23,claude,Manager in state entity 10029050
 psnmanual1b904830-5fb9-4e72-a350-7346b43d6123,member_of,orgstate10029050,is_not,2026-12-23,claude,proposed from a shared mailing address: no document says so
 psnmanual1bbb9a7b-79b3-4dfd-b6f9-0e082fd4ce70,member_of,orgstate10180900,is,2026-12-23,claude,Member in state entity 10180900
@@ -96,7 +93,6 @@ psnmanual1c03408d-b423-4892-8574-60b38de882e8,associated_with,orgmanualebbeb488-
 psnmanual1c03408d-b423-4892-8574-60b38de882e8,trustee_of,orgmanualebbeb488-7f6e-440a-b2a6-d06eb9aece76,is_not,2026-12-23,claude,proposed from a shared mailing address: no document says so
 psnmanual1d5318dd-901a-439a-a98a-16a8eaaba15d,trustee_of,orgmanual851ac249-4f11-490b-a078-417c40790b7e,is_not,2026-12-23,claude,"the same trust, spelled differently: orgmanualbbb90b96-2164-4dcd-8e42-25d108d445ff"
 psnmanual1d5318dd-901a-439a-a98a-16a8eaaba15d,trustee_of,orgmanualbbb90b96-2164-4dcd-8e42-25d108d445ff,is,2026-12-23,claude,co-trustee in the owner name
-psnmanual1dc99967-ed31-41d3-92d1-cbacae436a9c,trustee_of,orgmanual4fcf1e87-dcc9-4a87-9f55-d32c0ab445cb,is,2026-12-23,claude,named by the trust
 psnmanual1e3ea2bf-0ec5-4ab0-9e3a-78d5b93ceb9e,member_of,orgstate96258,is,2026-12-23,claude,Member in state entity 96258
 psnmanual1eb57619-da14-4587-90e1-090093ef18cb,trustee_of,orgmanualda1bd1da-6f02-4819-88b3-304248a1e566,is,2026-12-23,claude,named by the trust
 psnmanual1f305c4f-2582-4152-87ce-9d2e8f7c5098,member_of,orgstate10331549,is,2026-12-23,claude,Member in state entity 10331549
@@ -121,11 +117,6 @@ psnmanual3ad5a877-f4c0-4104-a234-e85358a8025e,member_of,orgstate10220630,is,2026
 psnmanual3ad5a877-f4c0-4104-a234-e85358a8025e,member_of,orgstate10220633,is,2026-12-23,claude,Member in state entity 10220633
 psnmanual3ad5a877-f4c0-4104-a234-e85358a8025e,member_of,orgstate10220637,is,2026-12-23,claude,Member in state entity 10220637
 psnmanual3ad5a877-f4c0-4104-a234-e85358a8025e,member_of,orgstate10380235,is_not,2026-12-23,claude,proposed from a shared mailing address: no document says so
-psnmanual3b59b3c4-6b60-4bf4-9918-89ddfdd3cff6,associated_with,orgstate96447,is,2026-12-23,claude,shares its mailing address
-psnmanual3b59b3c4-6b60-4bf4-9918-89ddfdd3cff6,manages_for,orgstate96447,is,2026-12-23,claude,Manager in state entity 96447
-psnmanual3b59b3c4-6b60-4bf4-9918-89ddfdd3cff6,manages_for,orgstate10245177,is,2026-12-23,claude,Manager in state entity 10245177
-psnmanual3b59b3c4-6b60-4bf4-9918-89ddfdd3cff6,member_of,orgstate96447,is_not,2026-12-23,claude,proposed from a shared mailing address: no document says so
-psnmanual3b59b3c4-6b60-4bf4-9918-89ddfdd3cff6,member_of,orgstate10245177,is_not,2026-12-23,claude,proposed from a shared mailing address: no document says so
 psnmanual3c3dc736-c7b3-4202-b8ba-db36d3581bd4,member_of,orgstate10133363,is,2026-12-23,claude,Shareholder in state entity 10133363
 psnmanual3c4e7bc4-3b26-43a3-a636-48f9ff84191f,member_of,orgmanualbebd9549-c4af-4405-9391-6c5884289e33,is,2026-12-23,claude,Member in state entity 112899
 psnmanual3e3b6b8c-f586-42ff-b208-f6a98f10f4f2,member_of,orgstate10326576,is,2026-12-23,claude,Member in state entity 10326576
@@ -229,7 +220,6 @@ psnmanual21f40d95-6092-478b-a996-9362ef71c2d9,member_of,orgstate10233156,is,2026
 psnmanual22e47709-7c57-4f7b-85ef-6b7076e5f2d4,manages_for,orgstate10035414,is,2026-12-23,claude,Manager in state entity 10035414
 psnmanual22e47709-7c57-4f7b-85ef-6b7076e5f2d4,manages_for,orgstate10209545,is,2026-12-23,claude,Manager in state entity 10209545
 psnmanual24b1c40b-5546-45ea-96f7-d80c0f74d5ca,member_of,orgstate10187354,is,2026-12-23,claude,Shareholder in state entity 10187354
-psnmanual24f13f9c-9be7-42b5-a941-169af93d95ab,member_of,orgstate10007319,is,2026-12-23,claude,Member in state entity 10007319
 psnmanual24fcd605-38e8-479c-a57a-8f7b33be0589,member_of,orgstate10233156,is,2026-12-23,claude,Member in state entity 10233156
 psnmanual25a45102-f35e-4f3b-acd9-1608d7692c47,member_of,orgstate10294805,is,2026-12-23,claude,Member in state entity 10294805
 psnmanual28aa164a-e40e-4ab6-9677-50ff50274be6,member_of,orgstate10016238,is,2026-12-23,claude,Member in state entity 10016238
@@ -242,15 +232,6 @@ psnmanual38a30083-6291-457b-aabd-471d366fb69c,member_of,orgstate10233739,is,2026
 psnmanual38e9aaf2-f165-4927-8d04-2427c0c7c000,member_of,orgstate10187616,is,2026-12-23,claude,Member in state entity 10187616
 psnmanual40d71bd9-2fdd-4ba5-bf70-8451963d86ab,member_of,orgstate100994,is,2026-12-23,claude,Member in state entity 100994
 psnmanual40ecb782-b215-4da4-a2ad-a12e31b0b2cd,member_of,orgstate10221044,is,2026-12-23,claude,Member in state entity 10221044
-psnmanual42c14cbd-b890-4653-a6db-d62daace6cbf,associated_with,orgmanual3e70f106-8e07-47e5-be28-42721ab7ede5,is_not,2026-12-23,claude,a trustee
-psnmanual42c14cbd-b890-4653-a6db-d62daace6cbf,associated_with,orgmanual57dd4b42-f7b9-4360-8c4f-c439d7dea1ef,is,2026-12-23,claude,shares its mailing address
-psnmanual42c14cbd-b890-4653-a6db-d62daace6cbf,associated_with,orgmanualf0254df7-7708-4aff-9eb8-f4afc82caa67,is_not,2026-12-23,claude,"the same company, spelled differently: orgstate10174547"
-psnmanual42c14cbd-b890-4653-a6db-d62daace6cbf,associated_with,orgstate10174547,is,2026-12-23,claude,shares its mailing address
-psnmanual42c14cbd-b890-4653-a6db-d62daace6cbf,member_of,orgmanual3e70f106-8e07-47e5-be28-42721ab7ede5,is_not,2026-12-23,claude,proposed from a shared mailing address: no document says so
-psnmanual42c14cbd-b890-4653-a6db-d62daace6cbf,member_of,orgmanual57dd4b42-f7b9-4360-8c4f-c439d7dea1ef,is_not,2026-12-23,claude,proposed from a shared mailing address: no document says so
-psnmanual42c14cbd-b890-4653-a6db-d62daace6cbf,member_of,orgmanualf0254df7-7708-4aff-9eb8-f4afc82caa67,is_not,2026-12-23,claude,proposed from a shared mailing address: no document says so
-psnmanual42c14cbd-b890-4653-a6db-d62daace6cbf,member_of,orgstate10174547,is_not,2026-12-23,claude,proposed from a shared mailing address: no document says so
-psnmanual42c14cbd-b890-4653-a6db-d62daace6cbf,trustee_of,orgmanual3e70f106-8e07-47e5-be28-42721ab7ede5,is,2026-12-23,claude,co-trustee in the owner name
 psnmanual42cd7e91-e7af-48e0-81d2-1c6bf0a07821,trustee_of,orgmanualb489cd15-462b-4783-b6be-39a05be7cb5d,is,2026-12-23,claude,named by the trust
 psnmanual42f7bf30-fbfc-4c22-839e-5e489dd65124,trustee_of,orgmanual334053d0-afe9-468c-8833-f1498de30ee1,is,2026-12-23,claude,trustee in the owner name
 psnmanual43eadb45-b74d-43a9-a86d-42a70383e7ec,member_of,orgstate10308199,is,2026-12-23,claude,Member in state entity 10308199
@@ -262,7 +243,6 @@ psnmanual50cba0ff-2399-4404-974b-525397435d38,member_of,orgstate10304956,is,2026
 psnmanual51b5d40b-d05f-4103-a052-67d1d74e7e5a,member_of,orgstate10103135,is,2026-12-23,claude,Member in state entity 10103135
 psnmanual57ae5aae-d97a-402e-b7d1-b6cb4fc3a4ae,trustee_of,orgmanualda1bd1da-6f02-4819-88b3-304248a1e566,is,2026-12-23,claude,named by the trust
 psnmanual59a6f091-9054-4a96-a901-7ffd1293672b,member_of,orgstate10178476,is,2026-12-23,claude,Member in state entity 10178476
-psnmanual59a9fb47-bb7b-498a-944f-ab7339dced1b,member_of,orgstate10355344,is,2026-12-23,claude,Member in state entity 10355344
 psnmanual59b5de61-7e98-4f42-af8d-39ed35a723f7,member_of,orgstate10151784,is,2026-12-23,claude,Member in state entity 10151784
 psnmanual61db1e88-655f-4de8-aeac-50abbb77cda2,member_of,orgstate10195770,is,2026-12-23,claude,Member in state entity 10195770
 psnmanual63a84bad-6a09-4d39-8b04-4f8012dc4114,manages_for,orgstate10013467,is,2026-12-23,claude,Manager in state entity 10013467
@@ -275,14 +255,6 @@ psnmanual65b9b7f2-f68d-4279-b0e0-919572adf5f0,associated_with,orgstate10085723,i
 psnmanual65b9b7f2-f68d-4279-b0e0-919572adf5f0,member_of,orgstate119472,is_not,2026-12-23,claude,proposed from a shared mailing address: no document says so
 psnmanual65b9b7f2-f68d-4279-b0e0-919572adf5f0,member_of,orgstate10085723,is_not,2026-12-23,claude,proposed from a shared mailing address: no document says so
 psnmanual65daa9e1-35f0-427b-a57e-d7cb2d467b75,trustee_of,orgmanual3934efb6-2fe7-4fa0-beda-a61a4968ee25,is,2026-12-23,claude,named by the trust
-psnmanual67a6c507-caaf-45bf-b0bb-b1d71b2087bf,associated_with,orgmanual238a9cfe-b18d-4da3-a370-52f8361216df,is,2026-12-23,claude,shares its mailing address
-psnmanual67a6c507-caaf-45bf-b0bb-b1d71b2087bf,associated_with,orgstate10002872,is,2026-12-23,claude,shares its mailing address
-psnmanual67a6c507-caaf-45bf-b0bb-b1d71b2087bf,associated_with,orgstate10167606,is,2026-12-23,claude,shares its mailing address
-psnmanual67a6c507-caaf-45bf-b0bb-b1d71b2087bf,associated_with,orgstate10325300,is,2026-12-23,claude,shares its mailing address
-psnmanual67a6c507-caaf-45bf-b0bb-b1d71b2087bf,member_of,orgmanual238a9cfe-b18d-4da3-a370-52f8361216df,is_not,2026-12-23,claude,proposed from a shared mailing address: no document says so
-psnmanual67a6c507-caaf-45bf-b0bb-b1d71b2087bf,member_of,orgstate10002872,is_not,2026-12-23,claude,proposed from a shared mailing address: no document says so
-psnmanual67a6c507-caaf-45bf-b0bb-b1d71b2087bf,member_of,orgstate10167606,is_not,2026-12-23,claude,proposed from a shared mailing address: no document says so
-psnmanual67a6c507-caaf-45bf-b0bb-b1d71b2087bf,member_of,orgstate10325300,is_not,2026-12-23,claude,proposed from a shared mailing address: no document says so
 psnmanual69a3e3cb-d6db-4554-85f8-f552d391cd1f,member_of,orgstate10034389,is,2026-12-23,claude,Shareholder in state entity 10034389
 psnmanual69a3e3cb-d6db-4554-85f8-f552d391cd1f,member_of,orgstate10034391,is,2026-12-23,claude,Member in state entity 10034391
 psnmanual69a45327-2663-46a9-993d-578f9df663d1,member_of,orgstate10358705,is,2026-12-23,claude,Member in state entity 10358705
@@ -303,7 +275,6 @@ psnmanual81e864eb-37f9-4de7-90af-4a7b23ccaf03,trustee_of,orgmanual6004be8c-d146-
 psnmanual83ee333f-3e50-43ad-a0a5-00f09a162cb0,trustee_of,orgmanualcabb257a-336c-4e92-9895-5b4e9a922a32,is,2026-12-23,claude,trustee in the owner name
 psnmanual85c9243f-500f-4ee6-9b99-2ed0b5d4801d,member_of,orgstate10257225,is,2026-12-23,claude,Member in state entity 10257225
 psnmanual87cbfe36-e30a-46f1-8202-9c6deab48b47,member_of,orgstate10021270,is,2026-12-23,claude,Member in state entity 10021270
-psnmanual89ed9450-e875-4c9e-a95c-d3d377cff40f,trustee_of,orgmanuale3d94a7e-e39f-41c8-a27c-447e057150a3,is,2026-12-23,claude,named by the trust
 psnmanual92c8a6db-5a3f-4a92-8940-10c5ee262801,manages_for,orgstate10114743,is,2026-12-23,claude,Manager in state entity 10114743
 psnmanual93a11ff5-b3c0-4561-b336-90f9e66f644c,member_of,orgstate10264289,is,2026-12-23,claude,Member in state entity 10264289
 psnmanual94dcb2f5-7491-4a47-af73-412ae8a605b1,member_of,orgstate66426F,is,2026-12-23,claude,Member in state entity 66426F
@@ -321,19 +292,9 @@ psnmanual163b1e42-8592-41db-b5e9-916533a49a1d,member_of,orgstate10216783,is_not,
 psnmanual188ce692-f1b2-4e15-8b52-e90f8d886f97,trustee_of,orgmanual3e70f106-8e07-47e5-be28-42721ab7ede5,is,2026-12-23,claude,co-trustee in the owner name
 psnmanual198a56fa-42a4-40f1-b9df-3d34d24217c8,member_of,orgstate10315267,is,2026-12-23,claude,Member in state entity 10315267
 psnmanual213e24e8-85a9-452c-8a8d-9df7fb5d1cf8,member_of,orgstate10180900,is,2026-12-23,claude,Member in state entity 10180900
-psnmanual215e869b-522c-4257-8689-68cefecfe0cb,member_of,orgstate10362916,is,2026-12-23,claude,Member in state entity 10362916
 psnmanual216e1f70-4665-4437-ba76-897278a7c8bd,trustee_of,orgmanualf76dc29e-ee0f-4a95-917a-5eea33e2f1f1,is,2026-12-23,claude,named by the trust
 psnmanual217e7bc5-a4f5-4bb3-8a75-2b49ee73b500,member_of,orgstate10195486,is,2026-12-23,claude,Member in state entity 10195486
-psnmanual218dbc8a-b55f-44d2-b930-ab7ae289beb0,associated_with,orgmanual1ab75e0e-dfa4-4691-9174-feb3d3e48ef6,is_not,2026-12-23,claude,"the same trust, spelled differently: orgmanual6b824a3b-7c9d-4ecc-8882-23b27543cc94"
-psnmanual218dbc8a-b55f-44d2-b930-ab7ae289beb0,associated_with,orgmanual4f792f32-b292-41b0-b25f-64f7a52b3373,is_not,2026-12-23,claude,"the same trust, spelled differently: orgmanual6b824a3b-7c9d-4ecc-8882-23b27543cc94"
-psnmanual218dbc8a-b55f-44d2-b930-ab7ae289beb0,member_of,orgmanual1ab75e0e-dfa4-4691-9174-feb3d3e48ef6,is_not,2026-12-23,claude,proposed from a shared mailing address: no document says so
-psnmanual218dbc8a-b55f-44d2-b930-ab7ae289beb0,member_of,orgmanual4f792f32-b292-41b0-b25f-64f7a52b3373,is_not,2026-12-23,claude,proposed from a shared mailing address: no document says so
-psnmanual218dbc8a-b55f-44d2-b930-ab7ae289beb0,trustee_of,orgmanual6b824a3b-7c9d-4ecc-8882-23b27543cc94,is,2026-12-23,claude,named by the trust
 psnmanual219a0d1f-c3f3-4c26-b56a-dfe1ab4df6df,member_of,orgmanual2ad845cf-4f6b-4edf-b24a-fa0864210bdb,is,2026-12-23,claude,Member in state entity 108266
-psnmanual0227e5e0-633e-46e2-95c4-4121bb5e81e7,associated_with,orgstate10055816,is,2026-12-23,claude,shares its mailing address
-psnmanual0227e5e0-633e-46e2-95c4-4121bb5e81e7,associated_with,orgstate10109199,is,2026-12-23,claude,shares its mailing address
-psnmanual0227e5e0-633e-46e2-95c4-4121bb5e81e7,member_of,orgstate10055816,is_not,2026-12-23,claude,proposed from a shared mailing address: no document says so
-psnmanual0227e5e0-633e-46e2-95c4-4121bb5e81e7,member_of,orgstate10109199,is_not,2026-12-23,claude,proposed from a shared mailing address: no document says so
 psnmanual233b9300-d600-4b46-96b5-b4c597061b1f,trustee_of,orgmanual0701b8ae-d762-4f77-8eaa-4a89bf1e11d2,is,2026-12-23,claude,named by the trust
 psnmanual244adb17-cec5-4441-800b-af3ef3322fe2,member_of,orgstate10226353,is,2026-12-23,claude,Member in state entity 10226353
 psnmanual244c5030-f076-4d7a-bb7b-3efecc4bcfa0,member_of,orgstate77114D,is,2026-12-23,claude,Member in state entity 77114D
@@ -383,9 +344,6 @@ psnmanual792d310e-e8f6-4044-81b1-a8022adff943,member_of,orgstate10322111,is_not,
 psnmanual799e88a1-4a2a-4658-91bc-384e83b73184,member_of,orgstate10170261,is,2026-12-23,claude,Member in state entity 10170261
 psnmanual818fd1cd-1ef6-4cc3-a29f-7dfc785364a9,trustee_of,orgmanual323af182-d6d6-4d37-a47b-bd2ffbed5cab,is,2026-12-23,claude,named by the trust
 psnmanual854e1efa-13dc-4a42-945a-f1ee05ab2860,manages_for,orgstate10013729,is,2026-12-23,claude,Manager in state entity 10013729
-psnmanual0879fca7-574d-430e-9748-b122eb0c014e,associated_with,orgmanual537d9152-7493-4c9c-b99e-820604c6ee08,is,2026-12-23,claude,shares its mailing address
-psnmanual0879fca7-574d-430e-9748-b122eb0c014e,trustee_of,orgmanual67dc1c33-7307-4849-8fc2-1420c83a4a61,is,2026-12-23,claude,named by the trust
-psnmanual0879fca7-574d-430e-9748-b122eb0c014e,trustee_of,orgmanual537d9152-7493-4c9c-b99e-820604c6ee08,is_not,2026-12-23,claude,proposed from a shared mailing address: no document says so
 psnmanual886a282a-5ac7-4139-806c-bfc2cd65b67b,trustee_of,orgmanuale77ae25c-9086-46ca-a9b1-f770142d4f4c,is,2026-12-23,claude,named by the trust
 psnmanual911d047b-6ed7-410b-b307-cc84219d12da,member_of,orgstate10240613,is,2026-12-23,claude,Member in state entity 10240613
 psnmanual949de850-89bc-4d94-9c79-6b36c474fa1b,member_of,orgstate10280197,is,2026-12-23,claude,Member in state entity 10280197
@@ -442,7 +400,6 @@ psnmanual48372af5-be2f-4320-9074-783c3b7313e1,member_of,orgstate10353405,is,2026
 psnmanual48372af5-be2f-4320-9074-783c3b7313e1,trustee_of,orgmanual951fbd88-b308-4496-a8f3-9f478a2450a7,is_not,2026-12-23,claude,proposed from a shared mailing address: no document says so
 psnmanual056658b8-ed61-4161-b69f-2f1301d534e3,member_of,orgstate10227471,is,2026-12-23,claude,Member in state entity 10227471
 psnmanual074253e3-e6a1-4654-86ac-5feef54f2850,member_of,orgstate10013729,is,2026-12-23,claude,Member in state entity 10013729
-psnmanual74722db7-8d62-4641-85b4-996ac1fcb7db,member_of,orgstate10091304,is,2026-12-23,claude,Member in state entity 10091304
 psnmanual77203b44-bfe4-4eda-918c-f9ca551a620e,associated_with,orgstate10355344,is,2026-12-23,claude,shares its mailing address
 psnmanual77203b44-bfe4-4eda-918c-f9ca551a620e,member_of,orgstate10355344,is_not,2026-12-23,claude,proposed from a shared mailing address: no document says so
 psnmanual90941aa0-c519-4a64-9d23-c30886082cc7,associated_with,orgstate10372711,is,2026-12-23,claude,shares its mailing address
@@ -461,7 +418,6 @@ psnmanual2150829c-24cb-4f48-b6cc-552059d6d7ea,member_of,orgstate10228067,is_not,
 psnmanual3654933c-e4fa-4ff5-b2a6-25417ac91ae6,member_of,orgstate10199178,is,2026-12-23,claude,Member in state entity 10199178
 psnmanual07276535-0fc5-41e6-a44f-f399f1f1206c,member_of,orgstate10118539,is,2026-12-23,claude,Member in state entity 10118539
 psnmanual9747520b-b0fa-4177-9855-5dc3786e5652,member_of,orgstate10166675,is,2026-12-23,claude,Member in state entity 10166675
-psnmanual12493494-e9e1-44f7-a80d-65a068955e23,trustee_of,orgmanual5698c4ab-6b1d-4f0e-a6ea-42b89cfab84b,is,2026-12-23,claude,named by the trust
 psnmanual28432791-c108-4f82-9512-90b3830df7fc,member_of,orgstate10226811,is,2026-12-23,claude,Member in state entity 10226811
 psnmanual28920607-bdf8-4b11-ac0e-140cfff916c7,member_of,orgstate10070218,is,2026-12-23,claude,Member in state entity 10070218
 psnmanual28920607-bdf8-4b11-ac0e-140cfff916c7,member_of,orgstate10212462,is,2026-12-23,claude,Member in state entity 10212462
@@ -529,9 +485,6 @@ psnmanualb305bb80-3d9c-484d-ac6b-b2c8ec4cb592,member_of,orgstate10179420,is,2026
 psnmanualb804fbab-446f-478d-94e7-7782d39d8cf9,member_of,orgstate10093812,is,2026-12-23,claude,Member in state entity 10093812
 psnmanualb915aa36-04e6-4b4b-94aa-b32aa584c0ea,member_of,orgstate10178476,is,2026-12-23,claude,Member in state entity 10178476
 psnmanualb982b842-4dc1-4766-8f14-cd4a72c1427a,member_of,orgstate10159781,is,2026-12-23,claude,Member in state entity 10159781
-psnmanualb4257bca-c87c-4f8e-8430-56b115fbd22b,associated_with,orgstate10109199,is,2026-12-23,claude,shares its mailing address
-psnmanualb4257bca-c87c-4f8e-8430-56b115fbd22b,member_of,orgstate10055816,is,2026-12-23,claude,Member in state entity 10055816
-psnmanualb4257bca-c87c-4f8e-8430-56b115fbd22b,member_of,orgstate10109199,is_not,2026-12-23,claude,proposed from a shared mailing address: no document says so
 psnmanualb65410df-1df8-413b-bfa6-7c6e39e57149,trustee_of,orgmanual27155b3e-2456-4d96-88a6-b61d1bc07df2,is,2026-12-23,claude,named by the trust
 psnmanualb1111915-5b2a-47d5-a8c6-80ba3dfc3896,member_of,orgstate10266465,is,2026-12-23,claude,Member in state entity 10266465
 psnmanualba06f387-2699-435b-9a56-cedb4cca499a,associated_with,orgstate10118539,is,2026-12-23,claude,shares its mailing address
@@ -551,7 +504,6 @@ psnmanualbfe7090c-fb38-4304-b3f2-a922d2312e1d,trustee_of,orgmanuald6834856-b176-
 psnmanualbfff5ca3-b17e-4a6f-9ffb-d0ddd3fa6f8c,member_of,orgstate10294805,is_not,2026-12-23,claude,the same person as psnvoter37378
 psnmanualc2cfe5ec-60a3-4b45-9479-5e5e409663e5,trustee_of,orgmanualadcfaa4b-e41f-4ce0-bb6e-194d94580de1,is,2026-12-23,claude,named by the trust
 psnmanualc4e97581-adfc-40ba-b857-bc2e97dd27f4,member_of,orgstate10368455,is,2026-12-23,claude,Member in state entity 10368455
-psnmanualc8c67b9f-f429-4af3-822a-ddd375797bb0,member_of,orgstate37430D,is,2026-12-23,claude,Shareholder in state entity 37430D
 psnmanualc8f5f5d0-0195-481a-b91f-3d65534384ea,trustee_of,orgmanual65fc9bd9-5349-42b8-99be-e18cf22728fb,is,2026-12-23,claude,named by the trust
 psnmanualc9ff1b7a-4fae-48f6-9199-af755ba2c2e0,member_of,orgstate10283790,is,2026-12-23,claude,Member in state entity 10283790
 psnmanualc54b8d81-7d9e-45c1-ba72-850f6a6083b9,member_of,orgstate10163124,is,2026-12-23,claude,Member in state entity 10163124
@@ -567,8 +519,6 @@ psnmanualc64667b6-e63a-49e0-810a-a36162c00496,member_of,orgstate10091308,is_not,
 psnmanualcc7bd9f8-f590-4e58-b9da-a619dd71ce13,manages_for,orgstate10168283,is,2026-12-23,claude,Manager in state entity 10168283
 psnmanualcd033d87-e62c-4a29-a176-3032c320cea1,member_of,orgstate10212801,is,2026-12-23,claude,Member in state entity 10212801
 psnmanualcd96a482-ccc8-4676-a6a2-1e812fb02de5,member_of,orgstate10216910,is,2026-12-23,claude,Member in state entity 10216910
-psnmanualcfb17763-3144-495e-8790-878e30e300c8,associated_with,orgstate10038320,is,2026-12-23,claude,shares its mailing address
-psnmanualcfb17763-3144-495e-8790-878e30e300c8,member_of,orgstate10038320,is_not,2026-12-23,claude,proposed from a shared mailing address: no document says so
 psnmanuald1a761bd-8575-4ab6-aa3c-228fc25fa6d2,member_of,orgstate10379368,is,2026-12-23,claude,Member in state entity 10379368
 psnmanuald1c3f9ff-d31f-4321-a5e4-04eaf4a092d5,member_of,orgstate10342753,is,2026-12-23,claude,Member in state entity 10342753
 psnmanuald2f6a33f-c191-425e-8575-20a11914944a,member_of,orgstate10260910,is,2026-12-23,claude,Member in state entity 10260910
@@ -603,10 +553,6 @@ psnmanuald288b944-9ed0-43d8-9755-489ca9278384,manages_for,orgstate10035607,is,20
 psnmanuald288b944-9ed0-43d8-9755-489ca9278384,manages_for,orgstate10194769,is,2026-12-23,claude,Manager in state entity 10194769
 psnmanuald1130fc8-2837-4ff0-b1ae-b583f78a022d,member_of,orgstate83189D,is,2026-12-23,claude,Member in state entity 83189D
 psnmanuald2290d29-9cf8-4a0f-ad17-4f8b6e683205,trustee_of,orgmanual27eab091-50bc-4f7e-9a08-af7bccd34f78,is,2026-12-23,claude,named by the trust
-psnmanuald7950cb4-7668-433e-ac8e-0a9188d6d05b,associated_with,orgmanual548ccd7b-4e41-4f9c-8b68-15c9fd8f2a19,is,2026-12-23,claude,shares its mailing address
-psnmanuald7950cb4-7668-433e-ac8e-0a9188d6d05b,trustee_of,orgmanual548ccd7b-4e41-4f9c-8b68-15c9fd8f2a19,is_not,2026-12-23,claude,proposed from a shared mailing address: no document says so
-psnmanualda2fc48d-4bfa-4701-8b79-972065e1ba93,member_of,orgstate10039659,is,2026-12-23,claude,Member in state entity 10039659
-psnmanualda2fc48d-4bfa-4701-8b79-972065e1ba93,trustee_of,orgmanual884d89f7-cef4-4eef-aa67-468724f7a05c,is,2026-12-23,claude,named by the trust
 psnmanualda46d140-896a-48c7-8212-3aad93f26e2d,member_of,orgstate10295891,is,2026-12-23,claude,Member in state entity 10295891
 psnmanualda67547b-2015-479c-9aaa-da285013c843,associated_with,orgstate10362916,is,2026-12-23,claude,shares its mailing address
 psnmanualda67547b-2015-479c-9aaa-da285013c843,member_of,orgstate10362916,is_not,2026-12-23,claude,proposed from a shared mailing address: no document says so
@@ -631,20 +577,14 @@ psnmanualdfe1ec4d-c491-4a7c-9303-7799d6758e6b,member_of,orgstate10345905,is,2026
 psnmanuale1b3f479-5e98-4966-a378-dd7af238f043,associated_with,orgmanual1d4c72f1-c845-4295-b48b-aea62825a986,is,2026-12-23,claude,shares its mailing address
 psnmanuale1b3f479-5e98-4966-a378-dd7af238f043,member_of,orgmanual1d4c72f1-c845-4295-b48b-aea62825a986,is_not,2026-12-23,claude,proposed from a shared mailing address: no document says so
 psnmanuale3a27b98-a79c-4778-81c5-0006fc3a9c67,member_of,orgstate10035176,is,2026-12-23,claude,Member in state entity 10035176
-psnmanuale3e84517-3ac4-4702-b01b-872c2515252f,trustee_of,orgmanual6004be8c-d146-4dcc-a213-8b5cf4b16be3,is,2026-12-23,claude,named by the trust
 psnmanuale4d04b02-7e27-4fad-aef2-8d32bdc87f73,trustee_of,orgmanual5698c4ab-6b1d-4f0e-a6ea-42b89cfab84b,is,2026-12-23,claude,named by the trust
 psnmanuale6facffb-f974-4760-a685-ee3d986e60cf,member_of,orgstate77114D,is,2026-12-23,claude,Member in state entity 77114D
 psnmanuale7ebeb60-74d6-46ed-aebf-1a6971202964,member_of,orgstate10346901,is,2026-12-23,claude,Member in state entity 10346901
-psnmanuale8cb0d0c-397d-4fc7-a761-57d86f75eb64,trustee_of,orgmanual440a8b45-2fb9-47c2-8bd8-b1d0dab3e3ef,is,2026-12-23,claude,named by the trust
 psnmanuale8cbb3a1-9aba-426f-bcb8-9116c531c5d5,member_of,orgstate10100333,is,2026-12-23,claude,Member in state entity 10100333
 psnmanuale9d7daf6-031f-4a1a-b8ab-814c9d58720e,member_of,orgstate10036961,is,2026-12-23,claude,Member in state entity 10036961
 psnmanuale9dc0966-6102-45d9-9e4a-331f319222e3,member_of,orgstate10030428,is,2026-12-23,claude,Member in state entity 10030428
 psnmanuale68de8c1-300f-4e49-b03a-f3675924ef0b,manages_for,orgstate10356844,is,2026-12-23,claude,registered agent in state entity 10356844
 psnmanuale646dbd7-9ded-43c4-b951-039643e9beba,member_of,orgstate10337170,is,2026-12-23,claude,Member in state entity 10337170
-psnmanuale2602cf2-4190-4898-b4b3-c6c085fc3bee,associated_with,orgstate10116171,is,2026-12-23,claude,shares its mailing address
-psnmanuale2602cf2-4190-4898-b4b3-c6c085fc3bee,member_of,orgstate128096,is,2026-12-23,claude,Member in state entity 128096
-psnmanuale2602cf2-4190-4898-b4b3-c6c085fc3bee,member_of,orgstate10008834,is,2026-12-23,claude,Member in state entity 10008834
-psnmanuale2602cf2-4190-4898-b4b3-c6c085fc3bee,member_of,orgstate10116171,is_not,2026-12-23,claude,proposed from a shared mailing address: no document says so
 psnmanuale80477e9-8664-4f49-ba28-5bdfe560059f,associated_with,orgmanual88b9d113-1902-4477-9993-cd4cc05d21ef,is,2026-12-23,claude,shares its mailing address
 psnmanuale80477e9-8664-4f49-ba28-5bdfe560059f,associated_with,orgstate10205920,is,2026-12-23,claude,shares its mailing address
 psnmanuale80477e9-8664-4f49-ba28-5bdfe560059f,associated_with,orgstate10249302,is,2026-12-23,claude,shares its mailing address
@@ -661,8 +601,6 @@ psnmanualeaf06994-03cd-4735-acfb-5da0633a1cc1,manages_for,orgstate10287257,is,20
 psnmanualeb78990e-6870-425c-9961-59ccf295fe6c,associated_with,orgstate10294805,is,2026-12-23,claude,shares its mailing address
 psnmanualeb78990e-6870-425c-9961-59ccf295fe6c,member_of,orgstate10294805,is_not,2026-12-23,claude,proposed from a shared mailing address: no document says so
 psnmanualed0a39c1-da92-4f61-b4b8-5c0121c7c6fd,member_of,orgstate10332688,is,2026-12-23,claude,Member in state entity 10332688
-psnmanualed8c8899-a29f-435d-b73a-29f3dcbb5bf1,member_of,orgstate10360452,is,2026-12-23,claude,Member in state entity 10360452
-psnmanualed8c8899-a29f-435d-b73a-29f3dcbb5bf1,member_of,orgstate10360456,is,2026-12-23,claude,Member in state entity 10360456
 psnmanualed367285-9b9b-4809-9e0b-28d04d441a97,trustee_of,orgmanual64909264-5ea8-4a28-bde0-550210456075,is,2026-12-23,claude,named by the trust
 psnmanualee014ea2-9103-4488-acf8-0d8b0871aeac,member_of,orgstate10294805,is,2026-12-23,claude,Member in state entity 10294805
 psnmanualeef978a3-c237-4b07-ba09-cec0194f5168,trustee_of,orgmanual548ccd7b-4e41-4f9c-8b68-15c9fd8f2a19,is_not,2026-12-23,claude,owns the other half in their own name
@@ -725,28 +663,74 @@ psnmanualff50b094-ae27-4cd6-94e4-99f3615f07a6,member_of,orgstate10361817,is,2026
 psnmanualff84cec2-8235-462f-943f-5c28d6f39e9c,associated_with,orgstate73527D,is,2026-12-23,claude,shares its mailing address
 psnmanualff84cec2-8235-462f-943f-5c28d6f39e9c,member_of,orgstate73527D,is_not,2026-12-23,claude,proposed from a shared mailing address: no document says so
 psnmanualff68534a-d9ee-469f-a323-ef3ed2c72d6c,member_of,orgstate10075794,is,2026-12-23,claude,Member in state entity 10075794
+psnvoter15406,associated_with,orgmanual1ab75e0e-dfa4-4691-9174-feb3d3e48ef6,is_not,2026-12-23,claude,"the same trust, spelled differently: orgmanual6b824a3b-7c9d-4ecc-8882-23b27543cc94"
+psnvoter15406,associated_with,orgmanual4f792f32-b292-41b0-b25f-64f7a52b3373,is_not,2026-12-23,claude,"the same trust, spelled differently: orgmanual6b824a3b-7c9d-4ecc-8882-23b27543cc94"
+psnvoter15406,member_of,orgmanual1ab75e0e-dfa4-4691-9174-feb3d3e48ef6,is_not,2026-12-23,claude,proposed from a shared mailing address: no document says so
+psnvoter15406,member_of,orgmanual4f792f32-b292-41b0-b25f-64f7a52b3373,is_not,2026-12-23,claude,proposed from a shared mailing address: no document says so
+psnvoter15406,trustee_of,orgmanual6b824a3b-7c9d-4ecc-8882-23b27543cc94,is,2026-12-23,claude,named by the trust
 psnvoter37378,member_of,orgstate10294805,is,2026-12-23,claude,Member in state entity 10294805
+psnvoter77716,associated_with,orgmanual537d9152-7493-4c9c-b99e-820604c6ee08,is,2026-12-23,claude,shares its mailing address
+psnvoter77716,trustee_of,orgmanual67dc1c33-7307-4849-8fc2-1420c83a4a61,is,2026-12-23,claude,named by the trust
+psnvoter77716,trustee_of,orgmanual537d9152-7493-4c9c-b99e-820604c6ee08,is_not,2026-12-23,claude,proposed from a shared mailing address: no document says so
+psnvoter98169,trustee_of,orgmanual6004be8c-d146-4dcc-a213-8b5cf4b16be3,is,2026-12-23,claude,named by the trust
 psnvoter114581,member_of,orgstate83619D,is,2026-12-23,claude,Member in state entity 83619D
+psnvoter156781,trustee_of,orgmanual5698c4ab-6b1d-4f0e-a6ea-42b89cfab84b,is,2026-12-23,claude,named by the trust
+psnvoter257879,member_of,orgstate10039659,is,2026-12-23,claude,Member in state entity 10039659
+psnvoter257879,trustee_of,orgmanual884d89f7-cef4-4eef-aa67-468724f7a05c,is,2026-12-23,claude,named by the trust
 psnvoter385275,member_of,orgstate10267245,is,2026-12-23,claude,Member in state entity 10267245
 psnvoter392655,trustee_of,orgmanualaa97439d-93a0-4981-8f64-fe1c4fe02dbe,is,2026-12-23,claude,trustee in the owner name
 psnvoter405285,member_of,orgstate10199605,is,2026-12-23,claude,Member in state entity 10199605
+psnvoter414591,member_of,orgstate37430D,is,2026-12-23,claude,Shareholder in state entity 37430D
 psnvoter486468,member_of,orgstate10112388,is,2026-12-23,claude,Member in state entity 10112388
+psnvoter587279,trustee_of,orgmanuale3d94a7e-e39f-41c8-a27c-447e057150a3,is,2026-12-23,claude,named by the trust
 psnvoter608988,member_of,orgstate10093980,is,2026-12-23,claude,Member in state entity 10093980
+psnvoter649757,member_of,orgstate10362916,is,2026-12-23,claude,Member in state entity 10362916
 psnvoter652533,member_of,orgstate94645,is,2026-12-23,claude,Member in state entity 94645
 psnvoter661366,member_of,orgstate10083927,is,2026-12-23,claude,Member in state entity 10083927
 psnvoter661366,member_of,orgstate10090858,is,2026-12-23,claude,Member in state entity 10090858
 psnvoter661366,member_of,orgstate10108635,is,2026-12-23,claude,Member in state entity 10108635
 psnvoter672616,member_of,orgstate10313802,is,2026-12-23,claude,Member in state entity 10313802
+psnvoter700762,associated_with,orgmanual3e70f106-8e07-47e5-be28-42721ab7ede5,is_not,2026-12-23,claude,a trustee
+psnvoter700762,associated_with,orgmanual57dd4b42-f7b9-4360-8c4f-c439d7dea1ef,is,2026-12-23,claude,shares its mailing address
+psnvoter700762,associated_with,orgmanualf0254df7-7708-4aff-9eb8-f4afc82caa67,is_not,2026-12-23,claude,"the same company, spelled differently: orgstate10174547"
+psnvoter700762,associated_with,orgstate10174547,is,2026-12-23,claude,shares its mailing address
+psnvoter700762,member_of,orgmanual3e70f106-8e07-47e5-be28-42721ab7ede5,is_not,2026-12-23,claude,proposed from a shared mailing address: no document says so
+psnvoter700762,member_of,orgmanual57dd4b42-f7b9-4360-8c4f-c439d7dea1ef,is_not,2026-12-23,claude,proposed from a shared mailing address: no document says so
+psnvoter700762,member_of,orgmanualf0254df7-7708-4aff-9eb8-f4afc82caa67,is_not,2026-12-23,claude,proposed from a shared mailing address: no document says so
+psnvoter700762,member_of,orgstate10174547,is_not,2026-12-23,claude,proposed from a shared mailing address: no document says so
+psnvoter700762,trustee_of,orgmanual3e70f106-8e07-47e5-be28-42721ab7ede5,is,2026-12-23,claude,co-trustee in the owner name
+psnvoter703952,associated_with,orgstate10381623,is,2026-12-23,claude,shares its mailing address
+psnvoter703952,member_of,orgstate10191769,is,2026-12-23,claude,Member in state entity 10191769
+psnvoter703952,member_of,orgstate10381623,is_not,2026-12-23,claude,proposed from a shared mailing address: no document says so
 psnvoter721821,member_of,orgstate10251996,is,2026-12-23,claude,Member in state entity 10251996
 psnvoter742729,member_of,orgstate10036068,is,2026-12-23,claude,Shareholder in state entity 10036068
+psnvoter748664,associated_with,orgmanual238a9cfe-b18d-4da3-a370-52f8361216df,is,2026-12-23,claude,shares its mailing address
+psnvoter748664,associated_with,orgstate10002872,is,2026-12-23,claude,shares its mailing address
+psnvoter748664,associated_with,orgstate10167606,is,2026-12-23,claude,shares its mailing address
+psnvoter748664,associated_with,orgstate10325300,is,2026-12-23,claude,shares its mailing address
+psnvoter748664,member_of,orgmanual238a9cfe-b18d-4da3-a370-52f8361216df,is_not,2026-12-23,claude,proposed from a shared mailing address: no document says so
+psnvoter748664,member_of,orgstate10002872,is_not,2026-12-23,claude,proposed from a shared mailing address: no document says so
+psnvoter748664,member_of,orgstate10167606,is_not,2026-12-23,claude,proposed from a shared mailing address: no document says so
+psnvoter748664,member_of,orgstate10325300,is_not,2026-12-23,claude,proposed from a shared mailing address: no document says so
 psnvoter751144,member_of,orgstate10074243,is,2026-12-23,claude,Member in state entity 10074243
+psnvoter756568,trustee_of,orgmanual440a8b45-2fb9-47c2-8bd8-b1d0dab3e3ef,is,2026-12-23,claude,named by the trust
 psnvoter777875,member_of,orgstate10297788,is,2026-12-23,claude,Member in state entity 10297788
+psnvoter810661,associated_with,orgstate96447,is,2026-12-23,claude,shares its mailing address
+psnvoter810661,manages_for,orgstate96447,is,2026-12-23,claude,Manager in state entity 96447
+psnvoter810661,manages_for,orgstate10245177,is,2026-12-23,claude,Manager in state entity 10245177
+psnvoter810661,member_of,orgstate96447,is_not,2026-12-23,claude,proposed from a shared mailing address: no document says so
+psnvoter810661,member_of,orgstate10245177,is_not,2026-12-23,claude,proposed from a shared mailing address: no document says so
 psnvoter825398,member_of,orgstate10345469,is,2026-12-23,claude,Member in state entity 10345469
+psnvoter828531,member_of,orgstate10355344,is,2026-12-23,claude,Member in state entity 10355344
 psnvoter831658,member_of,orgstate10140226,is,2026-12-23,claude,Member in state entity 10140226
 psnvoter831658,member_of,orgstate10140227,is,2026-12-23,claude,Member in state entity 10140227
 psnvoter846291,member_of,orgstate10270690,is,2026-12-23,claude,Member in state entity 10270690
 psnvoter863102,member_of,orgstate10189427,is,2026-12-23,claude,Member in state entity 10189427
 psnvoter863137,member_of,orgstate10272082,is,2026-12-23,claude,Member in state entity 10272082
+psnvoter867538,associated_with,orgstate10116171,is,2026-12-23,claude,shares its mailing address
+psnvoter867538,member_of,orgstate128096,is,2026-12-23,claude,Member in state entity 128096
+psnvoter867538,member_of,orgstate10008834,is,2026-12-23,claude,Member in state entity 10008834
+psnvoter867538,member_of,orgstate10116171,is_not,2026-12-23,claude,proposed from a shared mailing address: no document says so
 psnvoter868862,member_of,orgstate10166893,is,2026-12-23,claude,Shareholder in state entity 10166893
 psnvoter886262,member_of,orgstate10348379,is,2026-12-23,claude,Member in state entity 10348379
 psnvoter894364,member_of,orgstate10166241,is,2026-12-23,claude,Member in state entity 10166241
@@ -770,6 +754,12 @@ psnvoter997359,member_of,orgstate10147966,is,2026-12-23,claude,Member in state e
 psnvoter1004404,member_of,orgstate10166241,is,2026-12-23,claude,Member in state entity 10166241
 psnvoter1004404,member_of,orgstate10280934,is,2026-12-23,claude,Member in state entity 10280934
 psnvoter1006572,member_of,orgstate10262891,is,2026-12-23,claude,Member in state entity 10262891
+psnvoter1011047,associated_with,orgstate10055816,is,2026-12-23,claude,shares its mailing address
+psnvoter1011047,associated_with,orgstate10109199,is,2026-12-23,claude,shares its mailing address
+psnvoter1011047,member_of,orgstate10055816,is_not,2026-12-23,claude,proposed from a shared mailing address: no document says so
+psnvoter1011047,member_of,orgstate10109199,is_not,2026-12-23,claude,proposed from a shared mailing address: no document says so
+psnvoter1080530,member_of,orgstate10360452,is,2026-12-23,claude,Member in state entity 10360452
+psnvoter1080530,member_of,orgstate10360456,is,2026-12-23,claude,Member in state entity 10360456
 psnvoter1084911,member_of,orgstate10258239,is,2026-12-23,claude,Member in state entity 10258239
 psnvoter1087261,member_of,orgstate10204796,is,2026-12-23,claude,Member in state entity 10204796
 psnvoter1096232,member_of,orgstate10204067,is,2026-12-23,claude,Member in state entity 10204067
@@ -778,9 +768,13 @@ psnvoter1112693,member_of,orgmanuala83f42a5-ce7e-4b22-951e-a2c4816d2433,is,2026-
 psnvoter1119526,member_of,orgstate10151784,is,2026-12-23,claude,Member in state entity 10151784
 psnvoter1119526,member_of,orgstate10173568,is,2026-12-23,claude,Member in state entity 10173568
 psnvoter1119526,member_of,orgstate10326585,is,2026-12-23,claude,Member and manager in state entity 10326585
+psnvoter1124235,trustee_of,orgmanual4fcf1e87-dcc9-4a87-9f55-d32c0ab445cb,is,2026-12-23,claude,named by the trust
 psnvoter1131336,member_of,orgstate10029050,is,2026-12-23,claude,Member in state entity 10029050
 psnvoter1133828,member_of,orgmanuala83f42a5-ce7e-4b22-951e-a2c4816d2433,is,2026-12-23,claude,50% member in state filing 10184868
+psnvoter1152571,member_of,orgstate10007319,is,2026-12-23,claude,Member in state entity 10007319
 psnvoter1169481,trustee_of,orgmanualdbb7e62c-fe58-4c61-ae06-be93f5a7c87b,is,2026-12-23,claude,named by the trust
+psnvoter1169943,associated_with,orgmanual548ccd7b-4e41-4f9c-8b68-15c9fd8f2a19,is,2026-12-23,claude,shares its mailing address
+psnvoter1169943,trustee_of,orgmanual548ccd7b-4e41-4f9c-8b68-15c9fd8f2a19,is_not,2026-12-23,claude,proposed from a shared mailing address: no document says so
 psnvoter1170010,member_of,orgstate10166928,is,2026-12-23,claude,Member in state entity 10166928
 psnvoter1192325,member_of,orgstate10238361,is,2026-12-23,claude,Member in state entity 10238361
 psnvoter1196374,member_of,orgstate10345136,is,2026-12-23,claude,Member in state entity 10345136
@@ -794,9 +788,15 @@ psnvoter1272498,member_of,orgstate10217824,is,2026-12-23,claude,Member in state 
 psnvoter1279409,member_of,orgstate10262711,is,2026-12-23,claude,Member in state entity 10262711
 psnvoter1303660,member_of,orgstate10176828,is,2026-12-23,claude,Member in state entity 10176828
 psnvoter1305365,member_of,orgstate10337170,is,2026-12-23,claude,Member in state entity 10337170
+psnvoter1311126,associated_with,orgstate10109199,is,2026-12-23,claude,shares its mailing address
+psnvoter1311126,member_of,orgstate10055816,is,2026-12-23,claude,Member in state entity 10055816
+psnvoter1311126,member_of,orgstate10109199,is_not,2026-12-23,claude,proposed from a shared mailing address: no document says so
 psnvoter1317755,member_of,orgstate10303600,is,2026-12-23,claude,Member in state entity 10303600
+psnvoter1323688,member_of,orgstate10091304,is,2026-12-23,claude,Member in state entity 10091304
 psnvoter1351824,member_of,orgstate10337712,is,2026-12-23,claude,Member in state entity 10337712
 psnvoter1355938,member_of,orgstate10337712,is,2026-12-23,claude,Member in state entity 10337712
+psnvoter1379295,associated_with,orgstate10038320,is,2026-12-23,claude,shares its mailing address
+psnvoter1379295,member_of,orgstate10038320,is_not,2026-12-23,claude,proposed from a shared mailing address: no document says so
 psnvoter1423441,member_of,orgstate99359,is,2026-12-23,claude,Member and manager in state entity 99359
 psnvoter1435224,member_of,orgstate10307985,is,2026-12-23,claude,Member in state entity 10307985
 psnvoter1467808,member_of,orgstate10326721,is,2026-12-23,claude,Shareholder in state entity 10326721
