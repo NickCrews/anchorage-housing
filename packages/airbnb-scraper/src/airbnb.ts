@@ -197,8 +197,8 @@ export interface HostCard {
 }
 
 /**
- * One card per distinct host, from a run's listing pages. A page with a host
- * id but no card counts as no reading. A host with twelve listings was read
+ * One card per distinct host, by account id, from a run's listing pages. A page
+ * with a host id but no card counts as no reading. A host with twelve listings was read
  * twelve times; if the readings differ (a profile edited mid-run, or
  * `timeAsHost` crossing a month), the lowest listing id's reading wins, so a
  * re-run records the same thing.
@@ -206,17 +206,17 @@ export interface HostCard {
 export function collectHostCards(pages: ReadonlyMap<ListingId, Listing>): Map<string, HostCard> {
   const readings = new Map<string, Array<{ listingId: bigint; card: HostCard }>>();
   for (const [listingId, page] of pages) {
-    const host = page.host;
-    if (host === null || (host.name === null && host.timeAsHost === null)) continue;
+    const { host } = page;
+    if (host.accountId === null || (host.name === null && host.timeAsHost === null)) continue;
     const card: HostCard = {
       name: host.name,
       about: host.about,
       timeAsHostYears: host.timeAsHost?.years ?? null,
       timeAsHostMonths: host.timeAsHost?.months ?? null,
     };
-    const list = readings.get(host.id) ?? [];
+    const list = readings.get(host.accountId) ?? [];
     list.push({ listingId: BigInt(listingId), card });
-    readings.set(host.id, list);
+    readings.set(host.accountId, list);
   }
   const cards = new Map<string, HostCard>();
   for (const [hostId, seen] of readings) {

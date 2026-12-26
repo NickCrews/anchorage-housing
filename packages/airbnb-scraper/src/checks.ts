@@ -28,7 +28,7 @@ const MAX_PAGE_FAILURE_RATE = 0.25;
 /**
  * The share of active, page-read listings with a value below which the run
  * fails, for each page field every listing has: `host_id`, `listing_type`,
- * `building_type`, `guest_capacity`, `beds`, `bathrooms`, and photos. Every
+ * `building_type`, `beds`, `bathrooms`, and photos. Every
  * real page sampled (41 for the host, 34 for `building_type`, 44 for the rest)
  * yielded each one, so a shortfall means the extraction broke.
  */
@@ -279,7 +279,6 @@ export async function runChecks(
       ['host_id', minShare],
       ['listing_type', minShare],
       ['building_type', minShare],
-      ['guest_capacity', minShare],
       ['beds', minShare],
       ['bedrooms', MIN_BEDROOMS_SHARE],
       ['bathrooms', minShare],

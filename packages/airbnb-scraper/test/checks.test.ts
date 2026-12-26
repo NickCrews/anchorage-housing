@@ -32,7 +32,6 @@ function emptyPageStats(): PageFetchStats {
     registered: 0,
     withHostId: 0,
     withListingType: 0,
-    withGuestCapacity: 0,
     withBeds: 0,
     withBedrooms: 0,
     withBathrooms: 0,
@@ -181,7 +180,6 @@ const PAGE_FIELD_CHECKS = [
   'host_id_coverage',
   'listing_type_coverage',
   'building_type_coverage',
-  'guest_capacity_coverage',
   'beds_coverage',
   'bedrooms_coverage',
   'bathrooms_coverage',
@@ -199,7 +197,6 @@ it.each([
   ['host_id_coverage', { hostId: null }],
   ['listing_type_coverage', { listingType: null }],
   ['building_type_coverage', { buildingType: null }],
-  ['guest_capacity_coverage', { guestCapacity: null }],
   ['beds_coverage', { beds: null }],
   ['bathrooms_coverage', { bathrooms: null }],
 ] as const)('fails %s when half the pages lack the field', async (name, missing) => {

@@ -50,13 +50,14 @@ export interface TestPage {
   locationExactAddress?: string | null;
   /** The "Registration Details" text. */
   registration?: string | null;
+  /** The host's account id. */
   hostId?: string | null;
   /** Null: the page names its host but shows no card. */
   hostCard?: HostCard | null;
   listingType?: RoomType | null;
   /** Airbnb's propertyType; any string, so a test can send one outside BUILDING_TYPES. */
   buildingType?: string | null;
-  guestCapacity?: number | null;
+  guestCapacity?: number;
   beds?: number | null;
   bedrooms?: string | null;
   bathrooms?: string | null;
@@ -67,43 +68,44 @@ export function page(listingId: string, fields: Omit<TestPage, 'listingId'> = {}
   return { listingId, ...fields };
 }
 
+/** The id Airbnb gives an account as a host or co-host: another number than its account id. */
+export function profileId(accountId: string): string {
+  return String(1_460_000_000_000_000_000n + BigInt(accountId));
+}
+
 function toListing(p: TestPage): Listing {
   const hostId = p.hostId ?? null;
   const card = p.hostCard ?? null;
   return {
     id: p.listingId,
-    location:
-      p.locationIsExact === undefined && p.locationSubtitle === undefined && p.locationVerified === undefined
-        ? null
-        : {
-            lat: 61.2,
-            lng: -149.9,
-            exact: p.locationIsExact ?? null,
-            subtitle: p.locationSubtitle ?? null,
-            verified: p.locationVerified ?? null,
-          },
+    location: {
+      lat: 61.2,
+      lng: -149.9,
+      exact: p.locationIsExact ?? null,
+      subtitle: p.locationSubtitle ?? null,
+      verified: p.locationVerified ?? null,
+    },
     address: p.locationExactAddress ?? null,
     roomType: p.listingType ?? null,
     roomTypeText: null,
     propertyType: null,
     propertyTypeText: p.buildingType ?? null,
-    guestCapacity: p.guestCapacity ?? null,
+    guestCapacity: p.guestCapacity ?? 2,
     beds: p.beds ?? null,
     bedrooms: p.bedrooms == null ? null : { count: null, text: p.bedrooms },
     bathrooms: p.bathrooms == null ? null : { count: null, access: null, text: p.bathrooms },
     registration: p.registration ?? null,
-    host:
-      hostId === null
-        ? null
-        : {
-            id: hostId,
-            name: card?.name ?? null,
-            about: card?.about ?? null,
-            timeAsHost:
-              card && card.timeAsHostYears !== null && card.timeAsHostMonths !== null
-                ? { years: card.timeAsHostYears, months: card.timeAsHostMonths }
-                : null,
-          },
+    host: {
+      id: profileId(hostId ?? '0'),
+      accountId: hostId,
+      name: card?.name ?? null,
+      about: card?.about ?? null,
+      timeAsHost:
+        card && card.timeAsHostYears !== null && card.timeAsHostMonths !== null
+          ? { years: card.timeAsHostYears, months: card.timeAsHostMonths }
+          : null,
+    },
+    cohosts: [],
     photoUrls: p.photoUrls ?? [],
     amenities: null,
   };

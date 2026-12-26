@@ -93,12 +93,12 @@ export async function recordObservations(
         priceHintPerNight: priced?.nightly ?? null,
         priceNights: priced?.nights ?? null,
         pageFetchOk: page !== undefined,
-        locationIsExact: page?.location?.exact ?? null,
+        locationIsExact: page?.location.exact ?? null,
         locationExactAddress: page?.address ?? null,
-        locationSubtitle: page?.location?.subtitle ?? null,
-        locationVerified: page?.location?.verified ?? null,
+        locationSubtitle: page?.location.subtitle ?? null,
+        locationVerified: page?.location.verified ?? null,
         registrationId: page ? registrationId(page.registration) : null,
-        hostId: page?.host ? BigInt(page.host.id) : null,
+        hostId: page?.host.accountId ? BigInt(page.host.accountId) : null,
         listingType: page?.roomType ?? null,
         guestCapacity: page?.guestCapacity ?? null,
         beds: page?.beds ?? null,
@@ -205,7 +205,6 @@ export interface PageFetchStats {
   registered: number;
   withHostId: number;
   withListingType: number;
-  withGuestCapacity: number;
   withBeds: number;
   withBedrooms: number;
   withBathrooms: number;
@@ -220,16 +219,15 @@ export function summarizePages(attempted: number, pages: ReadonlyMap<ListingId, 
   return {
     attempted,
     failed: attempted - ok.length,
-    exactLocated: count((page) => page.location?.exact === true),
+    exactLocated: count((page) => page.location.exact === true),
     registered: count((page) => registrationId(page.registration) !== null),
-    withHostId: count((page) => page.host !== null),
+    withHostId: count((page) => page.host.accountId !== null),
     withListingType: count((page) => page.roomType !== null),
-    withGuestCapacity: count((page) => page.guestCapacity !== null),
     withBeds: count((page) => page.beds !== null),
     withBedrooms: count((page) => page.bedrooms !== null),
     withBathrooms: count((page) => page.bathrooms !== null),
     withPhotos: count((page) => page.photoUrls.length > 0),
-    withExactFlag: count((page) => page.location !== null && page.location.exact !== null),
+    withExactFlag: count((page) => page.location.exact !== null),
   };
 }
 

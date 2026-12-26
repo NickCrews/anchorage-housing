@@ -16,7 +16,7 @@
   "dependencies": {
     "@anchorage-housing/db": "workspace:*",
     "@anchorage-housing/utils": "workspace:*",
-    "airbnb-dlp": "^6.0.0"
+    "airbnb-dlp": "^7.1.0"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",
