@@ -5,9 +5,9 @@ Investigated 2026-12-27. Nothing was scraped or stored.
 **Summary:** Vrbo's data fits the listing, calendar and review model, and its
 pages show the Muni's registration id, so listings on both sites can be tied to
 one dwelling. It does not fit the host model: no source seen gives a host
-account id, and there are no co-hosts. The blocker is access. Vrbo answers
-automated requests with a bot challenge, its terms forbid scraping, and
-Expedia's partner API forbids redistribution.
+account id, and there are no co-hosts. The blocker is access. Vrbo answered
+plain requests with a bot challenge, and Expedia's partner API forbids
+redistribution.
 
 ## Size
 
@@ -53,8 +53,11 @@ AMC 10.90.020 requires the id on every hosting platform.
 | Paid scrapers | SerpApi and several Apify actors sell the data; Apify prices seen were $2.50 to $5 per 1,000 rows, a few dollars per pass over Anchorage. They get past the challenge on the buyer's behalf, so the terms question remains. |
 | A person's own browser | How the Facebook posts are collected. Same terms question, and hard to run daily. |
 
-[scraping-cloudflare.md](../../scraping-cloudflare.md) says not to get past a
-challenge by imitating a browser. The same applies here.
+Airbnb's [terms](https://www.airbnb.com/help/article/2908) also forbid "bots,
+crawlers, scrapers, or other automated means", so terms do not separate the two
+sites. The bot challenge does: Airbnb serves airbnb-dlp, which sends Chrome's TLS
+fingerprint and stops when it meets a challenge. Whether Vrbo would serve the same
+client was not tested.
 
 ## Fit with the Airbnb model
 

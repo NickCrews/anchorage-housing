@@ -242,8 +242,7 @@ failure-rate checks judge them in aggregate.
 
 ## Adding Vrbo
 
-Not implemented: Vrbo challenges automated requests, and its terms forbid
-scraping. [Research](../../docs/research/vrbo/README.md) covers the ways to get
+Not implemented: Vrbo answers plain requests with a bot challenge. [Research](../../docs/research/vrbo/README.md) covers the ways to get
 the data, how it fits these tables, and a suggested design: `vrbo_*` tables of
 its own, combined with Airbnb's in the views.
 
