@@ -23,7 +23,7 @@ import {
   UNMATCHED_SQL,
   widestSql,
 } from '../queries/linkage';
-import { Select } from '../story/ui';
+import { Select } from '../components/ui';
 
 /**
  * The admin page for how the records are linked, at `/admin/linkage` and in no

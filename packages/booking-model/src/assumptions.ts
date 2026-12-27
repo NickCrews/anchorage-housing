@@ -51,8 +51,5 @@ export const MODEL_COLUMNS: Record<Model, { revenue: string; booked: string; occ
   high: { revenue: 'revenue_high', booked: 'nights_booked_high', occupancy: 'occupancy_high', offered: 'nights_offered_high' },
 };
 
-/** The est_listing_months revenue column for a model. */
-export const revenueCol = (m: Model) => MODEL_COLUMNS[m].revenue;
-
 /** The `est_nights` column with how much of a booked night the model counts a night as. */
 export const bookedNightCol = (m: Model) => ({ low: 'booked_low', middle: 'booked', high: 'booked_high' })[m];

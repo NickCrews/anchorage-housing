@@ -4,7 +4,7 @@ import type { LadderStep } from '@anchorage-housing/price-model/misses';
 import { median } from '@anchorage-housing/price-model/prepare';
 
 import { int, money, pct1 } from '../format';
-import { COLOR, Segmented } from '../story/ui';
+import { COLOR, Segmented } from '../components/ui';
 import type { Fitted } from './model';
 
 const GRAY = 'hsl(215 16% 47%)';

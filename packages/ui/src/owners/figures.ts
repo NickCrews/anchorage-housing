@@ -1,9 +1,5 @@
-import { useMemo } from 'react';
-
 import { EAGLE_RIVER_COUNCILS } from '@anchorage-housing/booking-model/estimates';
-import { COUNCIL_DWELLINGS_SQL, dwellingEarningsSql, LARGE_OPERATOR, OWNED_DWELLINGS_SQL, OWNERS_AND_OPERATORS_SQL, type SORTS } from '../queries/owners';
-import { useQuery } from '../records/sql';
-import { useRoomStore } from '../store';
+import { LARGE_OPERATOR, type SORTS } from '../queries/owners';
 
 /** Where an owner or operator lives, nearest the dwelling first. `muni` is off the property. */
 export const PLACES = ['property', 'muni', 'alaska', 'outside'] as const;
@@ -47,8 +43,14 @@ export interface Dwelling {
   operatedBy: OperatedBy;
   /** Estimated earnings over the finished months on record. */
   revenue: number;
-  /** Estimated share of nights booked over those months. Null with under 30 nights on record. */
+  /** The same under the low and the high estimate. */
+  revenueLow: number;
+  revenueHigh: number;
+  /** Nights on record in those months. */
+  nights: number;
+  /** Estimated share of those nights that were booked, and that were booked or open to guests. Null with too few nights on record to judge by (`MIN_NIGHTS` in `useOwners.ts`). */
   booked: number | null;
+  offered: number | null;
 }
 
 /** An owner, an operator, or both: a person, a few people who count as one, or a company. */
@@ -71,55 +73,6 @@ export interface Data {
   stock: Map<string | null, number>;
 }
 
-/** Every dwelling, owner and operator, once the tables are built. */
-export function useOwners(): { data: Data | null; error: string | null } {
-  const model = useRoomStore((s) => s.estimates.assumptions.model);
-  const dwellings = useQuery(OWNED_DWELLINGS_SQL, 'owners');
-  const people = useQuery(OWNERS_AND_OPERATORS_SQL, 'owners');
-  const stock = useQuery(COUNCIL_DWELLINGS_SQL, 'owners');
-  const earned = useQuery(dwellingEarningsSql(model), 'owners');
-  const data = useMemo(() => {
-    if (dwellings.previous.length === 0 || people.previous.length === 0 || stock.previous.length === 0 || earned.previous.length === 0) return null;
-    const earnedBy = new Map(earned.previous.map((r) => [String(r.id), r]));
-    const all = dwellings.previous.map(
-      (r): Dwelling => ({
-        id: String(r.dwelling_id),
-        council: r.community_council === null ? null : String(r.community_council),
-        isWhole: r.is_whole === true,
-        parcel: r.parcel_id === null ? null : String(r.parcel_id),
-        owner: r.owner_id === null ? null : String(r.owner_id),
-        place: r.place as Place,
-        basis: r.basis as Basis,
-        sort: r.sort as Sort | null,
-        isCompany: r.is_company === true,
-        isExempt: r.is_exempt === true,
-        voterHere: r.voter_here === true,
-        hasVoter: r.has_voter === true,
-        billedHere: r.billed_here === true,
-        listings: r.listing_ids as string[],
-        operators: r.operator_ids as string[],
-        ownOperators: r.own_operator_ids as string[],
-        operatedBy: r.operated_by as OperatedBy,
-        revenue: Number(earnedBy.get(String(r.dwelling_id))?.revenue ?? 0),
-        booked: Number(earnedBy.get(String(r.dwelling_id))?.nights ?? 0) < 30 ? null : Number(earnedBy.get(String(r.dwelling_id))?.booked ?? 0),
-      }),
-    );
-    const owned = groupBy(all, (d) => [d.owner]);
-    const run = groupBy(all, (d) => d.operators);
-    return {
-      dwellings: all,
-      people: new Map(
-        people.previous.map((r) => {
-          const id = String(r.id);
-          return [id, { id, sort: r.sort === 'not_owner' ? null : (r.sort as Sort), place: r.place as Place, owns: owned.get(id) ?? [], runs: run.get(id) ?? [] }];
-        }),
-      ),
-      stock: new Map(stock.previous.map((r) => [r.community_council === null ? null : String(r.community_council), Number(r.dwellings)])),
-    };
-  }, [dwellings.previous, people.previous, earned.previous, stock.previous]);
-  return { data, error: dwellings.error ?? people.error ?? earned.error ?? stock.error };
-}
-
 /** Households in the Municipality of Anchorage, 2020 to 2024. */
 export const HOUSEHOLDS = 108_597;
 export const HOUSEHOLDS_URL = 'https://www.census.gov/quickfacts/fact/table/anchoragemunicipalitycountyalaska/PST045224';
@@ -140,7 +93,7 @@ export const LARGE_AREAS: { id: string; label: string; within: string; has: (cou
   { id: 'bowl', label: 'Anchorage Bowl', within: 'in the Anchorage Bowl', has: isBowl },
   { id: 'eagle-river', label: 'Eagle River and Chugiak', within: 'in Eagle River and Chugiak', has: (council) => council !== null && EAGLE_RIVER_COUNCILS.includes(council) },
 ];
-const inArea = (area: string) => LARGE_AREAS.find((a) => a.id === area)?.has ?? ((council: string | null) => council === area);
+export const inArea = (area: string) => LARGE_AREAS.find((a) => a.id === area)?.has ?? ((council: string | null) => council === area);
 
 /** Ten nights in a 30-day month. */
 const OFTEN = 1 / 3;
@@ -285,7 +238,7 @@ export const sum = (items: Dwelling[], value: (d: Dwelling) => number) => items.
 
 const nearest = (places: Place[]): Place => PLACES.find((p) => places.includes(p)) ?? 'unknown';
 
-const groupBy = <T>(items: T[], keys: (item: T) => (string | null)[]): Map<string, T[]> => {
+export const groupBy = <T>(items: T[], keys: (item: T) => (string | null)[]): Map<string, T[]> => {
   const groups = new Map<string, T[]>();
   for (const item of items) {
     for (const key of keys(item)) {

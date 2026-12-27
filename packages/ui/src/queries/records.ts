@@ -56,7 +56,7 @@ const SPREAD_METERS = 5;
 const SPREAD_WITHIN_METERS = 40;
 
 /** The type of the dwellings on a parcel `p`, from what the Muni says the land is used for; nothing where that is not a type of dwelling. */
-const DWELLING_TYPE = `CASE p.land_use
+export const DWELLING_TYPE = `CASE p.land_use
   WHEN 'Residential 1 Family' THEN 'Single-family house'
   WHEN 'Single Family Resid. with ADU' THEN 'House with ADU'
   WHEN 'Residential 2 Family' THEN 'Duplex'
@@ -579,7 +579,7 @@ const LABELS: Record<Exclude<LinkTarget, 'person' | 'company'>, string> = {
 };
 
 /**
- * Readies the main schema for the explorer, dashboards and record dialogs, after
+ * Readies the main schema for the explorer, reports and record dialogs, after
  * `prepareNames`: the dwelling views, one table per record type, and
  * `records_labels`, what a badge says of every record.
  */

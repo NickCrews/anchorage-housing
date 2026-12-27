@@ -2,8 +2,8 @@
 
 Finds the active Airbnb listings whose registration does not line up with the
 Muni's public records, and explains each. The site shows them at
-<https://anchoragehousing.info/dashboards/registrations>
-([`packages/ui`](../ui/README.md#the-registrations-dashboard)). Nothing here
+<https://anchoragehousing.info/reports/registrations>
+([`packages/ui`](../ui/README.md#the-registrations-report)). Nothing here
 needs a browser, so the same SQL and rules run in Node.
 
 A case is a lead to check, not a finding (see Registration problem in

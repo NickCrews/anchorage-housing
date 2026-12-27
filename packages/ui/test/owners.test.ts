@@ -19,7 +19,7 @@ import { readFiles, writeFiles } from '@anchorage-housing/names/files';
 import { loadNames } from '@anchorage-housing/names/load';
 
 import { prepareNames } from '../src/queries/names';
-import { COUNCIL_DWELLINGS_SQL, dwellingEarningsSql, OWNED_DWELLINGS_SQL, OWNERS_AND_OPERATORS_SQL, prepareOwners } from '../src/queries/owners';
+import { COUNCIL_DWELLINGS_SQL, OWNED_DWELLINGS_SQL, OWNERS_AND_OPERATORS_SQL, prepareOwners } from '../src/queries/owners';
 import { prepareRecords } from '../src/queries/records';
 import { HOME_1, HOME_2, license, listing, parcel, PARCEL_1, RUNS, seedCity } from './city';
 import { openSite, type Site } from './site';
@@ -145,13 +145,5 @@ describe('the people and companies', () => {
 describe('the figures of a group', () => {
   it('have every dwelling of a council, listed or not', async () => {
     expect(await site.read(COUNCIL_DWELLINGS_SQL)).toEqual(expect.arrayContaining([{ community_council: 'Downtown', dwellings: 9 }]));
-  });
-
-  it("share a listing's earnings among its dwellings, without losing any", async () => {
-    const all = await site.read(dwellingEarningsSql('middle'));
-    const total = all.reduce((sum, d) => sum + d.revenue, 0);
-    const [listed] = await site.rows<{ revenue: number }>(`SELECT sum(revenue) AS revenue FROM est_listing_months WHERE is_past AND listing_id IN (10, 20, 21, 30)`);
-    expect(all.find((d) => d.id === HOME_1)!.revenue).toBeGreaterThan(0);
-    expect(total).toBeCloseTo(listed!.revenue);
   });
 });

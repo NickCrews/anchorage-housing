@@ -9,11 +9,12 @@ import { int, pct1 } from '../format';
 import type { OWNERS_REPORT_PAGE, RULES_REPORT_PAGE } from '../reports/paths';
 import { SiteHeader } from '../site/SiteHeader';
 import * as explain from './explain';
-import { ALL, type Data, type Dwelling, FEWEST, formatPick, type Group, groupFor, KINDS, LARGE_AREAS, neighborhoods, parsePick, type Pick, useOwners } from './figures';
-import { InfoDialog } from './InfoDialog';
+import { ALL, type Data, type Dwelling, FEWEST, formatPick, type Group, groupFor, KINDS, LARGE_AREAS, neighborhoods, parsePick, type Pick } from './figures';
+import { useOwners } from './useOwners';
+import { InfoDialog } from '../components/InfoDialog';
 import { MethodDialog } from './Method';
 import { type List, RecordList } from './RecordList';
-import { SectionBar } from './SectionBar';
+import { SectionBar } from '../components/SectionBar';
 import { DwellingTip, PeopleTip } from './Tips';
 
 /**

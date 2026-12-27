@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FC, type ReactNode } from 'react';
 import { Link, useLocation } from '@tanstack/react-router';
 import { CONTACT_EMAIL, REPO_URL } from './links';
-import { ESTIMATES_PAGE } from '../reports/paths';
+import { METHODS } from '../methods/methods';
 import { SiteHeader } from './SiteHeader';
 import { MCP_URL } from './sources';
 import { SourceTable } from './SourceTable';
@@ -128,9 +128,20 @@ export const About: FC = () => (
         <p>
           Most fields are copied from their source as they stand, including its mistakes. A few are estimates. Airbnb, for
           example, shows whether a night is open or closed but not whether a closed night was booked, so bookings and earnings
-          have a low and a high value. In the tables, the "i" beside a field's name says how to read it. {' '}
-          <Link to={ESTIMATES_PAGE} className="text-foreground underline">How we estimate bookings and earnings</Link> shows how, and
-          how far to trust it. The <A href={doc('docs/methodology.md')}>methodology</A> covers the rest, and what the data cannot tell you.
+          have a low and a high value. In the tables, the "i" beside a field's name says how to read it.
+        </p>
+        <p>Two pages show how the estimates are made, and how far to trust them:</p>
+        <ul className="list-disc space-y-1.5 pl-5">
+          {Object.values(METHODS).map(({ page, title }) => (
+            <li key={page}>
+              <Link to={page} className="text-foreground underline">
+                {title}
+              </Link>
+            </li>
+          ))}
+        </ul>
+        <p>
+          The <A href={doc('docs/methodology.md')}>methodology</A> covers the rest, and what the data cannot tell you.
           Read its limitations before quoting a number.
         </p>
       </Section>

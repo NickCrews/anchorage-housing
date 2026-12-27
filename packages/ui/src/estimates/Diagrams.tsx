@@ -1,7 +1,7 @@
 import { useState, type FC } from 'react';
 
 import { LONG_NIGHTS, LONGEST_NIGHTS, SHORT_NIGHTS, STAY_CHANCE } from '@anchorage-housing/booking-model/nights';
-import { COLOR } from '../story/ui';
+import { COLOR } from '../components/ui';
 import { STAY_CHANCES } from './evidence';
 
 /** The chance of a guest by the length of a closing: what we use, and what the reviews gave with its range. */

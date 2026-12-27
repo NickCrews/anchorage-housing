@@ -3,10 +3,11 @@ import { ThemeProvider } from '@sqlrooms/ui';
 import type { FC, ReactNode } from 'react';
 import { usePreload } from './components/usePreload';
 import { EstimatesDialog } from './estimates/EstimatesDialog';
+import { MethodDialog } from './methods/MethodDialog';
 import { RecordDialogs } from './records/Dialogs';
 import { roomStore } from './store';
 
-/** The database, the record dialogs and the estimates dialog, around whichever page is open. */
+/** The database, the record dialogs, and the dialogs that explain the estimates, around whichever page is open. */
 export const Room: FC<{ children: ReactNode }> = ({ children }) => {
   usePreload();
   return (
@@ -15,6 +16,7 @@ export const Room: FC<{ children: ReactNode }> = ({ children }) => {
         {children}
         <RecordDialogs />
         <EstimatesDialog />
+        <MethodDialog />
       </RoomShell>
     </ThemeProvider>
   );

@@ -1,6 +1,6 @@
 import { useState, type FC } from 'react';
 
-import { COLOR } from '../story/ui';
+import { COLOR } from '../components/ui';
 import { HIDDEN_RUNS, REVIEWED, RULES, type ClosingKind } from './evidence';
 
 const ORDER: ClosingKind[] = ['short', 'dayBefore', 'shared', 'long', 'longest', 'tooLong', 'gap', 'cutoff', 'open'];

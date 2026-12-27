@@ -40,7 +40,6 @@ export const BEDROOMS: Values = {
   values: ['Studio', '1 bedroom', '2 bedrooms', '3 bedrooms', '4 bedrooms', '5 bedrooms', '6 bedrooms', '7 bedrooms', '8 bedrooms', '9 bedrooms', '10 bedrooms'],
   ordered: true,
 };
-export const BEDROOMS_SHORT: Values = { values: ['Studio', '1', '2', '3', '4', '5+'], ordered: true, neutral: ['Not listed'] };
 export const PARCEL_TYPE: Values = {
   values: ['RESIDENTIAL', 'CONDO', 'VACANT LAND', 'COMMERCIAL', 'INDUSTRIAL', 'APARTMENT', 'MOBILE HOME', 'MH PARK'],
   neutral: ['OTHER'],
