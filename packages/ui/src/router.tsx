@@ -67,31 +67,6 @@ const exampleRules = createRoute({
   },
 });
 
-/** Where pages are now, by where links to them may still point. The sections of a page keep their names, so its hash goes along. */
-const MOVED: Record<string, string> = {
-  '/how-we-estimate': METHODS.booking.page,
-  '/reports/prices': METHODS.prices.page,
-  '/dashboards/registration': REGISTRATIONS_REPORT_PAGE,
-  '/dashboards/registrations': REGISTRATIONS_REPORT_PAGE,
-  '/dashboards/owners': '/explore/dwellings',
-  '/dashboards/airbnb-listings': '/explore/listings',
-  '/dashboards/housing-stock': '/explore/parcels',
-  '/admin': '/admin/linkage',
-  '/linkage': '/admin/linkage',
-};
-
-/** The report that answers each question of `/reports/short-term-rentals`, by the question's hash. */
-const SPLIT: Record<string, string> = {
-  q1: EARNINGS_REPORT_PAGE,
-  q2: OWNERS_REPORT_PAGE,
-  q3: EARNINGS_REPORT_PAGE,
-  q4: EARNINGS_REPORT_PAGE,
-  q6: EARNINGS_REPORT_PAGE,
-  q7: ECONOMY_REPORT_PAGE,
-  q9: ECONOMY_REPORT_PAGE,
-  q10: EARNINGS_REPORT_PAGE,
-};
-
 const routeTree = root.addChildren([
   createRoute({ getParentRoute: () => root, path: '/', component: Home }),
   // One route with or without a type, so changing tables keeps the explorer's filters and map.
@@ -106,19 +81,12 @@ const routeTree = root.addChildren([
   createRoute({ getParentRoute: () => root, path: ECONOMY_REPORT_PAGE, component: EconomyPage }),
   exampleRules,
   createRoute({ getParentRoute: () => root, path: REGISTRATIONS_REPORT_PAGE, component: RegistrationsPage }),
-  createRoute({
-    getParentRoute: () => root,
-    path: '/reports/short-term-rentals',
-    beforeLoad: ({ search, location }) => {
-      throw redirect({ to: SPLIT[location.hash] ?? WHERE_REPORT_PAGE, search });
-    },
-  }),
-  ...Object.entries(MOVED).map(([path, to]) =>
+  ...['/admin', '/linkage'].map((path) =>
     createRoute({
       getParentRoute: () => root,
       path,
-      beforeLoad: ({ search, location }) => {
-        throw redirect({ to, search, hash: location.hash });
+      beforeLoad: () => {
+        throw redirect({ to: '/admin/linkage' });
       },
     }),
   ),

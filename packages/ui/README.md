@@ -37,8 +37,6 @@ the one under it, and the page beneath keeps its filters.
 records that field of that record links to. A profile's "Open in table" links go
 there.
 
-Paths that a page used to have lead to its place now (`MOVED` and `SPLIT` in the router).
-
 ## The method pages
 
 The pages under `/about/` that explain a model also open as a dialog over any
