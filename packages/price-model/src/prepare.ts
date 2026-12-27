@@ -105,7 +105,7 @@ export function prepare(rows: readonly OfferRow[], kind: 'for_rent' | 'for_sale'
     if (e.parcelId === null) return e.id;
     return kind === 'for_sale' ? e.parcelId : `${e.parcelId}|${e.bedrooms}|${e.price}`;
   };
-  const examples = latestOfEach(latestOfEach(kept, (e) => e.text), parcelKey);
+  const examples = withoutTwins(latestOfEach(latestOfEach(kept, (e) => e.text), parcelKey));
   if (examples.length < kept.length) dropped.repost = kept.length - examples.length;
   return { examples, dropped };
 }
@@ -118,6 +118,28 @@ function latestOfEach(examples: readonly Example[], keyOf: (e: Example) => strin
     if (!seen || example.postedOn > seen.postedOn) latest.set(keyOf(example), example);
   }
   return [...latest.values()];
+}
+
+const TWIN_DAYS = 7;
+
+/**
+ * Without the offers that matched no parcel and say all the same as a later one posted
+ * within `TWIN_DAYS`: one ad, reworded for the next group.
+ */
+function withoutTwins(examples: readonly Example[]): Example[] {
+  const kept: Example[] = [];
+  const next = new Map<string, number>();
+  for (const e of [...examples].sort((a, b) => b.postedOn.localeCompare(a.postedOn))) {
+    if (e.appraisedValue === null) {
+      const facts = [e.area, e.buildingKind, e.bedrooms, e.bathrooms, e.sqft, e.furnished, e.utilitiesIncluded, e.price].join('|');
+      const day = Date.parse(e.postedOn) / 86_400_000;
+      const later = next.get(facts);
+      next.set(facts, day);
+      if (later !== undefined && later - day <= TWIN_DAYS) continue;
+    }
+    kept.push(e);
+  }
+  return kept;
 }
 
 /** Assign each group to a fold, deterministically, so reposts never straddle train and test. */

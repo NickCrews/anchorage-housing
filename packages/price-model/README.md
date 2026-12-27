@@ -1,7 +1,14 @@
 # `@anchorage-housing/price-model`
 
-Estimates what a place rents or sells for, from the asking prices in
-Facebook offers, the Muni's parcel appraisals and HUD's Fair Market Rents.
+Estimates what any dwelling in the Muni would rent or sell for. The Muni's
+record of its parcel is always known, and is enough for an estimate. Bedrooms
+and other details refine it when they are known. The model learns from the
+asking prices in Facebook offers.
+
+Its main use is to say what a short-term rental would fetch from a long-term
+tenant, for one dwelling and on average over many, so it is judged both by how
+far off each estimate is and by how far off their total is.
+
 The published tables record what posts say. Every judgement about which
 posts to believe and how to combine them is made here, as a field of
 `ModelSettings`, so it can be seen, changed and measured.
@@ -46,17 +53,18 @@ rest from `DEFAULT_SETTINGS`.
 
 | Setting | Default | What it decides |
 | --- | --- | --- |
-| `dedupe` | `reposts` | `reposts` counts a repost once, at its latest price: the same `normalized_text_key`, or the same parcel for sale, or for rent with the same bedrooms and rent. `none` counts every post. |
+| `dedupe` | `reposts` | `reposts` counts a repost once, at its latest price: the same `normalized_text_key`, or the same parcel for sale, or for rent with the same bedrooms and rent; or, with no parcel, every fact the same within a week. `none` counts every post. |
 | `markets` | `['anchorage']` | Markets to train on; empty for all. |
 | `postedSince` | `2024-01-01` | Older offers are dropped. |
 | `rentRange` | `[300, 8000]` | Monthly rents outside it are dropped. |
 | `saleRange` | `[30000, 3000000]` | Sale prices outside it are dropped. |
 | `saleParcelTypes` | `['RESIDENTIAL', 'CONDO']` | Parcel types whose appraisal stands for the one dwelling offered. A dwelling in a manufactured-home park matches the whole park's parcel, so `MH PARK` is left out. |
-| `ridgeLambda` | 1 | Ridge penalty on the rent coefficients. |
-| `minAreaCount` | 15 | Fewest offers for an area to get its own rent coefficient, or its own sale multiple. |
+| `ridgeLambda` | 2 | Pulls the effect of each fact on rent toward none, most for facts few offers have. |
+| `unmatchedWeight` | 0.3 | How much a rent offer that matched no parcel counts, against 1 for one that did. |
+| `minAreaCount` | 15 | Fewest offers for an area to get its own rent, or its own sale multiple. |
 | `folds` | 5 | Cross-validation folds. |
 | `intervalCoverage` | 0.8 | The interval's coverage: 0.8 gives the 10th to 90th percentile. |
-| `features` | all on | Rent features: `bedrooms`, `bathrooms`, `sqft`, `buildingKind`, `area`, `furnished`, `utilitiesIncluded`, `postedYear`, and the parcel's `landValue`, `buildingValue`, `livingUnits`, `yearBuilt` and `parcelType`. |
+| `features` | all on | Rent features: the parcel's `area`, `buildingKind`, `livingUnits`, `landValue`, `buildingValue` and `yearBuilt`; the dwelling's `bedrooms`, `bathrooms`, `sqft`, `furnished` and `utilitiesIncluded`; and `postedYear`. |
 
 ## Steps
 
@@ -64,24 +72,27 @@ rest from `DEFAULT_SETTINGS`.
    into `Example`s. Offers are dropped, in this order, for having no price,
    a price out of range, another market, an old post, and being a repost. Each drop is counted by reason in
    `dropped`.
-2. **`fitRent(examples, settings)`** (`src/rent.ts`) fits a ridge
-   regression of log monthly rent. Its features are:
-   - bedrooms, as categories `0`, `1`, `2`, `3`, `4+` and `unknown`;
-   - bathrooms and log square feet, each with a missing indicator;
-   - building kind, for kinds with at least 5 offers;
-   - area;
-   - furnished, with a missing indicator;
-   - utilities included;
-   - year posted;
-   - the parcel's type, log land value and log building value per living unit,
-     log living units, and year built, each with a missing indicator.
+2. **`fitRent(examples, settings)`** (`src/rent.ts`) learns how log rent, the
+   parcel's facts and the dwelling's details vary together, as one multivariate
+   normal distribution fitted by expectation-maximization
+   (`src/gaussian.ts`). An estimate is the rent expected given the facts that
+   are known, whichever those are:
+   - A detail that is not known is not used. What the parcel suggests of it,
+     such as more bedrooms in a dearer building, is already in the estimate.
+     It is never read as a sign that a poster left it out.
+   - The kind of building comes from the parcel's type and living units, and
+     from the post only when no parcel matched. That is how a post
+     with no address still teaches about houses.
+   - In training, a post that does not say a place is furnished or includes
+     utilities is taken to mean it does not.
+   - Values per living unit past the 1st and 99th percentile of the offers are
+     read as those percentiles, so the model never extrapolates.
 
-   The interval comes from the quantiles of cross-validated residuals.
-   **`fitParcelRent(examples, settings)`** is the same regression on only the
-   offers matched to a parcel and only the features the Muni records of any
-   parcel: the last group, area and year posted. The Muni records no bedrooms,
-   so this is what prices a parcel that was never advertised. When the bedrooms
-   are known, `fitRent` with the parcel's facts is more accurate.
+   Each estimate has an interval, from the errors on held-out offers when the model
+   is told as much as is known (`KNOWN`: the parcel, then
+   bedrooms, bathrooms, everything). `estimate` is the middle: as likely too
+   high as too low. `mean` is for sums and averages, which the few dear
+   dwellings pull up.
 3. **`fitSale(examples, settings)`** (`src/sale.ts`) estimates a sale
    price as the parcel's appraised value times the median ratio of asking
    price to appraisal, among offers whose parcel type is in
@@ -92,10 +103,19 @@ rest from `DEFAULT_SETTINGS`.
    error.
 4. **`src/misses.ts`** gives the error of each offer the model did not see,
    and the median error as the model is told one more fact at a time.
-5. **`evaluate(rows, fmr, settings)`** (`src/evaluate.ts`) cross-validates
-   both models, the parcel-only rent model and two rent baselines. Offers at
+5. **`src/conversions.ts`** asks the model about every dwelling listed whole as
+   a short-term rental, let unfurnished with the tenant paying utilities.
+   `conversionRents` gives the average rent of all of them and of groups. Its
+   95% interval comes from refitting without each of 20 groups of addresses in turn. It
+   covers which offers happened to be posted, not whether asking rents on Facebook
+   differ from what tenants pay.
+6. **`evaluate(rows, fmr, settings, strs)`** (`src/evaluate.ts`) scores the rent
+   model on the offers matched to a parcel, told the parcel alone, then more. It scores them
+   again weighted to the kinds and sizes of the short-term rentals in
+   `strs`, since posts are mostly of apartments and short-term rentals mostly
+   houses. `bias` is how far off the total is. Offers at
    one street address, and reposts, always land in one fold, so that no model is
-   scored on a parcel whose price it saw.
+   scored on a parcel whose price it saw. The baselines are:
    - **Bedroom median:** the median rent for the same bedroom count in the
      other folds.
    - **HUD:** the latest fiscal year's Fair Market Rent for the bedroom
@@ -104,21 +124,18 @@ rest from `DEFAULT_SETTINGS`.
 ## Output
 
 ```ts
-fitRent(...).predict(q: RentQuery): { estimate, low, high }     // dollars a month
-fitRent(...).explain(q: RentQuery): { typical, factors }        // the typical rent, and what each fact multiplies it by
+const model = fitRent(examples, settings);
+model.predict(q: RentQuery): { estimate, low, high, mean }  // dollars a month
+model.average(queries): { average, low, high }              // over many dwellings
+model.explain(q): { typical, factors }                      // the typical rent, and what learning each fact in turn multiplies it by
+model.heldOut(facts?): number[]                             // each offer's rent, estimated without it from only `facts`
 fitSale(...).predict(q: SaleQuery): { estimate, low, high, cell }
-evaluate(...): {
-  rent: { model: Metrics, modelOnParcels: Metrics, parcelOnly: Metrics | null, bedroomMedian: Metrics, hudFmr: Metrics | null, dropped },
-  sale: { model: Metrics, dropped, offersWithParcel },
-}
-// Metrics: { n, medianAbsPctError, meanAbsPctError, intervalCoverage }
+evaluate(...).rent.matched.model.parcel: Metrics            // and .bedrooms, .bathrooms, .everything; likeStrs for the weighted scores
+// Metrics: { n, medianAbsPctError, meanAbsPctError, bias }
 ```
 
-`RentQuery` is `{ bedrooms, bathrooms?, sqft?, buildingKind?, area?, furnished?, utilitiesIncluded?, landValue?, buildingValue?, livingUnits?, yearBuilt?, parcelType?, postedOn? }`.
-A field left `null` or out is treated as missing, the way a post that
-doesn't give it is. `SaleQuery` is `{ appraisedValue, parcelType, area }`.
-`fitRent(...).coefficients` lists each feature's coefficient on the log
-scale.
+Every field of `RentQuery` is optional. `rentQueryOf(parcel)` (`src/parcel.ts`) fills
+in the parcel's. `SaleQuery` is `{ appraisedValue, parcelType, area }`.
 
 ## Examples
 
@@ -126,39 +143,60 @@ These were run with default settings. The numbers change with each import
 and parcel scrape.
 
 ```sh
-pnpm model rent --bedrooms 2 --bathrooms 1 --area Spenard
-# $1,652 a month (80.0% interval $1,333 to $2,053), from 1144 offers
-
 pnpm model rent --parcel 07601523000
 # 160 CRYSTAL MOUNTAIN RD (RESIDENTIAL, Girdwood, 2 dwellings, built 1974, appraised $765,200)
-# $2,642 a month for a dwelling there (80.0% interval $2,043 to $3,378), from 258 offers
+# $2,131 a month for a dwelling there (80.0% interval $1,656 to $2,671), from 1073 offers, 258 matched to a parcel
 
 pnpm model rent --parcel 07601523000 --bedrooms 2
 # 160 CRYSTAL MOUNTAIN RD (RESIDENTIAL, Girdwood, 2 dwellings, built 1974, appraised $765,200)
-# $1,909 a month for a dwelling there (80.0% interval $1,541 to $2,373), from 1144 offers
+# $2,323 a month for a dwelling there (80.0% interval $1,916 to $2,779), from 1073 offers, 258 matched to a parcel
+
+pnpm model rent --bedrooms 2 --bathrooms 1 --area Spenard
+# $1,705 a month (80.0% interval $1,425 to $2,006), from 1073 offers, 258 matched to a parcel
+
+pnpm model conversions
+# average long-term rent of the 1728 dwellings listed whole as short-term rentals (95% interval)
+#   All                  n= 1728  $2,285 a month ($2,230 to $2,341)
+#   Girdwood             n=  240  $2,732 a month ($2,588 to $2,876)
+#   Rest of the Muni     n= 1488  $2,213 a month ($2,150 to $2,277)
+#   Studio or 1 bedroom  n=  511  $1,623 a month ($1,541 to $1,704)
+#   2 bedrooms           n=  640  $2,048 a month ($2,003 to $2,094)
+#   3 bedrooms           n=  383  $2,740 a month ($2,682 to $2,798)
+#   4 or more bedrooms   n=  194  $3,917 a month ($3,659 to $4,174)
 
 pnpm model sale --parcel 07601523000
 # 160 CRYSTAL MOUNTAIN RD (RESIDENTIAL, Girdwood, 2 dwellings, built 1974, appraised $765,200)
 # $863,901 ($744,032 to $1,039,677), multiple from cell 'RESIDENTIAL|' of 240 offers
 ```
 
-`--area` takes a community council or market name. A name the model has
-no coefficient for, such as an area with too few offers, adds nothing. A
+`--area` takes a community council or market name. A council
+with too few offers for a rent of its own is read as none of those that have one. A
 parcel's area is its community council. A rent is for one dwelling, and a sale
 price for the whole parcel.
 
 `pnpm model evaluate` prints the evaluation:
 
 ```
-rent (asking monthly rent; dropped: {"other market":1170,"price out of range":14,"no price":476,"repost":626})
-  model                  n= 1144  median error  10.3%  mean error  14.2%  interval coverage 79.9%
-    on matched parcels   n=  258  median error   9.1%  mean error  12.2%  interval coverage 83.7%
-    parcel facts alone   n=  258  median error  12.7%  mean error  16.5%  interval coverage 79.8%
-  median for bedrooms    n= 1144  median error  15.8%  mean error  18.7%  interval coverage —
-  HUD FMR for bedrooms   n= 1121  median error  18.1%  mean error  21.0%  interval coverage —
+rent (asking monthly rent, from 1073 offers; dropped: {"other market":1170,"no price":476,"price out of range":14,"repost":697})
+on offers matched to a parcel
+  parcel alone             n=  258  median error  12.8%  mean error  15.5%  bias  -1.9%
+  + bedrooms               n=  258  median error  10.2%  mean error  11.7%  bias  -0.8%
+  + bathrooms              n=  258  median error  10.2%  mean error  11.5%  bias  -0.5%
+  + all the post says      n=  258  median error   8.1%  mean error  10.5%  bias  -1.1%
+  median for bedrooms      n=  258  median error  15.9%  mean error  18.8%  bias  -2.9%
+  HUD FMR for bedrooms     n=  253  median error  18.0%  mean error  20.3%  bias -18.0%
+the same offers, weighted to the kinds and sizes of short-term rentals
+  parcel alone             n=  247  median error  14.2%  mean error  18.2%  bias   1.6%
+  + bedrooms               n=  247  median error   9.6%  mean error  11.3%  bias  -1.6%
+  + bathrooms              n=  247  median error   8.6%  mean error  11.7%  bias  -1.6%
+  + all the post says      n=  247  median error   8.0%  mean error  11.0%  bias  -2.3%
+  median for bedrooms      n=  247  median error  15.2%  mean error  17.8%  bias -10.3%
+  HUD FMR for bedrooms     n=  247  median error  24.4%  mean error  24.6%  bias -25.2%
+on offers with no parcel
+  all the post says        n=  815  median error  10.2%  mean error  14.8%  bias  -1.3%
 
-sale (asking price; 240 offers matched a parcel; dropped: {"other market":1619,"no price":286,"price out of range":79,"repost":318})
-  appraisal multiple     n=  240  median error   8.8%  mean error  11.8%  interval coverage 77.1%
+sale (asking price; 240 offers matched a parcel; dropped: {"price out of range":79,"other market":1619,"no price":286,"repost":328})
+  appraisal multiple       n=  240  median error   8.8%  mean error  11.8%  bias  -4.1%  interval coverage 77.1%
 ```
 
 `--settings` takes a JSON object of overrides, such as
@@ -166,8 +204,10 @@ sale (asking price; 240 offers matched a parcel; dropped: {"other market":1619,"
 
 Errors are against asking prices, which are what posts state, not what a
 place rented or sold for. Parcels are matched only for posts that give a street
-address, so the parcel model learns from fewer offers, of the kinds of places
-people advertise that way.
+address, so what the model knows of parcels comes from fewer offers, of the kinds of
+places people advertise that way. The Muni counts a house with a rented-out
+basement as one dwelling, so the basement is priced from the value of the whole
+house, and likely too high.
 
 ## Tests
 

@@ -367,7 +367,7 @@ browser, from the published tables:
   ([`packages/price-model`](../packages/price-model/README.md)) fits rent and
   sale estimates from Facebook offers, HUD's Fair Market Rents and the
   parcels. It estimates any parcel, advertised or not, from what the Muni
-  records of it, with every filter and threshold a setting the site's prices
+  records of it and any details that are known, such as bedrooms, with every filter and threshold a setting the site's prices
   report (`/reports/prices`) can change and re-fit.
 
 ## Limitations

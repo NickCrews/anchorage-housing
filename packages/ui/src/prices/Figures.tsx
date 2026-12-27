@@ -1,9 +1,14 @@
-import { useState, type FC } from 'react';
+import { useMemo, useState, type FC } from 'react';
 
+import { STR_DWELLING_ROWS_SQL, type StrDwellingRow } from '@anchorage-housing/price-model/conversions';
+import { evaluate, type Metrics } from '@anchorage-housing/price-model/evaluate';
 import type { LadderStep } from '@anchorage-housing/price-model/misses';
 import { median } from '@anchorage-housing/price-model/prepare';
+import { buildingKindOf, type Known } from '@anchorage-housing/price-model/rent';
+import type { FmrRow, OfferRow } from '@anchorage-housing/price-model/rows';
 
 import { int, money, pct1 } from '../format';
+import { useRows } from '../lib/query';
 import { COLOR, Segmented } from '../story/ui';
 import type { Fitted } from './model';
 
@@ -30,46 +35,50 @@ const Bars: FC<{ rows: { label: string; value: number; shown: string; ours?: boo
   );
 };
 
-/** A made-up post, what is read from it, and what the Muni's record of the address adds. */
-export const ReadPost: FC = () => {
-  const [view, setView] = useState<'post' | 'read' | 'parcel'>('post');
+/** What is known of a made-up home: always its parcel's record, and sometimes a post. */
+export const KnownOfHome: FC = () => {
+  const [view, setView] = useState<'parcel' | 'post' | 'read'>('parcel');
   const mark = (text: string) => (view === 'post' ? text : <mark className="rounded-sm bg-amber-200 px-0.5 text-gray-900">{text}</mark>);
   const facts =
     view === 'read'
-      ? [['Rent', '$1,850 a month'], ['Bedrooms', '2'], ['Bathrooms', '1'], ['Kind', 'Duplex'], ['Heat included', 'Yes'], ['Address', '123 Example St']]
-      : [['Land value', '$140,000'], ['Building value', '$320,000'], ['Homes on the parcel', '2'], ['Year built', '1978'], ['Parcel type', 'Residential'], ['Community council', 'Spenard']];
+      ? [['Rent', '$1,850 a month'], ['Bedrooms', '2'], ['Bathrooms', '1'], ['Heat included', 'Yes'], ['Address', '123 Example St']]
+      : [['Address', '123 Example St'], ['Parcel type', 'Residential'], ['Homes on the parcel', '2'], ['Land value', '$140,000'], ['Building value', '$320,000'], ['Year built', '1978'], ['Community council', 'Spenard']];
+  const list = (
+    <dl className="divide-y">
+      {facts.map(([name, value]) => (
+        <div key={name} className="flex justify-between gap-3 py-1">
+          <dt className="text-muted-foreground">{name}</dt>
+          <dd className="tabular-nums">{value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
   return (
     <div>
       <div className="mb-3 text-sm">
         <Segmented
           value={view}
           options={[
-            { value: 'post', label: 'The post' },
-            { value: 'read', label: 'What we read' },
-            { value: 'parcel', label: "What the Muni's record adds" },
+            { value: 'parcel', label: "Every home: the Muni's record" },
+            { value: 'post', label: 'A few homes: a post' },
+            { value: 'read', label: 'What we read in it' },
           ]}
           onChange={setView}
         />
       </div>
-      <div className="grid gap-4 text-sm sm:grid-cols-2">
-        <p className="rounded-lg border p-4 leading-relaxed">
-          Available Jan 1! Cozy {mark('2 bed')} {mark('1 bath')} side of a {mark('duplex')} at {mark('123 Example St')}. {mark('$1,850/mo')}, {mark('heat included')}, $1,850 deposit. No smoking, cats ok. Message me!
-        </p>
-        <div className="min-h-44">
-          {view === 'post' ? (
-            <p className="text-muted-foreground pt-4">A made-up post. People write these any way they like.</p>
-          ) : (
-            <dl className="divide-y">
-              {facts.map(([name, value]) => (
-                <div key={name} className="flex justify-between gap-3 py-1">
-                  <dt className="text-muted-foreground">{name}</dt>
-                  <dd className="tabular-nums">{value}</dd>
-                </div>
-              ))}
-            </dl>
-          )}
-        </div>
+      <div className="min-h-52 text-sm">
+        {view === 'parcel' ? (
+          <div className="max-w-sm">{list}</div>
+        ) : (
+          <div className="grid gap-4 sm:grid-cols-2">
+            <p className="rounded-lg border p-4 leading-relaxed">
+              Available Jan 1! Cozy {mark('2 bed')} {mark('1 bath')} side of a duplex at {mark('123 Example St')}. {mark('$1,850/mo')}, {mark('heat included')}, $1,850 deposit. No smoking, cats ok. Message me!
+            </p>
+            {view === 'read' && <div>{list}</div>}
+          </div>
+        )}
       </div>
+      <p className="text-muted-foreground mt-2 text-xs">A made-up home and post.</p>
     </div>
   );
 };
@@ -83,7 +92,7 @@ const DROPPED: Record<string, string> = {
 };
 
 /** How many rent posts are used, and why the others are not. */
-export const Kept: FC<{ fitted: Fitted }> = ({ fitted: { evaluation, misses } }) => {
+export const Kept: FC<{ fitted: Fitted }> = ({ fitted: { evaluation, rent } }) => {
   const dropped = Object.entries(evaluation.rent.dropped).sort((a, b) => b[1] - a[1]);
   return (
     <div>
@@ -91,8 +100,8 @@ export const Kept: FC<{ fitted: Fitted }> = ({ fitted: { evaluation, misses } })
       <Bars
         rows={[
           ...dropped.map(([reason, n]) => ({ label: DROPPED[reason] ?? reason, value: n, shown: int(n) })),
-          { label: 'Used', value: evaluation.rent.model.n, shown: int(evaluation.rent.model.n), ours: true },
-          { label: '…of those, matched to a parcel', value: misses.parcel.length, shown: int(misses.parcel.length), ours: true },
+          { label: 'Used', value: rent.examples.length, shown: int(rent.examples.length), ours: true },
+          { label: '…of those, matched to a parcel', value: rent.matched, shown: int(rent.matched), ours: true },
         ]}
       />
     </div>
@@ -102,28 +111,22 @@ export const Kept: FC<{ fitted: Fitted }> = ({ fitted: { evaluation, misses } })
 const STEPS: Record<LadderStep, string> = {
   nothing: 'Nothing: guess the typical rent',
   area: '+ the community council',
-  dwellings: '+ parcel type and homes on it',
+  building: '+ kind of building and homes in it',
   values: '+ land and building value',
   year: '+ year built',
-  bedrooms: '+ bedrooms, from the post',
+  bedrooms: '+ bedrooms',
+  bathrooms: '+ bathrooms',
+  everything: '+ all else a post says',
 };
+const FROM_PARCEL: LadderStep[] = ['area', 'building', 'values', 'year'];
 
 /** The typical miss as the model is told more. */
-export const Ladder: FC<{ fitted: Fitted }> = ({ fitted: { ladder, evaluation } }) => (
+export const Ladder: FC<{ fitted: Fitted }> = ({ fitted: { ladder, rent } }) => (
   <div>
-    <p className="text-muted-foreground mb-3 text-xs">Typical miss on rents, for the {int(evaluation.rent.modelOnParcels.n)} posts matched to a parcel. Shorter is better.</p>
-    <Bars
-      rows={[
-        ...ladder.map((s) => ({ label: STEPS[s.step], value: s.error, shown: pct1(s.error) })),
-        {
-          label: 'The full model',
-          note: `all the post says, learned from all ${int(evaluation.rent.model.n)} posts`,
-          value: evaluation.rent.modelOnParcels.medianAbsPctError,
-          shown: pct1(evaluation.rent.modelOnParcels.medianAbsPctError),
-          ours: true,
-        },
-      ]}
-    />
+    <p className="text-muted-foreground mb-3 text-xs">
+      Typical miss on rents, for the {int(rent.matched)} posts matched to a parcel. Shorter is better. The Muni's record gives the first four facts for every home.
+    </p>
+    <Bars rows={ladder.map((s) => ({ label: STEPS[s.step], value: s.error, shown: pct1(s.error), ours: FROM_PARCEL.includes(s.step) }))} />
   </div>
 );
 
@@ -200,22 +203,40 @@ export const FoldTest: FC<{ folds: number }> = ({ folds }) => {
   );
 };
 
-/** The typical miss of each model, beside simpler guesses. */
-export const Compared: FC<{ fitted: Fitted }> = ({ fitted: { evaluation: e } }) => (
-  <div>
-    <p className="text-muted-foreground mb-3 text-xs">Typical miss on prices the model had not seen. Shorter is better.</p>
-    <Bars
-      rows={[
-        ...(e.rent.hudFmr ? [{ label: "Rent: HUD's Fair Market Rent", value: e.rent.hudFmr.medianAbsPctError, shown: pct1(e.rent.hudFmr.medianAbsPctError) }] : []),
-        { label: 'Rent: the middle one with as many bedrooms', value: e.rent.bedroomMedian.medianAbsPctError, shown: pct1(e.rent.bedroomMedian.medianAbsPctError) },
-        { label: 'Rent: our model', note: `${int(e.rent.model.n)} posts`, value: e.rent.model.medianAbsPctError, shown: pct1(e.rent.model.medianAbsPctError), ours: true },
-        { label: '…when the post is matched to a parcel', note: `${int(e.rent.modelOnParcels.n)} posts`, value: e.rent.modelOnParcels.medianAbsPctError, shown: pct1(e.rent.modelOnParcels.medianAbsPctError), ours: true },
-        ...(e.rent.parcelOnly ? [{ label: "…knowing only the Muni's record", note: `${int(e.rent.parcelOnly.n)} posts`, value: e.rent.parcelOnly.medianAbsPctError, shown: pct1(e.rent.parcelOnly.medianAbsPctError), ours: true }] : []),
-        { label: 'Sale price: our model', note: `${int(e.sale.model.n)} posts`, value: e.sale.model.medianAbsPctError, shown: pct1(e.sale.model.medianAbsPctError), ours: true },
-      ]}
-    />
-  </div>
-);
+const TOLD: Record<Known, string> = {
+  parcel: "Our model, from the Muni's record alone",
+  bedrooms: '…and the bedrooms',
+  bathrooms: '…and the bathrooms',
+  everything: '…and all else the post says',
+};
+
+/** How far a total is off: "average 3% low". */
+const lean = (bias: number) => (Math.abs(bias) < 0.005 ? 'average about right' : `average ${pct1(Math.abs(bias))} ${bias < 0 ? 'low' : 'high'}`);
+
+/** The typical miss of the rent model, beside simpler guesses, and how far off its average is. */
+export const Compared: FC<{ fitted: Fitted; offers: readonly OfferRow[]; fmr: readonly FmrRow[] }> = ({ fitted: { settings, rent }, offers, fmr }) => {
+  const [likeStrs, setLikeStrs] = useState(true);
+  const { rows: strs } = useRows<StrDwellingRow>(STR_DWELLING_ROWS_SQL);
+  const evaluation = useMemo(() => evaluate(offers, fmr, settings, strs, rent).rent, [offers, fmr, settings, strs, rent]);
+  const scores = (likeStrs && evaluation.likeStrs) || evaluation.matched;
+  const row = (label: string, m: Metrics, ours = false) => ({ label, note: lean(m.bias), value: m.medianAbsPctError, shown: pct1(m.medianAbsPctError), ours });
+  return (
+    <div>
+      <label className="mb-3 flex cursor-pointer items-center gap-2 text-sm">
+        <input type="checkbox" checked={likeStrs} onChange={(e) => setLikeStrs(e.target.checked)} />
+        Count the posts so they are the same mix of kinds and sizes as short-term rentals
+      </label>
+      <p className="text-muted-foreground mb-3 text-xs">Typical miss on rents the model had not seen. Shorter is better.</p>
+      <Bars
+        rows={[
+          ...(scores.hudFmr ? [row("HUD's Fair Market Rent", scores.hudFmr)] : []),
+          row('The middle one with as many bedrooms', scores.bedroomMedian),
+          ...(Object.keys(TOLD) as Known[]).map((known) => row(TOLD[known], scores.model[known], true)),
+        ]}
+      />
+    </div>
+  );
+};
 
 const LAST_BIN = 20;
 
@@ -239,8 +260,8 @@ export const MissHistogram: FC<{ fitted: Fitted }> = ({ fitted: { misses } }) =>
         <Segmented
           value={which}
           options={[
-            { value: 'rent', label: 'Rent' },
-            { value: 'parcel', label: "Rent, from the Muni's record" },
+            { value: 'rent', label: 'Rent, knowing bedrooms and bathrooms' },
+            { value: 'parcel', label: "Rent, from the Muni's record alone" },
             { value: 'sale', label: 'Sale price' },
           ]}
           onChange={setWhich}
@@ -299,7 +320,7 @@ export const Worst: FC<{ fitted: Fitted }> = ({ fitted: { misses } }) => (
     <table className="w-full text-sm">
       <thead>
         <tr className="text-muted-foreground text-left text-xs">
-          <th className="py-1 pr-3 font-normal">The post, as we read it</th>
+          <th className="py-1 pr-3 font-normal">The home</th>
           <th className="py-1 pr-3 text-right font-normal">Asks</th>
           <th className="py-1 text-right font-normal">We guess</th>
         </tr>
@@ -311,7 +332,7 @@ export const Worst: FC<{ fitted: Fitted }> = ({ fitted: { misses } }) => (
           .map(({ example: e, estimate }) => (
             <tr key={e.id} className="border-t">
               <td className="py-1.5 pr-3 first-letter:uppercase">
-                {[e.bedrooms === null ? null : e.bedrooms === 0 ? 'Studio' : `${e.bedrooms} bedroom${e.bedrooms === 1 ? '' : 's'}`, e.buildingKind?.replaceAll('_', ' '), e.area === e.market ? null : e.area].filter(Boolean).join(', ') || 'Nothing but a price'}
+                {[e.bedrooms === null ? null : e.bedrooms === 0 ? 'Studio' : `${e.bedrooms} bedroom${e.bedrooms === 1 ? '' : 's'}`, buildingKindOf(e)?.replaceAll('_', ' '), e.area === e.market ? null : e.area].filter(Boolean).join(', ') || 'Nothing but a price'}
               </td>
               <td className="py-1.5 pr-3 text-right tabular-nums">{money(e.price)}</td>
               <td className="py-1.5 text-right tabular-nums">{money(estimate)}</td>

@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
-import { evaluate } from '../src/evaluate.ts';
+import { evaluate, metrics } from '../src/evaluate.ts';
 import { marketOf } from '../src/markets.ts';
 import { median, prepare } from '../src/prepare.ts';
+import { conversionQuery, conversionRents, convertible, mixWeights, type StrDwellingRow } from '../src/conversions.ts';
+import { fitGaussian, slopes } from '../src/gaussian.ts';
 import { errorByFact, rentMisses } from '../src/misses.ts';
 import { hasDwelling, rentQueryOf, saleQueryOf, type ParcelRow } from '../src/parcel.ts';
-import { fitParcelRent, fitRent } from '../src/rent.ts';
-import { fitRidge } from '../src/ridge.ts';
+import { buildingKindOf, fitRent, KNOWN } from '../src/rent.ts';
 import type { OfferRow } from '../src/rows.ts';
 import { fitSale } from '../src/sale.ts';
 import { withDefaults } from '../src/settings.ts';
@@ -51,13 +52,24 @@ function syntheticRents(n: number): OfferRow[] {
   });
 }
 
-describe('fitRidge', () => {
-  it('recovers the coefficients of an exact linear relation when unpenalized', () => {
-    const x = [1, 2, 3, 4, 5].map((v) => [1, v]);
-    const y = x.map(([, v]) => 3 + 2 * v!);
-    const [a, b] = fitRidge(x, y, 0);
-    expect(a).toBeCloseTo(3, 4);
-    expect(b).toBeCloseTo(2, 4);
+describe('fitGaussian', () => {
+  const ones = (n: number) => new Array<number>(n).fill(1);
+
+  it('recovers an exact linear relation', () => {
+    const rows = [1, 2, 3, 4, 5].map((v) => [3 + 2 * v, v]);
+    const fit = fitGaussian(rows, ones(5), 0, 5);
+    expect(slopes(fit, [0], [1], 0)[0]![0]).toBeCloseTo(2, 3);
+    expect(fit.mean[0]).toBeCloseTo(9, 6);
+  });
+
+  it('fills a missing value from the ones it moves with', () => {
+    // The second column is only missing where the first is high, so its own mean is too low.
+    const rows = Array.from({ length: 100 }, (_, i) => [i / 100, i < 70 ? (2 * i) / 100 + 0.01 * Math.sin(i * 7) : null]);
+    expect(fitGaussian(rows, ones(100), 0, 100).mean[1]).toBeCloseTo(0.99, 1);
+  });
+
+  it('counts a row as many times as its weight', () => {
+    expect(fitGaussian([[0], [4]], [3, 1], 0, 1).mean[0]).toBeCloseTo(1, 9);
   });
 });
 
@@ -83,6 +95,28 @@ describe('prepare', () => {
     expect(examples.map((e) => [e.price, e.postedOn])).toEqual([[900, '2026-02-01'], [1100, '2026-02-01']]);
     expect(dropped).toEqual({ repost: 2 });
     expect(examples[0]!.group).toBe(examples[1]!.group);
+  });
+});
+
+describe('prepare, on an ad reworded', () => {
+  const ad = (key: string, posted_on: string, overrides: Partial<OfferRow> = {}) => offer({ normalized_text_key: key, posted_on, ...overrides });
+
+  it('counts offers that say all the same within a week once, and the rest apart', () => {
+    const { examples, dropped } = prepare(
+      [
+        ad('a', '2026-06-01'),
+        ad('b', '2026-06-01'),
+        ad('c', '2026-06-05'),
+        ad('d', '2026-06-20'),
+        ad('e', '2026-06-01', { monthly_rent: 1600 }),
+        // Two dwellings the Muni's record tells apart.
+        ...['1', '2'].map((parcel_id) => ad(parcel_id, '2026-06-01', { parcel_id, parcel_appraised_total_value: 300_000 })),
+      ],
+      'for_rent',
+      withDefaults(),
+    );
+    expect(examples.map((e) => e.text).sort()).toEqual(['1-0', '2-0', 'c-0', 'd-0', 'e-0']);
+    expect(dropped).toEqual({ repost: 2 });
   });
 });
 
@@ -112,42 +146,120 @@ describe('prepare, on parcels', () => {
   });
 });
 
-describe('fitParcelRent', () => {
-  /** Rent = 1% of the value of each dwelling. */
-  const rows = Array.from({ length: 200 }, (_, i) => {
+describe('fitRent, on parcels', () => {
+  /** Each dwelling has a bedroom for each $100k of building; rent = 500 + 0.5% of the building, and $300 more or less by a bedroom more or fewer. */
+  const matched = Array.from({ length: 240 }, (_, i) => {
     const units = 1 + (i % 4);
-    const each = 100_000 + 1_000 * ((i * 37) % 200);
+    const usual = 1 + (Math.floor(i / 4) % 4);
+    const extra = [0, 1, 0, -1, 0][i % 5]!;
+    const building = usual * 100_000 + 500 * ((i * 37) % 60);
     return offer({
-      post_occurrence_id: `p${i}`,
-      normalized_text_key: `t${i}`,
-      bedrooms: null,
-      monthly_rent: each * 0.01,
+      post_occurrence_id: `m${i}`,
+      normalized_text_key: `m${i}`,
+      geocoded_address: `${i} Example St, Anchorage`,
+      bedrooms: usual + extra,
+      monthly_rent: Math.round(500 + building * 0.005 + 300 * extra),
+      parcel_id: String(i),
       parcel_type: 'RESIDENTIAL',
-      parcel_appraised_total_value: units * each * 1.25,
-      parcel_appraised_land_value: units * each * 0.25,
-      parcel_appraised_building_value: units * each,
+      parcel_appraised_total_value: units * building * 1.25,
+      parcel_appraised_land_value: units * building * 0.25,
+      parcel_appraised_building_value: units * building,
       parcel_total_living_units: units,
       parcel_year_built: 1980,
     });
   });
   const parcel: ParcelRow = {
     parcel_id: '1', parcel_address: '1 EXAMPLE ST', condo_unit_number: null, parcel_type: 'RESIDENTIAL', community_council: null,
-    total_living_units: 2, year_built: 1980, appraised_total_value: 500_000, appraised_land_value: 100_000, appraised_building_value: 400_000,
+    total_living_units: 2, year_built: 1980, appraised_total_value: 750_000, appraised_land_value: 150_000, appraised_building_value: 600_000,
   };
+  const settings = withDefaults();
+  const examples = prepare([...matched, ...syntheticRents(100)], 'for_rent', settings).examples;
+  const model = fitRent(examples, settings);
+  const str = (overrides: Partial<StrDwellingRow> = {}): StrDwellingRow => ({ ...parcel, dwelling_id: 'd', bedrooms: 3, bathrooms: null, ...overrides });
 
-  it('prices one dwelling of a parcel it never saw, from the value of each', () => {
-    const settings = withDefaults();
-    const unmatched = syntheticRents(50);
-    const model = fitParcelRent(prepare([...rows, ...unmatched], 'for_rent', settings).examples, settings);
-    expect(model.n).toBe(200);
-    const { estimate } = model.predict(rentQueryOf(parcel));
-    expect(estimate).toBeGreaterThan(1900);
-    expect(estimate).toBeLessThan(2100);
+  it('prices a dwelling from its parcel alone, by the value of each dwelling there', () => {
+    expect(model.predict(rentQueryOf(parcel)).estimate / 2000).toBeCloseTo(1, 0);
+    expect(Math.abs(model.predict(rentQueryOf(parcel)).estimate - 2000)).toBeLessThan(200);
+  });
+
+  it('barely moves when told the bedrooms such a parcel usually has, and moves when told others', () => {
+    const alone = model.predict(rentQueryOf(parcel)).estimate;
+    const withBedrooms = (bedrooms: number) => model.predict({ ...rentQueryOf(parcel), bedrooms }).estimate;
+    expect(Math.abs(withBedrooms(3) / alone - 1)).toBeLessThan(0.05);
+    expect(withBedrooms(4)).toBeGreaterThan(alone * 1.05);
+    expect(withBedrooms(2)).toBeLessThan(alone * 0.95);
+  });
+
+  it('has a narrower interval with bedrooms than without', () => {
+    const width = ({ low, high }: { low: number; high: number }) => high / low;
+    expect(width(model.intervals.bedrooms)).toBeLessThan(width(model.intervals.parcel));
+  });
+
+  it('does not raise the rent of a parcel worth more than any advertised', () => {
+    const worth = (building: number) => model.predict(rentQueryOf({ ...parcel, appraised_building_value: building })).estimate;
+    expect(worth(50_000_000)).toBeCloseTo(worth(5_000_000), 6);
+  });
+
+  it('averages dwellings to about what each is, inside its interval', () => {
+    const queries = [2, 3, 4].map((bedrooms) => conversionQuery(str({ bedrooms })));
+    const { average, low, high } = model.average(queries);
+    expect(average).toBeCloseTo(queries.reduce((sum, q) => sum + model.predict(q).mean, 0) / 3, 6);
+    expect(low).toBeLessThan(average);
+    expect(high).toBeGreaterThan(average);
+  });
+
+  it('gives each group of short-term rentals its rent, leaving out parcels with no dwelling', () => {
+    const rows = [str(), str({ community_council: 'Girdwood', bedrooms: 2 }), str({ total_living_units: 0 })];
+    expect(convertible(rows)).toHaveLength(2);
+    expect(conversionRents(model, rows).map((g) => [g.name, g.dwellings])).toEqual([
+      ['All', 2], ['Girdwood', 1], ['Rest of the Muni', 1], ['2 bedrooms', 1], ['3 bedrooms', 1],
+    ]);
+  });
+
+  it('weights offers to the mix asked for', () => {
+    const some = examples.filter((e) => e.appraisedValue !== null);
+    const weights = mixWeights(some, [conversionQuery(str({ total_living_units: 1, bedrooms: 2 })), conversionQuery(str({ total_living_units: 1, bedrooms: 2 }))]);
+    expect(weights.reduce((a, b) => a + b, 0)).toBeCloseTo(2, 9);
+    some.forEach((e, i) => expect(weights[i]! > 0).toBe(e.livingUnits === 1 && e.bedrooms === 2));
+  });
+
+  it('scores with and without the short-term rental mix, better the more it is told', () => {
+    const e = evaluate(matched, [], settings, [str()]);
+    expect(e.rent.matched.model.bedrooms.meanAbsPctError).toBeLessThan(e.rent.matched.model.parcel.meanAbsPctError);
+    expect(e.rent.likeStrs!.model.bedrooms.n).toBeLessThan(e.rent.matched.model.bedrooms.n);
+    expect(evaluate(matched, [], settings).rent.likeStrs).toBeNull();
+  });
+
+  it('gives the error evaluate reports, and less of it as more is known', () => {
+    const errors = rentMisses(model, KNOWN.bedrooms).map((m) => m.error);
+    expect(errors).toHaveLength(matched.length);
+    expect(median(errors)).toBeCloseTo(evaluate([...matched, ...syntheticRents(100)], [], settings).rent.matched.model.bedrooms.medianAbsPctError, 9);
+    const steps = errorByFact(model);
+    expect(steps.at(-1)!.error).toBeLessThan(steps[0]!.error);
   });
 
   it('knows a parcel without a dwelling or a value', () => {
     expect(hasDwelling({ ...parcel, total_living_units: 0 })).toBe(false);
     expect(saleQueryOf({ ...parcel, appraised_total_value: 0 })).toBeNull();
+  });
+});
+
+describe('buildingKindOf', () => {
+  it("goes by the parcel, else the post, and is unknown where the Muni's type does not say", () => {
+    expect(buildingKindOf({ parcelType: 'RESIDENTIAL', livingUnits: 1, buildingKind: 'apartment' })).toBe('house');
+    expect(buildingKindOf({ parcelType: 'RESIDENTIAL', livingUnits: 3 })).toBe('multiplex');
+    expect(buildingKindOf({ parcelType: 'COMMERCIAL', livingUnits: 12 })).toBe('apartment');
+    expect(buildingKindOf({ parcelType: 'COMMERCIAL', livingUnits: 0 })).toBeNull();
+    expect(buildingKindOf({ buildingKind: 'cabin' })).toBe('cabin');
+  });
+});
+
+describe('metrics', () => {
+  it('weights the errors, and reports how far off the total is', () => {
+    const m = metrics([100, 100, 100], [110, 80, 100], [1, 1, 2]);
+    expect(m.medianAbsPctError).toBeCloseTo(0.05, 9);
+    expect(m.meanAbsPctError).toBeCloseTo(0.075, 9);
+    expect(m.bias).toBeCloseTo(-0.025, 9);
   });
 });
 
@@ -182,17 +294,6 @@ describe('explain', () => {
   });
 });
 
-describe('misses', () => {
-  it('gives the median error that evaluate reports, and less of it once bedrooms are known', () => {
-    const rows = syntheticRents(200).map((r) => ({ ...r, parcel_type: 'RESIDENTIAL', parcel_appraised_total_value: 300_000 }));
-    const { examples } = prepare(rows, 'for_rent', withDefaults());
-    const errors = rentMisses(examples, withDefaults()).map((m) => m.error);
-    expect(median(errors)).toBeCloseTo(evaluate(rows, [], withDefaults()).rent.model.medianAbsPctError, 9);
-    const steps = errorByFact(examples, withDefaults());
-    expect(steps.at(-1)!.error).toBeLessThan(steps[0]!.error);
-  });
-});
-
 describe('fitSale', () => {
   it("prices a parcel at its type's median multiple of appraised value", () => {
     const rows = [1.0, 1.1, 1.2].flatMap((ratio, i) =>
@@ -217,11 +318,18 @@ describe('fitSale', () => {
 });
 
 describe('evaluate', () => {
-  it('beats the bedroom median on data that depends on more than bedrooms', () => {
-    const rows = syntheticRents(300).map((r, i) => ({ ...r, furnished: i % 2 === 0, monthly_rent: r.monthly_rent! * (i % 2 === 0 ? 1.3 : 1) }));
-    const e = evaluate(rows, [{ fiscal_year: 2026, bedrooms: 2, fair_market_rent: 1600 }], withDefaults());
-    expect(e.rent.model.medianAbsPctError).toBeLessThan(e.rent.bedroomMedian.medianAbsPctError);
-    // HUD's rent is given only for 2 bedrooms here, so only the 2-bedroom quarter of the offers is compared.
-    expect(e.rent.hudFmr!.n).toBe(75);
+  it('scores the model and the baselines on the same offers, those matched to a parcel', () => {
+    const rows = syntheticRents(300).map((r, i) => ({
+      ...r,
+      furnished: i % 2 === 0,
+      monthly_rent: r.monthly_rent! * (i % 2 === 0 ? 1.3 : 1),
+      ...(i % 3 === 0 && { parcel_type: 'RESIDENTIAL', parcel_total_living_units: 1, parcel_appraised_total_value: 300_000 }),
+    }));
+    const { rent } = evaluate(rows, [{ fiscal_year: 2026, bedrooms: 2, fair_market_rent: 1600 }], withDefaults({ dedupe: 'none' }));
+    expect(rent.matched.model.everything.n).toBe(100);
+    expect(rent.unmatched.n).toBe(200);
+    expect(rent.matched.model.everything.medianAbsPctError).toBeLessThan(rent.matched.bedroomMedian.medianAbsPctError);
+    // HUD's rent is given only for 2 bedrooms here.
+    expect(rent.matched.hudFmr!.n).toBe(25);
   });
 });

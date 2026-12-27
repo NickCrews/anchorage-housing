@@ -18,7 +18,7 @@ run in the browser with
 | `/reports/short-term-rentals` | the short-term rentals report, below. `#q3` after it opens the third section |
 | `/reports/owners-and-operators` | the short-term rental owners and operators report, below |
 | `/reports/example-rules` | how many dwellings example rules would affect, [below](#the-example-rules-page) |
-| `/reports/prices` | how rents and sale prices are estimated: [`packages/price-model`](../price-model/README.md) explained step by step, an estimate for any parcel, and the offers behind it |
+| `/reports/prices` | how rents and sale prices are estimated: [`packages/price-model`](../price-model/README.md) an estimate for any parcel, what short-term rentals would rent for long-term, how the model works, and the offers behind it |
 | `/about` | the sources, how to use the database with an AI agent (`/about#ai`), what is estimated, privacy and contact |
 | `/how-we-estimate` | how bookings and earnings are estimated and tested, with interactive figures |
 | `/admin/linkage` | how much of each kind of link is made, whether the runs that make them work, and what is left to review; nothing on the site links to it |

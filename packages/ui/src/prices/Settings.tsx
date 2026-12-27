@@ -10,7 +10,7 @@ const FEATURE_LABELS: Record<keyof ModelSettings['features'], string> = {
   bedrooms: 'Bedrooms',
   bathrooms: 'Bathrooms',
   sqft: 'Square feet',
-  buildingKind: 'Building kind',
+  buildingKind: 'Kind of building',
   area: 'Community council or market',
   furnished: 'Furnished',
   utilitiesIncluded: 'Utilities included',
@@ -19,7 +19,6 @@ const FEATURE_LABELS: Record<keyof ModelSettings['features'], string> = {
   buildingValue: 'Parcel building value',
   livingUnits: 'Dwellings on the parcel',
   yearBuilt: 'Year built',
-  parcelType: 'Parcel type',
 };
 
 function Field({ label, children, note }: { label: string; children: ReactNode; note?: string }) {
@@ -78,8 +77,11 @@ export const Settings: FC<{ settings: ModelSettings; onChange: (settings: ModelS
           ))}
         </div>
       </Field>
-      <Field label={`Ridge penalty: ${settings.ridgeLambda}`} note="Higher pulls rarely seen categories toward the average.">
-        <input className="w-full" type="range" min={0} max={20} step={0.5} value={settings.ridgeLambda} onChange={(e) => set('ridgeLambda', Number(e.target.value))} />
+      <Field label={`Ridge penalty: ${settings.ridgeLambda}`} note="Higher trusts facts that few posts have less.">
+        <input className="w-full" type="range" min={0.5} max={20} step={0.5} value={settings.ridgeLambda} onChange={(e) => set('ridgeLambda', Number(e.target.value))} />
+      </Field>
+      <Field label={`Weight of a rent post with no parcel: ${settings.unmatchedWeight}`} note="Against 1 for a post matched to the Muni's record.">
+        <input className="w-full" type="range" min={0.05} max={1} step={0.05} value={settings.unmatchedWeight} onChange={(e) => set('unmatchedWeight', Number(e.target.value))} />
       </Field>
       <Field label={`Fewest offers for its own area: ${settings.minAreaCount}`}>
         <input className="w-full" type="range" min={1} max={60} step={1} value={settings.minAreaCount} onChange={(e) => set('minAreaCount', Number(e.target.value))} />

@@ -5,6 +5,7 @@ import type { RentModel } from '@anchorage-housing/price-model/rent';
 import type { SaleModel } from '@anchorage-housing/price-model/sale';
 
 import { useRows } from '../lib/query';
+import { DetailFields, type Details } from './details';
 import type { Fitted } from './model';
 
 const MIN_TYPED = 3;
@@ -14,40 +15,27 @@ const dollars = (x: number) => `$${Math.round(x).toLocaleString('en-US')}`;
 const nameOf = (p: ParcelRow) => [p.parcel_address ?? p.parcel_id, p.condo_unit_number && `#${p.condo_unit_number}`].filter(Boolean).join(' ');
 
 /** Any parcel in the Muni, found by address, with the rent and sale price the models give it. */
-export const ParcelEstimate: FC<{ fitted: Fitted }> = ({ fitted: { rent, parcelRent, sale, settings } }) => {
+export const ParcelEstimate: FC<{ fitted: Fitted }> = ({ fitted: { rent, sale, settings } }) => {
   const [typed, setTyped] = useState('');
   const [chosen, setChosen] = useState<ParcelRow | null>(null);
-  const [bedrooms, setBedrooms] = useState<number | null>(null);
+  const [details, setDetails] = useState<Details>({});
   const searching = typed.trim().length >= MIN_TYPED && !chosen;
   const { rows: found, isLoading } = useRows<ParcelRow>(parcelSearchSql(typed, SHOWN), { enabled: searching });
 
   return (
     <div className="rounded-lg border p-4 sm:p-5">
-      <div className="grid grid-cols-[1fr_8rem] gap-3">
-        <label className="text-sm">
-          Address or parcel id
-          <input
-            className="bg-background mt-1 w-full rounded-md border px-2 py-1.5"
-            value={typed}
-            placeholder="160 Crystal Mountain"
-            onChange={(e) => {
-              setTyped(e.target.value);
-              setChosen(null);
-            }}
-          />
-        </label>
-        <label className="text-sm">
-          Bedrooms
-          <input
-            className="bg-background mt-1 w-full rounded-md border px-2 py-1.5"
-            type="number"
-            min={0}
-            placeholder="Unknown"
-            value={bedrooms ?? ''}
-            onChange={(e) => setBedrooms(e.target.value === '' ? null : Number(e.target.value))}
-          />
-        </label>
-      </div>
+      <label className="block text-sm">
+        Address or parcel id
+        <input
+          className="bg-background mt-1 w-full rounded-md border px-2 py-1.5"
+          value={typed}
+          placeholder="160 Crystal Mountain"
+          onChange={(e) => {
+            setTyped(e.target.value);
+            setChosen(null);
+          }}
+        />
+      </label>
       {searching && !isLoading && (
         <ul className="mt-1 divide-y rounded border text-sm">
           {found.map((p) => (
@@ -66,20 +54,21 @@ export const ParcelEstimate: FC<{ fitted: Fitted }> = ({ fitted: { rent, parcelR
           {!found.length && <li className="px-2 py-1 text-muted-foreground">No parcel's address starts with that. The Muni writes RD, ST and AVE.</li>}
         </ul>
       )}
-      {chosen && <Result parcel={chosen} bedrooms={bedrooms} rent={bedrooms === null ? parcelRent : rent} sale={sale} coverage={settings.intervalCoverage} />}
+      {chosen && <Result parcel={chosen} details={details} onDetails={setDetails} rent={rent} sale={sale} coverage={settings.intervalCoverage} />}
     </div>
   );
 };
 
-const Result: FC<{ parcel: ParcelRow; bedrooms: number | null; rent: RentModel | null; sale: SaleModel; coverage: number }> = ({
+const Result: FC<{ parcel: ParcelRow; details: Details; onDetails: (details: Details) => void; rent: RentModel; sale: SaleModel; coverage: number }> = ({
   parcel,
-  bedrooms,
+  details,
+  onDetails,
   rent,
   sale,
   coverage,
 }) => {
   const saleQuery = saleQueryOf(parcel);
-  const rentEstimate = rent && hasDwelling(parcel) ? rent.predict({ ...rentQueryOf(parcel), bedrooms }) : null;
+  const rentEstimate = hasDwelling(parcel) ? rent.predict({ ...rentQueryOf(parcel), ...details }) : null;
   const saleEstimate = saleQuery && sale.n > 0 ? sale.predict(saleQuery) : null;
   const facts: [string, string | null][] = [
     ['Land value', parcel.appraised_land_value === null ? null : dollars(parcel.appraised_land_value)],
@@ -91,7 +80,7 @@ const Result: FC<{ parcel: ParcelRow; bedrooms: number | null; rent: RentModel |
   ];
   const several = (parcel.total_living_units ?? 0) > 1;
   return (
-    <div className="mt-3 space-y-2">
+    <div className="mt-4 space-y-4">
       <dl className="flex flex-wrap gap-x-6 gap-y-1 text-sm">
         {facts.map(([name, value]) => (
           <div key={name}>
@@ -100,18 +89,22 @@ const Result: FC<{ parcel: ParcelRow; bedrooms: number | null; rent: RentModel |
           </div>
         ))}
       </dl>
+      {hasDwelling(parcel) && (
+        <div>
+          <p className="text-muted-foreground mb-2 text-sm">That is enough for an estimate. Add what you know of the home to sharpen it:</p>
+          <DetailFields details={details} onChange={onDetails} />
+        </div>
+      )}
       <p className="text-xl">
         {rentEstimate ? (
           <>
             {dollars(rentEstimate.estimate)} a month{several && ' for each dwelling'}{' '}
             <span className="text-sm text-muted-foreground">
-              ({dollars(rentEstimate.low)} to {dollars(rentEstimate.high)}, from {rent!.n} offers)
+              ({dollars(rentEstimate.low)} to {dollars(rentEstimate.high)})
             </span>
           </>
         ) : (
-          <span className="text-sm text-muted-foreground">
-            {hasDwelling(parcel) ? 'Too few offers match a parcel to estimate a rent.' : 'No rent: the Muni counts no dwelling here.'}
-          </span>
+          <span className="text-sm text-muted-foreground">No rent: the Muni counts no dwelling here.</span>
         )}
       </p>
       <p className="text-xl">
@@ -119,7 +112,7 @@ const Result: FC<{ parcel: ParcelRow; bedrooms: number | null; rent: RentModel |
           <>
             {dollars(saleEstimate.estimate)} to buy{several && ' the whole parcel'}{' '}
             <span className="text-sm text-muted-foreground">
-              ({dollars(saleEstimate.low)} to {dollars(saleEstimate.high)}, from {sale.n} offers)
+              ({dollars(saleEstimate.low)} to {dollars(saleEstimate.high)})
             </span>
           </>
         ) : (

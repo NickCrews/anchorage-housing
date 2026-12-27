@@ -1,109 +1,142 @@
 import { useId, useState, type FC, type ReactNode } from 'react';
 
-import type { FactorName, RentQuery } from '@anchorage-housing/price-model/rent';
+import { DETAIL_FEATURES, type Feature, type RentQuery } from '@anchorage-housing/price-model/rent';
 
 import { Slider } from '../estimates/Decide';
 import { money } from '../format';
 import { COLOR } from '../story/ui';
+import { DetailFields, type Details } from './details';
 import type { Fitted } from './model';
 
-const KINDS: Record<string, string> = { apartment: 'Apartment', house: 'House', condo: 'Condo', townhouse: 'Townhouse', multiplex: 'Duplex to fourplex' };
-const LABELS: Partial<Record<FactorName, string>> = {
-  bedrooms: 'Bedrooms',
-  bathrooms: 'Bathrooms',
-  buildingKind: 'Kind of building',
+/** The parcel's type and dwellings behind each kind of building. */
+const KINDS = {
+  house: { label: 'House', parcelType: 'RESIDENTIAL', homes: [1, 1] },
+  multiplex: { label: 'Duplex to fourplex', parcelType: 'RESIDENTIAL', homes: [2, 4] },
+  apartment: { label: 'Apartment building', parcelType: 'APARTMENT', homes: [3, 60] },
+  condo: { label: 'Condo', parcelType: 'CONDO', homes: [1, 1] },
+} as const;
+type Kind = keyof typeof KINDS;
+
+const LABELS: Partial<Record<Feature, string>> = {
   area: 'Neighborhood',
+  buildingKind: 'Kind of building',
+  livingUnits: 'Homes on the parcel',
   landValue: 'Land value',
   buildingValue: 'Building value',
-  livingUnits: 'Homes on the parcel',
   yearBuilt: 'Year built',
-  parcel: 'Parcel type',
+  bedrooms: 'Bedrooms',
+  bathrooms: 'Bathrooms',
+  sqft: 'Square feet',
+  furnished: 'Furnished or not',
+  utilitiesIncluded: 'Utilities included or not',
 };
-const PARCEL: FactorName[] = ['parcel', 'landValue', 'buildingValue', 'livingUnits', 'yearBuilt'];
 
-/** A home the reader makes up, and how each fact moves its rent from the typical one to the estimate. */
-export const BuildRent: FC<{ fitted: Fitted }> = ({ fitted: { rent, areas } }) => {
-  const [home, setHome] = useState({ bedrooms: 3, bathrooms: 2, buildingKind: 'house', area: '', matched: true, land: 120, building: 330, homes: 1, year: 1985 });
-  const set = (change: Partial<typeof home>) => setHome({ ...home, ...change });
+interface Bar {
+  label: string;
+  from: number;
+  to: number;
+}
+
+/** A parcel the reader makes up, the rent it alone suggests, and what each detail they add changes. */
+export const BuildRent: FC<{ fitted: Fitted }> = ({ fitted: { rent } }) => {
+  const [parcel, setParcel] = useState({ kind: 'house' as Kind, homes: 1, area: '', land: 120, building: 330, year: 1985 });
+  const [details, setDetails] = useState<Details>({});
+  const set = (change: Partial<typeof parcel>) => setParcel({ ...parcel, ...change });
+  const { parcelType, homes } = KINDS[parcel.kind];
   const query: RentQuery = {
-    bedrooms: home.bedrooms,
-    bathrooms: home.bathrooms,
-    buildingKind: home.buildingKind,
-    area: home.area || null,
-    ...(home.matched && {
-      landValue: home.land * 1000 * home.homes,
-      buildingValue: home.building * 1000 * home.homes,
-      livingUnits: home.homes,
-      yearBuilt: home.year,
-      parcelType: home.buildingKind === 'condo' ? 'CONDO' : home.homes > 4 ? 'APARTMENT' : 'RESIDENTIAL',
-    }),
+    parcelType,
+    livingUnits: parcel.homes,
+    landValue: parcel.kind === 'condo' ? null : parcel.land * 1000 * parcel.homes,
+    buildingValue: parcel.building * 1000 * parcel.homes,
+    yearBuilt: parcel.year,
+    // A council with too few posts for a rent of its own has no name to the model.
+    area: parcel.area || 'Another council',
+    ...details,
   };
   const { typical, factors } = rent.explain(query);
-  const shown = factors.filter((f) => LABELS[f.name] && (home.matched || !PARCEL.includes(f.name)));
-  const rest = factors.filter((f) => !shown.includes(f)).reduce((product, f) => product * f.factor, 1);
+  const isDetail = (name: Feature) => (DETAIL_FEATURES as readonly Feature[]).includes(name);
   let at = typical;
-  const steps = [...shown.map((f) => ({ label: LABELS[f.name]!, factor: f.factor })), { label: 'What we were not told', factor: rest }].map((s) => {
+  const bars: (Bar & { detail: boolean })[] = [];
+  for (const { name, factor } of factors) {
     const from = at;
-    at *= s.factor;
-    return { ...s, from, to: at };
-  });
+    at *= factor;
+    const known = isDetail(name) ? query[name as keyof Details] != null : name !== 'landValue' || parcel.kind !== 'condo';
+    if (LABELS[name] && known) bars.push({ label: LABELS[name], from, to: at, detail: isDetail(name) });
+  }
+  const ofParcel = bars.filter((b) => !b.detail);
+  const ofDetails = bars.filter((b) => b.detail);
+  const parcelAlone = ofParcel.at(-1)?.to ?? typical;
   const estimate = rent.predict(query);
-  const most = 1.05 * Math.max(typical, ...steps.map((s) => s.to));
+  const most = 1.05 * Math.max(typical, ...bars.map((b) => b.to));
   const pos = (dollars: number) => `${(100 * dollars) / most}%`;
+
+  const total = (label: string, dollars: number, color: string) => (
+    <Row label={<b className="font-semibold">{label}</b>} value={<b className="font-semibold">{money(dollars)}</b>}>
+      <span className="absolute inset-y-0 left-0 rounded-r transition-all duration-200 motion-reduce:transition-none" style={{ width: pos(dollars), background: color }} />
+    </Row>
+  );
+  const step = (b: Bar) => {
+    const percent = Math.round(100 * (b.to / b.from - 1));
+    return (
+      <Row key={b.label} label={b.label} value={`${percent >= 0 ? '+' : '−'}${Math.abs(percent)}%`}>
+        <span
+          className="absolute inset-y-0 rounded-sm transition-all duration-200 motion-reduce:transition-none"
+          title={`${money(b.from)} to ${money(b.to)}`}
+          style={{ left: pos(Math.min(b.from, b.to)), width: pos(Math.abs(b.to - b.from)), minWidth: 2, background: b.to >= b.from ? COLOR.primary : COLOR.booked }}
+        />
+      </Row>
+    );
+  };
 
   return (
     <div className="space-y-5 rounded-lg border p-4 text-sm sm:p-5">
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Slider label="Bedrooms" min={0} max={4} value={home.bedrooms} onChange={(bedrooms) => set({ bedrooms })} />
-        <Slider label="Bathrooms" min={1} max={4} value={home.bathrooms} onChange={(bathrooms) => set({ bathrooms })} />
-        <Choice label="Kind of building" value={home.buildingKind} onChange={(buildingKind) => set({ buildingKind })}>
-          {Object.entries(KINDS).map(([kind, label]) => (
-            <option key={kind} value={kind}>
-              {label}
-            </option>
-          ))}
-        </Choice>
-        <Choice label="Neighborhood" value={home.area} onChange={(area) => set({ area })}>
-          <option value="">Another, with few posts</option>
-          {areas.map((a) => (
-            <option key={a} value={a}>
-              {a === 'anchorage' ? 'Not given' : a}
-            </option>
-          ))}
-        </Choice>
-        <label className="flex cursor-pointer items-center gap-2 sm:col-span-2">
-          <input type="checkbox" checked={home.matched} onChange={(e) => set({ matched: e.target.checked })} />
-          The post gives an address, so we have the Muni's record
-        </label>
-        {home.matched && (
-          <>
-            <Slider label="Land value for each home, $" unit="k" min={10} max={400} value={home.land} onChange={(land) => set({ land })} />
-            <Slider label="Building value for each home, $" unit="k" min={30} max={900} value={home.building} onChange={(building) => set({ building })} />
-            <Slider label="Homes on the parcel" max={40} value={home.homes} onChange={(homes) => set({ homes })} />
-            <Slider label="Year built" min={1940} max={2025} value={home.year} onChange={(year) => set({ year })} />
-          </>
-        )}
+      <div>
+        <p className="mb-3 font-medium">What the Muni records of the parcel</p>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Choice
+            label="Kind of building"
+            value={parcel.kind}
+            onChange={(value) => {
+              const kind = value as Kind;
+              set({ kind, homes: KINDS[kind].homes[0] });
+            }}
+          >
+            {Object.entries(KINDS).map(([kind, { label }]) => (
+              <option key={kind} value={kind}>
+                {label}
+              </option>
+            ))}
+          </Choice>
+          <Choice label="Neighborhood" value={parcel.area} onChange={(area) => set({ area })}>
+            <option value="">Another, with few posts</option>
+            {rent.areas.map((a) => (
+              <option key={a} value={a}>
+                {a}
+              </option>
+            ))}
+          </Choice>
+          {homes[1] > homes[0] && <Slider label="Homes on the parcel" min={homes[0]} max={homes[1]} value={parcel.homes} onChange={(n) => set({ homes: n })} />}
+          {parcel.kind !== 'condo' && <Slider label="Land value for each home, $" unit="k" min={10} max={400} value={parcel.land} onChange={(land) => set({ land })} />}
+          <Slider label="Building value for each home, $" unit="k" min={30} max={900} value={parcel.building} onChange={(building) => set({ building })} />
+          <Slider label="Year built" min={1940} max={2025} value={parcel.year} onChange={(year) => set({ year })} />
+        </div>
+      </div>
+      <div className="border-t pt-4">
+        <p className="mb-3 font-medium">What you know of the home, if anything</p>
+        <DetailFields details={details} onChange={setDetails} />
       </div>
       <div className="border-t pt-4" aria-live="polite">
         <ul className="space-y-1.5">
           <Row label="Typical rent" value={money(typical)}>
             <span className="absolute inset-y-0 left-0 rounded-r" style={{ width: pos(typical), background: COLOR.muted }} />
           </Row>
-          {steps.map((s) => (
-            <Row key={s.label} label={s.label} value={`${s.factor >= 1 ? '+' : '−'}${Math.abs(Math.round(100 * (s.factor - 1)))}%`}>
-              <span
-                className="absolute inset-y-0 rounded-sm transition-all duration-200 motion-reduce:transition-none"
-                title={`${money(s.from)} to ${money(s.to)}`}
-                style={{ left: pos(Math.min(s.from, s.to)), width: pos(Math.abs(s.to - s.from)), minWidth: 2, background: s.to >= s.from ? COLOR.primary : COLOR.booked }}
-              />
-            </Row>
-          ))}
-          <Row label={<b className="font-semibold">Our estimate</b>} value={<b className="font-semibold">{money(estimate.estimate)}</b>}>
-            <span className="absolute inset-y-0 left-0 rounded-r transition-all duration-200 motion-reduce:transition-none" style={{ width: pos(estimate.estimate), background: COLOR.available }} />
-          </Row>
+          {ofParcel.map(step)}
+          {total(ofDetails.length ? 'From the parcel alone' : 'Our estimate, from the parcel alone', parcelAlone, ofDetails.length ? COLOR.muted : COLOR.available)}
+          {ofDetails.map(step)}
+          {ofDetails.length > 0 && total('Our estimate', estimate.estimate, COLOR.available)}
         </ul>
         <p className="text-muted-foreground mt-3 text-xs">
-          Likely asking rent: {money(estimate.low)} to {money(estimate.high)}. Learned from {rent.n.toLocaleString('en-US')} posts.
+          Likely asking rent: {money(estimate.low)} to {money(estimate.high)}.
         </p>
       </div>
     </div>

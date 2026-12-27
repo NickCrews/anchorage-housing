@@ -42,7 +42,7 @@ export const REPORTS: Report[] = [
     topic: 'Rents and sale prices',
     title: 'How do we estimate what a place rents or sells for?',
     summary:
-      "No one publishes what homes in Anchorage rent or sell for. How we estimate it from Facebook posts and the Muni's records, how far off we are, and an estimate for any address.",
+      "No one publishes what homes in Anchorage rent or sell for. An estimate for any address, what short-term rentals would rent for long-term, and how far off we are.",
     preview: 'report-prices.jpg',
   },
 ];

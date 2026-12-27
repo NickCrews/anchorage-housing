@@ -4,7 +4,7 @@
  */
 
 import { median, type Example } from './prepare.ts';
-import { crossValidate, parcelExamples, parcelSettings } from './rent.ts';
+import { KNOWN, type Feature, type RentModel } from './rent.ts';
 import { crossValidateSale, saleExamples } from './sale.ts';
 import type { ModelSettings } from './settings.ts';
 
@@ -20,32 +20,31 @@ const missesOf = (examples: readonly Example[], estimates: readonly number[]): M
     .map((example, i) => ({ example, estimate: estimates[i]!, error: Math.abs(estimates[i]! - example.price) / example.price }))
     .filter((m) => Number.isFinite(m.error));
 
-export const rentMisses = (examples: readonly Example[], settings: ModelSettings): Miss[] =>
-  missesOf(examples, crossValidate(examples, settings).map(Math.exp));
-
-export const parcelRentMisses = (examples: readonly Example[], settings: ModelSettings): Miss[] =>
-  rentMisses(parcelExamples(examples), parcelSettings(settings));
+/** On the offers matched to a parcel, the model told only `facts` of each. */
+export const rentMisses = (model: RentModel, facts: readonly Feature[] = KNOWN.everything): Miss[] =>
+  missesOf(model.examples, model.heldOut(facts)).filter((m) => m.example.appraisedValue !== null);
 
 export const saleMisses = (examples: readonly Example[], settings: ModelSettings): Miss[] =>
   missesOf(saleExamples(examples, settings), crossValidateSale(examples, settings).map((e) => e.estimate));
 
-export type LadderStep = 'nothing' | 'area' | 'dwellings' | 'values' | 'year' | 'bedrooms';
+export type LadderStep = 'nothing' | 'area' | 'building' | 'values' | 'year' | 'bedrooms' | 'bathrooms' | 'everything';
 
-const LADDER: { step: LadderStep; adds: (keyof ModelSettings['features'])[] }[] = [
+const LADDER: { step: LadderStep; adds: readonly Feature[] }[] = [
   { step: 'nothing', adds: [] },
   { step: 'area', adds: ['area'] },
-  { step: 'dwellings', adds: ['parcelType', 'livingUnits'] },
+  { step: 'building', adds: ['buildingKind', 'livingUnits'] },
   { step: 'values', adds: ['landValue', 'buildingValue'] },
   { step: 'year', adds: ['yearBuilt'] },
   { step: 'bedrooms', adds: ['bedrooms'] },
+  { step: 'bathrooms', adds: ['bathrooms'] },
+  { step: 'everything', adds: ['sqft', 'furnished', 'utilitiesIncluded'] },
 ];
 
 /** The median error on offers matched to a parcel as the model is told one more thing at a time. */
-export function errorByFact(examples: readonly Example[], settings: ModelSettings): { step: LadderStep; error: number }[] {
-  const matched = parcelExamples(examples);
-  const features = Object.fromEntries(Object.keys(settings.features).map((f) => [f, false])) as ModelSettings['features'];
+export function errorByFact(model: RentModel): { step: LadderStep; error: number }[] {
+  const facts: Feature[] = [];
   return LADDER.map(({ step, adds }) => {
-    for (const f of adds) features[f] = true;
-    return { step, error: median(rentMisses(matched, { ...settings, features: { ...features } }).map((m) => m.error)) };
+    facts.push(...adds);
+    return { step, error: median(rentMisses(model, facts).map((m) => m.error)) };
   });
 }
