@@ -8,7 +8,7 @@ import { getTableColumns, getTableName } from 'drizzle-orm';
 import type { PgTable } from 'drizzle-orm/pg-core';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { connectTest } from '@anchorage-housing/db/testDatabase';
+import { connectTest, createTestDatabase } from '@anchorage-housing/db/testDatabase';
 import { stateBusinessLicenses, stateEntities, stateEntityOfficials } from '@anchorage-housing/db/schema';
 
 import { MIN_ROWS } from '../src/checks.ts';
@@ -23,7 +23,9 @@ afterEach(async () => {
 async function dbPath(): Promise<string> {
   const dir = await mkdtemp(join(tmpdir(), 'anchorage-housing-state-business-'));
   temporary.push(dir);
-  return join(dir, 'db.duckdb');
+  const path = join(dir, 'db.duckdb');
+  await createTestDatabase(path);
+  return path;
 }
 
 type CsvRow = Record<string, string>;

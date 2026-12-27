@@ -36,9 +36,20 @@ jobs:
       - run: pnpm lint
 
   test:
-    name: Tests
+    name: Tests (${{ matrix.name }})
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    # The slowest packages each get a runner of their own.
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: db
+            packages: --filter=@anchorage-housing/db
+          - name: names
+            packages: --filter=@anchorage-housing/names
+          - name: others
+            packages: --filter=./packages/* --filter=!@anchorage-housing/db --filter=!@anchorage-housing/names
     steps:
       - uses: actions/checkout@v7
 
@@ -58,9 +69,19 @@ jobs:
       - name: Test
         env:
           HUD_API_TOKEN: ${{ secrets.HUD_API_TOKEN }}
+          PACKAGES: ${{ matrix.packages }}
         run: |
-          if [ -n "$HUD_API_TOKEN" ]; then
-            pnpm test:datacenter
-          else
-            pnpm -r --workspace-concurrency=1 test --tags-filter='!blocks-datacenter-ips && !hud-api-key'
-          fi
+          set -f # PACKAGES is split into words, but its * is for pnpm.
+          tags='!blocks-datacenter-ips'
+          if [ -z "$HUD_API_TOKEN" ]; then tags="$tags && !hud-api-key"; fi
+          pnpm $PACKAGES --workspace-concurrency=1 test --tags-filter="$tags"
+
+  # The check that merging requires.
+  tests:
+    name: Tests
+    needs: test
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: '[ "${{ needs.test.result }}" = success ]'

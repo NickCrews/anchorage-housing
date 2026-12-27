@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, afterEach, describe, expect, it } from 'vitest';
 
-import { connectTest } from '@anchorage-housing/db/testDatabase';
+import { connectTest, createTestDatabase } from '@anchorage-housing/db/testDatabase';
 import { propertyParcels } from '@anchorage-housing/db/schema';
 import { readReadings, writeReadings } from '@anchorage-housing/facebook-parser/readings';
 
@@ -28,7 +28,9 @@ async function archiveWith(bundles: string[]): Promise<{ archiveDir: string; dbP
     mkdirSync(join(archiveDir, 'exports'), { recursive: true });
     cpSync(dir, join(archiveDir, 'exports', `bundle-${i}`), { recursive: true });
   });
-  return { archiveDir, dbPath: join(root, 'db.duckdb') };
+  const dbPath = join(root, 'db.duckdb');
+  await createTestDatabase(dbPath);
+  return { archiveDir, dbPath };
 }
 
 const rental = post({ body: RENTAL });
@@ -159,6 +161,7 @@ describe('saved tables', () => {
     expect(imported.geocodes).toHaveLength(1);
 
     const other = join(archiveDir, 'other.duckdb');
+    await createTestDatabase(other);
     await loadFacebookTables({ dbPath: other, dir: saveDir });
     expect(await contents(other)).toEqual(imported);
     await loadFacebookTables({ dbPath: other, dir: saveDir });
@@ -172,7 +175,9 @@ describe('saved tables', () => {
     await importFacebook({ dbPath, readingsPath, archiveDir, geocode: miss, saveDir });
     expect((await contents(dbPath)).geocodes).toMatchObject([{ matched_address: null }]);
 
-    await geocodeSavedTables({ dbPath: join(archiveDir, 'scratch.duckdb'), dir: saveDir, geocode });
+    const scratch = join(archiveDir, 'scratch.duckdb');
+    await createTestDatabase(scratch);
+    await geocodeSavedTables({ dbPath: scratch, dir: saveDir, geocode });
     await loadFacebookTables({ dbPath, dir: saveDir });
     expect((await contents(dbPath)).geocodes).toMatchObject([{ address: '1234 Example St', matched_address: '1234 Example St, Anchorage, AK, 99501' }]);
   });

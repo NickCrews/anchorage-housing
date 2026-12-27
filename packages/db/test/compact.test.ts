@@ -9,6 +9,7 @@ import { dbMain } from '../src/cli.ts';
 import { compact } from '../src/compact.ts';
 import { connect, needsMigration } from '../src/connect.ts';
 import { Database } from '../src/database.ts';
+import { connectTest } from '../src/testDatabase.ts';
 
 const temporary: string[] = [];
 
@@ -50,7 +51,7 @@ describe('compact', () => {
 
   it('leaves a database connect opens without migrating again', async () => {
     const path = await tempPath();
-    (await connect(path)).close();
+    (await connectTest(path)).close();
 
     await compact(path);
 

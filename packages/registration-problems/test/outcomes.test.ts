@@ -3,9 +3,12 @@
  * and each innocent explanation that keeps it off the page.
  */
 
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 
-import { migrated } from '@anchorage-housing/db/connect';
 import type { Database } from '@anchorage-housing/db/database';
 import {
   airbnbCalendarStatus,
@@ -17,6 +20,7 @@ import {
   muniAddressGeocodes,
   muniLicensePageReads,
 } from '@anchorage-housing/db/schema';
+import { connectTest } from '@anchorage-housing/db/testDatabase';
 
 import { CASES_SQL, LEFT_OUT_SQL, SETUP_SQL } from '../src/sql.ts';
 
@@ -25,14 +29,19 @@ const HERE = { locationLat: 61.2, locationLng: -149.9 };
 /** About 1.1 km north. */
 const AWAY = { locationLat: 61.21, locationLng: -149.9 };
 
+let dir: string;
 let db: Database;
 beforeAll(async () => {
-  db = await migrated();
+  dir = await mkdtemp(join(tmpdir(), 'anchorage-housing-problems-'));
+  db = await connectTest(join(dir, 't.duckdb'));
 });
 afterEach(async () => {
   for (const table of SEEDED) await db.run(`DELETE FROM ${table}`);
 });
-afterAll(() => db.close());
+afterAll(async () => {
+  db.close();
+  await rm(dir, { recursive: true, force: true });
+});
 
 /** The tables the tests write, emptied after each. */
 const SEEDED = [

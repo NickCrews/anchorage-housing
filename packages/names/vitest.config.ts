@@ -4,8 +4,8 @@ import {tags} from '../../vitest.tags.ts';
 
 export default defineConfig({
   test: {
-    // Tests build a database from every migration, a few seconds each on a CI runner.
-    testTimeout: 30_000,
+    // Each load of the names takes seconds, and a test can load them several times.
+    testTimeout: 60_000,
     hookTimeout: 60_000,
     include: ['test/**/*.test.ts'],
     pool: 'forks',

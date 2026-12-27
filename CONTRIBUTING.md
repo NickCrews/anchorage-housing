@@ -468,11 +468,11 @@ or run queries from [`docs/policy_questions.sql`](docs/policy_questions.sql).
 ## CI
 
 [`check.yml`](.github/workflows/check.yml) runs `pnpm typecheck`, `pnpm lint` and
-`pnpm test:datacenter` on every pull request and every push to `main`. That
-includes tests against live services, so an outage at one can fail it. The HUD
-tests need the `HUD_API_TOKEN` secret, which GitHub withholds from pull requests
-by forks and Dependabot; the check skips them there. A failure does not stop a
-deploy.
+the tests of `pnpm test:datacenter`, split over several jobs, on every pull
+request and every push to `main`. That includes tests against live services, so
+an outage at one can fail it. The HUD tests need the `HUD_API_TOKEN` secret,
+which GitHub withholds from pull requests by forks and Dependabot; the check
+skips them there. A failure does not stop a deploy.
 
 Each upstream source has its own workflow, schedule and outage issue, so a
 broken source stops only its own updates:
@@ -582,7 +582,8 @@ pnpm lint
 this file, with everyone else's.
 
 Open a database in a test with `connectTest`, not `connect`: it copies a
-migrated empty one instead of applying every migration again.
+migrated empty one instead of applying every migration again. If the code under
+test opens the database itself, make the file first with `createTestDatabase`.
 
 `pnpm test` runs one package at a time: each package's vitest already runs
 its files in parallel, and the DuckDB tests are CPU-bound, so running
