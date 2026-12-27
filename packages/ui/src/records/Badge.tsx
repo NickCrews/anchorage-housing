@@ -205,6 +205,9 @@ export const Tag: FC<{ column: Column; value: string }> = ({ column, value }) =>
   </span>
 );
 
+/** Whom the source's name for a field includes besides the records linked to it. */
+export const othersOf = (column: Column, row: Record<string, unknown> | undefined): string[] => asList(row?.[column.unlinked?.others ?? '']);
+
 const asList = (value: unknown): string[] => (Array.isArray(value) ? value.map(String) : value == null ? [] : [String(value)]);
 
 /**
@@ -238,11 +241,15 @@ export function renderValue(column: Column, value: unknown, row?: Record<string,
     case 'links': {
       const ids = asList(value);
       // With several owners, the filing does not say whose company it is.
-      const officials = row && ids.length === 1 && column.unlinked?.officials ? officialsOf(row) : [];
+      const others = othersOf(column, row);
+      const officials = row && ids.length + others.length === 1 && column.unlinked?.officials ? officialsOf(row) : [];
       const notes = asList(row?.[column.notes ?? '']);
-      return ids.map((id, i) => (
-        <RecordBadge key={`${i}:${id}`} type={column.to} id={id} note={notes[i]} officials={officials} closed={column.closed} inCell={!inProfile} />
-      ));
+      return [
+        ...ids.map((id, i) => (
+          <RecordBadge key={`${i}:${id}`} type={column.to} id={id} note={notes[i]} officials={officials} closed={column.closed} inCell={!inProfile} />
+        )),
+        ...others.map((name, i) => <UnlinkedBadge key={`other${i}:${name}`} name={name} officials={[]} inCell={!inProfile} />),
+      ];
     }
     case 'tag':
     case 'bool':
