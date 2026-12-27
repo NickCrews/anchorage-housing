@@ -2,45 +2,19 @@ import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from '@sqlrooms/
 import { ChartColumn } from 'lucide-react';
 import { useEffect, useRef, useState, useSyncExternalStore, type FC } from 'react';
 import { tabClass } from '../components/tabs';
-import { Estimated } from '../estimates/Estimated';
 import type { LinkedFrom } from '../records/route';
-import { queryRows, useQuery } from '../records/sql';
+import { queryRows } from '../records/sql';
 import { ColumnTip } from '../records/ColumnTip';
 import { TypeTip } from '../records/TypeTip';
 import { RECORD_TYPES, RECORDS, type RecordType } from '../records/types';
 import { ColumnChart, isCharted } from './charts';
-import { extentOnMapSql, figureSql } from '../queries/charts';
-import type { Bounds, Filters } from '../queries/filters';
+import { extentOnMapSql } from '../queries/charts';
+import type { Bounds } from '../queries/filters';
 import { Grid } from './Grid';
 import { LayerMap } from './LayerMap';
-import type { LayerState, LayerStyle } from './layerStyle';
+import type { LayerState } from './layerStyle';
 import { DEFAULT_CHARTS, DEFAULT_FILTERS, defaultStyle, LAYER_ORDER, RECORD_SOURCES, type LayerType } from './sources';
-import { columnOf, useView, type Sort, type View } from './view';
-
-/** A number above the map, computed from the rows a view keeps. */
-export interface Stat {
-  type: RecordType;
-  label: string;
-  /** An aggregate over the type's record table. */
-  sql: string;
-  format: (n: number) => string;
-  /** Rests on assumptions a reader can change; its label opens the dialog that explains them. */
-  estimated?: true;
-}
-
-/** How a workspace starts. The reader can change everything in it but the statistics. */
-export interface Preset {
-  /** The tables, as tabs; the first is open. */
-  tables: RecordType[];
-  /** The layers shown, with what differs from the type's default style. */
-  layers: Partial<Record<LayerType, Partial<LayerStyle>>>;
-  filters?: Partial<Record<RecordType, Filters>>;
-  sorts?: Partial<Record<RecordType, Sort>>;
-  charts?: Partial<Record<RecordType, string[]>>;
-  /** Opens the charts beside the table. */
-  showCharts?: boolean;
-  stats?: Stat[];
-}
+import { columnOf, useView, type View } from './view';
 
 /** Whether the page is wide enough for panels side by side. */
 const wide = window.matchMedia('(min-width: 1024px)');
@@ -85,19 +59,18 @@ const isLayer = (type: RecordType): type is LayerType => (LAYER_ORDER as readonl
  * A map over a table with charts. One row of tabs picks the record type: it
  * opens that type's table and charts. The map's legend shows, hides and styles
  * each type's layer. All of them read one view per type, so a filter set in a
- * column header, a chart, a legend or on the map applies everywhere. The
- * explorer and every dashboard are this component with a different `preset`;
- * a new preset needs a new `key`.
+ * column header, a chart, a legend or on the map applies everywhere.
  */
 export const Workspace: FC<{
-  preset: Preset;
-  /** The open table, when the page's URL holds it. */
-  active?: RecordType;
-  onActivate?: (type: RecordType) => void;
+  /** The layer the map starts with. The reader can show, hide and style every other. */
+  firstLayer: LayerType;
+  /** The open table. */
+  active: RecordType;
+  onActivate: (type: RecordType) => void;
   /** Narrows the open table to the records this one links to. */
   linked?: LinkedFrom | null;
-}> = ({ preset, active: given, onActivate, linked = null }) => {
-  const start = (type: RecordType) => ({ filters: preset.filters?.[type] ?? DEFAULT_FILTERS[type], sort: preset.sorts?.[type] });
+}> = ({ firstLayer, active, onActivate, linked = null }) => {
+  const start = (type: RecordType) => ({ filters: DEFAULT_FILTERS[type] });
   const views: Record<RecordType, View> = {
     dwelling: useView(RECORD_SOURCES.dwelling, start('dwelling')),
     listing: useView(RECORD_SOURCES.listing, start('listing')),
@@ -114,18 +87,15 @@ export const Workspace: FC<{
       Object.fromEntries(
         LAYER_ORDER.map((type): [LayerType, LayerState] => [
           type,
-          { visible: type in preset.layers, style: { ...defaultStyle(type), ...preset.layers[type] }, backdrop: false },
+          { visible: type === firstLayer, style: defaultStyle(type), backdrop: false },
         ]),
       ) as Record<LayerType, LayerState>,
   );
-  const [charts, setCharts] = useState(() => ({ ...DEFAULT_CHARTS, ...preset.charts }));
-  const [chosen, setChosen] = useState<RecordType>(preset.tables[0] ?? 'listing');
-  const active = given ?? chosen;
-  const activate = onActivate ?? setChosen;
+  const [charts, setCharts] = useState(DEFAULT_CHARTS);
   const view = views[active];
 
   const patchLayer = (type: LayerType, patch: Partial<LayerState>) => setLayers((all) => ({ ...all, [type]: { ...all[type], ...patch } }));
-  const [chartsOpen, setChartsOpen] = useState(preset.showCharts ?? false);
+  const [chartsOpen, setChartsOpen] = useState(false);
 
   const linkedKey = linked && JSON.stringify(linked);
   const { setLinked } = view;
@@ -139,15 +109,15 @@ export const Workspace: FC<{
   const map = (
     <LayerMap
       fit={fit}
-      layers={LAYER_ORDER.filter((type) => preset.tables.includes(type) || type in preset.layers).map((type) => ({ view: views[type], ...layers[type] }))}
+      layers={LAYER_ORDER.map((type) => ({ view: views[type], ...layers[type] }))}
       onLayer={({ view: { source } }, patch) => patchLayer(source.type as LayerType, patch)}
     />
   );
   const bar = (
     <div className="flex shrink-0 items-center gap-6 border-b px-4 text-sm">
       <div role="tablist" className="flex min-w-0 flex-1 gap-5 overflow-x-auto">
-        {RECORD_TYPES.filter((type) => preset.tables.includes(type)).map((type) => (
-          <TypeTab key={type} type={type} current={type === active} onOpen={() => activate(type)} />
+        {RECORD_TYPES.map((type) => (
+          <TypeTab key={type} type={type} current={type === active} onOpen={() => onActivate(type)} />
         ))}
       </div>
       <div className="flex shrink-0 gap-4 text-xs">
@@ -165,12 +135,10 @@ export const Workspace: FC<{
   );
   const grid = <Grid key={active} view={view} />;
   const chartsPanel = <ChartsPanel view={view} charts={charts[active]} onChange={(next) => setCharts((all) => ({ ...all, [active]: next }))} />;
-  const stats = preset.stats && <Stats stats={preset.stats} views={views} />;
 
   if (!useWide()) {
     return (
       <div className="flex-1 overflow-y-auto">
-        {stats}
         <div className="relative h-[55vh] border-b">{map}</div>
         {bar}
         {chartsOpen && <div className="border-b">{chartsPanel}</div>}
@@ -180,13 +148,12 @@ export const Workspace: FC<{
   }
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      {stats}
       <ResizablePanelGroup orientation="vertical" className="min-h-0 flex-1">
-        <ResizablePanel defaultSize={preset.showCharts ? '50%' : '56%'} minSize="20%">
+        <ResizablePanel defaultSize="56%" minSize="20%">
           <div className="relative h-full">{map}</div>
         </ResizablePanel>
         <ResizableHandle withHandle />
-        <ResizablePanel defaultSize={preset.showCharts ? '50%' : '44%'} minSize="15%">
+        <ResizablePanel defaultSize="44%" minSize="15%">
           <div className="flex h-full min-h-0 flex-col">
             {bar}
             <div className="flex min-h-0 flex-1">
@@ -250,25 +217,6 @@ const ChartsPanel: FC<{ view: View; charts: string[]; onChange: (charts: string[
           ))}
         </select>
       )}
-    </div>
-  );
-};
-
-const Stats: FC<{ stats: Stat[]; views: Record<RecordType, View> }> = ({ stats, views }) => (
-  <dl className="flex shrink-0 gap-x-8 gap-y-2 overflow-x-auto border-b px-4 py-2.5 lg:px-8">
-    {stats.map((stat) => (
-      <StatNumber key={stat.label} stat={stat} view={views[stat.type]} />
-    ))}
-  </dl>
-);
-
-const StatNumber: FC<{ stat: Stat; view: View }> = ({ stat, view }) => {
-  const { previous } = useQuery(figureSql(stat.sql, { table: view.source.table, predicate: view.predicate }), view.source.needs);
-  const n = previous[0]?.n;
-  return (
-    <div className="flex shrink-0 flex-col-reverse">
-      <dt className="text-muted-foreground text-xs">{stat.estimated ? <Estimated>{stat.label}</Estimated> : stat.label}</dt>
-      <dd className="text-xl font-semibold tabular-nums">{n == null ? '—' : stat.format(Number(n))}</dd>
     </div>
   );
 };

@@ -49,7 +49,8 @@ days, which is what the Muni requires a registration for — the ordinance's
 "separate and distinct living unit", which explicitly includes a bedroom. This
 database cannot count these exactly; estimate from listings and
 registrations, which are what it holds. An adjective, not a
-countable thing: an "STR registration", never "2,600 STRs".
+countable thing: an "STR registration", never "2,600 STRs". The one exception
+is the title of a report, such as "Where are STRs?", whose text then says what it counts.
 _Avoid_: using it to mean a listing, a dwelling or a room
 
 **Listing**:
@@ -802,17 +803,10 @@ night the owner, a tenant or nobody may have slept there.
 _Avoid_: vacancy rate, dwelling occupancy
 
 **Report**:
-A page of the site covering one topic, such as short-term
-rentals, as evidence for weighing policy options or as background. Listed in
+A page of the site that answers one question, such as how much
+short-term rentals earn, as evidence for weighing policy options or as background. Listed in
 `packages/ui/src/reports/reports.ts`.
-_Avoid_: story (for the site or any report but the short-term rentals one),
-dashboard (below); permit report (the Muni's, above)
-
-**Dashboard**:
-A page of the site with a map, charts, tables and statistics
-set up for one topic, and no narrative beyond what a reader needs to use them. Listed in
-`packages/ui/src/dashboards/dashboards.ts`.
-_Avoid_: report (above, which argues in words), view (below)
+_Avoid_: story, dashboard; permit report (the Muni's, above)
 
 **Explorer**:
 The page of the site with every record type on one map and in

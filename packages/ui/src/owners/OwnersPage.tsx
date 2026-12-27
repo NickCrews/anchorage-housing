@@ -1,11 +1,13 @@
+import { Link } from '@tanstack/react-router';
 import { useContext, useMemo, type FC } from 'react';
 
+import { Estimated } from '../estimates/Estimated';
 import { int } from '../format';
-import { OWNERS_REPORT_PAGE } from '../reports/paths';
+import { EARNINGS_REPORT_PAGE, OWNERS_REPORT_PAGE } from '../reports/paths';
 import * as explain from './explain';
 import { ALL, type Data, type Dwelling, type Group, groupFor, HOUSEHOLDS, HOUSEHOLDS_URL, isDocumented, sum } from './figures';
 import { Big, Count, dwellingList, Groups, GroupsReport, type GroupsSearch, type How, Name, personList, pick, Row, Rows, Section, Share, share, SmallGroups, WHOLE } from './GroupsReport';
-import { InfoDialog } from './InfoDialog';
+import { InfoDialog } from '../components/InfoDialog';
 import { type Chapter, chapters, meaningOf, type Question } from './questions';
 import { DwellingTip, Example, OperatorTip, PeopleTip } from './Tips';
 
@@ -44,7 +46,14 @@ const QuestionBlock: FC<{ question: Question; grain: explain.Grain; muni: Group 
     <section id={question.id} className="space-y-2 pt-6">
       <div className="flex items-center gap-1">
         <h3 className="text-xl font-semibold tracking-tight">{question.title}</h3>
-        <InfoDialog title={question.title}>{question.info}</InfoDialog>
+        <InfoDialog title={question.title}>
+          {question.info}
+          {question.weighed && (
+            <p>
+              The shares of earnings under each bar count only the dwellings in the group, over the finished months on record. <Estimated>Earnings are estimates</Estimated>.
+            </p>
+          )}
+        </InfoDialog>
       </div>
       <Rows name={question.title} whole={WHOLE[grain]}>
         {answers.map((answer) => (
@@ -63,7 +72,7 @@ const QuestionBlock: FC<{ question: Question; grain: explain.Grain; muni: Group 
                   of={all.length}
                   says={{ text: explain.answer(g, grain, ids.length, all.length, answer.says), example: answer.example }}
                   list={grain === 'dwelling' ? { of: 'dwelling', ids } : personList(ids)}
-                  note={question.weighed && weight([...new Set(theirs.flatMap((s) => s.here))], [...new Set(all.flatMap((s) => s.here))])}
+                  note={question.weighed && theirs.length > 0 && weight(grain, [...new Set(theirs.flatMap((s) => s.here))], [...new Set(all.flatMap((s) => s.here))])}
                 />
               );
             }}
@@ -75,15 +84,15 @@ const QuestionBlock: FC<{ question: Question; grain: explain.Grain; muni: Group 
 };
 
 /** What part of some dwellings, and of what they earn, others are. */
-const weight = (some: Dwelling[], all: Dwelling[]) =>
-  `with ${share(some.length, all.length)} of dwellings and ${share(sum(some, (d) => d.revenue), sum(all, (d) => d.revenue))} of earnings`;
+const weight = (grain: explain.Grain, some: Dwelling[], all: Dwelling[]) =>
+  `with ${grain === 'dwelling' ? '' : `${share(some.length, all.length)} of dwellings and `}${share(sum(some, (d) => d.revenue), sum(all, (d) => d.revenue))} of earnings`;
 
 export const OwnersPage: FC<{ search: GroupsSearch }> = ({ search }) => (
   <GroupsReport
     page={OWNERS_REPORT_PAGE}
     search={search}
     sections={SECTIONS}
-    title="Who owns and runs short-term rentals?"
+    title="Who owns STRs?"
     info={
       <InfoDialog title="What the counts include">
         <Counted />
@@ -93,6 +102,10 @@ export const OwnersPage: FC<{ search: GroupsSearch }> = ({ search }) => (
       <>
         This report describes who owns the <DwellingTip /> listed on Airbnb in the Municipality of Anchorage, and the <OperatorTip word="operators" /> who run them. It covers every active listing except hotels and similar lodgings, and
         you can compare neighborhoods or kinds of dwellings side by side. The {how('methodology')} explains how we match owners and operators and work out where they live.
+        What the dwellings earn is in{' '}
+        <Link to={EARNINGS_REPORT_PAGE} className="text-foreground underline">
+          How much do STRs earn?
+        </Link>
       </>
     )}
   >

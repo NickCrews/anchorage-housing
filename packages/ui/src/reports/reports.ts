@@ -1,9 +1,15 @@
-import { OWNERS_REPORT_PAGE, PRICES_REPORT_PAGE, RULES_REPORT_PAGE, STR_REPORT_PAGE, type ReportPage } from './paths';
+import {
+  EARNINGS_REPORT_PAGE,
+  ECONOMY_REPORT_PAGE,
+  OWNERS_REPORT_PAGE,
+  REGISTRATIONS_REPORT_PAGE,
+  RULES_REPORT_PAGE,
+  WHERE_REPORT_PAGE,
+  type ReportPage,
+} from './paths';
 
 export interface Report {
-  /** The report's page. A hash after it names a section. */
   page: ReportPage;
-  topic: string;
   /** The question the report answers. */
   title: string;
   summary: string;
@@ -14,35 +20,39 @@ export interface Report {
 /** Every report, in the order the homepage and the header's Reports menu list them. */
 export const REPORTS: Report[] = [
   {
-    page: STR_REPORT_PAGE,
-    topic: 'Short-term rentals',
-    title: 'How do short-term rentals work in Anchorage?',
-    summary:
-      'Every Airbnb listing in the Municipality of Anchorage, recorded daily: how many there are and where, what they charge and earn, how often they are booked, and who runs and owns them.',
-    preview: 'report-short-term-rentals.jpg',
+    page: WHERE_REPORT_PAGE,
+    title: 'Where are STRs?',
+    summary: 'Which neighborhoods and kinds of buildings short-term rentals are in, how much of the year they are rented, and when they started.',
+    preview: 'report-where.jpg',
   },
   {
     page: OWNERS_REPORT_PAGE,
-    topic: 'Short-term rental owners and operators',
-    title: 'Who owns and runs short-term rentals?',
-    summary:
-      'This report looks at who owns and operates the dwellings listed on Airbnb, where they live, and how many dwellings each one has. You can compare neighborhoods side by side, or dwellings that are booked often with those booked occasionally.',
+    title: 'Who owns STRs?',
+    summary: 'Who owns and operates the dwellings listed on Airbnb, where they live, and how many dwellings each one has. Compare neighborhoods or kinds of dwellings side by side.',
     preview: 'report-owners-and-operators.jpg',
   },
   {
+    page: EARNINGS_REPORT_PAGE,
+    title: 'How much do STRs earn?',
+    summary: 'What a night costs, how many nights are booked, what that adds up to, how it compares with a long-term rent, and which dwellings earn the most.',
+    preview: 'report-earnings.jpg',
+  },
+  {
+    page: ECONOMY_REPORT_PAGE,
+    title: 'How do STRs affect the economy?',
+    summary: 'How many guests they have room for, what guests spend on them, who that money goes to, the room tax it brings in, and how many dwellings it takes.',
+    preview: 'report-economy.jpg',
+  },
+  {
     page: RULES_REPORT_PAGE,
-    topic: 'Example short-term rental rules',
-    title: 'How many short-term rentals would example rules affect?',
-    summary:
-      'This page shows what share of the dwellings now listed on Airbnb would not be allowed under each of several example rules, and lets you compare neighborhoods. The rules are examples, not proposals.',
+    title: 'How many STRs would example rules affect?',
+    summary: 'What share of the dwellings now listed on Airbnb would not be allowed under each of several example rules. The rules are examples, not proposals.',
     preview: 'report-example-rules.jpg',
   },
   {
-    page: PRICES_REPORT_PAGE,
-    topic: 'Rents and sale prices',
-    title: 'How do we estimate what a place rents or sells for?',
-    summary:
-      "No one publishes what homes in Anchorage rent or sell for. How we estimate it from Facebook posts and the Muni's records, how far off we are, and an estimate for any address.",
-    preview: 'report-prices.jpg',
+    page: REGISTRATIONS_REPORT_PAGE,
+    title: 'Which STR registrations need checking?',
+    summary: "Airbnb listings that don't match the Municipality's short-term rental records, and what probably happened.",
+    preview: 'report-registrations.jpg',
   },
 ];

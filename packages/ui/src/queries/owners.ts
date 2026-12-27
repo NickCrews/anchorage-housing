@@ -1,5 +1,4 @@
-import { MODEL_COLUMNS, type Model } from '@anchorage-housing/booking-model/assumptions';
-import { LAST_MONTH_SQL, MUNI_CITIES } from '@anchorage-housing/booking-model/estimates';
+import { MUNI_CITIES } from '@anchorage-housing/booking-model/estimates';
 import { claimsHomeSql } from '@anchorage-housing/booking-model/listings';
 import { COMPANY_WORDS, TRUST_WORDS } from '@anchorage-housing/booking-model/nameKind';
 import { sqlList } from '@anchorage-housing/utils/sql';
@@ -473,16 +472,5 @@ export async function prepareOwners(db: SiteDatabase): Promise<void> {
 
 export const OWNED_DWELLINGS_SQL = 'SELECT * FROM who_dwellings ORDER BY dwelling_id';
 export const OWNERS_AND_OPERATORS_SQL: Query<{ id: string; sort: string; place: string }> = 'SELECT id, sort, place FROM who_people ORDER BY id';
-/** Every dwelling in each community council, rented or not. */
-export const COUNCIL_DWELLINGS_SQL: Query<{ community_council: string | null; dwellings: number }> = 'SELECT community_council, count(*)::INTEGER AS dwellings FROM dwelling_records GROUP BY 1';
-
-/** What each dwelling earned over the finished months. A listing of several dwellings counts an equal part of its earnings for each, and all of its nights. */
-export const dwellingEarningsSql = (model: Model): Query<{ id: string; revenue: number; nights: number; booked: number }> => {
-  const { revenue, booked } = MODEL_COLUMNS[model];
-  return `
-  SELECT w.dwelling_id AS id, sum(e.revenue / w.shared) AS revenue, max(e.nights) AS nights, least(1, sum(e.booked) / max(e.nights)) AS booked
-  FROM (SELECT dwelling_id, listing_id, count(*) OVER (PARTITION BY listing_id) AS shared FROM who_listings) w
-  JOIN (SELECT listing_id::VARCHAR AS listing_id, sum(${revenue}) AS revenue, sum(${booked}) AS booked, sum(nights) AS nights
-        FROM est_listing_months WHERE month <= ${LAST_MONTH_SQL} GROUP BY 1) e USING (listing_id)
-  GROUP BY 1`;
-};
+/** How many dwellings each community council has, listed or not, by the Muni's count on each parcel. */
+export const COUNCIL_DWELLINGS_SQL: Query<{ community_council: string | null; dwellings: number }> = 'SELECT community_council, sum(dwellings)::INTEGER AS dwellings FROM parcel_dwellings GROUP BY 1';

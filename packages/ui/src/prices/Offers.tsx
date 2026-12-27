@@ -40,7 +40,7 @@ export const Offers: FC = () => {
   const view = useView(OFFERS);
   const [layers] = useState({ style: STYLE, backdrop: true });
   return (
-    <section className="border-t p-6">
+    <section className="mt-12 border-t pt-6">
       <h2 className="text-lg font-semibold">The posts</h2>
       <p className="mt-1 max-w-3xl text-sm text-muted-foreground">
         Every post's asking price. Filtering here narrows the map, charts and table, not the posts the model learns from.

@@ -1,6 +1,5 @@
 import type { ReactNode } from 'react';
 
-import { Estimated } from '../estimates/Estimated';
 import type { Explained, Grain } from './explain';
 import {
   type Clients,
@@ -51,7 +50,7 @@ export interface Question {
   rare?: string;
   /** One of the chapter's dwellings, owners or operators, and the answer they are in. */
   sorted: (group: Group) => { id: string; key: string; here: Dwelling[] }[];
-  /** Each row also says what share of the group's dwellings and earnings its owners or operators have. */
+  /** Each row also says what share of the group's earnings it has, and for owners and operators what share of its dwellings. */
   weighed?: boolean;
 }
 
@@ -264,6 +263,7 @@ export const chapters = (how: (words: string) => ReactNode, billed: { companies:
         ),
         answers: rows(DWELLING_PLACE, ['property', 'muni', 'alaska', 'outside', 'unknown']),
         rare: 'unknown',
+        weighed: true,
         sorted: ofDwellings((d) => d.place),
       },
       {
@@ -276,6 +276,7 @@ export const chapters = (how: (words: string) => ReactNode, billed: { companies:
           </>
         ),
         answers: sortRows('dwelling'),
+        weighed: true,
         sorted: ofDwellings((d) => d.sort!),
       },
       {
@@ -306,6 +307,7 @@ export const chapters = (how: (words: string) => ReactNode, billed: { companies:
           </>
         ),
         answers: rows(OPERATED_BY, ['owner', 'owner_small', 'owner_large', 'small', 'large']),
+        weighed: true,
         sorted: ofDwellings((d) => d.operatedBy),
       },
     ],
@@ -327,6 +329,7 @@ export const chapters = (how: (words: string) => ReactNode, billed: { companies:
           </>
         ),
         answers: sortRows('owner'),
+        weighed: true,
         sorted: ofOwners((o) => o.sort),
       },
       {
@@ -349,6 +352,7 @@ export const chapters = (how: (words: string) => ReactNode, billed: { companies:
         ),
         answers: rows(OWNER_PLACE, ['property', 'muni', 'alaska', 'outside', 'unknown']),
         rare: 'unknown',
+        weighed: true,
         sorted: ofOwners((o) => o.place),
       },
       {
@@ -357,9 +361,6 @@ export const chapters = (how: (words: string) => ReactNode, billed: { companies:
         info: (
           <>
             <FleetInfo verb="own" />
-            <p>
-              The shares of dwellings and earnings under each bar count only the dwellings in the group. <Estimated>Earnings are estimates</Estimated>.
-            </p>
           </>
         ),
         answers: fleetRows((f) => `${FLEET_LABEL[f]} ${f === '1' ? 'dwelling' : 'dwellings'}`, (n) => `own ${n} in the Muni`),
@@ -424,8 +425,7 @@ export const chapters = (how: (words: string) => ReactNode, billed: { companies:
           <>
             <FleetInfo verb="run" />
             <p>
-              The shares of dwellings and earnings under each bar count only the dwellings in the group. A dwelling with two operators can be in two rows, so these shares can add up to more than 100%. Earnings are what the dwellings
-              bring in, not what the operator is paid. <Estimated>They are estimates</Estimated>.
+              A dwelling with two operators can be in two rows, so the shares of dwellings and earnings can add up to more than 100%. Earnings are what the dwellings bring in, not what the operator is paid.
             </p>
           </>
         ),

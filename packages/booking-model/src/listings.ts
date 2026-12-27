@@ -23,19 +23,6 @@ export const REGISTRATION_SQL = `CASE
 END`;
 
 /**
- * Conditions that count listings by registration, over rows that have
- * `REGISTRATION_SQL` as `registration` beside the columns it reads. A listing
- * matched to a registration it does not show still shows nothing, or claims to be exempt.
- */
-export const REGISTRATION_COUNTS = {
-  registered: `registration = 'Registered'`,
-  showsNone: `registration_id IS NULL AND claims_exempt IS NOT TRUE AND registration <> 'Hotel or hostel'`,
-  exempt: `claims_exempt AND registration <> 'Hotel or hostel'`,
-  lodging: `registration = 'Hotel or hostel'`,
-  notShown: `registration = 'Registered, not shown'`,
-};
-
-/**
  * Whether a parcel has a property tax exemption for its owner's primary
  * residence, from its `exemption_types_all`. Seniors can have one of their own
  * without the ordinary one.

@@ -4,8 +4,8 @@ import { ensureRecords } from '../lib/siteDatabase';
 import { roomStore } from '../store';
 
 /**
- * Readies the database behind whatever page is open, so the explorer,
- * dashboards and reports have it when a reader gets there. It waits until the
+ * Readies the database behind whatever page is open, so the explorer
+ * and reports have it when a reader gets there. It waits until the
  * browser is idle, so it never delays the page itself.
  */
 export function usePreload(): void {

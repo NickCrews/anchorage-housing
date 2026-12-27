@@ -5,7 +5,7 @@ import { mediumDate, shortDate } from '../format';
 import type { NightState } from '@anchorage-housing/booking-model/nights';
 import { TIMELINE_RUNS_SQL, timelineNightsSql, timelineOpenSql } from '../queries/estimates';
 import { useQuery } from '../records/sql';
-import { COLOR, Swatch } from '../story/ui';
+import { COLOR, Swatch } from '../components/ui';
 
 const DAY = 86_400_000;
 

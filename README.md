@@ -21,8 +21,8 @@ number.
 | To | Go to |
 | --- | --- |
 | Look around | the [explorer](https://anchoragehousing.info/explore): parcels, dwellings, listings, registrations, people and companies on one map and in linked tables |
-| See one topic | the dashboards and reports on the [homepage](https://anchoragehousing.info), such as [short-term rentals](https://anchoragehousing.info/reports/short-term-rentals) |
-| Find listings whose registration doesn't line up with the Muni's records | the [registrations dashboard](https://anchoragehousing.info/dashboards/registrations) |
+| See one topic | the reports on the [homepage](https://anchoragehousing.info), such as [how much short-term rentals earn](https://anchoragehousing.info/reports/earnings) |
+| Find listings whose registration doesn't line up with the Muni's records | the [registrations report](https://anchoragehousing.info/reports/registrations) |
 | Ask in plain words | [an AI agent](#query-it-from-an-ai-agent) connected to the database |
 | Write SQL | [the database file](#query-it-with-sql) |
 

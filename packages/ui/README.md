@@ -1,6 +1,6 @@
 # Anchorage Housing site
 
-The site at <https://anchoragehousing.info>: a map explorer, dashboards and
+The site at <https://anchoragehousing.info>: a map explorer and
 reports on `anchorage_housing.duckdb`, one database of housing in the Muni
 combined from many sources and updated daily. Queries
 run in the browser with
@@ -11,16 +11,17 @@ run in the browser with
 
 | Path | Page |
 | --- | --- |
-| the site's root | the homepage: what the project is, and a card for the explorer and each dashboard and report |
+| the site's root | the homepage: what the project is, and a card for the explorer and each report |
 | `/explore/<type>` | the explorer, with that record type's table open: `listings`, `dwellings`, `registrations`, `parcels`, `hosts`, `people`, `companies`, `filings` or `voters` |
-| `/dashboards/<slug>` | a dashboard |
-| `/dashboards/registrations` | the listings with a registration problem, below. `#case-53815925` after it opens that listing's case, and `#about` explains the page |
-| `/reports/short-term-rentals` | the short-term rentals report, below. `#q3` after it opens the third section |
-| `/reports/owners-and-operators` | the short-term rental owners and operators report, below |
+| `/reports/where` | "Where are STRs?": neighborhoods, buildings, sizes, use, nights and starting years, [below](#the-reports-on-dwellings) |
+| `/reports/owners-and-operators` | "Who owns STRs?", [below](#the-owners-and-operators-report) |
+| `/reports/earnings` | "How much do STRs earn?": prices, occupancy, earnings, long-term rent, and which earn most, [below](#the-reports-on-dwellings) |
+| `/reports/economy` | "How do STRs affect the economy?": visitors, what they pay, room tax and housing, [below](#the-reports-on-dwellings) |
 | `/reports/example-rules` | how many dwellings example rules would affect, [below](#the-example-rules-page) |
-| `/reports/prices` | how rents and sale prices are estimated: [`packages/price-model`](../price-model/README.md) explained step by step, an estimate for any parcel, and the offers behind it |
+| `/reports/registrations` | the listings with a registration problem, [below](#the-registrations-report). `#case-53815925` after it opens that listing's case, and `#about` explains the page |
 | `/about` | the sources, how to use the database with an AI agent (`/about#ai`), what is estimated, privacy and contact |
-| `/how-we-estimate` | how bookings and earnings are estimated and tested, with interactive figures |
+| `/about/booking` | how bookings and earnings are estimated and tested, with interactive figures |
+| `/about/prices` | how rents and sale prices are estimated: [`packages/price-model`](../price-model/README.md) explained step by step, an estimate for any parcel, and the offers behind it |
 | `/admin/linkage` | how much of each kind of link is made, whether the runs that make them work, and what is left to review; nothing on the site links to it |
 
 `src/router.tsx` maps these paths to pages with TanStack Router. The site is
@@ -36,9 +37,20 @@ the one under it, and the page beneath keeps its filters.
 records that field of that record links to. A profile's "Open in table" links go
 there.
 
+Paths that a page used to have lead to its place now (`MOVED` and `SPLIT` in the router).
+
+## The method pages
+
+The pages under `/about/` that explain a model also open as a dialog over any
+page, so a reader can look up how a figure is made and go back to where they
+were. `METHODS` in `src/methods/methods.ts` lists them. `<MethodLink method="booking">`
+makes any words a link that opens one: a click opens the dialog, and opening it
+in a new tab gives the page. Link to a method this way from reports, records and
+other dialogs.
+
 ## The workspace
 
-The explorer, the dashboards and the reports show data with the same parts,
+The explorer and the reports show data with the same parts,
 in `src/workspace/`:
 
 - A **view** (`view.ts`) is a table with the reader's filters, search and
@@ -78,9 +90,8 @@ in `src/workspace/`:
   highlights its row, or pins it to the top when it is out of sight.
 - `Workspace` lays them out: the map above one row of tabs, a table per record
   type. The map's legend (`Legend.tsx`) is also its controls: it lists every
-  type, and shows, hides and styles each one's layer. The explorer is a
-  `Workspace` with every record type, and each dashboard is one started from
-  its own `Preset`.
+  type, and shows, hides and styles each one's layer. The explorer is
+  this component.
 
 A profile shows the record's own fields, then a section for each way it links to
 others (`records/Linked.tsx`), such as a listing's registration, dwelling, parcel
@@ -127,12 +138,9 @@ A State filing's profile gives the company's addresses as filed.
 The State's site has no address for one company's page, so a
 filing links to its search.
 
-**To add a dashboard**, add it to `DASHBOARDS` in
-[`src/dashboards/dashboards.ts`](src/dashboards/dashboards.ts): its tables,
-layers, filters, charts and statistics, and a 2:1 picture in
-`public/previews/`. The homepage and the header's menu read that list.
-
-**To add a report**, write its component, starting it with `SiteHeader`; add
+**To add a report**, give it a question as its title; write its component, with
+`Report` and `Part` from `src/reports/Report.tsx` if it suits them, or else
+starting it with `SiteHeader`; add
 its path to [`src/reports/paths.ts`](src/reports/paths.ts); describe it in
 `REPORTS` in [`src/reports/reports.ts`](src/reports/reports.ts), with a 2:1
 picture in `public/previews/`, which the
@@ -142,9 +150,9 @@ a route in [`src/router.tsx`](src/router.tsx).
 The previews are screenshots of the page's map or charts, 2:1, cropped to leave
 out the tables, which name people. Take a new one when the page changes a lot.
 
-## The registrations dashboard
+## The registrations report
 
-`/dashboards/registrations` lists the active listings whose registration does
+`/reports/registrations` lists the active listings whose registration does
 not match the Muni's records, in a table beside a map. Opening one shows a
 dialog that says what probably happened and how sure that is, lists the nearby
 registrations that could be the listing's, the likeliest first, and gives the
@@ -152,7 +160,7 @@ records behind it. "About this page" explains the kinds of problem to a reader
 who knows nothing of the rules.
 [`packages/registration-problems`](../registration-problems/README.md) decides
 what is a case and writes the text about it; the components in
-`src/dashboards/registrations/` only show it. The wording is for the general
+`src/reports/registrations/` only show it. The wording is for the general
 public: it says "registration number" and "where Airbnb shows it", not "id" or
 "pin", and never that a host broke a rule.
 
@@ -160,47 +168,40 @@ The page's maps draw a listing at its Airbnb pin and a registration at its
 registered address, since the distance between the two is what is in question.
 Other maps put a listing at its registered address.
 
-## The short-term rentals report
+## The reports on dwellings
 
-The report is a scrolling story written for the general public, including the
-people who own and run short-term rentals. It describes what the records show and
-takes no side: no conclusions about effects the data doesn't measure, and no
-individual named in the narrative. A banner
-says it is a work in progress, not to be quoted, with a contact address. Its header
-holds the Methodology button and links to each section.
+"Where are STRs?", "How much do STRs earn?" and "How do STRs affect the
+economy?" are written for the general public, including the people who own and run
+short-term rentals. They describe what the records show and take no side: no
+conclusions about effects the data doesn't measure, and no individual named.
+"What can't we say?" in the economy report lists what is missing.
 
-The report asks one question per section. The left column holds the
-question, a sticky chart with its controls, and the narrative steps
-scrolling beneath it. The right column holds a sticky map above a grid of
-the section's listings. The step in the reading band below the chart sets
-the chart's view; a control the reader changes overrides it until the next
-step, and "back to the story" restores it.
+A report is a `Report` with one `Part` for each question within it. A part opens
+with its answer in a sentence or two, worked out from the data, then shows the
+figures behind it, and keeps how they are counted behind its "i". Never write a
+number into the text: the data changes daily.
 
-The chart, map and grid of a section share one workspace view, so dragging
-across a histogram, clicking a bar in a click-to-filter chart, or filtering in a
-column's header narrows all three; "N filters · clear" resets them. The
-filters stay when the month or an assumption changes.
+They count **dwellings**, not listings, so one with two listings counts once, and
+leave out hotels and similar lodgings. A dwelling's earnings in a month are those
+of the listing of the whole dwelling that earned most, or of its rooms together
+if they earned more. A listing of several dwellings gives each an equal part
+(`src/queries/dwellings.ts`). The owners and operators report uses the same
+earnings. "All dwellings" is the Muni's count on every parcel
+(`parcel_dwellings`).
 
-The Methodology button, top left, opens the estimates dialog, below, and shows
-the current model under its name. Every chart, map and table follows the
-reader's assumptions; the narrative quotes the middle estimate and gives the
-low-to-high range where it matters.
+`useDwellings` (`src/reports/dwellings.ts`) gives one row per dwelling: whose it
+is, from the owners report's tables, what it is, and what it earns. The reports
+count and sort those rows with the functions beside it. Groups with fewer than `FEWEST`
+dwellings are not shown.
 
-| Section | Question |
-| --- | --- |
-| Earnings | How much does a short-term rental earn? |
-| Hosts | Who runs them? |
-| Prices | What does a night cost? |
-| Occupancy | How often are they booked? |
-| How many | How many are there, and what registrations do they show? |
-| Compared with rent | How do earnings compare with long-term rent? |
-| Visitors | How many visitors do they house? |
-| Neighborhoods | Where are the entire-home listings, and do their owners live there? |
-| Room tax | How much room tax do their guests pay? |
-| Owners | Who owns them? |
+`src/reports/charts.tsx` has the charts: `Bars`, `Spreads` for the middle
+half of a group, `Columns` for months, nights and bins, and `Split` for parts of a whole.
+Each figure explains itself in a tip, and a click opens the dwellings it counts.
+`Covered` says which months the figures are over, and warns while none is in the summer.
 
-The long-term rents and running costs in "Compared with rent" are editable.
-"Visitors" lists the hotel and room-tax data it still needs.
+Long-term rents come from the [price model](../price-model/README.md), fitted in
+the browser, one for each dwelling listed whole. What it costs to run a short-term
+rental is not in any record, so the reader sets it.
 
 ## The owners and operators report
 
@@ -263,7 +264,7 @@ the record tables when the report opens, and `src/owners/figures.ts` counts
 them.
 
 Where an owner lives is the first of seven rules that applies. They run from a homeowner
-exemption on the dwelling's parcel down to the city on the tax bill. The method dialog
+exemption on the dwelling's parcel down to the city on the tax bill. The methodology dialog
 (`src/owners/Method.tsx`) explains each rule to readers with its live count and
 how often two kinds of evidence agree, so change it along with the SQL.
 
@@ -300,13 +301,12 @@ Revenue and occupancy are not in the database. The site builds them as `est_*`
 tables after the database loads, with the SQL in
 [`packages/booking-model`](../booking-model/README.md), which says what each
 table holds and how the rules are tested. `src/estimates/evidence.ts` has the test
-results `/how-we-estimate` shows; update it when they change.
+results `/about/booking` shows; update it when they change.
 
 A reader can change what they assume: which closed nights count as booked, and
 what guests pay compared with the asking price (`DEFAULT_ASSUMPTIONS`).
 One dialog, `src/estimates/EstimatesDialog.tsx`, explains the estimates, works
-them through for a listing and holds those choices, for the report and every
-other page. `Estimated` makes any words a button that opens it, and a column
+them through for a listing and holds those choices, for every page. `Estimated` makes any words a button that opens it, and a column
 with `estimated` set links to it from its tooltip, so a new estimate needs one
 or the other.
 
@@ -322,8 +322,7 @@ use. The nightly price is recorded, not estimated, and no choice changes it.
 Every query that works something out is in `src/queries/`, apart from the
 components that show its rows, and nothing there imports React or the browser's
 database. A module holds SQL as strings, or functions that return it, typed
-`Query<Row>` with the row it gives; `src/queries/story/` has one for each section
-of the short-term rentals report. A component passes the string to `useRow`,
+`Query<Row>` with the row it gives. A component passes the string to `useRow`,
 `useRows` or `useQuery`. The few selects left in components only fetch what is
 drawn, such as the places of a map's marks.
 
@@ -341,48 +340,29 @@ and the tests run it in Node.
 
 `pnpm --filter @anchorage-housing/ui test` checks what the queries return. No
 browser or network is needed. `openSite` (`test/site.ts`) fills a database made by the
-real migrations, attaches it and sets it up as the page does. Two sets of data
-are small enough to work out by hand:
+real migrations, attaches it and sets it up as the page does. The data
+is small enough to work out by hand: `test/city.ts` has parcels, licenses, listings and a calendar as the scrapers
+write them, linked by the real linking runs. The tests of the owners report and of
+the reports on dwellings add more owners.
 
-- `test/story/month.ts`: a few listings' months, put straight into the
-  `est_*` tables, for the report
-- `test/city.ts`: parcels, licenses, listings and a calendar as the scrapers
-  write them, linked by the real linking runs, for the records, filters,
-  charts, dashboards, estimates and linkage pages, and the owners report, which adds more owners
-
-A new query gets a test of its values against one of them.
+A new query gets a test of its values against it.
 
 ## Layout
 
 - `src/site/`: the homepage, the About page, the header and shared links
 - `src/queries/`: the site's SQL, above
 - `src/workspace/`: the shared map, grid, charts and filters, above
-- `src/explorer/`, `src/dashboards/`: the explorer page and the dashboards
+- `src/explorer/`: the explorer page
 - `src/records/`: record types, their tables, badges and dialogs, and the
   URL's page and dialog stack (`route.ts`)
-- `src/estimates/`: the choices, dialog and page that go with the estimates, above
-- `src/reports/`: the reports' descriptions and paths
+- `src/estimates/`: the choices, dialog and explanation that go with the estimates, above
+- `src/methods/`: the pages that explain a model, and their dialog
+- `src/reports/`: the reports, their descriptions and paths, and the parts they share
 - `src/owners/`: the owners and operators report and the example rules page
-- `src/prices/`: the prices report. The model is fitted and tested in the
+- `src/prices/`: the explanation of the price model. The model is fitted and tested in the
   browser, so its figures follow the data and the reader's settings
 - `src/components/Explainer.tsx`: the numbered sections of the pages that
   explain a model
-- `src/story/Story.tsx`: the short-term rentals report: banner, header,
-  introduction and section order
-- `src/story/Chapter.tsx`: `Chapter`, which tracks the active step,
-  `ChapterGrid`, the two-column layout, and `useStepState`, the per-step
-  view presets
-- `src/story/chapters/`: one file per chapter
-- `src/story/xf/`: what a section's chart, map and grid read. `XfProvider`
-  builds the section's table (`src/queries/story/table.ts`: one row per listing for the chosen
-  month and model) and provides a view of it; `XfSide` stacks the map over the
-  grid. Charts that query other tables restrict them with
-  `selectedListingsSql`.
-- `src/story/near.ts`: a chapter mounts its chart, map and table only near
-  the viewport, since each map holds two WebGL contexts and browsers cap a
-  page at about sixteen
-- `src/story/context.tsx`: the month the story quotes, the latest complete
-  one
 
 ## Published site
 

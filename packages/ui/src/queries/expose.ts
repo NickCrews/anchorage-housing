@@ -44,7 +44,7 @@ const LAKE_TABLES = [
 /**
  * Tables and views only a database built after the Facebook and HUD
  * sources were added has. Each is exposed when present; the prices page
- * (`prices/PricesPage.tsx`) says so when they are missing.
+ * (`prices/PricesMethod.tsx`) says so when they are missing.
  */
 const OPTIONAL_LAKE_TABLES = ['facebook_offers_located', 'facebook_offer_prices', 'hud_fair_market_rents'] as const;
 

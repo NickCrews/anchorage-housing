@@ -1,7 +1,8 @@
 import { useId, useState, type FC } from 'react';
 
 import { exampleChances, LONG_NIGHTS, LONGEST_NIGHTS, SHORT_NIGHTS, type ExampleClosing } from '@anchorage-housing/booking-model/nights';
-import { COLOR } from '../story/ui';
+import { Slider } from '../components/Slider';
+import { COLOR } from '../components/ui';
 import { REVIEW_SHARE } from './evidence';
 
 const REVIEWS: { value: ExampleClosing['review']; label: string }[] = [
@@ -77,22 +78,6 @@ export const Decide: FC = () => {
         </p>
         <p className="text-muted-foreground mt-1">{why(closing, hasReview ? chances.filter((chance) => chance === 1).length : 0)}</p>
       </div>
-    </div>
-  );
-};
-
-export const Slider: FC<{ label: string; value: number; min?: number; max: number; unit?: string; onChange: (n: number) => void }> = ({ label, value, min = 1, max, unit = '', onChange }) => {
-  const id = useId();
-  return (
-    <div>
-      <div className="flex justify-between gap-2">
-        <label htmlFor={id}>{label}</label>
-        <span className="font-medium tabular-nums">
-          {value}
-          {unit}
-        </span>
-      </div>
-      <input id={id} type="range" min={min} max={max} value={value} onChange={(e) => onChange(Number(e.target.value))} className="accent-primary mt-1 block w-full" />
     </div>
   );
 };

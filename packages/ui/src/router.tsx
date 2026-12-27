@@ -1,22 +1,22 @@
 import { createRootRoute, createRoute, createRouter, Link, Outlet, redirect } from '@tanstack/react-router';
 import type { FC } from 'react';
-import { dashboardPage, DASHBOARDS, REGISTRATIONS_SLUG } from './dashboards/dashboards';
-import { DashboardPage } from './dashboards/DashboardPage';
-import { RegistrationsPage } from './dashboards/registrations/RegistrationsPage';
 import { Explorer } from './explorer/Explorer';
 import { Linkage } from './linkage/Linkage';
 import { validateGroupsSearch } from './owners/GroupsReport';
 import { OwnersPage } from './owners/OwnersPage';
 import { RulesPage } from './owners/RulesPage';
-import { PricesPage } from './prices/PricesPage';
-import { EstimatesPage } from './estimates/EstimatesPage';
+import { MethodPage } from './methods/MethodDialog';
+import { METHODS } from './methods/methods';
 import { history, parseSearch, stringifySearch, validateSearch } from './records/route';
-import { ESTIMATES_PAGE, OWNERS_REPORT_PAGE, PRICES_REPORT_PAGE, RULES_REPORT_PAGE, STR_REPORT_PAGE } from './reports/paths';
+import { EarningsPage } from './reports/earnings/EarningsPage';
+import { EconomyPage } from './reports/economy/EconomyPage';
+import { EARNINGS_REPORT_PAGE, ECONOMY_REPORT_PAGE, OWNERS_REPORT_PAGE, REGISTRATIONS_REPORT_PAGE, RULES_REPORT_PAGE, WHERE_REPORT_PAGE } from './reports/paths';
+import { RegistrationsPage } from './reports/registrations/RegistrationsPage';
+import { WherePage } from './reports/where/WherePage';
 import { Room } from './room';
 import { About } from './site/About';
 import { Home } from './site/Home';
 import { SiteHeader } from './site/SiteHeader';
-import { Story } from './story/Story';
 
 const NotFound: FC = () => (
   <main className="bg-background h-full w-full overflow-y-auto">
@@ -49,16 +49,6 @@ const root = createRootRoute({
   ),
 });
 
-const dashboard = createRoute({
-  getParentRoute: () => root,
-  path: '/dashboards/$slug',
-  component: function Dashboard() {
-    const { slug } = dashboard.useParams();
-    const found = DASHBOARDS.find((d) => d.slug === slug);
-    return found?.preset ? <DashboardPage dashboard={found} preset={found.preset} /> : <NotFound />;
-  },
-});
-
 const owners = createRoute({
   getParentRoute: () => root,
   path: OWNERS_REPORT_PAGE,
@@ -77,40 +67,61 @@ const exampleRules = createRoute({
   },
 });
 
+/** Where pages are now, by where links to them may still point. The sections of a page keep their names, so its hash goes along. */
+const MOVED: Record<string, string> = {
+  '/how-we-estimate': METHODS.booking.page,
+  '/reports/prices': METHODS.prices.page,
+  '/dashboards/registration': REGISTRATIONS_REPORT_PAGE,
+  '/dashboards/registrations': REGISTRATIONS_REPORT_PAGE,
+  '/dashboards/owners': '/explore/dwellings',
+  '/dashboards/airbnb-listings': '/explore/listings',
+  '/dashboards/housing-stock': '/explore/parcels',
+  '/admin': '/admin/linkage',
+  '/linkage': '/admin/linkage',
+};
+
+/** The report that answers each question of `/reports/short-term-rentals`, by the question's hash. */
+const SPLIT: Record<string, string> = {
+  q1: EARNINGS_REPORT_PAGE,
+  q2: OWNERS_REPORT_PAGE,
+  q3: EARNINGS_REPORT_PAGE,
+  q4: EARNINGS_REPORT_PAGE,
+  q6: EARNINGS_REPORT_PAGE,
+  q7: ECONOMY_REPORT_PAGE,
+  q9: ECONOMY_REPORT_PAGE,
+  q10: EARNINGS_REPORT_PAGE,
+};
+
 const routeTree = root.addChildren([
   createRoute({ getParentRoute: () => root, path: '/', component: Home }),
   // One route with or without a type, so changing tables keeps the explorer's filters and map.
   createRoute({ getParentRoute: () => root, path: '/explore/{-$type}', component: Explorer }),
   createRoute({ getParentRoute: () => root, path: '/about', component: About }),
-  createRoute({ getParentRoute: () => root, path: ESTIMATES_PAGE, component: EstimatesPage }),
+  createRoute({ getParentRoute: () => root, path: METHODS.booking.page, component: () => <MethodPage method="booking" /> }),
+  createRoute({ getParentRoute: () => root, path: METHODS.prices.page, component: () => <MethodPage method="prices" /> }),
   createRoute({ getParentRoute: () => root, path: '/admin/linkage', component: Linkage }),
-  createRoute({
-    getParentRoute: () => root,
-    path: '/admin',
-    beforeLoad: () => {
-      throw redirect({ to: '/admin/linkage' });
-    },
-  }),
-  createRoute({
-    getParentRoute: () => root,
-    path: '/linkage',
-    beforeLoad: () => {
-      throw redirect({ to: '/admin/linkage' });
-    },
-  }),
-  createRoute({ getParentRoute: () => root, path: STR_REPORT_PAGE, component: Story }),
+  createRoute({ getParentRoute: () => root, path: WHERE_REPORT_PAGE, component: WherePage }),
   owners,
+  createRoute({ getParentRoute: () => root, path: EARNINGS_REPORT_PAGE, component: EarningsPage }),
+  createRoute({ getParentRoute: () => root, path: ECONOMY_REPORT_PAGE, component: EconomyPage }),
   exampleRules,
-  createRoute({ getParentRoute: () => root, path: PRICES_REPORT_PAGE, component: PricesPage }),
-  createRoute({ getParentRoute: () => root, path: dashboardPage(REGISTRATIONS_SLUG), component: RegistrationsPage }),
+  createRoute({ getParentRoute: () => root, path: REGISTRATIONS_REPORT_PAGE, component: RegistrationsPage }),
   createRoute({
     getParentRoute: () => root,
-    path: '/dashboards/registration',
+    path: '/reports/short-term-rentals',
     beforeLoad: ({ search, location }) => {
-      throw redirect({ to: dashboardPage(REGISTRATIONS_SLUG), search, hash: location.hash });
+      throw redirect({ to: SPLIT[location.hash] ?? WHERE_REPORT_PAGE, search });
     },
   }),
-  dashboard,
+  ...Object.entries(MOVED).map(([path, to]) =>
+    createRoute({
+      getParentRoute: () => root,
+      path,
+      beforeLoad: ({ search, location }) => {
+        throw redirect({ to, search, hash: location.hash });
+      },
+    }),
+  ),
 ]);
 
 export const router = createRouter({ routeTree, history, parseSearch, stringifySearch });

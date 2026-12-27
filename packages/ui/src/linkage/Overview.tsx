@@ -6,7 +6,7 @@ import { anchorAt, ChartTip, TipRow, type TipAnchor } from '../components/ChartT
 import { int, mediumDate, pct1, shortDate } from '../format';
 import { useRow, useRows } from '../lib/query';
 import { coverageSql, HEALTH_SQL, REVIEWED_SQL, type Coverage } from '../queries/linkage';
-import { axisProps, ChartBox, tooltipProps } from '../story/ui';
+import { axisProps, ChartBox, tooltipProps } from '../components/ui';
 import { Section } from './Section';
 
 /** Each kind of link in `linkage_history`, in the order shown. */

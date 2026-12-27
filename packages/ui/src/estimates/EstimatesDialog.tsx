@@ -6,11 +6,10 @@ import { DEFAULT_ASSUMPTIONS, isDefault, modelLabel, MODELS, type Assumptions } 
 import { ROOM_TAX_RATE } from '@anchorage-housing/booking-model/estimates';
 import { FREH_BOOKED_NIGHTS, FREH_OFFERED_NIGHTS, FREH_WINDOW_NIGHTS, FREHM_MIN_NIGHTS } from '@anchorage-housing/booking-model/freh';
 import { lastMonthOfSql, typicalSql, type Typical } from '../queries/estimates';
-import { RUN_DATES_SQL } from '../queries/story/months';
+import { RUN_DATES_SQL } from '../queries/months';
 import { useQuery } from '../records/sql';
-import { ESTIMATES_PAGE } from '../reports/paths';
 import { REPO_URL } from '../site/links';
-import { Link } from '@tanstack/react-router';
+import { MethodLink } from '../methods/MethodLink';
 import { useRoomStore } from '../store';
 
 /**
@@ -27,7 +26,7 @@ export const EstimatesDialog: FC = () => {
         <header className="border-b px-5 py-3.5 pr-12">
           <DialogTitle>How bookings and earnings are estimated</DialogTitle>
           <DialogDescription className="mt-1.5">Change what the estimates assume, and every page of the site follows.{' '}
-            <Link to={ESTIMATES_PAGE} onClick={close} className="text-foreground underline">See it explained in pictures, and tested</Link>.</DialogDescription>
+            <MethodLink method="booking">See it explained in pictures, and tested</MethodLink>.</DialogDescription>
         </header>
         <div className="text-muted-foreground min-h-0 flex-1 space-y-6 overflow-y-auto px-5 py-4 text-[13px] leading-relaxed">
           <Known />
