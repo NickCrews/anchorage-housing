@@ -242,18 +242,10 @@ failure-rate checks judge them in aggregate.
 
 ## Adding Vrbo
 
-Not implemented. Vrbo's anti-scraping measures are stronger than Airbnb's,
-so start by investigating what is reachable. Then:
-
-- Add a Vrbo client that works in memory, like airbnb-dlp; a
-  `packages/vrbo-scraper/` that stores it; and a `vrbo` source in
-  `packages/cli`.
-- Add a `source` column (default `'airbnb'`) to `airbnb_listing_observations` and
-  `airbnb_calendar_status`, and change the views' `PARTITION BY listing_id` to
-  `PARTITION BY source, listing_id`, since listing ids are unique only per
-  source.
-- Most queries in `docs/policy_questions.sql` then need only a
-  `GROUP BY source`.
+Not implemented: Vrbo challenges automated requests, and its terms forbid
+scraping. [Research](../../docs/research/vrbo/README.md) covers the ways to get
+the data, how it fits these tables, and a suggested design: `vrbo_*` tables of
+its own, combined with Airbnb's in the views.
 
 ## Tests
 
