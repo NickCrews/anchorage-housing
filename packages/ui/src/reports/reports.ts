@@ -45,7 +45,7 @@ export const REPORTS: Report[] = [
   },
   {
     page: RULES_REPORT_PAGE,
-    title: 'How many STRs would example rules affect?',
+    title: 'Which STRs would be affected by a policy?',
     summary: 'What share of the dwellings now listed on Airbnb would not be allowed under each of several example rules. The rules are examples, not proposals.',
     preview: 'report-example-rules.jpg',
   },

@@ -13,7 +13,7 @@ export const RulesPage: FC<{ search: GroupsSearch }> = ({ search }) => (
   <GroupsReport
     page={RULES_REPORT_PAGE}
     search={search}
-    title="How many STRs would example rules affect?"
+    title="Which STRs would be affected by a policy?"
     info={
       <InfoDialog title="How the example rules are counted">
         <RulesMade />
