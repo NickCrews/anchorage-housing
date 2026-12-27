@@ -6,6 +6,8 @@ import { join } from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
+import { createTestDatabase } from '@anchorage-housing/db/testDatabase';
+
 import { checkRows, fiscalYear, scrapeHud } from '../src/scrape.ts';
 
 const temporary: string[] = [];
@@ -31,10 +33,12 @@ describe('scrapeHud', () => {
   it('fails without a token', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'anchorage-housing-hud-'));
     temporary.push(dir);
+    const dbPath = join(dir, 't.duckdb');
+    await createTestDatabase(dbPath);
     const saved = process.env.HUD_API_TOKEN;
     delete process.env.HUD_API_TOKEN;
     try {
-      expect(await scrapeHud({ dbPath: join(dir, 't.duckdb'), scrapeDate: '2026-12-18' })).toBe(false);
+      expect(await scrapeHud({ dbPath, scrapeDate: '2026-12-18' })).toBe(false);
     } finally {
       if (saved !== undefined) process.env.HUD_API_TOKEN = saved;
     }

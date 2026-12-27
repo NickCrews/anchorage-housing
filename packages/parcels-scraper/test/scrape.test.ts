@@ -9,7 +9,7 @@ import { join } from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { connectTest } from '@anchorage-housing/db/testDatabase';
+import { connectTest, createTestDatabase } from '@anchorage-housing/db/testDatabase';
 import { Database } from '@anchorage-housing/db/database';
 
 import type { CouncilPolygon } from '@anchorage-housing/muni-gis-client/councils';
@@ -107,7 +107,9 @@ async function sourceFile(shape: SourceShape = {}): Promise<string> {
 }
 
 async function dbPath(): Promise<string> {
-  return join(await tempDir(), 't.duckdb');
+  const path = join(await tempDir(), 't.duckdb');
+  await createTestDatabase(path);
+  return path;
 }
 
 async function runs(path: string): Promise<unknown[]> {
