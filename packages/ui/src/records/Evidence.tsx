@@ -73,11 +73,15 @@ const NameMatched: FC<{ row: Row }> = ({ row }) => {
         )}
       </p>
       <p>
-        <EvidenceText note={String(row.note) || 'The name is the same.'} />{' '}
-        <span className="text-muted-foreground">
-          Matched by {row.decided_by === 'claude' ? 'Claude, an AI' : String(row.decided_by)}
-          {typeof row.decided_on === 'number' && `, ${mediumDate(row.decided_on)}`}.
-        </span>
+        <EvidenceText note={String(row.note) || 'The name is the same.'} />
+        {/* A match made by a rule has no reviewer. */}
+        {row.decided_by != null && (
+          <span className="text-muted-foreground">
+            {' '}
+            Matched by {row.decided_by === 'claude' ? 'Claude, an AI' : String(row.decided_by)}
+            {typeof row.decided_on === 'number' && `, ${mediumDate(row.decided_on)}`}.
+          </span>
+        )}
       </p>
     </li>
   );
