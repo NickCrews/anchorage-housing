@@ -1,5 +1,5 @@
 /**
- * The record types the explorer and dashboards show, and their columns. Each type's
+ * The record types the explorer shows, and their columns. Each type's
  * rows come from a table `queries/records.ts` builds, `records_<plural>`, with an
  * `id` and a `label` (what the record is called) and the columns below.
  */

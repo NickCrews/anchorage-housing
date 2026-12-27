@@ -2,9 +2,9 @@ import { useId, useState, type FC, type ReactNode } from 'react';
 
 import type { FactorName, RentQuery } from '@anchorage-housing/price-model/rent';
 
-import { Slider } from '../estimates/Decide';
+import { Slider } from '../components/Slider';
 import { money } from '../format';
-import { COLOR } from '../story/ui';
+import { COLOR } from '../components/ui';
 import type { Fitted } from './model';
 
 const KINDS: Record<string, string> = { apartment: 'Apartment', house: 'House', condo: 'Condo', townhouse: 'Townhouse', multiplex: 'Duplex to fourplex' };

@@ -56,12 +56,6 @@ const COUNCIL_AREA = `CASE
   ELSE 'Anchorage Bowl'
 END`;
 
-/**
- * Whether a listing-month had no guests. A night counts as its chance of being
- * booked, so a few hundredths of a night is still none.
- */
-export const NO_GUESTS_SQL = 'nights_booked < 0.5';
-
 /** The last month that is over for every listing, as a scalar subquery. */
 export const LAST_MONTH_SQL = `(SELECT max(month) FROM (SELECT month FROM est_listing_months GROUP BY month HAVING bool_and(is_past)))`;
 

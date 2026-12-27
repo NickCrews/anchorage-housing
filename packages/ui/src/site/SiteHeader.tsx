@@ -3,7 +3,6 @@ import { Link } from '@tanstack/react-router';
 import type { FC } from 'react';
 import { tabClass } from '../components/tabs';
 import { YourAssumptions } from '../estimates/Estimated';
-import { dashboardPage, DASHBOARDS } from '../dashboards/dashboards';
 import { useRoute } from '../records/route';
 import { REPORTS } from '../reports/reports';
 import { useRoomStore } from '../store';
@@ -23,8 +22,7 @@ export const SiteHeader: FC = () => {
         <Link to="/explore/{-$type}" className={link('/explore')}>
           Explore
         </Link>
-        <Menu label="Dashboards" className={link('/dashboards')} items={DASHBOARDS.map((d) => ({ page: dashboardPage(d.slug), label: d.title }))} />
-        <Menu label="Reports" className={link('/reports')} items={REPORTS.map((r) => ({ page: r.page, label: r.topic }))} />
+        <Menu label="Reports" className={link('/reports')} items={REPORTS.map((r) => ({ page: r.page, label: r.title }))} />
         <Link to="/about" className={link('/about')}>
           About
         </Link>

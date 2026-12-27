@@ -4,7 +4,7 @@ import { money, monthLabel, monthName } from '../format';
 import { useRows } from '../lib/query';
 import { listingEarningsSql } from '../queries/profile';
 import { useRoomStore } from '../store';
-import { axisProps, ChartBox, COLOR, tooltipProps } from '../story/ui';
+import { axisProps, ChartBox, COLOR, tooltipProps } from '../components/ui';
 
 /** What a listing is estimated to have earned each month, with the low and high estimates as lines. */
 export const ListingEarnings: FC<{ id: string }> = ({ id }) => {

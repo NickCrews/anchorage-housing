@@ -94,8 +94,9 @@ yearly AS (
   FROM scaled
 ),
 earned AS (
-  SELECT w.dwelling_id, sum(y.earnings / w.shared) AS earnings
-  FROM (SELECT dwelling_id, listing_id, count(*) OVER (PARTITION BY listing_id) AS shared FROM who_listings) w JOIN yearly y USING (listing_id) GROUP BY 1
+  -- The listing of the whole dwelling that earns most, or its rooms together if they earn more.
+  SELECT w.dwelling_id, greatest(max(y.earnings / w.shared) FILTER (WHERE w.is_whole), sum(y.earnings / w.shared) FILTER (WHERE NOT w.is_whole)) AS earnings
+  FROM (SELECT dwelling_id, listing_id, is_whole, count(*) OVER (PARTITION BY listing_id) AS shared FROM who_listings) w JOIN yearly y USING (listing_id) GROUP BY 1
 ),
 valued AS (
   SELECT p.*, coalesce(p.appraised_building_value, p.appraised_total_value * ${BUILDING_SHARE}) AS building,

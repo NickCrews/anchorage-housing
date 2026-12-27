@@ -11,9 +11,6 @@ interface Kept {
 
 export const countSql = ({ table, predicate }: Kept): Query<{ n: number }> => `SELECT count(*)::INTEGER AS n FROM ${table} WHERE ${predicate}`;
 
-/** One figure over the kept rows, from an aggregate such as `median(revenue)`. */
-export const figureSql = (aggregate: string, { table, predicate }: Kept): Query<{ n: number }> => `SELECT (${aggregate})::DOUBLE AS n FROM ${table} WHERE ${predicate}`;
-
 /** Rows per value of a category, the most common first, with how many values there are and the rows in all of them. A list counts once for each item. */
 export const topValuesSql = (column: Column, { table, predicate }: Kept, limit: number): Query<{ v: string | null; n: number; kinds: number; total: number }> => `
   SELECT v, count(*)::INTEGER AS n, (count(*) OVER ())::INTEGER AS kinds, (sum(count(*)) OVER ())::INTEGER AS total

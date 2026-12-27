@@ -5,7 +5,7 @@ import { OWNERS_REPORT_PAGE, RULES_REPORT_PAGE } from '../reports/paths';
 import * as explain from './explain';
 import { type Data, peopleOf, rules } from './figures';
 import { counted, dwellingList, GroupsReport, type GroupsSearch, Name, Row, Rows, Share, SmallGroups, WHOLE } from './GroupsReport';
-import { InfoDialog } from './InfoDialog';
+import { InfoDialog } from '../components/InfoDialog';
 import { DwellingTip, Example } from './Tips';
 
 /** How many dwellings each of some example rules would affect (`rules` in `figures.ts`). */
@@ -13,7 +13,7 @@ export const RulesPage: FC<{ search: GroupsSearch }> = ({ search }) => (
   <GroupsReport
     page={RULES_REPORT_PAGE}
     search={search}
-    title="How many short-term rentals would example rules affect?"
+    title="Which STRs would be affected by a policy?"
     info={
       <InfoDialog title="How the example rules are counted">
         <RulesMade />
@@ -24,7 +24,7 @@ export const RulesPage: FC<{ search: GroupsSearch }> = ({ search }) => (
         This page takes some example rules and shows what share of the <DwellingTip /> now listed on Airbnb each one would not allow as they are rented today. The rules are examples, not proposals. The figures
         come from the same records as the report on{' '}
         <Link to={OWNERS_REPORT_PAGE} search={search} className="text-foreground underline">
-          who owns and runs short-term rentals
+          who owns STRs
         </Link>
         , and the {how('methodology')} explains how those records are matched.
       </>

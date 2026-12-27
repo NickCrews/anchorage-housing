@@ -82,7 +82,7 @@ export function placesOf(c: Case): Record<PlaceRole, Place[]> {
 const METERS_PER_DEGREE = 111_320;
 
 /** The part of the map that holds every place and everything within `around` meters of one. */
-export function boundsOf(places: readonly Place[], around: number): Bounds {
+export function boundsOf(places: readonly (Pick<Place, 'lng' | 'lat'> & Partial<Place>)[], around: number): Bounds {
   const lat = around / METERS_PER_DEGREE;
   const lng = lat / Math.cos(((places[0]?.lat ?? 0) * Math.PI) / 180);
   return {

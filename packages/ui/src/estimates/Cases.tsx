@@ -2,7 +2,7 @@ import { useEffect, useState, type FC, type ReactNode } from 'react';
 
 import { CASE_FIRST_LOOK, CASE_NIGHTS, CASES, lateChance, type Case, type Span, type Who } from '@anchorage-housing/booking-model/cases';
 import { STAY_LENGTH_NIGHTS } from '@anchorage-housing/booking-model/nights';
-import { COLOR, Swatch } from '../story/ui';
+import { COLOR, Swatch } from '../components/ui';
 
 const NIGHTS = Array.from({ length: CASE_NIGHTS }, (_, i) => i + 1);
 const LOOKS = Array.from({ length: CASE_NIGHTS - CASE_FIRST_LOOK }, (_, i) => CASE_FIRST_LOOK + i);

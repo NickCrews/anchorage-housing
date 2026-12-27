@@ -2,9 +2,9 @@ import { beforeAll, describe, expect, it } from 'vitest';
 
 import { DEFAULT_ASSUMPTIONS } from '@anchorage-housing/booking-model/assumptions';
 
-import { PLACES, totalMills } from '../src/incentive/levies';
-import { benefitOf, calculus, describeDwellings, movedBy, outcome, profileOf, type Dwelling } from '../src/incentive/model';
-import { DEFAULTS, formatSettings, parseSettings, type Settings } from '../src/incentive/settings';
+import { PLACES, totalMills } from '../src/reports/incentive/levies';
+import { benefitOf, calculus, describeDwellings, movedBy, outcome, profileOf, type Dwelling } from '../src/reports/incentive/model';
+import { DEFAULTS, formatSettings, parseSettings, type Settings } from '../src/reports/incentive/settings';
 import { INCENTIVE_DWELLINGS_SQL, type IncentiveDwelling } from '../src/queries/incentive';
 import { prepareNames } from '../src/queries/names';
 import { prepareOwners } from '../src/queries/owners';

@@ -2,19 +2,16 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 
 import { DEFAULT_ASSUMPTIONS } from '@anchorage-housing/booking-model/assumptions';
-import { REGISTRATION_COUNTS } from '@anchorage-housing/booking-model/listings';
 import type { Database } from '@anchorage-housing/db/database';
 
-import { DASHBOARDS } from '../src/dashboards/dashboards';
-import { binsOf, countSql, extentSql, figureSql, filledSql, histogramSql, topValuesSql, type Extent } from '../src/queries/charts';
+import { binsOf, countSql, extentSql, filledSql, histogramSql, topValuesSql, type Extent } from '../src/queries/charts';
 import { predicateSql, type Filters, type Narrowing } from '../src/queries/filters';
 import { linksOf, linksSql } from '../src/queries/links';
 import { prepareNames } from '../src/queries/names';
 import { cardCountsSql, evidenceSql, labelsSql, listingEarningsSql, movedSql, nearby, PARCELS, placedWhere, recordSql, recordsTable } from '../src/queries/profile';
 import { buildRecordEstimates, prepareRecords } from '../src/queries/records';
-import { listingsByDaySql, SUPPLY_SUMMARY_SQL } from '../src/queries/story/supply';
 import { RECORDS, RECORD_TYPES, type RecordType } from '../src/records/types';
-import { ACME, ANN, HOME_1, HOME_2, PARCEL_1, PARCEL_2, PARCEL_3, RUNS, seedCity } from './city';
+import { ACME, ANN, HOME_1, HOME_2, PARCEL_1, PARCEL_2, PARCEL_3, seedCity } from './city';
 import { day, openSite, type Site } from './site';
 
 let site: Site;
@@ -264,34 +261,5 @@ describe('charts', () => {
     const column = columnOf('host', 'listing_ids');
     expect(binsOf(column, { lo: 1, hi: 2, most: 2 }, 30)).toEqual({ lo: 0, step: 1, count: 3, capped: false });
     expect(binsOf(column, { lo: 0, hi: 90, most: 3 }, 30)).toEqual({ lo: 0, step: 1, count: 30, capped: true });
-  });
-});
-
-describe('dashboards', () => {
-  it('have a figure for each of their numbers', async () => {
-    for (const { slug, preset } of DASHBOARDS) {
-      for (const stat of preset?.stats ?? []) {
-        const { n } = await site.one(figureSql(stat.sql, { table: recordsTable(stat.type), predicate: 'true' }));
-        expect(n, `${slug}: ${stat.label}`).toEqual(expect.any(Number));
-      }
-    }
-  });
-
-  it('count registrations on listings as the report does', async () => {
-    const listings = { table: recordsTable('listing'), predicate: 'true' };
-    const count = async (condition: string) => (await site.one(figureSql(`count(*) FILTER (WHERE ${condition})`, listings))).n;
-    const report = await site.one(SUPPLY_SUMMARY_SQL);
-    expect(report).toEqual({ active: 4, entire: 4, registered: 2, noId: 1, exempt: 0, lodging: 0, matched: 0, registrations: 3, regsNotOnAirbnb: 1 });
-    expect(await count(REGISTRATION_COUNTS.registered)).toBe(report.registered);
-    expect(await count(REGISTRATION_COUNTS.showsNone)).toBe(report.noId);
-  });
-});
-
-describe('the listings on each run', () => {
-  it('are counted by day', async () => {
-    await site.run(`CREATE OR REPLACE TABLE chosen AS SELECT listing_id::VARCHAR AS listing_id FROM est_listings`);
-    const days = await site.read(listingsByDaySql({ table: 'chosen', predicate: `listing_id <> '30'` }));
-    expect(days).toHaveLength(RUNS.length);
-    expect(days[0]).toEqual({ day: day(RUNS[0]!), listings: 3, entire: 3 });
   });
 });

@@ -1,16 +1,24 @@
-/** The reports' pages. */
+/** The reports' pages, and the pages that explain their methods. */
 
-export const STR_REPORT_PAGE = '/reports/short-term-rentals';
-
-export const PRICES_REPORT_PAGE = '/reports/prices';
+export const WHERE_REPORT_PAGE = '/reports/where';
 
 export const OWNERS_REPORT_PAGE = '/reports/owners-and-operators';
 
-export const RULES_REPORT_PAGE = '/reports/example-rules';
+export const EARNINGS_REPORT_PAGE = '/reports/earnings';
+
+export const ECONOMY_REPORT_PAGE = '/reports/economy';
+
+export const RULES_REPORT_PAGE = '/reports/policy';
 
 export const INCENTIVE_REPORT_PAGE = '/reports/tax-incentive';
 
-/** How bookings and earnings are estimated. */
-export const ESTIMATES_PAGE = '/how-we-estimate';
+export const REGISTRATIONS_REPORT_PAGE = '/reports/registrations';
 
-export type ReportPage = typeof STR_REPORT_PAGE | typeof OWNERS_REPORT_PAGE | typeof RULES_REPORT_PAGE | typeof INCENTIVE_REPORT_PAGE | typeof PRICES_REPORT_PAGE;
+export type ReportPage =
+  | typeof WHERE_REPORT_PAGE
+  | typeof OWNERS_REPORT_PAGE
+  | typeof EARNINGS_REPORT_PAGE
+  | typeof ECONOMY_REPORT_PAGE
+  | typeof RULES_REPORT_PAGE
+  | typeof INCENTIVE_REPORT_PAGE
+  | typeof REGISTRATIONS_REPORT_PAGE;

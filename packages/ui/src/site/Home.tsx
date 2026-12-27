@@ -1,11 +1,10 @@
 import { Link } from '@tanstack/react-router';
 import type { FC, ReactNode } from 'react';
-import { dashboardPage, DASHBOARDS } from '../dashboards/dashboards';
 import { REPORTS } from '../reports/reports';
 import { SiteHeader } from './SiteHeader';
 import { SourceTable } from './SourceTable';
 
-/** The homepage: what the project is, a card for the explorer, the sources, then a card for every dashboard and report. */
+/** The homepage: what the project is, a card for the explorer, the sources, then a card for every report. */
 export const Home: FC = () => (
   <main className="bg-background h-full w-full overflow-y-auto">
     <SiteHeader />
@@ -46,14 +45,9 @@ export const Home: FC = () => (
         <SourceTable />
       </section>
 
-      <Section title="Dashboards" about="The map, charts and tables, set up for one topic.">
-        {DASHBOARDS.map((d) => (
-          <Card key={d.slug} page={dashboardPage(d.slug)} preview={d.preview} title={d.title} summary={d.summary} />
-        ))}
-      </Section>
       <Section title="Reports" about="Questions answered in words and charts, as evidence for housing policy.">
         {REPORTS.map((r) => (
-          <Card key={r.page} page={r.page} preview={r.preview} topic={r.topic} title={r.title} summary={r.summary} />
+          <Card key={r.page} page={r.page} preview={r.preview} title={r.title} summary={r.summary} />
         ))}
       </Section>
     </div>
@@ -68,11 +62,10 @@ const Section: FC<{ title: string; about: string; children: ReactNode }> = ({ ti
   </section>
 );
 
-const Card: FC<{ page: string; preview: string; topic?: string; title: string; summary: string }> = ({ page, preview, topic, title, summary }) => (
+const Card: FC<{ page: string; preview: string; title: string; summary: string }> = ({ page, preview, title, summary }) => (
   <Link to={page} className="group hover:border-foreground/40 flex flex-col overflow-hidden rounded-lg border">
     <Preview file={preview} />
     <div className="p-5">
-      {topic && <p className="text-muted-foreground text-sm">{topic}</p>}
       <h3 className="text-lg font-semibold tracking-tight text-balance group-hover:underline">{title}</h3>
       <p className="text-muted-foreground mt-1.5 text-sm leading-relaxed">{summary}</p>
     </div>

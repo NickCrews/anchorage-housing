@@ -3,7 +3,7 @@ import type { FC, ReactNode } from 'react';
 
 import { int, pct1 } from '../format';
 import { REPO_URL } from '../site/links';
-import { focusDialog } from './InfoDialog';
+import { focusDialog } from '../components/InfoDialog';
 import { type Basis, countBy, type Data, type Dwelling } from './figures';
 import { LARGE_OPERATOR } from '../queries/owners';
 import { DwellingTip } from './Tips';

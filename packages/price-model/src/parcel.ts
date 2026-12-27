@@ -6,7 +6,8 @@
 import type { RentQuery } from './rent.ts';
 import type { SaleQuery } from './sale.ts';
 
-const COLUMNS = `parcel_id, parcel_address, condo_unit_number, parcel_type, community_council, total_living_units, year_built,
+/** The columns of `property_parcels` that make a `ParcelRow`. */
+export const PARCEL_COLUMNS = `parcel_id, parcel_address, condo_unit_number, parcel_type, community_council, total_living_units, year_built,
     appraised_total_value, appraised_land_value, appraised_building_value`;
 
 export interface ParcelRow {
@@ -26,13 +27,13 @@ const literal = (text: string) => `'${text.replaceAll("'", "''")}'`;
 
 /** The parcel with an id, typed with or without its dashes. */
 export function parcelByIdSql(parcelId: string): string {
-  return `SELECT ${COLUMNS} FROM property_parcels WHERE parcel_id = ${literal(parcelId.replaceAll('-', '').trim())}`;
+  return `SELECT ${PARCEL_COLUMNS} FROM property_parcels WHERE parcel_id = ${literal(parcelId.replaceAll('-', '').trim())}`;
 }
 
 /** The parcels whose address starts with `text`, or whose id is `text`. */
 export function parcelSearchSql(text: string, limit: number): string {
   const typed = text.trim().toUpperCase();
-  return `SELECT ${COLUMNS} FROM property_parcels
+  return `SELECT ${PARCEL_COLUMNS} FROM property_parcels
     WHERE starts_with(upper(trim(parcel_address)), ${literal(typed)}) OR parcel_id = ${literal(typed.replaceAll('-', ''))}
     ORDER BY parcel_address, condo_unit_number, parcel_id LIMIT ${limit}`;
 }

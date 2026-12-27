@@ -47,23 +47,22 @@ summed up to any community council, host, month or season.
 
 ## What can be answered today
 
-Quoted questions are sections of the
-[short-term rentals report](https://anchoragehousing.info/reports/short-term-rentals).
+Quoted questions are reports on the [site](https://anchoragehousing.info).
 Read the [limitations](methodology.md#limitations) before quoting a number.
 
 | # | Answered today | Missing |
 | --- | --- | --- |
 | 1 | How many dwellings there are on every parcel (`parcel_dwellings`). Which are listed or registered as short-term rentals, and which parcels carry a homeowner exemption (`dwellings`, `council_housing`) | Which of the rest are rented long-term, empty or seasonal |
 | 2 | Whole dwelling or room for every listing. For registered listings, whether the owner of record claims the homeowner exemption on the parcel | Whether the owner lives on site, seasonality and past use: the Muni asks registrants all three but does not publish the answers |
-| 3 | Estimated nightly, shown by month, per listing and per host ("How much does a short-term rental earn?", "Who runs them?") | Hosts' listings outside the Muni |
-| 4 | Each listing's asking price for its earliest open stay, every day ("What does a night cost?"). Long-term asking rents and sale prices from Facebook posts | What guests actually paid: a booked night has no price. Signed rents and closed sales. Rent and sale estimates reliable enough to quote |
-| 5 | Open or closed for every listing and night; closed nights estimated as booked or closed by the host ("How often are they booked?") | Airbnb does not say why a night is closed, so booked nights are a range |
-| 6 | Owner kind and where their tax bill goes, for registered listings; hosts by number of listings ("Who owns them?"). The people and companies behind owners, registrants and hosts, where a reviewer has linked them, and where those people vote. Where owners and operators live, how many dwellings each has, and who runs them for whom (the [owners and operators report](https://anchoragehousing.info/reports/owners-and-operators)). Which dwellings [example rules](https://anchoragehousing.info/reports/example-rules) would affect | Owners of listings that show no registration. Names no reviewer has linked yet (`name_link_stats`) |
-| 7 | One month of earnings against HUD fair market rent, per entire-home listing ("How do earnings compare with long-term rent?"). Asking rents from Facebook. What a tax incentive to rent long-term would change for owners, homes and tax bills, with a projected year of earnings and rent for each dwelling (the [tax incentive report](https://anchoragehousing.info/reports/tax-incentive)) | A full year of earnings; signed Anchorage rents; a reliable rent estimate for each dwelling |
-| 8 | Entire-home listings by community council, and those whose owner has no homeowner exemption ("Where are the entire-home listings, and do their owners live there?"). `dwellings` and `council_housing` count dwellings, and the share of each council's living units listed whole | Whether several registrations at one address with no unit designator are rooms or separate dwellings, until a reviewer says |
-| 9 | Guest nights and guest capacity per night ("How many visitors do they house?") | Hotel rooms and occupancy by night |
-| 10 | Estimated room tax by listing, and the share from the highest-earning ("How much room tax do their guests pay?") | The room tax the Muni actually collected, to check the estimate |
-| 11 | Active listings whose registration does not line up with the Muni's records, each a lead to check, at <https://anchoragehousing.info/dashboards/registrations> | |
+| 3 | Estimated nightly, shown by month, per listing, host and dwelling, and by size, building, neighborhood and sort of owner ("How much do STRs earn?") | Hosts' listings outside the Muni |
+| 4 | Each listing's asking price for its earliest open stay, every day ("How much do STRs earn?"). Long-term asking rents and sale prices from Facebook posts | What guests actually paid: a booked night has no price. Signed rents and closed sales. Rent and sale estimates reliable enough to quote |
+| 5 | Open or closed for every listing and night; closed nights estimated as booked or closed by the host ("How much do STRs earn?") | Airbnb does not say why a night is closed, so booked nights are a range |
+| 6 | Owner kind and where their tax bill goes, for registered listings. The people and companies behind owners, registrants and hosts, where a reviewer has linked them, and where those people vote. Where owners and operators live, how many dwellings each has, and who runs them for whom ("Who owns STRs?"). Which dwellings [example rules](https://anchoragehousing.info/reports/policy) would affect | Owners of listings that show no registration. Names no reviewer has linked yet (`name_link_stats`) |
+| 7 | Earnings against an estimated long-term rent for each dwelling listed whole, for a cost of running it that the reader chooses ("How much do STRs earn?"). Asking rents from Facebook. What a tax incentive to rent long-term would change for owners, homes and tax bills ("Would a tax break turn STRs into long-term homes?") | A full year of earnings; signed Anchorage rents; what it costs to run a short-term rental; a rent estimate reliable enough for one dwelling |
+| 8 | Listed dwellings by community council, as a share of all dwellings there, by kind of building, and how many are mainly short-term rentals ("Where are STRs?"). `dwellings` and `council_housing` count dwellings, and the share of each council's living units listed whole | Whether several registrations at one address with no unit designator are rooms or separate dwellings, until a reviewer says |
+| 9 | Guest nights and guest capacity per night ("How do STRs affect the economy?") | Hotel rooms and occupancy by night |
+| 10 | Estimated room tax by month ("How do STRs affect the economy?"), and the share of earnings from the dwellings that earn most ("How much do STRs earn?") | The room tax the Muni actually collected, to check the estimate |
+| 11 | Active listings whose registration does not line up with the Muni's records, each a lead to check, at <https://anchoragehousing.info/reports/registrations> | |
 | 12 | Daily listing and calendar records since collection began in September 2026 | A list of rule changes and their dates, and a before-and-after view |
 
 ## Roadmap
