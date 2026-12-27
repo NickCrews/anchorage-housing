@@ -122,11 +122,19 @@ describe('the people and companies', () => {
       { id: id(LEE), sort: 'person', place: 'property', owns: 1, runs: 0 },
       { id: id(KIT), sort: 'person', place: 'muni', owns: 1, runs: 0 },
       // Listing 21 leads to no registration, so it is a dwelling of its own.
-      { id: 'host 2', sort: 'not_owner', place: 'unknown', owns: 0, runs: 2 },
+      { id: 'host 2', sort: 'not_owner', place: 'unknown', owns: 0, runs: 3 },
       { id: 'host 3', sort: 'not_owner', place: 'unknown', owns: 0, runs: 1 },
       { id: 'host 5', sort: 'not_owner', place: 'unknown', owns: 0, runs: 6 },
+      // Pat only co-hosts, and is matched to Acme, whose mail goes to Bird Creek.
+      { id: 'host profile950', sort: 'not_owner', place: 'muni', owns: 0, runs: 1 },
     ]);
     expect(await site.read(OWNERS_AND_OPERATORS_SQL)).toEqual(people.map(({ id, sort, place }) => ({ id, sort, place })));
+  });
+
+  it('open a host record, for someone who only co-hosts too', async () => {
+    const opened = await site.rows(`SELECT p.host_ids, h.label FROM who_people p JOIN records_hosts h ON h.id = p.opens_id WHERE p.opens_type = 'host' AND p.id = 'host profile950'`);
+    expect(opened).toEqual([{ host_ids: ['profile950'], label: 'Pat' }]);
+    expect(await dwelling(home(DANA))).toMatchObject({ cohost_ids: ['5'] });
   });
 
   it("holds a company's dwelling as a small company when it is one person's", async () => {

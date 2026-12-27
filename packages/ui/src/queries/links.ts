@@ -15,7 +15,7 @@ const ROUTES: Partial<Record<`${LinkTarget}-${LinkTarget}`, LinkTarget[][]>> = {
   'listing-parcel': [['dwelling'], ['registration']],
   'listing-listing': [['dwelling'], ['dwelling', 'parcel', 'dwelling']],
   'listing-host': [[]],
-  'listing-person_or_org': [[], ['dwelling', 'parcel'], ['host']],
+  'listing-person_or_org': [['dwelling', 'parcel'], ['host']],
   'registration-dwelling': [[], ['dwelling', 'parcel'], ['parcel']],
   'registration-parcel': [[], ['dwelling']],
   'registration-registration': [['dwelling'], ['dwelling', 'parcel', 'dwelling'], ['dwelling', 'parcel'], ['parcel', 'dwelling'], ['parcel']],

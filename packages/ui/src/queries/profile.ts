@@ -40,9 +40,9 @@ export interface Label {
   active: boolean;
   /** A person or organization's kind, which picks its icon. */
   kind: string | null;
-  /** The ids of a company or trust's owners, trustees and managers, in that order; empty for every other record. */
+  /** Who is behind the record: a company or trust's owners, trustees and managers, in that order, or the person or company that a host, filing or voter record stands for. Empty for the rest. */
   members: string[];
-  /** What each of `members` is to it: 'owner', 'trustee' or 'manager'. */
+  /** What each of `members` is to a company or trust: 'owner', 'trustee' or 'manager'. Empty for the rest. */
   member_roles: string[];
   /** Where each of those roles is from, such as a State filing. */
   member_notes: string[];

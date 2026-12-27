@@ -62,7 +62,9 @@ in `src/workspace/`:
   that is missing or zero says why, from `empty` and `zero` in `records/types.ts`.
 - A company's or trust's badge holds the badges of its owners, trustees and
   managers, each under the word for its role (`records/Badge.tsx`), three levels deep in a profile and two in a cell; a
-  company left closed says how many are behind it. A solid outline is a record the
+  company at the last level says how many are behind it. The badge of a host, a State filing
+  or a voter record holds the person or company it stands for, which is not counted as a level.
+  A column with `closed` leaves out who is behind its records. A solid outline is a record the
   name is matched to. A dashed one is a name from a source, holding whom the State's
   filing names; it opens nothing, and a column's `unlinked` says where it comes from.
 - `charts.tsx` charts a column as bars or a histogram, in the headers and in
@@ -277,7 +279,7 @@ is not placed at a dwelling by a tax record either, as in the rest of the site.
 A listing's host and co-hosts all count as running it (`who_runs`), and profiles
 linked to the same person or company are one host. Airbnb identifies a co-host by
 a profile id, which is matched to a host id only when that profile also hosts, so
-someone who only co-hosts has the id `profile …` and no host record to open.
+someone who only co-hosts has the id `profile…`, that of their host record.
 A co-host who works for two or more owners, always alongside one larger operator, is
 part of that operator (`who_teams`), so a company's staff are not counted apart.
 `who_operating` has every operator of every dwelling. One tied to an owner has the

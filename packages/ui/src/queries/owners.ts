@@ -87,11 +87,11 @@ const TABLES: [name: string, sql: string][] = [
      JOIN dwelling_records d ON d.id = m.dwelling_id
      WHERE l.listing_id NOT IN (SELECT listing_id FROM listing_lodgings)`,
   ],
-  // Whom each Airbnb profile is linked to. A profile that hosts a listing is known by its host id, and one that only co-hosts by its profile id.
+  // Whom each Airbnb profile is linked to. A profile is known by the id of its host record.
   [
     'who_profiles',
-    `SELECT DISTINCT coalesce(CASE WHEN n.source = 'hosts' THEN n.record_key END, c.host_id::VARCHAR, 'profile ' || n.record_key) AS profile, n.linked_id
-     FROM name_links n LEFT JOIN (SELECT DISTINCT host_profile_id, host_id FROM listing_cohosts) c ON n.source = 'cohosts' AND c.host_profile_id::VARCHAR = n.record_key
+    `SELECT DISTINCT coalesce(c.id, n.record_key) AS profile, n.linked_id
+     FROM name_links n LEFT JOIN (SELECT DISTINCT host_profile_id, id FROM records_listing_hosts WHERE is_cohost) c ON n.source = 'cohosts' AND c.host_profile_id = n.record_key
      WHERE n.source IN ('hosts', 'cohosts') AND n.linked_id IS NOT NULL`,
   ],
   // Everyone each listing names as running it: its host and its co-hosts. Profiles linked to one and the same person or company are one host.
@@ -101,8 +101,8 @@ const TABLES: [name: string, sql: string][] = [
         SELECT w.listing_id, w.dwelling_id, w.parcel_id, l.host_id::VARCHAR AS profile, l.host_name, false AS is_cohost
         FROM who_listings w JOIN listings_active_with_host l ON l.listing_id::VARCHAR = w.listing_id
         UNION ALL
-        SELECT w.listing_id, w.dwelling_id, w.parcel_id, coalesce(c.host_id::VARCHAR, 'profile ' || c.host_profile_id), c.name, true
-        FROM who_listings w JOIN listing_cohosts c ON c.listing_id::VARCHAR = w.listing_id
+        SELECT w.listing_id, w.dwelling_id, w.parcel_id, c.id, c.name, true
+        FROM who_listings w JOIN records_listing_hosts c ON c.is_cohost AND c.listing_id = w.listing_id
      ),
      alone AS (SELECT profile, any_value(linked_id) AS linked_id FROM who_profiles WHERE profile IN (SELECT profile FROM named) GROUP BY 1 HAVING count(*) = 1),
      same AS (SELECT profile, min(profile) OVER (PARTITION BY linked_id) AS host_id FROM alone)
@@ -414,12 +414,12 @@ const TABLES: [name: string, sql: string][] = [
                bool_or(is_own) AS by_owner, max(fleet) FILTER (WHERE NOT is_own) AS other_fleet
         FROM who_operating GROUP BY 1
      ),
-     cohosts AS (SELECT dwelling_id, list(DISTINCT host_name) AS cohosts FROM who_hosting WHERE is_cohost AND host_name IS NOT NULL GROUP BY 1)
+     cohosts AS (SELECT dwelling_id, list(DISTINCT profile ORDER BY profile) AS cohost_ids FROM who_hosting WHERE is_cohost GROUP BY 1)
      SELECT l.*, h.owner_id, coalesce(h.place, 'unknown') AS place, coalesce(h.basis, 'none') AS basis, h.evidence,
             coalesce(h.is_company, false) AS is_company, h.is_exempt, h.voter_here, h.has_voter, h.billed_here,
             CASE WHEN h.owner_id IS NULL THEN NULL WHEN h.owner_type = 'company' THEN 'company' WHEN h.is_company THEN 'small_company'
                  WHEN regexp_matches(replace(upper(p.owner_name), '.', ''), '${TRUST_WORDS}|\\b(TRU|TTEES?|LIV)\\b') THEN 'trust' ELSE 'person' END AS sort,
-            coalesce(c.cohosts, []) AS cohosts, o.operator_ids, o.own_operator_ids,
+            coalesce(c.cohost_ids, []) AS cohost_ids, o.operator_ids, o.own_operator_ids,
             CASE WHEN h.owner_id IS NULL THEN 'unknown' ELSE
               CASE WHEN o.by_owner THEN CASE WHEN o.other_fleet IS NULL THEN 'owner' WHEN o.other_fleet >= ${LARGE_OPERATOR} THEN 'owner_large' ELSE 'owner_small' END
                    WHEN o.other_fleet >= ${LARGE_OPERATOR} THEN 'large' ELSE 'small' END END AS operated_by
@@ -443,7 +443,7 @@ const TABLES: [name: string, sql: string][] = [
      runs AS (SELECT operator_id, count(*)::INTEGER AS runs, list(dwelling_id) AS dwelling_ids FROM who_operating GROUP BY 1),
      owned AS (
         SELECT owner_id, arg_min(sort, list_position(${SORT_LIST}, sort)) AS sort, count(*)::INTEGER AS owns, list(dwelling_id) AS dwelling_ids,
-               (SELECT coalesce(list(DISTINCT r.profile) FILTER (WHERE r.profile NOT LIKE 'profile %'), []) FROM who_hosting r JOIN who_dwellings o USING (dwelling_id) WHERE o.owner_id = d.owner_id) AS host_ids
+               (SELECT coalesce(list(DISTINCT r.profile ORDER BY r.profile), []) FROM who_hosting r JOIN who_dwellings o USING (dwelling_id) WHERE o.owner_id = d.owner_id) AS host_ids
         FROM who_dwellings d WHERE owner_id IS NOT NULL GROUP BY 1
      ),
      -- The nearest place, at a dwelling before any other.
@@ -452,18 +452,15 @@ const TABLES: [name: string, sql: string][] = [
         FROM (SELECT *, list_position(['property', 'muni', 'alaska', 'outside', 'unknown'], place) AS rank FROM who_homes) GROUP BY 1
      ),
      hosted AS (
-        SELECT host_id, arg_min(host_name, (is_staff, profile <> host_id, is_cohost, host_name)) AS label, min(listing_id) AS listing_id,
-               coalesce(list(DISTINCT profile) FILTER (WHERE profile NOT LIKE 'profile %'), []) AS host_ids
+        SELECT host_id, arg_min(host_name, (is_staff, profile <> host_id, is_cohost, host_name)) AS label,
+               list(DISTINCT profile ORDER BY profile) AS host_ids
         FROM who_hosting GROUP BY 1
      )
      SELECT o.owner_id AS id, label, sort, coalesce(e.linked_ids, []) AS linked_ids, nullif(owner_names, label) AS owner_names, nullif(company_people, '') AS company_people,
             homes.place, homes.evidence, o.owns, coalesce(r.runs, 0) AS runs, list_distinct(list_concat(o.dwelling_ids, coalesce(r.dwelling_ids, []))) AS dwelling_ids, host_ids, 'parcel' AS opens_type, parcel_id AS opens_id
      FROM owned o JOIN named USING (owner_id) JOIN homes USING (owner_id) LEFT JOIN linked e USING (owner_id) LEFT JOIN runs r ON r.operator_id = o.owner_id
      UNION ALL
-     SELECT 'host ' || host_id, coalesce(label, 'Name not given'), 'not_owner', coalesce(e.linked_ids, []), NULL, NULL, h.place, h.evidence, 0, r.runs, r.dwelling_ids, host_ids,
-            -- One known only as a co-host has no host record, so whom they are linked to opens, or a listing they help run.
-            CASE WHEN len(host_ids) > 0 THEN 'host' WHEN len(e.linked_ids) > 0 THEN CASE WHEN e.linked_ids[1] LIKE 'psn%' THEN 'person' ELSE 'company' END ELSE 'listing' END,
-            CASE WHEN len(host_ids) > 0 THEN host_ids[1] WHEN len(e.linked_ids) > 0 THEN e.linked_ids[1] ELSE listing_id END
+     SELECT 'host ' || host_id, coalesce(label, 'Name not given'), 'not_owner', coalesce(e.linked_ids, []), NULL, NULL, h.place, h.evidence, 0, r.runs, r.dwelling_ids, host_ids, 'host', host_id
      FROM hosted JOIN who_hosts h USING (host_id) JOIN runs r ON r.operator_id = 'host ' || host_id LEFT JOIN host_links e USING (host_id)
      WHERE h.owner_id IS NULL`,
   ],

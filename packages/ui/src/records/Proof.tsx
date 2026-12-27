@@ -43,13 +43,6 @@ const Because: FC<{ link: Link; brief: boolean }> = ({ link, brief }) => {
         return <>Airbnb names {b} as the host of {a}.</>;
       case 'names_cohost':
         return <>Airbnb names {b} as a co-host of {a}.</>;
-      case 'cohost_name':
-        if (brief) return <>{b} is a co-host of {a}.</>;
-        return (
-          <>
-            Airbnb names &ldquo;{String(detail.name)}&rdquo; as a co-host of {a}, taken to be {b}. <EvidenceText note={note || 'The name is the same.'} />
-          </>
-        );
       case 'shown':
         return <>{a} shows the id of {badge('registration', detail.registration_id)}, which is for {b}.</>;
       case 'matched':
@@ -120,7 +113,7 @@ const Because: FC<{ link: Link; brief: boolean }> = ({ link, brief }) => {
   return (
     <>
       {says()}
-      {link.decided_by != null && !(brief && (link.basis === 'name' || link.basis === 'cohost_name')) && (
+      {link.decided_by != null && !(brief && link.basis === 'name') && (
         <span className="text-muted-foreground">
           {' '}
           Matched by {link.decided_by === 'claude' ? 'Claude, an AI' : String(link.decided_by)}

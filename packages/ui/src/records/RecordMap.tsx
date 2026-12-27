@@ -32,7 +32,7 @@ const SHOWN: Partial<Record<RecordType, { type: LayerType; key: string }[]>> = {
   dwelling: [{ type: 'parcel', key: 'parcel_id' }, { type: 'dwelling', key: 'id' }],
   registration: [{ type: 'parcel', key: 'parcel_id' }, { type: 'registration', key: 'id' }],
   listing: [{ type: 'listing', key: 'id' }],
-  host: [{ type: 'listing', key: 'listing_ids' }],
+  host: [{ type: 'listing', key: 'listing_ids' }, { type: 'listing', key: 'cohosted_listing_ids' }],
   filing: [{ type: 'parcel', key: 'parcel_ids' }],
 };
 

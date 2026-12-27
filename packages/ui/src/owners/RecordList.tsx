@@ -43,7 +43,7 @@ const PEOPLE_COLUMNS: Column[] = [
   { key: 'owns', label: 'Owns', kind: 'int', width: 90, help: 'Listed dwellings they own in the Muni, in this group or not.' },
   { key: 'runs', label: 'Runs', kind: 'int', width: 90, help: 'Listed dwellings they run in the Muni as the host or a co-host, their own or not, in this group or not.' },
   { key: 'dwelling_ids', label: 'Which dwellings', kind: 'links', to: 'dwelling', width: 320, help: 'All they own or run in the Muni, in this group or not.' },
-  { key: 'host_ids', label: 'Hosts on Airbnb', kind: 'links', to: 'host', width: 220, help: 'The Airbnb accounts that host or co-host the dwellings they own, or an operator’s own accounts.', empty: 'Only a co-host, with no listing of their own in the Muni.' },
+  { key: 'host_ids', label: 'Hosts on Airbnb', kind: 'links', to: 'host', width: 220, help: 'The Airbnb accounts that host or co-host the dwellings they own, or an operator’s own accounts.', empty: 'No listed dwelling of theirs names a host.' },
   { key: 'company_people', label: 'People in the State filing', kind: 'text', width: 240, help: 'For a small company, everyone its filing with the State names.', empty: 'Only small companies have these here.' },
   { key: 'linked_ids', label: 'Matched to', kind: 'links', to: 'person_or_org', width: 300, help: 'The people, companies and trusts this name is matched to, by a reviewer or because it can be only one.', empty: 'Not matched to anyone yet.' },
   { key: 'owner_names', label: 'All names on property records', kind: 'text', width: 320, help: 'Where one owner has several names on the records, such as their own and their company’s.', empty: 'The name shown first is the only one.' },
@@ -65,7 +65,7 @@ const SOURCES: Record<List['of'], { source: Source; columns?: string[]; hint: st
   dwelling: {
     source: {
       ...RECORD_SOURCES.dwelling,
-      table: '(SELECT r.*, w.place, w.evidence, w.operated_by, w.cohosts FROM records_dwellings r JOIN who_dwellings w ON w.dwelling_id = r.id)',
+      table: '(SELECT r.*, w.place, w.evidence, w.operated_by, w.cohost_ids FROM records_dwellings r JOIN who_dwellings w ON w.dwelling_id = r.id)',
       needs: 'owners',
       mapped: false,
       columns: [
@@ -79,18 +79,18 @@ const SOURCES: Record<List['of'], { source: Source; columns?: string[]; hint: st
           key: 'operated_by', label: 'Who operates it', kind: 'tag', width: 220, values: Object.keys(OPERATED_BY), names: OPERATED_BY,
           help: 'From the host and co-hosts its listings name. The owner includes anyone close to them. A large operator runs 5 or more listed dwellings in the Muni.',
         },
-        { key: 'cohosts', label: 'Co-hosts', kind: 'tags', width: 170, help: 'Others its listings name as helping run them. Airbnb gives only a first name or a business name.', empty: 'Its listings name no co-host.' },
+        { key: 'cohost_ids', label: 'Co-hosts', kind: 'links', to: 'host', searchNames: true, width: 320, help: 'Others its listings name as helping run them. Airbnb gives only a first name or a business name.', empty: 'Its listings name no co-host.' },
       ],
     },
-    columns: ['label', 'owned_by', 'place', 'evidence', 'operated_by', 'host_ids', 'cohosts', 'listing_ids', 'dwelling_type', 'community_council', 'bedrooms', 'parcel_id'],
+    columns: ['label', 'owned_by', 'place', 'evidence', 'operated_by', 'host_ids', 'cohost_ids', 'listing_ids', 'dwelling_type', 'community_council', 'bedrooms', 'parcel_id'],
     hint: 'Click a row to open the dwelling.',
   },
   listing: {
     source: { ...RECORD_SOURCES.listing, mapped: false },
-    columns: ['label', 'host_id', 'cohosts', 'dwelling_ids', 'owned_by', 'listing_kind', 'bedrooms', 'registration', 'url'],
+    columns: ['label', 'host_id', 'cohost_ids', 'dwelling_ids', 'owned_by', 'listing_kind', 'bedrooms', 'registration', 'url'],
     hint: 'Click a row to open the listing.',
   },
-  person: { source: PEOPLE, hint: "Click a row to open an owner's property record or a host's profile (for someone who only co-hosts, whom they are matched to or a listing), or a badge to open what it names." },
+  person: { source: PEOPLE, hint: "Click a row to open an owner's property record or a host's profile, or a badge to open what it names." },
 };
 
 /** The records behind a figure, in a dialog under any record opened from it. Esc, the close button or a click outside closes it. */

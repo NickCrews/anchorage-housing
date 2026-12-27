@@ -41,8 +41,8 @@ describe('a record', () => {
   it('is linked to the records it is about', async () => {
     expect(await record('listing', '10')).toMatchObject({ registration: 'Registered', dwelling_ids: [HOME_1], owned_by: [ANN], host_id: '1', address: '1 MAIN ST' });
     expect(await record('registration', 'STR2')).toMatchObject({ is_active: true, listing_ids: ['20'], dwelling_ids: [HOME_2], parcel_id: PARCEL_2 });
-    expect(await record('host', '2')).toMatchObject({ active_listings: 2, listing_ids: ['20', '21'], hosted_by: [] });
-    expect(await record('company', ACME)).toMatchObject({ owner_ids: [ANN], parcel_ids: [PARCEL_2], owned_listing_ids: ['20'], hosted_listing_ids: [] });
+    expect(await record('host', '2')).toMatchObject({ active_listings: 3, listing_ids: ['20', '21'], hosted_by: [] });
+    expect(await record('company', ACME)).toMatchObject({ owner_ids: [ANN], parcel_ids: [PARCEL_2], owned_listing_ids: ['20'], hosted_listing_ids: ['30'] });
     expect(await record('person', ANN)).toMatchObject({ owner_of_ids: [ACME], parcel_ids: [PARCEL_1], hosted_listing_ids: ['10'] });
   });
 
@@ -98,6 +98,19 @@ describe('a record', () => {
     expect(movedSql('listing', '10')).toBeNull();
   });
 
+  it('is a host for each co-host, who may host nothing', async () => {
+    expect(await record('listing', '30')).toMatchObject({ host_id: '3', cohost_ids: ['2', 'profile950'], cohosted_by: [ACME] });
+    expect(await record('host', 'profile950')).toMatchObject({ label: 'Pat', only_cohosts: true, is_active: true, active_listings: 1, listing_ids: [], cohosted_listing_ids: ['30'], hosted_by: [ACME] });
+    expect(await record('host', '2')).toMatchObject({ only_cohosts: false, listing_ids: ['20', '21'], cohosted_listing_ids: ['30'] });
+    expect(await record('company', ACME)).toMatchObject({ host_ids: ['profile950'], hosted_listing_ids: ['30'] });
+    expect((await site.read(evidenceSql(ACME))).find((e) => e.source === 'cohosts')).toMatchObject({ name: 'Pat', keys: ['profile950'] });
+  });
+
+  it('names on its badge whom it stands for', async () => {
+    const labels = await site.read(labelsSql(['host:1', 'host:3', 'host:profile950']));
+    expect(Object.fromEntries(labels.map((l) => [l.label, l.members]))).toEqual({ 'Host 1': [ANN], 'Host 3': [], Pat: [ACME] });
+  });
+
   it('is named on its badge', async () => {
     const labels = await site.read(labelsSql(['listing:21', `person_or_org:${ACME}`, "listing:it's nobody"]));
     expect(labels.toSorted((a, b) => a.label.localeCompare(b.label))).toMatchObject([
@@ -148,6 +161,10 @@ describe('why two records are linked', () => {
     expect(await ways(['listing', '10'], ['person', ANN])).toEqual([['shown', 'one_unit', 'name'], ['names_host', 'name']]);
   });
 
+  it('goes from a listing to whom a co-host is through the co-host', async () => {
+    expect(await ways(['listing', '30'], ['company', ACME])).toEqual([['names_cohost', 'name']]);
+  });
+
   it('reads the same backwards', async () => {
     expect(await ways(['person', ANN], ['listing', '10'])).toEqual([['name', 'one_unit', 'shown'], ['name', 'names_host']]);
   });
@@ -177,6 +194,13 @@ describe('filters', () => {
     // No one is matched to this owner, so the name on the parcel stands for them.
     expect(await narrowed('parcel', { filters: { owned_by: { op: 'contains', text: 'roe' } } })).toEqual([PARCEL_3]);
     expect(await listings({ label: { op: 'contains', text: "it's" } })).toEqual([]);
+  });
+
+  it('search listings by the names of their hosts and co-hosts', async () => {
+    expect(await narrowed('listing', { search: 'pat' })).toEqual(['30']);
+    // Host 2 hosts two of them and co-hosts the third.
+    expect(await narrowed('listing', { search: 'host 2' })).toEqual(['20', '21', '30']);
+    expect(await narrowed('listing', { search: 'nobody' })).toEqual([]);
   });
 
   it('keep a range, both ends included, and count links', async () => {
