@@ -321,7 +321,7 @@ function sectionsOf(type: RecordType, id: string, row: Row): Section[] {
           empty: 'The parcel comes from the dwelling or the registration, and neither leads to one.',
         },
         field('host_id'),
-        field('cohosted_by', { optional: true }),
+        field('cohost_ids', { optional: true }),
         ...neighbors(dwellings, parcels, { dwelling: dwellings, registration: registrations }),
       ];
     }

@@ -7,7 +7,8 @@
  * - Parcel 2 is Acme LLC's, with mail to Bird Creek. Its dwelling is
  *   registered (`STR2`) and listed twice: 20 shows the registration, 21 does not.
  * - Parcel 3 is a senior's home, registered (`STR3`) but not listed.
- * - Listing 30 shows an id that is not on file, and leads to no parcel.
+ * - Listing 30 shows an id that is not on file, and leads to no parcel. Host 2 co-hosts it,
+ *   and so does Pat, who hosts nothing and is matched to Acme LLC.
  */
 import { airbnbCalendarStatus, airbnbHostObservations, airbnbListingObservations, airbnbScrapeRuns, muniAddressGeocodes, muniLicensePageReads, propertyParcels } from '@anchorage-housing/db/schema';
 import type { Database } from '@anchorage-housing/db/database';
@@ -41,7 +42,9 @@ export const license = (n: number, parcelId: string, address: string) => ({
 });
 
 export const listing = (scrapeDate: string, listingId: bigint, hostId: bigint, registrationId: string | null, bedrooms: string) => ({
-  listingId, scrapeDate, hostId, registrationId, bedrooms, name: `Listing ${listingId}`, listingType: 'entire_home' as const, guestCapacity: 4,
+  listingId, scrapeDate, hostId, hostProfileId: 900n + hostId, registrationId,
+  cohosts: listingId === 30n ? [{ host_profile_id: 902n, name: 'Host 2' }, { host_profile_id: 950n, name: 'Pat' }] : [],
+  bedrooms, name: `Listing ${listingId}`, listingType: 'entire_home' as const, guestCapacity: 4,
   locationLat: 61.2, locationLng: -149.9, pageFetchOk: true, locationIsExact: false, quoteCheckIn: '2026-11-20', quoteNights: 2, quoteTotal: 200,
 });
 
@@ -78,6 +81,7 @@ export async function seedCity(db: Database, dir: string): Promise<void> {
   const link = (nameKey: string, linkedId: string) => ({ nameKey, addressKey: '', linkedId, verdict: 'is' as const, exampleName: '', exampleAddress: '', ...review });
   files.nameLinks.push(link('ANN SMITH', ANN), link('ACME LLC', ACME));
   files.hostLinks.push({ hostId: '1', linkedId: ANN, verdict: 'is', ...review });
+  files.cohostLinks.push({ hostProfileId: '950', linkedId: ACME, verdict: 'is', ...review });
   files.orgRelations.push({ linkedId: ANN, relation: 'member_of', orgId: ACME, verdict: 'is', ...review });
   await writeFiles(dir, files);
   await loadNames(db, dir);

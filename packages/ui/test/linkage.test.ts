@@ -42,7 +42,7 @@ describe('the review of names', () => {
   });
 
   it('counts links by reviewer', async () => {
-    expect(await site.read(linkage.BY_REVIEWER_SQL)).toEqual([{ decided_by: 'tester', verdict: 'is', any_address: true, links: 3, last_decided: day('2026-12-01') }]);
+    expect(await site.read(linkage.BY_REVIEWER_SQL)).toEqual([{ decided_by: 'tester', verdict: 'is', any_address: true, links: 4, last_decided: day('2026-12-01') }]);
   });
 
   it('looks up a name, and everything about one person', async () => {
@@ -63,7 +63,7 @@ describe('the overview', () => {
   });
 
   it('counts what reviewers recorded by day', async () => {
-    // Two people and companies, two names, a host and a relation.
-    expect(await site.read(linkage.REVIEWED_SQL)).toEqual([{ day: day('2026-12-01'), names: 6, dwellings: 0 }]);
+    // Two people and companies, two names, a host, a co-host and a relation.
+    expect(await site.read(linkage.REVIEWED_SQL)).toEqual([{ day: day('2026-12-01'), names: 7, dwellings: 0 }]);
   });
 });

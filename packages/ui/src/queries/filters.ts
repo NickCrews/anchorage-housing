@@ -8,7 +8,7 @@ import { sqlLiteral } from '@anchorage-housing/utils/sql';
 
 import { int, mediumDate, money } from '../format';
 import type { LinkedFrom } from '../records/route';
-import { labelType, RECORDS, type Column } from '../records/types';
+import { labelType, RECORDS, type Column, type LinkTarget } from '../records/types';
 
 export type Filter =
   /** The value is one of these; null stands for empty. For a list column, any of its values is. */
@@ -60,6 +60,12 @@ function emptySql(column: Column): string {
   return `(${empty}${column.unlinked ? ` AND ${ident(column.unlinked.name)} IS NULL` : ''})`;
 }
 
+/** Whether a link column leads to a record whose name is like `like`, an SQL literal. */
+function linkedNameSql(column: Column & { to: LinkTarget }, like: string): string {
+  const ids = `(SELECT id FROM records_labels WHERE type = ${sqlLiteral(labelType(column.to))} AND label ILIKE ${like})`;
+  return column.kind === 'link' ? `${ident(column.key)} IN ${ids}` : `list_has_any(${ident(column.key)}, (SELECT coalesce(list(id), []) FROM ${ids}))`;
+}
+
 export function filterSql(column: Column, filter: Filter): string {
   const col = ident(column.key);
   switch (filter.op) {
@@ -76,8 +82,7 @@ export function filterSql(column: Column, filter: Filter): string {
       const like = sqlLiteral(`%${filter.text}%`);
       if (column.labelKey) return `${ident(column.labelKey)} ILIKE ${like}`;
       if (isLinked(column)) {
-        const ids = `(SELECT id FROM records_labels WHERE type = ${sqlLiteral(labelType(column.to))} AND label ILIKE ${like})`;
-        const linked = column.kind === 'link' ? `${col} IN ${ids}` : `list_has_any(${col}, (SELECT coalesce(list(id), []) FROM ${ids}))`;
+        const linked = linkedNameSql(column, like);
         return column.unlinked ? `(${linked} OR coalesce(${ident(column.unlinked.name)} ILIKE ${like}, false))` : linked;
       }
       return `${valueSql(column)} ILIKE ${like}`;
@@ -94,14 +99,16 @@ export function filterSql(column: Column, filter: Filter): string {
   }
 }
 
-/** A search over the id, the label and every text-like column. */
+/** A search over the id, the label, every text-like column, and the names behind links with `searchNames`. */
 function searchSql(columns: Column[], search: string, idKey: string, labelKey: string): string {
   const like = sqlLiteral(`%${search}%`);
   const searched = columns
     .filter((c) => !isNumeric(c) && c.kind !== 'date' && c.kind !== 'bool' && c.kind !== 'url')
     .map((c) => (c.labelKey ? ident(c.labelKey) : isList(c) ? `array_to_string(${ident(c.key)}, ' ')` : valueSql(c)));
   const keys = [idKey, labelKey].map((k) => `${ident(k)}::VARCHAR`);
-  return `(${[...new Set([...keys, ...searched])].map((e) => `${e} ILIKE ${like}`).join(' OR ')})`;
+  // A link can be empty, and then its condition is NULL.
+  const names = columns.flatMap((c) => (c.searchNames && isLinked(c) && !c.labelKey ? [`coalesce(${linkedNameSql(c, like)}, false)`] : []));
+  return `(${[...[...new Set([...keys, ...searched])].map((e) => `${e} ILIKE ${like}`), ...names].join(' OR ')})`;
 }
 
 export interface Narrowing {

@@ -47,7 +47,7 @@ export const DEFINITIONS: Record<RecordType, Definition> = {
     counterexamples: ['A dwelling. The same one can be listed twice, so counting listings can overcount dwellings.', 'A rental advertised only on Vrbo or Craigslist, which this data doesn’t cover', 'A booking. One listing takes many.'],
     related: [
       { type: 'dwelling', text: 'are what listings rent out. Most rent out one dwelling or a room in it; some rent out several dwellings together.' },
-      { type: 'host', text: 'run listings. Each listing has exactly one host.' },
+      { type: 'host', text: 'run listings. Each listing has exactly one host, and can have co-hosts.' },
       { type: 'registration', text: 'are shown on listings by id. Several listings can show the same one.' },
     ],
     caution: 'Airbnb hides the exact address, so a listing is linked to its dwelling mainly by the registration id it shows. Without one, its place on the map is only Airbnb’s pin, which is a circle where the host hides the exact spot.',
@@ -65,7 +65,7 @@ export const DEFINITIONS: Record<RecordType, Definition> = {
     caution: 'Some lodging, such as hotels and hostels, need not register, and the Muni publishes no list of it. A listing without an id is not proof of a violation.',
   },
   host: {
-    about: 'One Airbnb account that runs listings in the Muni. It is whoever manages the page, who may not own the dwelling.',
+    about: 'One Airbnb account that runs listings in the Muni, as their host or a co-host. It is whoever manages the page, who may not own the dwelling.',
     examples: ['A homeowner renting out a spare room', 'A management company running dozens of dwellings for their owners'],
     counterexamples: ['The parcel’s owner. A manager’s account can be the host of dwellings that other people own.', 'A person. One person can have two accounts, and a company or couple can share one.'],
     related: [
@@ -73,7 +73,7 @@ export const DEFINITIONS: Record<RecordType, Definition> = {
       { type: 'dwelling', text: 'are tied to a host through the listings that rent them out, alone or together with others.' },
       { type: 'person', text: 'or a company is behind each account, where a reviewer could tell.' },
     ],
-    caution: 'Shows only the name on the account, often just a first name, and only listings in the Muni. Someone who only co-hosts has no record here: their name is on the listing, and on the person or company a reviewer matched them to.',
+    caution: 'Shows only the name on the account, often just a first name, and only listings in the Muni. For someone who only co-hosts, Airbnb gives no more than the name.',
   },
   person: {
     about: 'One real person, matched to the names found in different sources by a reviewer, or by a rule where only one person fits. It gathers everything under one record, however each source spells the name.',

@@ -8,7 +8,7 @@ import { titleCaseAddress } from './address';
 import { evidenceText } from './notes';
 import { useLabel } from './labels';
 import { openRecord } from './route';
-import { singularOf, type Column, type LinkTarget } from './types';
+import { isPersonOrOrg, singularOf, type Column, type LinkTarget } from './types';
 import { Why } from './Why';
 
 const TYPE_ICON: Record<LinkTarget, LucideIcon> = {
@@ -36,7 +36,7 @@ export const TypeIcon: FC<{ type: LinkTarget; kind?: string | null; className?: 
 const ADDRESSED: ReadonlySet<LinkTarget> = new Set(['dwelling', 'parcel', 'registration']);
 export const recordName = (type: LinkTarget, label: string) => (ADDRESSED.has(type) ? titleCaseAddress(label) : label);
 
-/** How many levels of companies a badge opens up, itself included: in a profile, and in a table's cell of one line. */
+/** How many levels of people and companies a badge opens up: in a profile, and in a table's cell of one line. A host, filing or voter record around them is not a level. */
 const DEPTH = { profile: 3, cell: 2 };
 /** How many of those behind a company a badge names before it counts the rest. */
 const NAMED = 4;
@@ -69,7 +69,8 @@ export const officialsOf = (row: Record<string, unknown>): Official[] => {
 /**
  * A linked record: its type's icon, its name and a short fact about it.
  * Opens its dialog. An inactive record is dimmed. A company or trust holds
- * the badges of the people behind it.
+ * the badges of the people behind it, and a host, State filing or voter
+ * record holds the person or company it stands for.
  */
 export const RecordBadge: FC<{
   type: LinkTarget;
@@ -80,12 +81,14 @@ export const RecordBadge: FC<{
   note?: string;
   /** The records whose badges hold this one, outermost first. */
   within?: readonly string[];
+  /** How many of `within` are people or companies. */
+  level?: number;
   /** Whom the State's filing names, shown inside when no reviewer has recorded who is behind the company. */
   officials?: readonly Official[];
   /** Leaves out who is behind it. */
   closed?: boolean;
   inCell?: boolean;
-}> = ({ type, id, label, note, within = [], officials = [], closed = false, inCell = false }) => {
+}> = ({ type, id, label, note, within = [], level = 0, officials = [], closed = false, inCell = false }) => {
   const found = useLabel(type, id);
   const missing = found === null;
   // A registration is known by its number, and the rest by a name, which is on its way until `found`.
@@ -100,7 +103,8 @@ export const RecordBadge: FC<{
   ].filter(Boolean).join('\n');
   // Two companies can each be a member of the other.
   const behind = closed ? [] : (found?.members ?? []).flatMap((m, i) => (m === id || within.includes(m) ? [] : [{ id: m, role: found?.member_roles[i], note: found?.member_notes[i] }]));
-  const members = within.length + 1 < DEPTH[inCell ? 'cell' : 'profile'] ? behind : [];
+  const nextLevel = isPersonOrOrg(type) ? level + 1 : level;
+  const members = nextLevel < DEPTH[inCell ? 'cell' : 'profile'] ? behind : [];
   const holds = members.length > 0 || officials.length > 0;
   const colors = { background: within.length > 0 ? 'white' : tint(TYPE_COLOR[type]), borderColor: outline(TYPE_COLOR[type]) };
   const button = (
@@ -131,7 +135,7 @@ export const RecordBadge: FC<{
           {members.slice(0, NAMED).map((m, i) => (
             <Fragment key={m.id}>
               <RoleWord role={m.role} after={members[i - 1]?.role} />
-              <RecordBadge type="person_or_org" id={m.id} note={m.note} within={[...within, id]} inCell={inCell} />
+              <RecordBadge type="person_or_org" id={m.id} note={m.note} within={[...within, id]} level={nextLevel} inCell={inCell} />
             </Fragment>
           ))}
         </Behind>
@@ -237,7 +241,7 @@ export function renderValue(column: Column, value: unknown, row?: Record<string,
   }
   switch (column.kind) {
     case 'link':
-      return <RecordBadge type={column.to} id={String(value)} label={column.labelKey ? String(row?.[column.labelKey] ?? value) : undefined} />;
+      return <RecordBadge type={column.to} id={String(value)} label={column.labelKey ? String(row?.[column.labelKey] ?? value) : undefined} closed={column.closed} inCell={!inProfile} />;
     case 'links': {
       const ids = asList(value);
       // With several owners, the filing does not say whose company it is.

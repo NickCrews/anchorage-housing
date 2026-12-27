@@ -85,6 +85,18 @@ const filedAddress = (kind: 'physical' | 'mailing') =>
  * current one has no `valid_to`.
  */
 const RECORD_TABLES: [name: string, sql: string][] = [
+  // Each host and co-host of each listing, by their record's id. Airbnb gives an account's `host_id` only for a
+  // listing's primary host, so someone who only co-hosts is known by their profile's id, marked to keep the two apart.
+  [
+    'records_listing_hosts',
+    `SELECT host_id::VARCHAR AS id, listing_id::VARCHAR AS listing_id, is_active, false AS is_cohost, false AS only_cohosts,
+            NULL::INTEGER AS cohost_no, NULL::VARCHAR AS host_profile_id, NULL::VARCHAR AS name, NULL::DATE AS read_date
+     FROM listings WHERE valid_to IS NULL AND host_id IS NOT NULL
+     UNION ALL
+     SELECT coalesce(h.host_id::VARCHAR, 'profile' || c.host_profile_id), c.listing_id::VARCHAR, c.is_active, true, h.host_id IS NULL,
+            c.cohost_no, c.host_profile_id::VARCHAR, c.name, c.read_date
+     FROM listing_cohosts c LEFT JOIN hosts h ON h.host_id = c.host_id AND h.valid_to IS NULL`,
+  ],
   // Who the State's filings name behind the company that owns a parcel: nearest to the owner first, then those with a share.
   [
     'records_owner_officials',
@@ -160,7 +172,7 @@ const RECORD_TABLES: [name: string, sql: string][] = [
         -- Airbnb moves the pin of a listing whose host hides the spot. A registered address is exact.
         x.geocoded_lat IS NULL AND l.location_is_exact IS NOT TRUE AS location_is_approximate,
         l.guest_capacity, l.beds, l.bathrooms, l.building_type,
-        coalesce(c.cohosts, []) AS cohosts, coalesce(cb.linked_ids, []) AS cohosted_by, r.listing_id IS NOT NULL AS cohosts_read,
+        coalesce(c.cohost_ids, []) AS cohost_ids, coalesce(cb.linked_ids, []) AS cohosted_by, r.listing_id IS NOT NULL AS cohosts_read,
         m.room, coalesce(m.address, x.registered_address) AS address
      FROM listings l
      LEFT JOIN (SELECT l.*, ${REGISTRATION_SQL} AS registration, ${LIVES_THERE_SQL} AS owner_lives_there FROM est_listings l) x USING (listing_id)
@@ -183,7 +195,7 @@ const RECORD_TABLES: [name: string, sql: string][] = [
      LEFT JOIN (SELECT listing_id, max(active)::INTEGER AS host_listings
                 FROM (SELECT listing_id, count(*) FILTER (WHERE is_active) OVER (PARTITION BY manager) AS active
                       FROM est_listing_managers JOIN est_listings USING (listing_id)) GROUP BY 1) g USING (listing_id)
-     LEFT JOIN (SELECT listing_id, list(coalesce(name, 'Name not given') ORDER BY cohost_no) AS cohosts FROM listing_cohosts GROUP BY 1) c USING (listing_id)
+     LEFT JOIN (SELECT listing_id, list(id ORDER BY cohost_no) AS cohost_ids FROM records_listing_hosts WHERE is_cohost GROUP BY 1) c ON c.listing_id = l.listing_id::VARCHAR
      LEFT JOIN (SELECT listing_id, list(DISTINCT linked_id ORDER BY linked_id) AS linked_ids
                 FROM listing_cohosts JOIN name_links ON source = 'cohosts' AND record_key = host_profile_id::VARCHAR
                 WHERE linked_id IS NOT NULL GROUP BY 1) cb USING (listing_id)
@@ -246,28 +258,35 @@ const RECORD_TABLES: [name: string, sql: string][] = [
   ],
   [
     'records_hosts',
-    `SELECT
-        h.host_id::VARCHAR AS id,
-        coalesce(h.name, 'Host ' || h.host_id) AS label,
-        h.is_active,
+    `WITH accounts AS (
+        SELECT host_id::VARCHAR AS id, coalesce(name, 'Host ' || host_id) AS label, is_active, false AS only_cohosts,
+               hosting_started_year, about, first_seen_date, last_seen_date
+        FROM hosts WHERE valid_to IS NULL
+        UNION ALL
+        SELECT id, coalesce(arg_max(name, read_date), 'Name not given'), bool_or(is_active), true, NULL, NULL, NULL, NULL
+        FROM records_listing_hosts WHERE only_cohosts GROUP BY 1
+     ),
+     linked AS (
+        SELECT record_key AS id, linked_id FROM name_links WHERE source = 'hosts' AND linked_id IS NOT NULL
+        UNION
+        SELECT c.id, n.linked_id FROM name_links n JOIN records_listing_hosts c ON c.host_profile_id = n.record_key
+        WHERE n.source = 'cohosts' AND n.linked_id IS NOT NULL
+     )
+     SELECT
+        h.id, h.label, h.is_active, h.only_cohosts,
         coalesce(l.active_listings, 0) + coalesce(c.active_listings, 0) AS active_listings,
         coalesce(l.listing_ids, []) AS listing_ids,
         coalesce(c.listing_ids, []) AS cohosted_listing_ids,
         coalesce(d.dwelling_ids, []) AS dwelling_ids,
         coalesce(e.linked_ids, []) AS hosted_by,
         h.hosting_started_year, h.about, h.first_seen_date, h.last_seen_date
-     FROM hosts h
-     LEFT JOIN (SELECT host_id, count(*) FILTER (WHERE is_active)::INTEGER AS active_listings,
-                       list(listing_id::VARCHAR ORDER BY is_active DESC, listing_id) AS listing_ids
-                FROM listings WHERE valid_to IS NULL GROUP BY 1) l USING (host_id)
-     LEFT JOIN (SELECT host_id, count(*) FILTER (WHERE is_active)::INTEGER AS active_listings,
-                       list(listing_id::VARCHAR ORDER BY is_active DESC, listing_id) AS listing_ids
-                FROM listing_cohosts WHERE host_id IS NOT NULL GROUP BY 1) c USING (host_id)
-     LEFT JOIN (SELECT h.host_id, list(DISTINCT d.id ORDER BY d.id) AS dwelling_ids
-                FROM dwelling_records d, unnest(d.host_ids) AS h(host_id) GROUP BY 1) d ON d.host_id = h.host_id::VARCHAR
-     LEFT JOIN (SELECT record_key, list(DISTINCT linked_id ORDER BY linked_id) AS linked_ids FROM name_links
-                WHERE source = 'hosts' AND linked_id IS NOT NULL GROUP BY 1) e ON e.record_key = h.host_id::VARCHAR
-     WHERE h.valid_to IS NULL`,
+     FROM accounts h
+     ${(['l', 'c'] as const).map((alias) => `LEFT JOIN (SELECT id, count(*) FILTER (WHERE is_active)::INTEGER AS active_listings,
+                       list(listing_id ORDER BY is_active DESC, listing_id::BIGINT) AS listing_ids
+                FROM records_listing_hosts WHERE ${alias === 'c' ? '' : 'NOT '}is_cohost GROUP BY 1) ${alias} USING (id)`).join('\n     ')}
+     LEFT JOIN (SELECT r.id, list(DISTINCT d.id ORDER BY d.id) AS dwelling_ids
+                FROM (SELECT id, unnest(listing_ids) AS listing_id FROM dwelling_records) d JOIN records_listing_hosts r USING (listing_id) GROUP BY 1) d USING (id)
+     LEFT JOIN (SELECT id, list(linked_id ORDER BY linked_id) AS linked_ids FROM linked GROUP BY 1) e USING (id)`,
   ],
   [
     'records_people_and_orgs',
@@ -336,13 +355,14 @@ const RECORD_TABLES: [name: string, sql: string][] = [
         FROM linked_places GROUP BY 1
      ),
      voters AS (SELECT person_id AS linked_id, [voter_id] AS voter_ids FROM person_voters),
-     filings AS (SELECT org_id AS linked_id, [entity_number] AS filing_ids FROM org_filings)
+     filings AS (SELECT org_id AS linked_id, [entity_number] AS filing_ids FROM org_filings),
+     accounts AS (SELECT linked_id, list(id ORDER BY id) AS host_ids FROM (SELECT id, unnest(hosted_by) AS linked_id FROM records_hosts) GROUP BY 1)
      SELECT
         e.linked_id AS id,
         e.name AS label,
         e.kind,
         ${['owner', 'trustee', 'manager'].flatMap((role) => [`b.${role}_ids`, `b.${role}_notes`, `h.${role}_of_ids`, `h.${role}_of_notes`]).map(listOrEmpty).join(', ')},
-        ${['c.connected_ids', 'c.connected_notes', 'f.filing_ids', 'v.voter_ids'].map(listOrEmpty).join(', ')},
+        ${['c.connected_ids', 'c.connected_notes', 'f.filing_ids', 'v.voter_ids', 'a.host_ids'].map(listOrEmpty).join(', ')},
         ${['votes_in', 'voter_mail_in'].map((key) => `p.${key}[1] AS ${key}`).join(', ')},
         ${['p.owner_mail_in', 'p.office_in', 'p.license_mail_in'].map(listOrEmpty).join(', ')},
         -- Someone whose address the voter list withholds has asked that it not be given out.
@@ -355,7 +375,6 @@ const RECORD_TABLES: [name: string, sql: string][] = [
         coalesce(k.hosted_listing_ids, []) AS hosted_listing_ids,
         coalesce(list(DISTINCT m.record_key ORDER BY m.record_key) FILTER (WHERE m.source = 'property_parcels'), []) AS parcel_ids,
         coalesce(list(DISTINCT m.record_key ORDER BY m.record_key) FILTER (WHERE m.source = 'registrations'), []) AS registration_ids,
-        coalesce(list(DISTINCT m.record_key ORDER BY m.record_key) FILTER (WHERE m.source = 'hosts'), []) AS host_ids,
         e.mail_outside_alaska,
         -- A voter's note is how a reviewer knows them for that voter, which the evidence says.
         CASE WHEN v.linked_id IS NULL THEN e.note END AS note
@@ -369,6 +388,7 @@ const RECORD_TABLES: [name: string, sql: string][] = [
      LEFT JOIN parcels o USING (linked_id)
      LEFT JOIN filings f USING (linked_id)
      LEFT JOIN voters v USING (linked_id)
+     LEFT JOIN accounts a USING (linked_id)
      -- One a reviewer recorded and then linked nothing to is left out.
      WHERE m.linked_id IS NOT NULL OR v.linked_id IS NOT NULL
         OR e.linked_id IN (SELECT linked_id FROM org_relations UNION ALL SELECT org_id FROM org_relations)
@@ -410,11 +430,13 @@ const RECORD_TABLES: [name: string, sql: string][] = [
      WHERE w.entity_number IS NOT NULL OR c.entity_number IS NOT NULL OR p.entity_number IS NOT NULL`,
   ],
   // Why each name in a source, and each voter, is taken for the person or company it is linked to: the reviewed fact that links it, or the rule.
+  // A co-host's key is the id of their host record.
   [
     'records_evidence',
     `WITH named AS (
         SELECT source, record_key, name, name_key, address_key, unnest(linked_ids) AS linked_id FROM name_mentions_resolved WHERE len(linked_ids) > 0
-     )
+     ),
+     evidence AS (
      SELECT n.source, n.record_key, n.linked_id, n.name, d.note, d.decided_by, d.decided_on
      FROM named n
      JOIN name_facts d ON d.name_key = n.name_key AND d.linked_id = n.linked_id AND d.address_key IN (n.address_key, '') AND d.verdict <> 'is_not'
@@ -432,7 +454,11 @@ const RECORD_TABLES: [name: string, sql: string][] = [
      FROM name_links WHERE NOT starts_with(rule, 'reviewed')
      UNION ALL
      SELECT 'state_voters', v.voter_id, v.person_id, v.voter_name, p.note, p.decided_by, p.decided_on
-     FROM person_voters v LEFT JOIN curated_people p USING (person_id)`,
+     FROM person_voters v LEFT JOIN curated_people p USING (person_id)
+     )
+     SELECT e.* REPLACE (coalesce(c.id, e.record_key) AS record_key)
+     FROM evidence e
+     LEFT JOIN (SELECT DISTINCT host_profile_id, id FROM records_listing_hosts WHERE is_cohost) c ON e.source = 'cohosts' AND c.host_profile_id = e.record_key`,
   ],
   // Each pair of records a source or a reviewer links directly, once, and what the link rests on (`Proof.tsx`).
   [
@@ -446,11 +472,7 @@ const RECORD_TABLES: [name: string, sql: string][] = [
      UNION ALL
      SELECT 'listing', id, 'host', host_id, 'names_host', NULL, NULL, NULL, NULL FROM listing_records WHERE host_id IS NOT NULL
      UNION ALL
-     SELECT 'listing', listing_id::VARCHAR, 'host', host_id::VARCHAR, 'names_cohost', NULL, NULL, NULL, NULL FROM listing_cohosts WHERE host_id IS NOT NULL
-     UNION ALL
-     -- A co-host with no host account has no record between the listing and the person.
-     SELECT 'listing', c.listing_id::VARCHAR, 'person_or_org', e.linked_id, 'cohost_name', to_json({name: coalesce(e.name, 'Name not given')})::VARCHAR, coalesce(e.note, ''), e.decided_by, e.decided_on
-     FROM listing_cohosts c JOIN records_evidence e ON e.source = 'cohosts' AND e.record_key = c.host_profile_id::VARCHAR WHERE c.host_id IS NULL
+     SELECT 'listing', listing_id, 'host', id, 'names_cohost', NULL, NULL, NULL, NULL FROM records_listing_hosts WHERE is_cohost
      UNION ALL
      SELECT source, source_id, 'dwelling', dwelling_id,
             CASE WHEN rule = 'combo' AND count(*) OVER (PARTITION BY source, source_id) = 1 THEN 'same_dwelling' ELSE rule END, evidence, note, decided_by, decided_on
@@ -477,7 +499,9 @@ const RECORD_TABLES: [name: string, sql: string][] = [
      UNION ALL
      SELECT 'person_or_org', linked_id, CASE source WHEN 'property_parcels' THEN 'parcel' WHEN 'registrations' THEN 'registration' WHEN 'state_voters' THEN 'voter' ELSE 'host' END, record_key,
             'name', name, coalesce(note, ''), decided_by, decided_on
-     FROM records_evidence WHERE source IN ('property_parcels', 'registrations', 'hosts', 'state_voters')
+     FROM records_evidence
+     -- A co-host who is also a host has the same reason under both.
+     WHERE source IN ('property_parcels', 'registrations', 'hosts', 'state_voters') OR (source = 'cohosts' AND starts_with(record_key, 'profile'))
      UNION ALL
      SELECT 'person_or_org', linked_id, 'person_or_org', org_id, relation, NULL, coalesce(note, ''), decided_by, decided_on FROM org_relations
      UNION ALL
@@ -536,19 +560,22 @@ const RECORD_TABLES: [name: string, sql: string][] = [
   ],
 ];
 
-/** Each type's rows of `records_labels`: what a badge linking to the record says (`labels.ts`), people and companies as one type. */
+/**
+ * Each type's rows of `records_labels`: what a badge linking to the record says (`labels.ts`), people and companies as one type.
+ * A host, a filing and a voter record each stand for a person or company, who is their one kind of member and has no role.
+ */
 const LABELS: Record<Exclude<LinkTarget, 'person' | 'company'>, string> = {
   dwelling: `label AS badge, CASE WHEN bedrooms = 0 THEN 'studio' WHEN bedrooms > 0 THEN bedrooms || ' bd' WHEN unit_unknown THEN 'unit not known' END AS detail, true AS active, NULL AS kind, [] AS members, [] AS member_roles, [] AS member_notes FROM dwelling_records`,
   listing: `label AS badge, CASE WHEN bedrooms = 'Studio' THEN 'studio' ELSE regexp_extract(bedrooms, '^\\d+') || ' bd' END AS detail,
             is_active AS active, NULL AS kind, [] AS members, [] AS member_roles, [] AS member_notes FROM listing_records`,
   registration: `id AS badge, NULL AS detail, is_active AS active, NULL AS kind, [] AS members, [] AS member_roles, [] AS member_notes FROM registration_records`,
   parcel: `label AS badge, CASE WHEN living_units > 1 THEN living_units || ' units' END AS detail, true AS active, NULL AS kind, [] AS members, [] AS member_roles, [] AS member_notes FROM records_parcels`,
-  host: `label AS badge, active_listings || CASE active_listings WHEN 1 THEN ' listing' ELSE ' listings' END AS detail, is_active AS active, NULL AS kind, [] AS members, [] AS member_roles, [] AS member_notes FROM records_hosts`,
+  host: `label AS badge, active_listings || CASE active_listings WHEN 1 THEN ' listing' ELSE ' listings' END AS detail, is_active AS active, NULL AS kind, hosted_by AS members, [] AS member_roles, [] AS member_notes FROM records_hosts`,
   person_or_org: `label AS badge, NULL AS detail, true AS active, kind, owner_ids || trustee_ids || manager_ids AS members,
            [('owner') FOR x IN owner_ids] || [('trustee') FOR x IN trustee_ids] || [('manager') FOR x IN manager_ids] AS member_roles,
            owner_notes || trustee_notes || manager_notes AS member_notes FROM records_people_and_orgs`,
-  filing: `label AS badge, id AS detail, true AS active, NULL AS kind, [] AS members, [] AS member_roles, [] AS member_notes FROM records_filings`,
-  voter: `label AS badge, NULL AS detail, true AS active, NULL AS kind, [] AS members, [] AS member_roles, [] AS member_notes FROM records_voters`,
+  filing: `label AS badge, id AS detail, true AS active, NULL AS kind, linked_ids AS members, [] AS member_roles, [] AS member_notes FROM records_filings`,
+  voter: `label AS badge, NULL AS detail, true AS active, NULL AS kind, linked_ids AS members, [] AS member_roles, [] AS member_notes FROM records_voters`,
 };
 
 /**

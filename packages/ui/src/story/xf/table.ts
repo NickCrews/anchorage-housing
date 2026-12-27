@@ -23,7 +23,7 @@ const COLUMNS: Column[] = [
   listingColumn('community_council', { key: 'community council', label: 'Community council', width: 180 }),
   { key: 'bedrooms', label: 'Bedrooms', kind: 'tag', width: 120, ...BEDROOMS_SHORT, help: 'As the host states on Airbnb.' },
   { key: 'sleeps', label: 'Sleeps', kind: 'int', width: 100, help: 'The most guests the host accepts.' },
-  { ...listingColumn('host_id', { key: 'host_id', width: 180 }), labelKey: 'host' },
+  { ...listingColumn('host_id', { key: 'host_id', width: 260 }), labelKey: 'host' },
   listingColumn('host_listings', { key: "host's listings", width: 140 }),
   listingColumn('registration', { key: 'registration', width: 160 }),
   { key: 'parcel_id', label: 'Owner', kind: 'link', to: 'parcel', labelKey: 'owner', width: 220, help: "Owner of record, linked to the owner's parcel. Known only for listings with a registration on file." },
