@@ -17,7 +17,7 @@ run in the browser with
 | `/reports/owners-and-operators` | "Who owns STRs?", [below](#the-owners-and-operators-report) |
 | `/reports/earnings` | "How much do STRs earn?": prices, occupancy, earnings, long-term rent, and which earn most, [below](#the-reports-on-dwellings) |
 | `/reports/economy` | "How do STRs affect the economy?": visitors, what they pay, room tax and housing, [below](#the-reports-on-dwellings) |
-| `/reports/example-rules` | how many dwellings example rules would affect, [below](#the-example-rules-page) |
+| `/reports/policy` | how many dwellings example rules would affect, [below](#the-example-rules-page) |
 | `/reports/registrations` | the listings with a registration problem, [below](#the-registrations-report). `#case-53815925` after it opens that listing's case, and `#about` explains the page |
 | `/about` | the sources, how to use the database with an AI agent (`/about#ai`), what is estimated, privacy and contact |
 | `/about/booking` | how bookings and earnings are estimated and tested, with interactive figures |

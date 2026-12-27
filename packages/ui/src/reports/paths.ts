@@ -8,7 +8,7 @@ export const EARNINGS_REPORT_PAGE = '/reports/earnings';
 
 export const ECONOMY_REPORT_PAGE = '/reports/economy';
 
-export const RULES_REPORT_PAGE = '/reports/example-rules';
+export const RULES_REPORT_PAGE = '/reports/policy';
 
 export const REGISTRATIONS_REPORT_PAGE = '/reports/registrations';
 
