@@ -30,8 +30,13 @@ async function createEmpty(): Promise<string> {
   return path;
 }
 
+/** Make a migrated, empty database at `path`, for a test of code that calls `connect` itself. */
+export async function createTestDatabase(path: string): Promise<void> {
+  await copyFile(await (empty ??= createEmpty()), path);
+}
+
 /** `connect`, without applying the migrations to a file that does not exist yet. */
 export async function connectTest(path: string): Promise<Database> {
-  if (!existsSync(path)) await copyFile(await (empty ??= createEmpty()), path);
+  if (!existsSync(path)) await createTestDatabase(path);
   return connect(path);
 }

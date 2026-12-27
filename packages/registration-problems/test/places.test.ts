@@ -1,7 +1,11 @@
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { migrated } from '@anchorage-housing/db/connect';
 import type { Database } from '@anchorage-housing/db/database';
+import { connectTest } from '@anchorage-housing/db/testDatabase';
 
 import { boundsOf, placesOf, placesSql } from '../src/places.ts';
 import { classify } from '../src/problems.ts';
@@ -64,11 +68,16 @@ it('boundsOf leaves room around every place', () => {
 });
 
 describe('placesSql', () => {
+  let dir: string;
   let db: Database;
   beforeAll(async () => {
-    db = await migrated();
+    dir = await mkdtemp(join(tmpdir(), 'anchorage-housing-problems-'));
+    db = await connectTest(join(dir, 't.duckdb'));
   });
-  afterAll(() => db.close());
+  afterAll(async () => {
+    db.close();
+    await rm(dir, { recursive: true, force: true });
+  });
 
   it('gives the places back as rows, quotes and all', async () => {
     const places = [{ id: '11', label: "Pat's place", lng: -149.9, lat: 61.2 }, { id: '12', label: '', lng: -149.8, lat: 61.3 }];

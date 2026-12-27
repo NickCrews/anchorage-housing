@@ -6,7 +6,7 @@ import { join } from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { connectTest } from '@anchorage-housing/db/testDatabase';
+import { connectTest, createTestDatabase } from '@anchorage-housing/db/testDatabase';
 import type { Database } from '@anchorage-housing/db/database';
 import type { ReportedPermit, PermitReport } from '@anchorage-housing/permits-client/report';
 
@@ -23,7 +23,9 @@ afterEach(async () => {
 async function dbPath(): Promise<string> {
   const dir = await mkdtemp(join(tmpdir(), 'anchorage-housing-permits-'));
   temporary.push(dir);
-  return join(dir, 't.duckdb');
+  const path = join(dir, 't.duckdb');
+  await createTestDatabase(path);
+  return path;
 }
 
 async function opened(path: string): Promise<Database> {

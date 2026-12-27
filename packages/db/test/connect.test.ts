@@ -9,6 +9,7 @@ import { migrate } from '@duckdbfan/drizzle-duckdb';
 
 import { connect, LegacySchemaError, needsMigration } from '../src/connect.ts';
 import { Database } from '../src/database.ts';
+import { connectTest } from '../src/testDatabase.ts';
 
 /** Migrations in `../drizzle`; every `connect` should end with exactly these applied. */
 const MIGRATION_COUNT = 48;
@@ -67,7 +68,7 @@ describe('connect', () => {
 
   it('changes views only by applying a migration', async () => {
     const path = await tempPath();
-    const first = await connect(path);
+    const first = await connectTest(path);
     await first.run('CREATE OR REPLACE VIEW hosts AS SELECT 1 AS marker');
     first.close();
 
@@ -78,7 +79,7 @@ describe('connect', () => {
 
   it('applies each migration once across reopens', async () => {
     const path = await tempPath();
-    (await connect(path)).close();
+    (await connectTest(path)).close();
     const db = await connected(path);
 
     expect(await db.count('SELECT count(*) FROM drizzle.__drizzle_migrations')).toBe(MIGRATION_COUNT);
@@ -299,7 +300,7 @@ describe('connect', () => {
 describe('needsMigration', () => {
   it('is false for a database connect has opened', async () => {
     const path = await tempPath();
-    (await connect(path)).close();
+    (await connectTest(path)).close();
     expect(await needsMigration(path)).toBe(false);
   });
 
@@ -309,7 +310,7 @@ describe('needsMigration', () => {
 
   it('is true when the newest migration is not recorded', async () => {
     const path = await tempPath();
-    const db = await connect(path);
+    const db = await connectTest(path);
     await db.run(
       'DELETE FROM drizzle.__drizzle_migrations WHERE created_at = (SELECT max(created_at) FROM drizzle.__drizzle_migrations)',
     );
