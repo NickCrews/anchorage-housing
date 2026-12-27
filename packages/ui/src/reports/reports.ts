@@ -1,4 +1,4 @@
-import { OWNERS_REPORT_PAGE, PRICES_REPORT_PAGE, RULES_REPORT_PAGE, STR_REPORT_PAGE, type ReportPage } from './paths';
+import { INCENTIVE_REPORT_PAGE, OWNERS_REPORT_PAGE, PRICES_REPORT_PAGE, RULES_REPORT_PAGE, STR_REPORT_PAGE, type ReportPage } from './paths';
 
 export interface Report {
   /** The report's page. A hash after it names a section. */
@@ -36,6 +36,14 @@ export const REPORTS: Report[] = [
     summary:
       'This page shows what share of the dwellings now listed on Airbnb would not be allowed under each of several example rules, and lets you compare neighborhoods. The rules are examples, not proposals.',
     preview: 'report-example-rules.jpg',
+  },
+  {
+    page: INCENTIVE_REPORT_PAGE,
+    topic: 'Tax incentive for long-term rentals',
+    title: 'Would a tax break turn short-term rentals into long-term homes?',
+    summary:
+      'State law lets the Muni exempt a building from property tax when a short-term rental in it becomes a long-term one. This report estimates who would take the offer, how many homes it would add, and who would pay, in Girdwood and across the Muni. You can change the policy and see what follows.',
+    preview: 'report-tax-incentive.jpg',
   },
   {
     page: PRICES_REPORT_PAGE,

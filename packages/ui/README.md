@@ -18,6 +18,7 @@ run in the browser with
 | `/reports/short-term-rentals` | the short-term rentals report, below. `#q3` after it opens the third section |
 | `/reports/owners-and-operators` | the short-term rental owners and operators report, below |
 | `/reports/example-rules` | how many dwellings example rules would affect, [below](#the-example-rules-page) |
+| `/reports/tax-incentive` | what a tax incentive to rent long-term would do, [below](#the-tax-incentive-page) |
 | `/reports/prices` | how rents and sale prices are estimated: [`packages/price-model`](../price-model/README.md) explained step by step, an estimate for any parcel, and the offers behind it |
 | `/about` | the sources, how to use the database with an AI agent (`/about#ai`), what is estimated, privacy and contact |
 | `/how-we-estimate` | how bookings and earnings are estimated and tested, with interactive figures |
@@ -294,6 +295,25 @@ what exists. `rules` in `src/owners/figures.ts` holds the rules, and
 which has the columns, their controls, the rows and the lists, and the same
 `groups` in the URL.
 
+## The tax incentive page
+
+What a property tax exemption, a credit or a cash payment for turning a short-term
+rental into a long-term one would do: whom it reaches, what it changes in an owner's
+year, how many homes it adds, and who pays.
+
+- `src/queries/incentive.ts` has one row for each dwelling listed whole, with a
+  year's earnings projected from the nights and reviews on record.
+- `src/incentive/model.ts` holds the reckoning as plain functions of those rows and
+  the settings. How owners respond (`REACH`, `SPREAD`) is assumed, not measured.
+- `src/incentive/levies.ts` has the tax rates and each area's taxable value.
+  Update them together when the Assembly sets a new year's levies.
+- `src/incentive/settings.ts` has the controls' defaults and ranges. The URL's
+  `policy` holds those that differ from the defaults, such as
+  `policy=scope:muni,years:5`.
+
+Rents come from `packages/price-model`, fitted in the browser. Groups of fewer than
+ten dwellings are not counted out, as in the owners report.
+
 ## Estimates
 
 Revenue and occupancy are not in the database. The site builds them as `est_*`
@@ -363,6 +383,7 @@ A new query gets a test of its values against one of them.
 - `src/estimates/`: the choices, dialog and page that go with the estimates, above
 - `src/reports/`: the reports' descriptions and paths
 - `src/owners/`: the owners and operators report and the example rules page
+- `src/incentive/`: the tax incentive page, above
 - `src/prices/`: the prices report. The model is fitted and tested in the
   browser, so its figures follow the data and the reader's settings
 - `src/components/Explainer.tsx`: the numbered sections of the pages that

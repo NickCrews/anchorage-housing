@@ -4,6 +4,8 @@ import { dashboardPage, DASHBOARDS, REGISTRATIONS_SLUG } from './dashboards/dash
 import { DashboardPage } from './dashboards/DashboardPage';
 import { RegistrationsPage } from './dashboards/registrations/RegistrationsPage';
 import { Explorer } from './explorer/Explorer';
+import { validateIncentiveSearch } from './incentive/settings';
+import { IncentivePage } from './incentive/IncentivePage';
 import { Linkage } from './linkage/Linkage';
 import { validateGroupsSearch } from './owners/GroupsReport';
 import { OwnersPage } from './owners/OwnersPage';
@@ -11,7 +13,7 @@ import { RulesPage } from './owners/RulesPage';
 import { PricesPage } from './prices/PricesPage';
 import { EstimatesPage } from './estimates/EstimatesPage';
 import { history, parseSearch, stringifySearch, validateSearch } from './records/route';
-import { ESTIMATES_PAGE, OWNERS_REPORT_PAGE, PRICES_REPORT_PAGE, RULES_REPORT_PAGE, STR_REPORT_PAGE } from './reports/paths';
+import { ESTIMATES_PAGE, INCENTIVE_REPORT_PAGE, OWNERS_REPORT_PAGE, PRICES_REPORT_PAGE, RULES_REPORT_PAGE, STR_REPORT_PAGE } from './reports/paths';
 import { Room } from './room';
 import { About } from './site/About';
 import { Home } from './site/Home';
@@ -77,6 +79,15 @@ const exampleRules = createRoute({
   },
 });
 
+const incentive = createRoute({
+  getParentRoute: () => root,
+  path: INCENTIVE_REPORT_PAGE,
+  validateSearch: validateIncentiveSearch,
+  component: function Incentive() {
+    return <IncentivePage search={incentive.useSearch()} />;
+  },
+});
+
 const routeTree = root.addChildren([
   createRoute({ getParentRoute: () => root, path: '/', component: Home }),
   // One route with or without a type, so changing tables keeps the explorer's filters and map.
@@ -101,6 +112,7 @@ const routeTree = root.addChildren([
   createRoute({ getParentRoute: () => root, path: STR_REPORT_PAGE, component: Story }),
   owners,
   exampleRules,
+  incentive,
   createRoute({ getParentRoute: () => root, path: PRICES_REPORT_PAGE, component: PricesPage }),
   createRoute({ getParentRoute: () => root, path: dashboardPage(REGISTRATIONS_SLUG), component: RegistrationsPage }),
   createRoute({
