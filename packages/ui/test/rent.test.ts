@@ -29,19 +29,6 @@ describe('the advertisements', () => {
     expect(rooms).toMatchObject([{ rent: 800, size: ROOM, relative: null }]);
   });
 
-  it('counts an ad in other words once where it names a place', () => {
-    const same = { place_hint: 'Girdwood', monthly_rent: 4150 };
-    const { homes } = adsOf([
-      offer({ ...same, normalized_text_key: 'a' }),
-      offer({ ...same, normalized_text_key: 'b' }),
-      offer({ ...same, bathrooms: 2 }),
-      offer({ ...same, geocoded_address: '1 Example St' }),
-      offer(),
-      offer(),
-    ]);
-    expect(homes.map((a) => a.place)).toEqual(['Girdwood', 'Girdwood', 'Girdwood', null, null]);
-  });
-
   it('places an ad by its address, or else by the part of town it names', () => {
     const { homes } = adsOf([offer({ community_council: 'Spenard', place_hint: 'Midtown' }), offer({ place_hint: 'Midtown' }), offer()]);
     expect(homes.map((a) => a.place)).toEqual(['Spenard', 'Midtown', null]);

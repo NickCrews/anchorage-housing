@@ -7,7 +7,7 @@
 export interface ModelSettings {
   /**
    * How reposts are combined. `reposts`: the same text with a changed price
-   * or date, or the same parcel advertised again in other words, counts once,
+   * or date, or the same parcel or rental advertised again in other words, counts once,
    * at its latest price. `none`: every
    * post counts.
    */
