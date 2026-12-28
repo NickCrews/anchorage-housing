@@ -1,6 +1,6 @@
 # Vrbo as a second rental platform
 
-Investigated 2026-12-27 and 28. Five listing pages were read by hand; nothing
+Investigated 2026-12-27 and 28. Five listing pages were read; nothing
 was stored in the database.
 
 **Summary:** Vrbo's listing pages can be read with the client airbnb-dlp uses,
@@ -38,7 +38,7 @@ their pages confirm them. All five are active registrations with a parcel:
 | 9720008ha | STR20262508 | none |
 | 773626 | STR20261897 | 715065 |
 
-Only the first has it in a field of its own, "Property Registration Number" under
+Only 3297472 has it in a field of its own, "Property Registration Number" under
 "Important information". The other four have it in the description ("MOA
 #STR20261897"), so a parser needs both. These five were found by their ids, so
 they say nothing about how many listings show one.
