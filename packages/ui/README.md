@@ -318,8 +318,7 @@ Groups of fewer than ten dwellings are not counted out, as in the owners report.
 "How much is rent?" describes long-term asking rents, in `src/reports/rent/`. It
 counts **advertisements** in Facebook posts, not dwellings, after the same choices of
 which to believe as the price model (`prepare` in
-[`packages/price-model`](../price-model/README.md)), so a repost counts once. The report also counts once the ads in one
-neighborhood that differ only in their words (`withoutRepeats`), which the model keeps. It shows
+[`packages/price-model`](../price-model/README.md)), so a repost counts once. It shows
 what was asked and models nothing. What asking rents leave out is behind the "i" under
 the opening figures.
 

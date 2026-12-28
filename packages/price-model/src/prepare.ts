@@ -20,6 +20,10 @@ export interface Example {
   price: number;
   postedOn: string;
   market: string;
+  /** The community council when geocoded, else the part of town or other town the post names. Null when it says no more than Anchorage. */
+  place: string | null;
+  /** The street address, when geocoded. */
+  address: string | null;
   /** The community council when geocoded, else the market. */
   area: string;
   bedrooms: number | null;
@@ -82,6 +86,8 @@ export function prepare(rows: readonly OfferRow[], kind: OfferKind, settings: Mo
       price,
       postedOn: row.posted_on,
       market,
+      place: row.community_council ?? (row.place_hint?.toLowerCase() === 'anchorage' ? null : row.place_hint),
+      address: row.geocoded_address,
       area: row.community_council ?? market,
       bedrooms: row.bedrooms,
       bathrooms: row.bathrooms,
@@ -105,7 +111,10 @@ export function prepare(rows: readonly OfferRow[], kind: OfferKind, settings: Mo
     if (e.parcelId === null) return e.id;
     return kind === 'for_sale' ? e.parcelId : `${e.parcelId}|${e.bedrooms}|${e.price}`;
   };
-  const examples = latestOfEach(latestOfEach(kept, (e) => e.text), parcelKey);
+  // The same rental in other words. Without a place, two homes can share all the rest.
+  const factsKey = (e: Example) =>
+    kind === 'for_sale' || e.place === null ? e.id : JSON.stringify([e.place, e.address, e.price, e.bedrooms, e.bathrooms, e.sqft, e.buildingKind]);
+  const examples = [(e: Example) => e.text, parcelKey, factsKey].reduce(latestOfEach, kept);
   if (examples.length < kept.length) dropped.repost = kept.length - examples.length;
   return { examples, dropped };
 }

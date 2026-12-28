@@ -75,6 +75,22 @@ describe('prepare', () => {
     expect(dropped).toEqual({ repost: 1, 'price out of range': 1, 'other market': 1 });
   });
 
+  it('counts a rental in other words once where the post names a place', () => {
+    const same = { place_hint: 'Girdwood', monthly_rent: 4150 };
+    const rows = [
+      offer({ ...same, normalized_text_key: 'a', posted_on: '2026-05-01' }),
+      offer({ ...same, normalized_text_key: 'b' }),
+      offer({ ...same, bathrooms: 2 }),
+      offer({ ...same, geocoded_address: '1 Example St' }),
+      offer(),
+      offer(),
+    ];
+    const { examples, dropped } = prepare(rows, 'for_rent', withDefaults());
+    expect(examples.map((e) => [e.place, e.postedOn])).toEqual([['Girdwood', '2026-06-01'], ['Girdwood', '2026-06-01'], ['Girdwood', '2026-06-01'], [null, '2026-06-01'], [null, '2026-06-01']]);
+    expect(dropped).toEqual({ repost: 1 });
+    expect(prepare(rows, 'for_rent', withDefaults({ dedupe: 'none' })).examples).toHaveLength(6);
+  });
+
   it('keeps each dwelling one post offers, and counts its reposts once', () => {
     const rows = ['2026-01-01', '2026-02-01'].flatMap((posted_on) =>
       [900, 1100].map((monthly_rent, offer_index) => offer({ post_occurrence_id: posted_on, posted_on, normalized_text_key: 'k', offer_index, monthly_rent })),
