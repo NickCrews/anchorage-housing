@@ -10,10 +10,11 @@ import { METHODS } from './methods/methods';
 import { history, parseSearch, stringifySearch, validateSearch } from './records/route';
 import { EarningsPage } from './reports/earnings/EarningsPage';
 import { EconomyPage } from './reports/economy/EconomyPage';
-import { EARNINGS_REPORT_PAGE, ECONOMY_REPORT_PAGE, INCENTIVE_REPORT_PAGE, OWNERS_REPORT_PAGE, REGISTRATIONS_REPORT_PAGE, RULES_REPORT_PAGE, WHERE_REPORT_PAGE } from './reports/paths';
+import { EARNINGS_REPORT_PAGE, ECONOMY_REPORT_PAGE, INCENTIVE_REPORT_PAGE, OWNERS_REPORT_PAGE, REGISTRATIONS_REPORT_PAGE, RENT_REPORT_PAGE, RULES_REPORT_PAGE, WHERE_REPORT_PAGE } from './reports/paths';
 import { IncentivePage } from './reports/incentive/IncentivePage';
 import { validateIncentiveSearch } from './reports/incentive/settings';
 import { RegistrationsPage } from './reports/registrations/RegistrationsPage';
+import { RentPage } from './reports/rent/RentPage';
 import { WherePage } from './reports/where/WherePage';
 import { Room } from './room';
 import { About } from './site/About';
@@ -92,6 +93,7 @@ const routeTree = root.addChildren([
   createRoute({ getParentRoute: () => root, path: ECONOMY_REPORT_PAGE, component: EconomyPage }),
   exampleRules,
   incentive,
+  createRoute({ getParentRoute: () => root, path: RENT_REPORT_PAGE, component: RentPage }),
   createRoute({ getParentRoute: () => root, path: REGISTRATIONS_REPORT_PAGE, component: RegistrationsPage }),
   ...['/admin', '/linkage'].map((path) =>
     createRoute({

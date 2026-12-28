@@ -4,6 +4,7 @@ import {
   INCENTIVE_REPORT_PAGE,
   OWNERS_REPORT_PAGE,
   REGISTRATIONS_REPORT_PAGE,
+  RENT_REPORT_PAGE,
   RULES_REPORT_PAGE,
   WHERE_REPORT_PAGE,
   type ReportPage,
@@ -55,6 +56,12 @@ export const REPORTS: Report[] = [
     title: 'Would a tax break turn STRs into long-term homes?',
     summary: 'Which owners might switch to long-term renting for a property tax break or a payment, how many homes it would add, and who would pay, in Girdwood or across the Municipality. You can change the policy.',
     preview: 'report-tax-incentive.jpg',
+  },
+  {
+    page: RENT_REPORT_PAGE,
+    title: 'How much is rent?',
+    summary: "What landlords ask for homes and rooms rented long-term, by size, neighborhood and kind of building, next to HUD's Fair Market Rents and how those have changed.",
+    preview: 'report-rent.jpg',
   },
   {
     page: REGISTRATIONS_REPORT_PAGE,

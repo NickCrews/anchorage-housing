@@ -4,7 +4,7 @@
  */
 
 import { marketOf } from './markets.ts';
-import type { OfferRow } from './rows.ts';
+import type { OfferKind, OfferRow } from './rows.ts';
 import type { ModelSettings } from './settings.ts';
 
 export interface Example {
@@ -45,16 +45,16 @@ export interface Prepared {
   dropped: Record<string, number>;
 }
 
-export function prepare(rows: readonly OfferRow[], kind: 'for_rent' | 'for_sale', settings: ModelSettings): Prepared {
+export function prepare(rows: readonly OfferRow[], kind: OfferKind, settings: ModelSettings): Prepared {
   const dropped: Record<string, number> = {};
   const drop = (reason: string) => {
     dropped[reason] = (dropped[reason] ?? 0) + 1;
   };
-  const [lo, hi] = kind === 'for_rent' ? settings.rentRange : settings.saleRange;
+  const [lo, hi] = kind === 'for_sale' ? settings.saleRange : settings.rentRange;
   const kept: Example[] = [];
   for (const row of rows) {
     if (row.offer_kind !== kind) continue;
-    const price = kind === 'for_rent' ? row.monthly_rent : row.sale_price;
+    const price = kind === 'for_sale' ? row.sale_price : row.monthly_rent;
     if (price === null) {
       drop('no price');
       continue;
