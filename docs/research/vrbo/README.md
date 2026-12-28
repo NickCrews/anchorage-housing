@@ -6,9 +6,9 @@ was stored in the database.
 **Summary:** Vrbo's listing pages can be read with the client airbnb-dlp uses,
 and fit the listing model well. They give the Muni's registration id and, on all
 five, a map pin on the registered parcel. They do not fit the host model: a host
-has a name but no account id, and there are no co-hosts. The same client was
-challenged on a landing page, so there is no known way to find every listing in the
-Muni, and the calendar and review requests are known but untested.
+has a name but no account id, and there are no co-hosts. Every
+page that lists listings is challenged, so there is no known way to find every one
+in the Muni, and the calendar and review requests are known but untested.
 
 ## Size
 
@@ -50,7 +50,7 @@ AMC 10.90.020 requires the id on every hosting platform.
 | Route | Finding |
 | --- | --- |
 | Plain requests (curl) | From a cloud container, every vrbo.com page tried except `robots.txt` gave HTTP 429 and a "Bot or Not?" page, on the first request. |
-| impit, with Chrome's TLS fingerprint | From the same container, five listing pages of five requested gave HTTP 200, 8 seconds apart, with no challenge. This is airbnb-dlp's transport. Later the same day, the first request of a second run, for the `anchorage-borough` landing page, gave HTTP 429 and "Bot or Not?", and the run stopped. That run also kept cookies, so the page, the cookies or the address may be the cause. Search pages, sitemaps and GitHub's runners were not tried. |
+| impit, with Chrome's TLS fingerprint | From the same container, five listing pages of five requested gave HTTP 200, 8 seconds apart, with no challenge. This is airbnb-dlp's transport. Pages that lead to listings were challenged; see below. Sitemaps, larger volumes and GitHub's runners were not tried. |
 | `robots.txt` | Disallows `/search?` for general bots. Listing pages are not disallowed. |
 | Terms | The site license excludes scraping, data mining, robots and spiders (read through a search result; the page itself is challenged). |
 | Expedia's XAP partner API | Has weekly files of Vrbo properties, with manager names, but is limited to approved partners, and its [terms](https://developers.expediagroup.com/xap-apis/api/resources/terms-and-conditions) say "not share or redistribute our API or Travel Content to any third party". Unusable for a public database without a separate agreement. |
@@ -61,6 +61,26 @@ Airbnb's [terms](https://www.airbnb.com/help/article/2908) also forbid "bots,
 crawlers, scrapers, or other automated means", so terms do not separate the two
 sites. A Vrbo client should keep airbnb-dlp's limits: a slow pace, no proxies or
 IP rotation, no solving challenges, and stopping at the first one.
+
+### Finding listings
+
+Vrbo guards the pages that lead to listings and not the listings themselves. All
+from one container, a request or two each, with nothing done to get past a challenge:
+
+| Page | Client | Result |
+| --- | --- | --- |
+| Listing | impit | 200, before and after the challenges below |
+| `anchorage-borough` landing page | impit | 429, "Bot or Not?" |
+| Home page, to use the search bar | headless Chromium | 429, "Bot or Not?" and a CAPTCHA |
+| `/search?destination=Anchorage` | impit | 429, "Bot or Not?" |
+
+The listing page loaded seconds before the search was refused, so the address was
+not blocked as a whole.
+
+A web search engine limited to vrbo.com does find listings: three searches, for
+Midtown, Eagle River and Girdwood, gave 23 not seen before. That suits a sample. It
+cannot give a count: coverage is unknown, some results are old, and a missing
+listing does not mean it was taken down.
 
 ### Existing clients
 
@@ -140,11 +160,11 @@ piece of work.
 
 ## Next steps
 
-1. Find how to list every Vrbo rental in the Muni without meeting a challenge.
-   `robots.txt` disallows `/search?` and names no sitemap. Without this there is no
-   scraper, only a way to re-read listings already known.
-2. Try the calendar and review requests on the same five listings.
-3. Read about 50 listings found without using their ids. Measure how many show
-   one, how many are also on Airbnb, and how close the pins are.
+1. Read about 50 listings found by web search, without searching for ids. Measure
+   how many show one, how many are also on Airbnb, and how close the pins are.
+2. Try the calendar and review requests on a few of them.
+3. Find a complete list. Vrbo's own search is challenged, and `robots.txt` disallows
+   it and names no sitemap. That leaves a paid provider's search or Expedia's
+   permission.
 4. If that is worth having, add `platform` and the text `listing_id` with
    Airbnb alone, then the dwelling-level counts, then Vrbo.
