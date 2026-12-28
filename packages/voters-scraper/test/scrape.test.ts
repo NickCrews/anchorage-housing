@@ -12,7 +12,7 @@ import { createGunzip } from 'node:zlib';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { connectTest } from '@anchorage-housing/db/testDatabase';
+import { connectTest, createTestDatabase } from '@anchorage-housing/db/testDatabase';
 import type { Database } from '@anchorage-housing/db/database';
 
 /** The files here are small; one test keeps the real minimum. */
@@ -151,6 +151,7 @@ describe('scrapeVoters', () => {
     const loaded = [];
     for (const [name, sourcePath] of [['full', file], ['stripped', stripped]] as const) {
       const dbPath = join(dir, `${name}.duckdb`);
+      await createTestDatabase(dbPath);
       expect(await scrapeVoters({ dbPath, sourcePath, minVoters: MIN_VOTERS })).toBe(true);
       loaded.push(await (await opened(dbPath)).rows('SELECT * FROM state_voters ORDER BY voter_id'));
     }
