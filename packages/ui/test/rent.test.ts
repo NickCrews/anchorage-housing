@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 
 import { offerRowsSql, type OfferRow } from '@anchorage-housing/price-model/rows';
 
-import { adsOf, bySize, fairRents, incomeFor, relativeBy, ROOM, sizeOfAd } from '../src/reports/rent/figures';
+import { AD_POSTS_SQL } from '../src/queries/offers';
+import { adsOf, bandOf, bySize, fairRents, gridOf, incomeFor, NO_SIZE, OTHER_BUILDING, relativeBy, ROOM, sizeOfAd } from '../src/reports/rent/figures';
 import { openSite } from './site';
 
 let next = 0;
@@ -12,7 +13,7 @@ const offer = (changes: Partial<OfferRow> = {}): OfferRow => ({
   community_council: null, geocoded_address: null, parcel_id: null, parcel_type: null, parcel_appraised_total_value: null, parcel_appraised_land_value: null,
   parcel_appraised_building_value: null, parcel_total_living_units: null, parcel_year_built: null, monthly_rent: 1500, sale_price: null, ...changes,
 });
-const many = (n: number, changes: Partial<OfferRow>) => Array.from({ length: n }, () => offer(changes));
+const many = (n: number, changes: Partial<OfferRow>) => Array.from({ length: n }, (_, i) => offer({ sqft: 500 + i, ...changes }));
 
 describe('the advertisements', () => {
   it('counts reposts once, and leaves out other places and rents not to believe', () => {
@@ -26,6 +27,19 @@ describe('the advertisements', () => {
     ]);
     expect(homes.map((a) => a.rent)).toEqual([1500]);
     expect(rooms).toMatchObject([{ rent: 800, size: ROOM, relative: null }]);
+  });
+
+  it('counts an ad in other words once where it names a place', () => {
+    const same = { place_hint: 'Girdwood', monthly_rent: 4150 };
+    const { homes } = adsOf([
+      offer({ ...same, normalized_text_key: 'a' }),
+      offer({ ...same, normalized_text_key: 'b' }),
+      offer({ ...same, bathrooms: 2 }),
+      offer({ ...same, geocoded_address: '1 Example St' }),
+      offer(),
+      offer(),
+    ]);
+    expect(homes.map((a) => a.place)).toEqual(['Girdwood', 'Girdwood', 'Girdwood', null, null]);
   });
 
   it('places an ad by its address, or else by the part of town it names', () => {
@@ -57,6 +71,27 @@ describe('rents for the same number of bedrooms', () => {
   });
 });
 
+it('calls a rent more or less than usual from 10% away', () => {
+  expect([0.9, 0.95, 1, 1.05, 1.2].map(bandOf)).toEqual(['less', 'near', 'near', 'near', 'more']);
+});
+
+it('has every ad once in the table, by size and building', () => {
+  const { homes, rooms } = adsOf([
+    offer(),
+    offer({ building_kind: 'house' }),
+    offer({ building_kind: 'other' }),
+    offer({ building_kind: null, bedrooms: null }),
+    offer({ offer_kind: 'room_for_rent', building_kind: 'house', monthly_rent: 800 }),
+  ]);
+  const { columns, rows } = gridOf([...homes, ...rooms]);
+  expect(columns).toEqual(['House', 'Apartment', OTHER_BUILDING]);
+  expect(rows.map((r) => [r.size, r.ads.length, r.cells.map((c) => c.length)])).toEqual([
+    [ROOM, 1, [1, 0, 0]],
+    ['2 bedrooms', 3, [1, 1, 1]],
+    [NO_SIZE, 1, [0, 0, 1]],
+  ]);
+});
+
 it('orders Fair Market Rents by year', () => {
   const row = (fiscal_year: number, bedrooms: number) => ({ fiscal_year, bedrooms, fair_market_rent: 1000 });
   expect(fairRents([row(2027, 2), row(2026, 2), row(2026, 1)], 2).map((r) => r.fiscal_year)).toEqual([2026, 2027]);
@@ -69,4 +104,5 @@ it('works out the income a rent takes 30% of', () => {
 it('reads the offers from the site’s database', async () => {
   const site = await openSite();
   expect(await site.rows(offerRowsSql(['for_rent', 'room_for_rent']))).toEqual([]);
+  expect(await site.read(AD_POSTS_SQL)).toEqual([]);
 });

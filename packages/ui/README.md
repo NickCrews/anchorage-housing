@@ -318,12 +318,17 @@ Groups of fewer than ten dwellings are not counted out, as in the owners report.
 "How much is rent?" describes long-term asking rents, in `src/reports/rent/`. It
 counts **advertisements** in Facebook posts, not dwellings, after the same choices of
 which to believe as the price model (`prepare` in
-[`packages/price-model`](../price-model/README.md)), so a repost counts once. It shows
-what was asked and models nothing.
+[`packages/price-model`](../price-model/README.md)), so a repost counts once. The report also counts once the ads in one
+neighborhood that differ only in their words (`withoutRepeats`), which the model keeps. It shows
+what was asked and models nothing. What asking rents leave out is behind the "i" under
+the opening figures.
 
 Neighborhoods and kinds of dwelling differ in how large their homes are, so they
 are compared by each rent over the middle rent for its number of bedrooms
-(`figures.ts`). The posts are not charted by month, because which were read, and how
+(`figures.ts`). The map has the ads with an address, colored the same way. Picking a
+neighborhood in the list beside it moves the map and picks it for the table at the
+end, which has every ad as a dot by bedrooms and kind of building (`AdGrid.tsx`).
+A cell opens its ads in `RecordList`. The posts are not charted by month, because which were read, and how
 many, differs by month. The change over the years is HUD's.
 
 ## Estimates

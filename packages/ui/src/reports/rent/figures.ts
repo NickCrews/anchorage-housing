@@ -7,6 +7,8 @@ import { quantile, SIZES } from '../dwellings';
 
 /** One advertisement of a dwelling or a room to rent, with reposts counted once. */
 export interface Ad {
+  /** Its row's id in `offersSql`. */
+  id: string;
   rent: number;
   /** One of `SIZES`, or `ROOM`. Null when the post gives no bedrooms. */
   size: string | null;
@@ -39,28 +41,47 @@ export const sizeOfAd = (bedrooms: number | null) => (bedrooms === null ? null :
 
 const middle = (ads: Ad[]) => quantile(ads.map((a) => a.rent), 0.5);
 
+/**
+ * Drops ads that repeat another in other words: the same facts, rent and address in the
+ * same named place. Those that name no place are kept, since two homes can share the rest.
+ */
+function withoutRepeats(examples: Example[], placeOf: (e: Example) => string | null, addressOf: (e: Example) => string | null): Example[] {
+  const latest = new Map<string, Example>();
+  for (const e of examples) {
+    const place = placeOf(e);
+    const key = place === null ? e.id : JSON.stringify([place, addressOf(e), e.price, e.bedrooms, e.bathrooms, e.sqft, e.buildingKind]);
+    const seen = latest.get(key);
+    if (!seen || e.postedOn > seen.postedOn) latest.set(key, e);
+  }
+  return [...latest.values()];
+}
+
 /** The advertisements in the Muni with a rent to believe, by the price model's choices of which those are. */
 export function adsOf(rows: OfferRow[]): { homes: Ad[]; rooms: Ad[] } {
   const named = new Map(rows.map((r) => [`${r.post_occurrence_id}-${r.offer_index}`, r]));
-  const ad = (e: Example, isRoom: boolean): Ad => {
+  const placeOf = (e: Example) => {
     const row = named.get(e.id)!;
-    const hint = row.place_hint?.toLowerCase() === WHOLE_CITY ? null : row.place_hint;
+    return row.community_council ?? (row.place_hint?.toLowerCase() === WHOLE_CITY ? null : row.place_hint);
+  };
+  const ofKind = (kind: 'for_rent' | 'room_for_rent') => withoutRepeats(prepare(rows, kind, DEFAULT_SETTINGS).examples, placeOf, (e) => named.get(e.id)!.geocoded_address);
+  const ad = (e: Example, isRoom: boolean): Ad => {
     return {
+      id: e.id,
       rent: e.price,
       size: isRoom ? ROOM : sizeOfAd(e.bedrooms),
       bedrooms: e.bedrooms,
-      place: row.community_council ?? hint,
+      place: placeOf(e),
       building: (e.buildingKind && BUILDINGS[e.buildingKind]) ?? null,
       furnished: e.furnished,
       utilities: e.utilitiesIncluded,
       relative: null,
     };
   };
-  const homes = prepare(rows, 'for_rent', DEFAULT_SETTINGS).examples.map((e) => ad(e, false));
+  const homes = ofKind('for_rent').map((e) => ad(e, false));
   const usual = new Map([...groupBy(homes, (a) => [a.size])].filter(([, ads]) => ads.length >= FEWEST).map(([size, ads]) => [size, middle(ads)]));
   return {
     homes: homes.map((a) => ({ ...a, relative: a.size !== null && usual.has(a.size) ? a.rent / usual.get(a.size)! : null })),
-    rooms: prepare(rows, 'room_for_rent', DEFAULT_SETTINGS).examples.map((e) => ad(e, true)),
+    rooms: ofKind('room_for_rent').map((e) => ad(e, true)),
   };
 }
 
@@ -86,6 +107,34 @@ export function bySize(ads: Ad[]): { key: string; ads: Ad[] }[] {
     return some.length >= FEWEST ? [{ key, ads: some }] : [];
   });
 }
+
+/** Ads that give no bedrooms, and those whose building is not given or is another kind. */
+export const NO_SIZE = 'Not stated';
+export const OTHER_BUILDING = 'Other or not stated';
+
+export interface Grid {
+  columns: string[];
+  /** The ads of each size, then those of them in each column's kind of building. */
+  rows: { size: string; ads: Ad[]; cells: Ad[][] }[];
+}
+
+/** Every ad by size and kind of building. Those that no ad has are left out. */
+export function gridOf(ads: Ad[]): Grid {
+  const buildingOf = (a: Ad) => a.building ?? OTHER_BUILDING;
+  const columns = [...Object.values(BUILDINGS), OTHER_BUILDING].filter((name) => ads.some((a) => buildingOf(a) === name));
+  const sizes = groupBy(ads, (a) => [a.size ?? NO_SIZE]);
+  return {
+    columns,
+    rows: [ROOM, ...SIZES, NO_SIZE].flatMap((size) => {
+      const some = sizes.get(size);
+      return some ? [{ size, ads: some, cells: columns.map((name) => some.filter((a) => buildingOf(a) === name)) }] : [];
+    }),
+  };
+}
+
+/** How a rent compares with the middle one for its size: at least this much more or less is `more` or `less`. */
+export const NEAR = 0.1;
+export const bandOf = (relative: number) => (relative >= 1 + NEAR ? 'more' : relative <= 1 - NEAR ? 'less' : 'near');
 
 /** HUD's Fair Market Rents for one number of bedrooms, oldest first. */
 export const fairRents = (fmr: FmrRow[], bedrooms: number) => fmr.filter((r) => r.bedrooms === bedrooms).toSorted((a, b) => a.fiscal_year - b.fiscal_year);

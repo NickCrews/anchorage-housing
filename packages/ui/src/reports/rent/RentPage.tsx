@@ -2,15 +2,20 @@ import { useMemo, useState, type FC, type ReactNode } from 'react';
 
 import { FMR_ROWS_SQL, offerRowsSql, type FmrRow, type OfferRow } from '@anchorage-housing/price-model/rows';
 
+import { InfoDialog } from '../../components/InfoDialog';
 import { Select } from '../../components/ui';
 import { int, money, pct1 } from '../../format';
 import { useRows } from '../../lib/query';
 import { MethodLink } from '../../methods/MethodLink';
-import { FEWEST } from '../../owners/figures';
+import { ALL, FEWEST, groupBy } from '../../owners/figures';
+import { AD_POSTS_SQL, type AdPost } from '../../queries/offers';
 import { Bars, Columns, Spreads } from '../charts';
 import { quantile, SIZES, spread } from '../dwellings';
 import { Chart, Part, Report, Stat, Stats } from '../Report';
 import { AFFORDABLE, adsOf, bySize, fairRents, incomeFor, relativeBy, ROOM, type Ad, type Kind } from './figures';
+import { adCount, difference } from './words';
+import { AdGrid } from './AdGrid';
+import { PlaceList, RentMap } from './Places';
 
 const SECTIONS = [
   { id: 'size', name: 'Size' },
@@ -18,12 +23,11 @@ const SECTIONS = [
   { id: 'kind', name: 'Kind of home' },
   { id: 'years', name: 'Over the years' },
   { id: 'income', name: 'Income' },
-  { id: 'unknown', name: 'What’s missing' },
+  { id: 'ads', name: 'Every ad' },
 ];
 
 const RENT_ROWS_SQL = offerRowsSql(['for_rent', 'room_for_rent']);
 
-const adCount = (n: number) => `${int(n)} ${n === 1 ? 'ad' : 'ads'}`;
 const rentsIn = (ads: Ad[]) => ads.map((a) => a.rent);
 const middleRent = (ads: Ad[]) => quantile(rentsIn(ads), 0.5);
 
@@ -31,8 +35,9 @@ const middleRent = (ads: Ad[]) => quantile(rentsIn(ads), 0.5);
 export const RentPage: FC = () => {
   const offers = useRows<OfferRow>(RENT_ROWS_SQL);
   const fmr = useRows<FmrRow>(FMR_ROWS_SQL);
+  const posts = useRows<AdPost>(AD_POSTS_SQL);
   const ads = useMemo(() => adsOf(offers.rows), [offers.rows]);
-  const loaded = !offers.isLoading && !fmr.isLoading;
+  const loaded = !offers.isLoading && !fmr.isLoading && !posts.isLoading;
   return (
     <Report
       title="How much is rent?"
@@ -44,14 +49,17 @@ export const RentPage: FC = () => {
       }
       sections={SECTIONS}
       loading="Reading the advertisements"
-      error={offers.error?.message ?? fmr.error?.message ?? null}
+      error={offers.error?.message ?? fmr.error?.message ?? posts.error?.message ?? null}
     >
-      {loaded && (ads.homes.length < FEWEST ? <p className="mt-8">The database holds too few advertisements to say.</p> : <Figures homes={ads.homes} rooms={ads.rooms} fmr={fmr.rows} />)}
+      {loaded && (ads.homes.length < FEWEST ? <p className="mt-8">The database holds too few advertisements to say.</p> : <Figures homes={ads.homes} rooms={ads.rooms} fmr={fmr.rows} posts={posts.rows} />)}
     </Report>
   );
 };
 
-const Figures: FC<{ homes: Ad[]; rooms: Ad[]; fmr: FmrRow[] }> = ({ homes, rooms, fmr }) => {
+const Figures: FC<{ homes: Ad[]; rooms: Ad[]; fmr: FmrRow[]; posts: AdPost[] }> = ({ homes, rooms, fmr, posts }) => {
+  /** The neighborhood picked on the map's list or over the table, which share it. */
+  const [area, setArea] = useState(ALL);
+  const ads = useMemo(() => [...rooms, ...homes], [rooms, homes]);
   const all = spread(rentsIn(homes));
   const two = homes.filter((a) => a.size === SIZES[2]);
   return (
@@ -63,15 +71,18 @@ const Figures: FC<{ homes: Ad[]; rooms: Ad[]; fmr: FmrRow[] }> = ({ homes, rooms
         {rooms.length >= FEWEST && <Stat value={money(middleRent(rooms))} label="a month, the middle rent asked for a room" note={`From ${adCount(rooms.length)}`} />}
       </Stats>
       <p className="text-muted-foreground mt-6 max-w-3xl text-sm leading-relaxed">
-        These are asking rents, and what a tenant signs for can differ. Some include utilities and some don't. A home posted again counts once, at its latest rent.{' '}
-        <MethodLink method="prices">How we read the posts, and an estimate for any address</MethodLink>
+        These are asking rents, and what a tenant signs for can differ. Some include utilities and some don't. A home posted again counts once, as far as we can tell, at its latest rent.{' '}
+        <MethodLink method="prices">How we read the posts, and an estimate for any address</MethodLink>{' '}
+        <InfoDialog title="What to know about these rents" className="-my-2 align-middle">
+          <LeftOut />
+        </InfoDialog>
       </p>
-      <Size ads={[...rooms, ...homes]} fmr={fmr} />
-      <Neighborhoods homes={homes} />
+      <Size ads={ads} fmr={fmr} />
+      <Neighborhoods homes={homes} posts={posts} area={area} onArea={setArea} />
       <Kinds homes={homes} />
       <Years fmr={fmr} />
       <Income homes={homes} />
-      <Unknown />
+      <EveryAd ads={ads} area={area} onArea={setArea} />
     </>
   );
 };
@@ -136,12 +147,6 @@ const Size: FC<{ ads: Ad[]; fmr: FmrRow[] }> = ({ ads, fmr }) => {
   );
 };
 
-/** How far from the usual rent, in words. */
-const difference = (relative: number) => {
-  const percent = Math.round(100 * (relative - 1));
-  return percent === 0 ? 'The same' : `${Math.abs(percent)}% ${percent > 0 ? 'more' : 'less'}`;
-};
-
 const Relative: FC<{ title: string; kinds: Kind[]; note?: ReactNode }> = ({ title, kinds, note }) => (
   <Chart title={title} note={note}>
     <Bars
@@ -164,7 +169,7 @@ const SameSize: FC = () => (
   </p>
 );
 
-const Neighborhoods: FC<{ homes: Ad[] }> = ({ homes }) => {
+const Neighborhoods: FC<{ homes: Ad[]; posts: AdPost[]; area: string; onArea: (area: string) => void }> = ({ homes, posts, area, onArea }) => {
   const places = useMemo(() => relativeBy(homes, (a) => a.place), [homes]);
   const placed = homes.filter((a) => a.place !== null).length;
   const [first, last] = [places[0], places.at(-1)];
@@ -176,8 +181,9 @@ const Neighborhoods: FC<{ homes: Ad[] }> = ({ homes }) => {
         <>
           <SameSize />
           <p>
-            An ad with a street address is in the community council there. One without is in the part of town it names, so some names here, such as South Anchorage, cover several councils, and an ad is counted under one name only. Places with fewer than {FEWEST} ads are left out.
+            An ad with a street address is in the community council there. One without is in the part of town it names, so some names here, such as South Anchorage, cover several councils, and an ad is counted under one name only. Places with fewer than {FEWEST} ads are left out of the list.
           </p>
+          <p>The map has only the ads with a street address and a number of bedrooms.</p>
         </>
       }
       answer={
@@ -190,7 +196,10 @@ const Neighborhoods: FC<{ homes: Ad[] }> = ({ homes }) => {
         )
       }
     >
-      {places.length > 0 && <Relative title="Rent asked against the Muni's middle for the same number of bedrooms" kinds={places} />}
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
+        <RentMap homes={homes} posts={posts} area={area} />
+        <PlaceList places={places} area={area} onArea={onArea} />
+      </div>
     </Part>
   );
 };
@@ -308,20 +317,46 @@ const Income: FC<{ homes: Ad[] }> = ({ homes }) => {
   );
 };
 
-const Item: FC<{ name: string; children: ReactNode }> = ({ name, children }) => (
-  <li>
-    <b className="text-foreground font-medium">{name}.</b> {children}
-  </li>
+const LeftOut: FC = () => (
+  <>
+    <p>Asking rents on Facebook are one part of the market.</p>
+    <ul className="list-disc space-y-2 pl-5">
+      <li>
+        <b>Signed rents.</b> A tenant may agree to less than was asked, or more.
+      </li>
+      <li>
+        <b>Current tenants.</b> People who have not moved lately often pay less than a new tenant is asked.
+      </li>
+      <li>
+        <b>Other advertisements.</b> Large landlords and property managers advertise on their own sites or elsewhere, and some homes are rented by word of mouth.
+      </li>
+      <li>
+        <b>Condition.</b> The posts rarely say whether a home is new or worn in a way we can count.
+      </li>
+      <li>
+        <b>Repeats we miss.</b> Ads in one neighborhood with the same rent, size and building count once. The same home can still count twice if its ads differ in those, or name no neighborhood.
+      </li>
+      <li>
+        <b>Mistakes in reading.</b> An AI model reads the posts, and misreads a few. Some ads may be scams, with rents too low to be true.
+      </li>
+    </ul>
+  </>
 );
 
-const Unknown: FC = () => (
-  <Part id="unknown" title="What can’t we say?" answer={<p>Asking rents on Facebook are one part of the market. These would complete the picture.</p>}>
-    <ul className="text-muted-foreground max-w-3xl list-disc space-y-2 pl-5 leading-relaxed">
-      <Item name="Signed rents">What tenants agree to, which can be less than was asked, or more.</Item>
-      <Item name="Current tenants">What people who have not moved lately pay, which is often less than a new tenant is asked.</Item>
-      <Item name="Other advertisements">Homes that large landlords and property managers advertise on their own sites or elsewhere, and those rented by word of mouth.</Item>
-      <Item name="Condition">Whether a home is new or worn, which the posts rarely say in a way we can count.</Item>
-      <Item name="Mistakes in reading">An AI model reads the posts, and misreads a few. Some ads may be scams, with rents too low to be true.</Item>
-    </ul>
-  </Part>
-);
+const EveryAd: FC<{ ads: Ad[]; area: string; onArea: (area: string) => void }> = ({ ads, area, onArea }) => {
+  const places = useMemo(() => [...groupBy(ads, (a) => [a.place])].map(([value, some]) => ({ value, label: `${value} (${int(some.length)})` })).sort((a, b) => a.value.localeCompare(b.value)), [ads]);
+  const here = useMemo(() => (area === ALL ? ads : ads.filter((a) => a.place === area)), [ads, area]);
+  return (
+    <Part
+      id="ads"
+      title="What is asked in one neighborhood?"
+      info={<p>Every ad behind this page is here, however few there are of a kind. Bedrooms and the kind of building are what the ad says. An ad that names no neighborhood is only in the whole Muni.</p>}
+      answer={<p>Each dot is one ad, and the figure above the dots is the middle rent. Where there are few dots, the middle says little. Click a cell to see its ads.</p>}
+    >
+      <div className="text-sm">
+        <Select label="Neighborhood" value={area} options={[{ value: ALL, label: `Whole Muni (${int(ads.length)})` }, ...places]} onChange={onArea} />
+      </div>
+      <AdGrid ads={here} place={area === ALL ? 'the whole Muni' : area} />
+    </Part>
+  );
+};
