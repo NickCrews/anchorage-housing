@@ -1,11 +1,12 @@
 # Vrbo as a second rental platform
 
-Investigated 2026-12-27 and 28. Five listing pages were read; nothing
-was stored in the database.
+Investigated 2026-12-27 and 28. Fourteen listing pages were read;
+nothing was stored in the database.
 
 **Summary:** Vrbo's listing pages can be read with the client airbnb-dlp uses,
-and fit the listing model well. They give the Muni's registration id and, on all
-five, a map pin on the registered parcel. They do not fit the host model: a host
+and fit the listing model well. Some give the Muni's
+registration id, though only one of nine found without searching for ids did. Most
+map pins are on the right parcel, but not all. They do not fit the host model: a host
 has a name but no account id, and there are no co-hosts. Every
 page that lists listings is challenged, so there is no known way to find every one
 in the Muni, and the calendar and review requests are known but untested.
@@ -82,6 +83,29 @@ Midtown, Eagle River and Girdwood, gave 23 not seen before. That suits a sample.
 cannot give a count: coverage is unknown, some results are old, and a missing
 listing does not mean it was taken down.
 
+A listing that is gone redirects to a landing page, and so to a challenge: 2482826
+did. A client must not follow redirects, or one dead listing ends its run.
+
+### A sample found without searching for ids
+
+Fifty listings from neutral web searches ("Vrbo downtown Anchorage Alaska apartment
+rental") were to be read, stopping at the first challenge. The tenth was the dead
+listing above, so nine were read, too few for a rate:
+
+| Vrbo listing | Shows an id | What our database has |
+| --- | --- | --- |
+| 4180531 | STR20260076, active | No Airbnb listing shows it. Pin 268 m from the registered parcel. |
+| 1139650 | no | Pin 1 m from a parcel with STR20261966. Its Airbnb listing has the same host first name. |
+| 2882123 | no | An Airbnb listing 135 m away, also a yurt with a bathhouse, same host first name: STR20260282. |
+| 2907835 | no | An Airbnb listing 182 m away with nearly the same title, same host first name: STR20262075. |
+| 644416 | no | The host's names match the owners of a parcel 24 m away, with STR20260439. |
+| 1335678, 7687397ha, 4907136ha | no | No match found nearby. |
+| 1226407 | no | Pin 192 m from the nearest parcel, so it is not on the home. |
+
+Three of nine look like homes also on Airbnb. These matches are by eye, from names
+and distance, and none was reviewed. A page that loads does not prove the listing
+still takes bookings, so a missing id is not evidence of a broken rule.
+
 ### Existing clients
 
 None found that does what airbnb-dlp does. Searched npm by keyword, PyPI by likely
@@ -117,9 +141,9 @@ is from sample output published by two Apify actors
 | Concept | Fit | Differences |
 | --- | --- | --- |
 | Listing | Good | Name, pin, capacity (`Sleeps 6`), bedrooms (`3 bedrooms`), description and photos are there. Ratings are out of 10, not 5. |
-| Pin | Better | On all five, 1 to 16 m from the centroid of the registered parcel. Airbnb's pins for two of the same homes are marked approximate. No field seen says whether a Vrbo pin is exact. The page also has the city's coordinates, which are not the listing's. |
+| Pin | Better, not always exact | On the five listings found by id, 1 to 16 m from the centroid of the registered parcel. In the sample above, one was 268 m off and one was on no home. Airbnb's pins for two of the same homes are marked approximate. No field seen says whether a Vrbo pin is exact. The page also has the city's coordinates, which are not the listing's. |
 | Listing id | Needs care | The id in the URL can end in letters (`4737753ha`), which a BIGINT cannot hold. Numeric ones are in the same range as old Airbnb ids, so they can collide. Each property also has a numeric Expedia id (`91911568`), which would fit. |
-| Registration | Good | Same id, usually in the description. |
+| Registration | Often missing | Same id, usually in the description. One of nine in the sample shows it, so most would need matching by pin, host name and title. |
 | Calendar | Good on paper | The page's own query has availability, minimum stay and a price by day. memo23's sample has the same. mlg14 says it could not get calendars. |
 | Quote | Good | The page prices a stay that Vrbo picks: a total and an average per night. Other dates were not tried. |
 | Reviews | Not verified | Posting date, and "Stayed 2 nights in May 2026" where Airbnb gives one of four labels. |
@@ -160,8 +184,7 @@ piece of work.
 
 ## Next steps
 
-1. Read about 50 listings found by web search, without searching for ids. Measure
-   how many show one, how many are also on Airbnb, and how close the pins are.
+1. Finish the sample of 50 without following redirects.
 2. Try the calendar and review requests on a few of them.
 3. Find a complete list. Vrbo's own search is challenged, and `robots.txt` disallows
    it and names no sitemap. That leaves a paid provider's search or Expedia's
