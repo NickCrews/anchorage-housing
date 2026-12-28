@@ -17,7 +17,7 @@ import { useQuery } from '../../records/sql';
 import { INCENTIVE_REPORT_PAGE, OWNERS_REPORT_PAGE } from '../paths';
 import { SiteHeader } from '../../site/SiteHeader';
 import { CoveredChart, ProfileBars, YearBars } from './Figures';
-import { GIRDWOOD_MAX_MILLS, LEVY_YEAR, PLACES, SCHOOL_MILLS, totalMills } from './levies';
+import { GIRDWOOD_MAX_MILLS, LEVY_YEAR, MILL_LEVY_TABLE, PLACES, SCHOOL_MILLS, SCHOOL_TAX_CALCULATION, totalMills } from './levies';
 import {
   addedToHome, benefitOf, calculus, costPerYearHoused, coveredShare, describeDwellings, HORIZON, median, outcome, PEOPLE_PER_DWELLING, qualifies, REACH, SPREAD, STAY_AFTER,
   type Dwelling, type Outcome,
@@ -327,7 +327,7 @@ const Report: FC<{ dwellings: Dwelling[]; results: Results; onTry: (change: Part
             reviews over the past year. The result runs above AirROI’s own average for a listing, so the controls start at {DEFAULTS.earnings}% of it.
           </li>
           <li>
-            <b className="text-foreground font-medium">Tax.</b> The {LEVY_YEAR} levies: {totalMills('girdwood').toFixed(2)} mills in Girdwood and {totalMills('bowl').toFixed(2)} in most of the Anchorage Bowl, {SCHOOL_MILLS} of it for schools. The benefit counts only
+            <b className="text-foreground font-medium">Tax.</b> The {LEVY_YEAR} levies: {totalMills('girdwood').toFixed(2)} mills in Girdwood and {totalMills('bowl').toFixed(2)} in most of the Anchorage Bowl, {SCHOOL_MILLS} of it for <A href={SCHOOL_TAX_CALCULATION}>schools</A>. The benefit counts only
             the building, not the land. A dwelling’s part of a building is one share of its dwellings, not its square feet. Where the Muni’s split of building and land is not on file, we use what is usual for that type of property. The Hillside’s own
             road districts are counted at the Bowl’s rates.
           </li>
@@ -342,7 +342,8 @@ const Report: FC<{ dwellings: Dwelling[]; results: Results; onTry: (change: Part
         </ul>
         <p className="text-sm">
           Sources: <A href="https://www.akleg.gov/PDF/34/Bills/HB0013Z.PDF">House Bill 13</A>, the state law that allows the exemption. The Muni’s code on <A href="https://ecode360.com/49360322">housing exemptions</A>,{' '}
-          <A href="https://ecode360.com/49726765">Girdwood’s service area</A> and the <A href="https://ecode360.com/48977441">tax limit</A>. Assembly Ordinance 2026-43, the {LEVY_YEAR} levies.{' '}
+          <A href="https://ecode360.com/49726765">Girdwood’s service area</A> and the <A href="https://ecode360.com/48977441">tax limit</A>. The Muni’s <A href={MILL_LEVY_TABLE}>{LEVY_YEAR} tax rates by district</A>, set by Assembly Ordinances 2026-43 and 2026-44, and
+          its <A href={SCHOOL_TAX_CALCULATION}>calculation of the school tax rate</A>.{' '}
           <A href="https://www.mccmc.org/wp-content/uploads/MCCMC-Deck-Placemate-Lease-to-Locals.pdf">Results of Lease to Locals</A>, in Truckee and elsewhere. AirROI’s figures for{' '}
           <A href="https://airroi.com/airbnb-data/united-states/alaska/girdwood">Girdwood</A> and <A href="https://airroi.com/airbnb-data/united-states/alaska/anchorage">Anchorage</A>.
         </p>
