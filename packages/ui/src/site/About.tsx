@@ -113,6 +113,14 @@ export const About: FC = () => (
         makers, journalists and anyone who lives here.
       </p>
 
+      <Section title="Who makes this">
+        <p>
+          I'm Nick Crews, a software engineer and a member of the Girdwood Board of Supervisors. As I learned about Girdwood's
+          housing crisis, I was frustrated by the lack of public, reliable, comprehensive, recent and detailed data on the
+          housing market in Anchorage, so I built this.
+        </p>
+      </Section>
+
       <Section title="Where the data comes from">
         <SourceTable />
         <p>
