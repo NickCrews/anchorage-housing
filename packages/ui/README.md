@@ -18,6 +18,7 @@ run in the browser with
 | `/reports/earnings` | "How much do STRs earn?": prices, occupancy, earnings, long-term rent, and which earn most, [below](#the-reports-on-dwellings) |
 | `/reports/economy` | "How do STRs affect the economy?": visitors, what they pay, room tax and housing, [below](#the-reports-on-dwellings) |
 | `/reports/policy` | how many dwellings example rules would affect, [below](#the-example-rules-page) |
+| `/reports/tax-incentive` | what a tax incentive to rent long-term would do, [below](#the-tax-incentive-page) |
 | `/reports/registrations` | the listings with a registration problem, [below](#the-registrations-report). `#case-53815925` after it opens that listing's case, and `#about` explains the page |
 | `/about` | the sources, how to use the database with an AI agent (`/about#ai`), what is estimated, privacy and contact |
 | `/about/booking` | how bookings and earnings are estimated and tested, with interactive figures |
@@ -292,6 +293,24 @@ what exists. `rules` in `src/owners/figures.ts` holds the rules, and
 `RulesPage.tsx` shows them. Both pages are a `GroupsReport` (`GroupsReport.tsx`),
 which has the columns, their controls, the rows and the lists, and the same
 `groups` in the URL.
+
+## The tax incentive page
+
+What a property tax exemption, a credit or a cash payment for turning a short-term
+rental into a long-term one would do: whom it reaches, what it changes in an owner's
+year, how many homes it adds, and who pays. It is in `src/reports/incentive/`.
+
+- `src/queries/incentive.ts` has one row for each dwelling listed whole, with a
+  year's earnings projected from the nights and reviews on record.
+- `model.ts` holds the reckoning as plain functions of those rows and
+  the settings. How owners respond (`REACH`, `SPREAD`) is assumed, not measured.
+- `levies.ts` has the tax rates and each area's taxable value.
+  Update them together when the Assembly sets a new year's levies.
+- `settings.ts` has the controls' defaults and ranges. The URL's
+  `policy` holds those that differ from the defaults, such as
+  `policy=scope:muni,years:5`.
+
+Groups of fewer than ten dwellings are not counted out, as in the owners report.
 
 ## Estimates
 

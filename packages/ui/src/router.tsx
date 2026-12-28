@@ -10,7 +10,9 @@ import { METHODS } from './methods/methods';
 import { history, parseSearch, stringifySearch, validateSearch } from './records/route';
 import { EarningsPage } from './reports/earnings/EarningsPage';
 import { EconomyPage } from './reports/economy/EconomyPage';
-import { EARNINGS_REPORT_PAGE, ECONOMY_REPORT_PAGE, OWNERS_REPORT_PAGE, REGISTRATIONS_REPORT_PAGE, RULES_REPORT_PAGE, WHERE_REPORT_PAGE } from './reports/paths';
+import { EARNINGS_REPORT_PAGE, ECONOMY_REPORT_PAGE, INCENTIVE_REPORT_PAGE, OWNERS_REPORT_PAGE, REGISTRATIONS_REPORT_PAGE, RULES_REPORT_PAGE, WHERE_REPORT_PAGE } from './reports/paths';
+import { IncentivePage } from './reports/incentive/IncentivePage';
+import { validateIncentiveSearch } from './reports/incentive/settings';
 import { RegistrationsPage } from './reports/registrations/RegistrationsPage';
 import { WherePage } from './reports/where/WherePage';
 import { Room } from './room';
@@ -67,6 +69,15 @@ const exampleRules = createRoute({
   },
 });
 
+const incentive = createRoute({
+  getParentRoute: () => root,
+  path: INCENTIVE_REPORT_PAGE,
+  validateSearch: validateIncentiveSearch,
+  component: function Incentive() {
+    return <IncentivePage search={incentive.useSearch()} />;
+  },
+});
+
 const routeTree = root.addChildren([
   createRoute({ getParentRoute: () => root, path: '/', component: Home }),
   // One route with or without a type, so changing tables keeps the explorer's filters and map.
@@ -80,6 +91,7 @@ const routeTree = root.addChildren([
   createRoute({ getParentRoute: () => root, path: EARNINGS_REPORT_PAGE, component: EarningsPage }),
   createRoute({ getParentRoute: () => root, path: ECONOMY_REPORT_PAGE, component: EconomyPage }),
   exampleRules,
+  incentive,
   createRoute({ getParentRoute: () => root, path: REGISTRATIONS_REPORT_PAGE, component: RegistrationsPage }),
   ...['/admin', '/linkage'].map((path) =>
     createRoute({

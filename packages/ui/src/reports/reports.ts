@@ -1,6 +1,7 @@
 import {
   EARNINGS_REPORT_PAGE,
   ECONOMY_REPORT_PAGE,
+  INCENTIVE_REPORT_PAGE,
   OWNERS_REPORT_PAGE,
   REGISTRATIONS_REPORT_PAGE,
   RULES_REPORT_PAGE,
@@ -48,6 +49,12 @@ export const REPORTS: Report[] = [
     title: 'Which STRs would be affected by a policy?',
     summary: 'What share of the dwellings now listed on Airbnb would not be allowed under each of several example rules. The rules are examples, not proposals.',
     preview: 'report-policy.jpg',
+  },
+  {
+    page: INCENTIVE_REPORT_PAGE,
+    title: 'Would a tax break turn STRs into long-term homes?',
+    summary: 'Which owners might switch to long-term renting for a property tax break or a payment, how many homes it would add, and who would pay, in Girdwood or across the Municipality. You can change the policy.',
+    preview: 'report-tax-incentive.jpg',
   },
   {
     page: REGISTRATIONS_REPORT_PAGE,
