@@ -37,7 +37,7 @@ export const EconomyPage: FC = () => {
   const { data, error } = useDwellings();
   return (
     <Report
-      title="How do STRs affect the economy?"
+      title="How do short-term rentals affect the economy?"
       intro={
         <>
           What we can measure of the part that <DwellingTip /> on Airbnb play in the economy of the Municipality of Anchorage: the visitors they house, what those visitors pay and to whom, the room tax, and the homes they use. Bookings are{' '}
@@ -177,13 +177,13 @@ const Money: FC<{ dwellings: Listed[]; months: Parameters<typeof MoneyMonths>[0]
         <>
           <p>This is what guests pay for the nights themselves. It leaves out cleaning fees, Airbnb's fees and room tax, and whatever they spend elsewhere while they are here.</p>
           <p>
-            Where an owner lives is our best estimate from public records, as the report on <Link className="underline" to={OWNERS_REPORT_PAGE}>who owns STRs</Link> explains. The owner does not keep it all. Airbnb, cleaners and managers take a part, and we don't know how much, or where they are.
+            Where an owner lives is our best estimate from public records, as the report on <Link className="underline" to={OWNERS_REPORT_PAGE}>who owns short-term rentals</Link> explains. The owner does not keep it all. Airbnb, cleaners and managers take a part, and we don't know how much, or where they are.
           </p>
         </>
       }
       answer={
         <p>
-          Owners who live or are based in the Muni own the dwellings that bring in {pct1(local)} of the money. How the earnings differ between dwellings is in <Link className="text-foreground underline" to={EARNINGS_REPORT_PAGE}>How much do STRs earn?</Link>
+          Owners who live or are based in the Muni own the dwellings that bring in {pct1(local)} of the money. How the earnings differ between dwellings is in <Link className="text-foreground underline" to={EARNINGS_REPORT_PAGE}>How much do short-term rentals earn?</Link>
         </p>
       }
     >

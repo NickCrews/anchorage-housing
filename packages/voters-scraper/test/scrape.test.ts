@@ -3,9 +3,12 @@
  * of Elections'. No network.
  */
 
-import { mkdtemp, rm } from 'node:fs/promises';
+import { createReadStream } from 'node:fs';
+import { mkdir, mkdtemp, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { createInterface } from 'node:readline';
+import { createGunzip } from 'node:zlib';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
@@ -16,7 +19,8 @@ import type { Database } from '@anchorage-housing/db/database';
 const VOTERS = 200;
 const MIN_VOTERS = 100;
 import { scrapeVoters } from '../src/scrape.ts';
-import { listDateFromName, SOURCE_COLUMNS } from '../src/store.ts';
+import { DIVISION_COLUMNS, KEPT_COLUMNS, listDateFromName } from '../src/store.ts';
+import { stripFile } from '../src/strip.ts';
 
 const temporary: string[] = [];
 const open: Database[] = [];
@@ -41,7 +45,7 @@ async function opened(path: string): Promise<Database> {
 interface FileShape {
   voters?: number;
   /** Overrides of a column's SQL expression over i, the row number from 0. */
-  columns?: Partial<Record<(typeof SOURCE_COLUMNS)[number], string>>;
+  columns?: Partial<Record<(typeof DIVISION_COLUMNS)[number], string>>;
   /** Columns left out of the file. */
   without?: string[];
 }
@@ -75,7 +79,7 @@ const DEFAULTS: Record<string, string> = {
 };
 
 async function writeFile(db: Database, path: string, shape: FileShape = {}): Promise<void> {
-  const select = SOURCE_COLUMNS.filter((c) => !shape.without?.includes(c))
+  const select = DIVISION_COLUMNS.filter((c) => !shape.without?.includes(c))
     .map((c) => `${shape.columns?.[c] ?? DEFAULTS[c] ?? "''"} AS "${c}"`)
     .join(', ');
   await db.run(
@@ -94,7 +98,7 @@ describe('listDateFromName', () => {
 });
 
 describe('scrapeVoters', () => {
-  it('replaces state_voters with the file, trimmed, dated and with its vote history as a list', async () => {
+  it('replaces state_voters with the file, trimmed and dated', async () => {
     const dir = await tempDir();
     const dbPath = join(dir, 'db.duckdb');
     const file = join(dir, 'voterlist20260408.csv');
@@ -106,22 +110,18 @@ describe('scrapeVoters', () => {
     const db = await opened(dbPath);
     expect(await db.count('SELECT count(*) FROM state_voters')).toBe(VOTERS);
     const [first] = await db.rows<Record<string, unknown>>(
-      "SELECT un, party, middle_name, registration_date::VARCHAR AS registration_date, residence_address, " +
-        "residence_city, mailing_country, array_to_string(vote_history, '|') AS vote_history, list_date::VARCHAR AS list_date FROM state_voters WHERE voter_id = '1000000'",
+      "SELECT un, middle_name, registration_date::VARCHAR AS registration_date, residence_address, " +
+        "residence_city, mailing_country, list_date::VARCHAR AS list_date FROM state_voters WHERE voter_id = '1000000'",
     );
     expect(first).toMatchObject({
       un: '*',
-      party: 'R',
       middle_name: 'Q',
       registration_date: '2025-06-02',
       residence_address: '0  CHICKALOON ST',
       residence_city: 'ANCHORAGE',
       mailing_country: null,
-      vote_history: '25MOA M|24GENR E',
       list_date: '2026-04-08',
     });
-    const odd = await db.value("SELECT len(vote_history)::INTEGER FROM state_voters WHERE voter_id = '1000001'");
-    expect(odd).toBe(1);
     expect(
       await db.rows("SELECT source_name, list_date::VARCHAR AS list_date, voters_written, error_summary FROM state_voter_list_loads"),
     ).toEqual([{ source_name: 'voterlist20260408.csv', list_date: '2026-04-08', voters_written: VOTERS, error_summary: null }]);
@@ -140,8 +140,39 @@ describe('scrapeVoters', () => {
     expect(await db.value('SELECT list_date::VARCHAR FROM state_voter_list_loads')).toBe('2026-04-08');
   });
 
+  it('loads a stripped file as it does the Division\'s', async () => {
+    const dir = await tempDir();
+    const file = join(dir, 'voterlist20260408.csv');
+    const stripped = join(dir, 'stripped', 'voterlist20260408.csv.gz');
+    await mkdir(join(dir, 'stripped'));
+    await writeFile(await opened(join(dir, 'files.duckdb')), file);
+    await stripFile(file, stripped);
+
+    const loaded = [];
+    for (const [name, sourcePath] of [['full', file], ['stripped', stripped]] as const) {
+      const dbPath = join(dir, `${name}.duckdb`);
+      expect(await scrapeVoters({ dbPath, sourcePath, minVoters: MIN_VOTERS })).toBe(true);
+      loaded.push(await (await opened(dbPath)).rows('SELECT * FROM state_voters ORDER BY voter_id'));
+    }
+    expect(loaded[0]).toHaveLength(VOTERS);
+    expect(loaded[1]).toEqual(loaded[0]);
+  });
+
+  it('commits no voter\'s party, gender or voting history', async () => {
+    const lists = new URL('../voter_lists/', import.meta.url);
+    const files = (await readdir(lists)).filter((name) => name.includes('.csv'));
+    expect(files.length).toBeGreaterThan(0);
+    for (const name of files) {
+      const lines = createInterface({ input: createReadStream(new URL(name, lists)).pipe(createGunzip()) });
+      for await (const header of lines) {
+        expect(header.replaceAll('"', '').split(',')).toEqual(KEPT_COLUMNS);
+        break;
+      }
+    }
+  });
+
   it.each<[string, FileShape, string]>([
-    ['a missing column', { voters: 10, without: ['GENDER'] }, 'voter_file_header'],
+    ['a missing column', { voters: 10, without: ['LAST_NAME'] }, 'voter_file_header'],
     ['too few voters', { voters: 99 }, 'voter_count'],
     ['a date not MM/DD/YYYY', { columns: { REG_DATE: "CASE WHEN i = 5 THEN '2025-06-02' ELSE '06/02/2025' END" } }, 'voter_dates_parse'],
     ['a duplicated voter number', { columns: { ASCENSION: "CASE WHEN i = 1 THEN '1000000' ELSE (1000000 + i)::VARCHAR END" } }, 'voter_id_unique'],

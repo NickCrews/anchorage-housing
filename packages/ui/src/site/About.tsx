@@ -120,6 +120,12 @@ export const About: FC = () => (
           registration, which gives an address, which gives a parcel and its owner. A record that lacks the shared fact stays
           unlinked rather than guessed at.
         </p>
+        <p>
+          Matching a name to a person or company is harder, since one name can be spelled several ways or shared by many
+          people. A rule makes the match where only one fits, and an AI agent reviews the rest. These matches can be wrong, and
+          each says how it was made. If one about you is wrong, please{' '}
+          <A href={`mailto:${CONTACT_EMAIL}`}>tell us</A>.
+        </p>
       </Section>
 
       <AgentSection />

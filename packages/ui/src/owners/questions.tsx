@@ -173,10 +173,10 @@ const fleetRows = (label: (fleet: Fleet) => string, says: (words: string) => str
 const FleetInfo = ({ verb }: { verb: string }) => (
   <>
     <p>
-      A fleet is every listed <DwellingTip word="dwelling" /> that one {verb === 'own' ? 'owner owns' : 'operator runs'} in the Muni, whether or not it is in the group, so its size is the same in every column. It doesn’t
+      We count every listed <DwellingTip word="dwelling" /> that one {verb === 'own' ? 'owner owns' : 'operator runs'} in the Muni, whether or not it is in the group, so the number is the same in every column. It doesn’t
       include dwellings outside the Muni or any that aren’t on Airbnb, because we can’t see those.
     </p>
-    <p>We count dwellings, not listings, so a house listed both whole and by the room doesn’t make a fleet of two.</p>
+    <p>We count dwellings, not listings, so a house listed both whole and by the room counts once.</p>
   </>
 );
 
@@ -281,14 +281,14 @@ export const chapters = (how: (words: string) => ReactNode, billed: { companies:
       },
       {
         id: 'dwelling-fleet',
-        title: 'Is it part of a fleet?',
+        title: 'How many does the owner have?',
         info: (
           <>
             <FleetInfo verb="own" />
             <Example>Ana owns three listed dwellings, and one of them is in Girdwood. In the Girdwood column, that one is in the row "The owner has 3".</Example>
           </>
         ),
-        answers: fleetRows((f) => (f === '1' ? 'No, the owner has just this one' : `The owner has ${FLEET_LABEL[f]}`), (n) => `have an owner with ${n} in the Muni`),
+        answers: fleetRows((f) => (f === '1' ? 'Just this one' : `The owner has ${FLEET_LABEL[f]}`), (n) => `have an owner with ${n} in the Muni`),
         sorted: (g) => g.owners.flatMap((o) => o.here.map((d) => ({ id: d.id, key: fleetOf(o.owns.length), here: [d] }))),
       },
       {
@@ -298,7 +298,7 @@ export const chapters = (how: (words: string) => ReactNode, billed: { companies:
           <>
             <p>
               An operator is a person or company that runs a listing. Airbnb names a host on each listing, and sometimes co-hosts, and we count all of them. We take an operator to be the owner, or someone close to them, if their
-              names match, if the owning company’s State filing names them, if they vote where the owner gets mail, or if a reviewer linked the two. {how('How we match them')}
+              names match, if the owning company’s State filing names them, if they vote where the owner gets mail, or if an AI reviewer linked the two. {how('How we match them')}
             </p>
             <p>
               We call an operator large if they run {LARGE_OPERATOR} or more dwellings in the Muni, counting their own, other people’s, and any outside the group. When a dwelling has several operators besides the owner, we go by the largest.
@@ -357,7 +357,7 @@ export const chapters = (how: (words: string) => ReactNode, billed: { companies:
       },
       {
         id: 'owner-fleet',
-        title: 'How big is their fleet?',
+        title: 'How many do they own?',
         info: (
           <>
             <FleetInfo verb="own" />
@@ -420,7 +420,7 @@ export const chapters = (how: (words: string) => ReactNode, billed: { companies:
       },
       {
         id: 'operator-fleet',
-        title: 'How big is their fleet?',
+        title: 'How many do they run?',
         info: (
           <>
             <FleetInfo verb="run" />

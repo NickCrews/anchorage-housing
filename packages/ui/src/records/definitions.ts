@@ -57,7 +57,7 @@ export const DEFINITIONS: Record<RecordType, Definition> = {
     examples: ['One registration for a house rented out whole', 'Four registrations at one address, one for each bedroom', 'One registration for an inn that lists eight rooms'],
     counterexamples: ['A dwelling. One dwelling can have several registrations.', 'Proof that a place is being rented now. Some registrations have no Airbnb listing.', 'A permit for a long-term rental. Stays of 30 days or more need no registration.'],
     related: [
-      { type: 'listing', text: 'show the registration’s id. That id is the main link between Airbnb and the Muni’s records. A few listings that leave it out have been matched to theirs by hand.' },
+      { type: 'listing', text: 'show the registration’s id. That id is the main link between Airbnb and the Muni’s records. A few listings that leave it out have been matched to theirs by an AI reviewer.' },
       { type: 'dwelling', text: 'are matched to registrations by address.' },
       { type: 'parcel', text: 'are named on the registration’s license, which leads to the owner.' },
       { type: 'person', text: 'and companies file registrations. The registrant may be the owner, a manager or a company.' },
@@ -71,12 +71,12 @@ export const DEFINITIONS: Record<RecordType, Definition> = {
     related: [
       { type: 'listing', text: 'belong to one host each, who can have co-hosts. A host can have many.' },
       { type: 'dwelling', text: 'are tied to a host through the listings that rent them out, alone or together with others.' },
-      { type: 'person', text: 'or a company is behind each account, where a reviewer could tell.' },
+      { type: 'person', text: 'or a company is behind each account, where an AI reviewer could tell.' },
     ],
     caution: 'Shows only the name on the account, often just a first name, and only listings in the Muni. For someone who only co-hosts, Airbnb gives no more than the name.',
   },
   person: {
-    about: 'One real person, matched to the names found in different sources by a reviewer, or by a rule where only one person fits. It gathers everything under one record, however each source spells the name.',
+    about: 'One real person, matched to the names found in different sources by an AI reviewer, or by a rule where only one person fits. It gathers everything under one record, however each source spells the name.',
     examples: ['Someone who owns a house in their own name and rents out another through an LLC', 'A manager who hosts dwellings that others own', 'Two spouses who own a house together: two people, both linked to it'],
     counterexamples: ['An Airbnb account. That is a host, which may belong to a person or a company.', 'An LLC with one owner. The company is its own record, linked to its owner.', 'A name not matched to anyone yet. It still shows as plain text on the records that give it.'],
     related: [
@@ -91,7 +91,7 @@ export const DEFINITIONS: Record<RecordType, Definition> = {
     caution: 'Covers those involved in short-term rentals best, and other parcel owners only where the match is plain. A match can be wrong: the magnifying glass on each linked record gives its reason. Where people are is shown only by community council or city.',
   },
   company: {
-    about: 'One company or trust, matched to the names found in different sources by a reviewer, or by a rule where only one company at the State has the name. It can own dwellings, but it does not live anywhere: the people behind it do.',
+    about: 'One company or trust, matched to the names found in different sources by an AI reviewer, or by a rule where only one company at the State has the name. It can own dwellings, but it does not live anywhere: the people behind it do.',
     examples: ['An LLC written three ways in the parcel records', 'A family trust that holds a house, with its trustees', 'A company that manages rentals for other owners'],
     counterexamples: ['Its filing with the State. That is one source about it, and a trust has none.', 'The people who own it. They are records of their own, linked to it.', 'A trade name on a listing. It may be a person’s or a company’s.'],
     related: [

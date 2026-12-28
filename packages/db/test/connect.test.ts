@@ -12,7 +12,7 @@ import { Database } from '../src/database.ts';
 import { connectTest } from '../src/testDatabase.ts';
 
 /** Migrations in `../drizzle`; every `connect` should end with exactly these applied. */
-const MIGRATION_COUNT = 48;
+const MIGRATION_COUNT = 50;
 
 const temporary: string[] = [];
 const open: Database[] = [];
