@@ -416,6 +416,9 @@ ends with `decided_on,decided_by,note`, and the notes are public.
   shows. At most one is the one that covers it.
 - `dwellings.csv`: `parcel_id,unit`, a dwelling no listing or registration
   shows.
+- `listing_campsites.csv`: `listing_id,verdict`, whether a listing is an RV,
+  tent, yurt or the like (`is` or `is_not`), where Airbnb's building type is
+  missing or wrong.
 
 `unit` is what tells the dwelling from others on its parcel, in capitals: its
 unit (`A`), its own street address where the parcel is at another (`1327
@@ -430,12 +433,14 @@ appending:
   a hotel, motel, inn, hostel or other lodging on its parcel. Its evidence
   must be independent of the Airbnb title: a state business license at the
   address, the owner of record, the parcel's land use.
-  `pnpm dwellings lodging-id` prints a new id.
+  Listings and registrations whose registration is at the parcel are then in the
+  lodging without a decision, unless `registration_dwellings.csv` places the
+  registration. `pnpm dwellings lodging-id` prints a new id.
 - `lodging_decisions.csv`: `decided_on,decided_by,source,source_id,verdict,lodging_id,note`.
   `source` is `host` when every listing of the host is in the lodging, else
   `listing`. `is_not` names no lodging, and undoes a wrong decision or a
-  wrong Airbnb type. A listing in a lodging is not a dwelling and is not
-  expected to show a registration.
+  wrong Airbnb type. A listing in a lodging is not a dwelling, which outranks any
+  other fact about it, and is not expected to show a registration.
 
 ```sh
 pnpm dwellings stats                                  # dwellings by STR status, records by rule, conflicts

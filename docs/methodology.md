@@ -20,7 +20,7 @@ the relationships do not.
 | **The Muni's permit reports** | every building permit Development Services has processed since January 2019: work type, contractor or owner, address, parcel, declared valuation | `pnpm scrape permits`, daily; a new report is posted monthly | `muni_permit*` |
 | **anchorage-property** | every Muni parcel's current record: parcel type, living units, land use, zoning, owner of record, mailing address, exemptions, appraised value | `pnpm scrape parcels`, daily | `property_*` |
 | **The State of Alaska's Division of Corporations** | every active Alaska business license (owner, trade name, physical and mailing address); every registered corporation, LLC and partnership; their members, officers and registered agents | `pnpm scrape state-business`, weekly | `state_*` |
-| **The State of Alaska's voter list** | every registered voter: name, residence and mailing address, party, registration dates, voting history | a CSV the Division of Elections provides on request, loaded by `pnpm scrape voters` | `state_voters` |
+| **The State of Alaska's voter list** | every registered voter: name, residence and mailing address, registration dates | a CSV the Division of Elections provides on request, loaded by `pnpm scrape voters` | `state_voters` |
 | **HUD** | Fair Market Rents by bedroom count, every fiscal year since FY2017, for every borough and census area in Alaska | `pnpm scrape hud`, monthly, with a HUD User API token | `hud_*` |
 | **Reviewers** | people and organizations, and which of them the names in the sources are; which dwelling a record belongs to, where the sources do not say or are wrong; lodgings; registrations matched to listings that do not show them | `curated/`, loaded by `pnpm names load` and `pnpm dwellings load` | `curated_*` |
 | **The Clerk's registration layer** (archive) | registrations as the Municipal Clerk's ArcGIS layer published them, until it went private | nothing reads it now | `muni_str_*` |
@@ -307,8 +307,9 @@ rest are only a number, the parcel's living units less those identified.
 Which dwelling each record is for is worked out afresh on every run. A
 registration is for the dwelling at its address, and a listing for the dwelling
 of the registration it shows or was matched to. A listing with neither stands
-for a dwelling of its own, unless it is in a hotel, hostel or other lodging,
-which is not a dwelling. Where the sources say too little or are wrong, a
+for a dwelling of its own. Hotels, inns, hostels and other lodgings, and
+campsites such as RVs, tents and yurts, are not dwellings: a listing or
+registration of one has none, whatever else says otherwise. Where the sources say too little or are wrong, a
 reviewer records a fact in `curated/dwellings/`, which outranks every rule. A
 dwelling's id says what identified it, so it changes when a better fact
 arrives. The tables are in [tables.md](tables.md#dwellings), and the ways the

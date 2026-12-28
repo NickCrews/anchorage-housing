@@ -9,7 +9,7 @@ import { ALL, FEWEST, inArea, LARGE_AREAS, neighborhoods, type OperatedBy, type 
 import { DwellingTip } from '../../owners/Tips';
 import { Bars, BLUE, Columns, GREY, Key, ORANGE, Split, Spreads, type SpreadRow } from '../charts';
 import { Covered } from '../Covered';
-import { binned, isCovered, kindsOf, quantile, sizeOf, SIZES, spread, topShare, total, type Listed, type Listings } from '../dwellings';
+import { binned, kindsOf, quantile, sizeOf, SIZES, spread, topShare, total, type Listed, type Listings } from '../dwellings';
 import { useDwellings, useMonths, useRents } from '../useDwellings';
 import { dwellingCount } from '../lists';
 import { MoneyMonths } from '../Months';
@@ -159,7 +159,7 @@ const Occupancy: FC<{ earners: Listed[]; months: Months }> = ({ earners, months 
           <Columns
             name="Share of nights booked, by month"
             format={pct1}
-            columns={months.filter(isCovered).map((m) => ({
+            columns={months.map((m) => ({
               key: m.month,
               value: m.booked / m.nights,
               label: monthLabel(m.month),
@@ -209,7 +209,7 @@ const Distribution: FC<{ earners: Listed[]; months: Months }> = ({ earners, mont
         />
       </Chart>
       <Chart title="What they all earn together, by month">
-        <MoneyMonths name="What they all earn together, by month" months={months.filter(isCovered)} />
+        <MoneyMonths name="What they all earn together, by month" months={months} />
       </Chart>
     </Part>
   );

@@ -34,7 +34,7 @@ number.
 | The Muni's license portal | short-term rental registrations and other business licenses |
 | The Muni's permit reports | building permits, with work type, declared valuation and parcel |
 | Airbnb | every listing in the Muni, its host, asking price, and which nights are open |
-| Facebook housing posts | asking rents and sale prices, without the posters' names or words |
+| Facebook housing posts | asking rents and sale prices, with a link to each post but not who posted it |
 | HUD | Fair Market Rents for every Alaska borough and census area |
 | The State of Alaska | business licenses; companies and their members and officers; the voter list |
 
@@ -147,8 +147,8 @@ a dwelling is used: Airbnb hosts' names and bios; each STR
 registration's registrant, address and parcel; and each parcel's owner of
 record and mailing address. A registered listing links to all three.
 
-Each piece is already public. Airbnb shows the listing and its host. Since
-July 31, 2026 the Muni has required every listing to show its registration
+Each piece is already public. Airbnb shows the listing and its host. The
+Muni requires every listing to show its registration
 id, and the Muni's license portal turns that id into a street
 address. The Muni's parcel records name every owner. This repo joins them so
 that every figure can be traced to the listings and parcels behind it and
@@ -164,9 +164,9 @@ registrations in bulk, among them
 and
 [New Orleans](https://data.nola.gov/Housing-Land-Use-and-Blight/Active-Short-Term-Rental-Licenses/ufdg-ajws/data_preview).
 
-The database also holds the State of Alaska's voter list, every column as
-the Division of Elections provides it: each voter's name, residence and
-mailing address, party and voting history. The list is a public record; the
+The database also holds the State of Alaska's voter list: each voter's name,
+residence and mailing address, gender and registration dates, without party or
+voting history. The list is a public record; the
 Division provides it to anyone who asks, for a $20 fee. It is how an owner of
 record or a host is matched to a person and a primary residence. A voter
 whose residence address is confidential is listed with `PRIVATE` in its
@@ -178,7 +178,7 @@ only the State House district the list gives, not where they get voter mail or c
 primary residence. Its table of voter records holds only the
 voters matched to a person on the site, with their name as listed, their
 ascension number (the Division's number for a voter) and registration date, and
-leaves out party, gender and voting history. The owners and operators report also
+leaves out gender. The owners and operators report also
 matches owners to voters by name and address, without a reviewer, and lists each
 owner by name with where they likely live: at the dwelling, in the Muni,
 elsewhere in Alaska or outside it, and whether the match was checked. For an owner
@@ -198,8 +198,8 @@ What this repo does not do:
   logged-in browser and kept private; this repo publishes only what a
   parser read from each post (kind of offer, size, prices, and the
   address of an advertisement to rent or sell), with the text
-  replaced by hashes and no authors, photos, contact details or post
-  text ([what is published](packages/facebook-import/README.md#what-is-published)).
+  replaced by hashes and no authors, photos or contact details, and
+  of the post's text only short excerpts behind each value ([what is published](packages/facebook-import/README.md#what-is-published)).
 
 To report a privacy problem with a specific record, email
 <nicholas.b.crews@gmail.com> rather than opening a public issue.

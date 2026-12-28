@@ -16,7 +16,7 @@ import type { Database } from '@anchorage-housing/db/database';
 const VOTERS = 200;
 const MIN_VOTERS = 100;
 import { scrapeVoters } from '../src/scrape.ts';
-import { listDateFromName, SOURCE_COLUMNS } from '../src/store.ts';
+import { listDateFromName, SOURCE_COLUMNS, writeKeptColumns } from '../src/store.ts';
 
 const temporary: string[] = [];
 const open: Database[] = [];
@@ -94,7 +94,7 @@ describe('listDateFromName', () => {
 });
 
 describe('scrapeVoters', () => {
-  it('replaces state_voters with the file, trimmed, dated and with its vote history as a list', async () => {
+  it('replaces state_voters with the file, trimmed and dated, without party and voting history', async () => {
     const dir = await tempDir();
     const dbPath = join(dir, 'db.duckdb');
     const file = join(dir, 'voterlist20260408.csv');
@@ -106,32 +106,34 @@ describe('scrapeVoters', () => {
     const db = await opened(dbPath);
     expect(await db.count('SELECT count(*) FROM state_voters')).toBe(VOTERS);
     const [first] = await db.rows<Record<string, unknown>>(
-      "SELECT un, party, middle_name, registration_date::VARCHAR AS registration_date, residence_address, " +
-        "residence_city, mailing_country, array_to_string(vote_history, '|') AS vote_history, list_date::VARCHAR AS list_date FROM state_voters WHERE voter_id = '1000000'",
+      "SELECT un, middle_name, registration_date::VARCHAR AS registration_date, residence_address, " +
+        "residence_city, mailing_country, list_date::VARCHAR AS list_date FROM state_voters WHERE voter_id = '1000000'",
     );
     expect(first).toMatchObject({
       un: '*',
-      party: 'R',
       middle_name: 'Q',
       registration_date: '2025-06-02',
       residence_address: '0  CHICKALOON ST',
       residence_city: 'ANCHORAGE',
       mailing_country: null,
-      vote_history: '25MOA M|24GENR E',
       list_date: '2026-04-08',
     });
-    const odd = await db.value("SELECT len(vote_history)::INTEGER FROM state_voters WHERE voter_id = '1000001'");
-    expect(odd).toBe(1);
+    expect(await db.count("SELECT count(*) FROM information_schema.columns WHERE column_name IN ('party', 'vote_history')")).toBe(0);
     expect(
       await db.rows("SELECT source_name, list_date::VARCHAR AS list_date, voters_written, error_summary FROM state_voter_list_loads"),
     ).toEqual([{ source_name: 'voterlist20260408.csv', list_date: '2026-04-08', voters_written: VOTERS, error_summary: null }]);
   });
 
-  it('reads a gzipped list, as voter_lists/ keeps it', async () => {
+  it('reads a gzipped list without party and voting history, as voter_lists/ keeps it', async () => {
     const dir = await tempDir();
     const dbPath = join(dir, 'db.duckdb');
+    const sent = join(dir, 'sent.csv');
     const file = join(dir, 'voterlist20260408.csv.gz');
-    await writeFile(await opened(dbPath), file);
+    const scratch = await opened(dbPath);
+    await writeFile(scratch, sent);
+    await writeKeptColumns(scratch, sent, file);
+    const header = Object.keys((await scratch.rows<Record<string, unknown>>(`FROM read_csv('${file}', all_varchar = true) LIMIT 1`))[0]!);
+    expect(header).toEqual(SOURCE_COLUMNS.filter((c) => c !== 'PARTY' && !c.startsWith('VH')));
     open.pop()?.close();
 
     expect(await scrapeVoters({ dbPath, sourcePath: file, minVoters: MIN_VOTERS })).toBe(true);

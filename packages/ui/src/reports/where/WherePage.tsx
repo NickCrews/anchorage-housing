@@ -67,7 +67,7 @@ const Figures: FC<{ data: Listings }> = ({ data }) => {
         <Stat value={pct1(dwellings.filter((d) => d.isWhole).length / dwellings.length)} label="are listed whole" note="The rest only by the room" />
       </Stats>
       <p className="text-muted-foreground mt-6 max-w-3xl text-sm leading-relaxed">
-        This covers Airbnb alone, without hotels and similar lodgings.
+        This covers Airbnb alone. Hotels, inns, RVs, tents and the like are not dwellings, so they are left out.
         {registered && (
           <>
             {' '}

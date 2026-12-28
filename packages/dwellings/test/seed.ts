@@ -8,6 +8,7 @@ import { afterAll, afterEach } from 'vitest';
 
 import { connectTest } from '@anchorage-housing/db/testDatabase';
 import { Database } from '@anchorage-housing/db/database';
+import type { BuildingType } from '@anchorage-housing/utils/airbnbValues';
 import { airbnbListingObservations, airbnbScrapeRuns, muniLicensePageReads, propertyParcels } from '@anchorage-housing/db/schema';
 
 const temporary: string[] = [];
@@ -47,7 +48,7 @@ export async function parcel(
   parcelId: string,
   parcelAddress: string,
   totalLivingUnits: number,
-  kind: { parcelType?: string; landUse?: string } = {},
+  kind: { parcelType?: string; landUse?: string; exemptions?: string; buildingValue?: number } = {},
 ): Promise<void> {
   await db.appendRows(propertyParcels, [
     {
@@ -66,7 +67,8 @@ export async function parcel(
       ownerCity: 'ANCHORAGE',
       ownerState: 'AK',
       ownerZip: '99501',
-      exemptionTypesAll: null,
+      exemptionTypesAll: kind.exemptions ?? null,
+      appraisedBuildingValue: kind.buildingValue ?? 300000,
       appraisedTotalValue: 400000,
       communityCouncil: 'Downtown',
     },
@@ -94,7 +96,7 @@ export async function register(db: Database, cityviewLicenseId: number, number: 
 }
 
 /** Active listings on `scrapeDate`'s completed run. */
-export async function list(db: Database, scrapeDate: string, listings: { listingId: bigint; registrationId: string | null }[]): Promise<void> {
+export async function list(db: Database, scrapeDate: string, listings: { listingId: bigint; registrationId: string | null; buildingType?: BuildingType }[]): Promise<void> {
   await db.appendRows(
     airbnbListingObservations,
     listings.map((l) => ({

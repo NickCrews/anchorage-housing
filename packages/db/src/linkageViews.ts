@@ -7,7 +7,7 @@ import { sql, type SQL, type SQLWrapper } from 'drizzle-orm';
 import { integer, varchar } from 'drizzle-orm/pg-core';
 
 import { ID_PREFIXES, linkedNames, nameFacts, nameLinks, nameMentionsResolved, orgRelations } from './nameViews.ts';
-import { listingLodgings } from './lodgingViews.ts';
+import { listingLodgings, listingNonDwellings, registrationNonDwellings } from './lodgingViews.ts';
 import { aliased, cte, defineView, select, selectDistinct, sqlText, unionAll, withCtes } from './query.ts';
 import { curatedListingRegistrations, curatedOrgs, curatedPeople, dwellingLinks, linkageHistory } from './schema.ts';
 import { listings, registrations } from './views.ts';
@@ -63,6 +63,8 @@ export const linkageCoverage = defineView(
     const l = aliased(listings, 'l');
     const r = aliased(registrations, 'r');
     const g = aliased(listingLodgings, 'g');
+    const nl = aliased(listingNonDwellings, 'nl');
+    const nr = aliased(registrationNonDwellings, 'nr');
     const d = aliased(dwellingLinks, 'd');
     const c = aliased(curatedListingRegistrations, 'c');
     const m = aliased(nameMentionsResolved, 'm');
@@ -117,10 +119,10 @@ export const linkageCoverage = defineView(
         item(
           'listing_dwelling',
           l.isActive,
-          sql`CASE WHEN ${lodged.listingId} IS NOT NULL THEN ${state('not_applicable')} ELSE coalesce(${placed.state}, ${state('unlinked')}) END`,
+          sql`CASE WHEN ${nl.listingId} IS NOT NULL THEN ${state('not_applicable')} ELSE coalesce(${placed.state}, ${state('unlinked')}) END`,
           sql`FROM ${l}
             LEFT JOIN ${placed} ON ${placed.source} = 'listing' AND ${placed.sourceId} = ${l.listingId}::VARCHAR
-            LEFT JOIN ${lodged} ON ${lodged.listingId} = ${l.listingId}
+            LEFT JOIN ${nl} ON ${nl.listingId} = ${l.listingId}
             WHERE ${l.validTo} IS NULL`,
         ),
         item(
@@ -139,8 +141,10 @@ export const linkageCoverage = defineView(
         item(
           'registration_dwelling',
           r.isActive,
-          sql`coalesce(${placed.state}, ${state('unlinked')})`,
-          sql`FROM ${r} LEFT JOIN ${placed} ON ${placed.source} = 'registration' AND ${placed.sourceId} = ${r.registrationId}`,
+          sql`CASE WHEN ${nr.registrationId} IS NOT NULL THEN ${state('not_applicable')} ELSE coalesce(${placed.state}, ${state('unlinked')}) END`,
+          sql`FROM ${r}
+            LEFT JOIN ${placed} ON ${placed.source} = 'registration' AND ${placed.sourceId} = ${r.registrationId}
+            LEFT JOIN ${nr} ON ${nr.registrationId} = ${r.registrationId}`,
         ),
         ...(['owner', 'registrant', 'host', 'cohost'] as const).map((role) =>
           item(

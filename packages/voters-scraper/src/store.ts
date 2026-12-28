@@ -8,6 +8,7 @@ import { basename } from 'node:path';
 import type { Database } from '@anchorage-housing/db/database';
 import { stateVoterListLoads } from '@anchorage-housing/db/schema';
 import { parseIsoDate, type IsoDate } from '@anchorage-housing/utils/dates';
+import { sqlLiteral } from '@anchorage-housing/utils/sql';
 
 /** The file's columns, in its order. */
 export const SOURCE_COLUMNS = [
@@ -36,11 +37,16 @@ export const SOURCE_COLUMNS = [
   ...Array.from({ length: 16 }, (_, i) => `VH${i + 1}`),
 ] as const;
 
+/** Columns of the file that are never stored, in the database or in `voter_lists/`: party and voting history. */
+export const LEFT_OUT_COLUMNS: readonly string[] = SOURCE_COLUMNS.filter((c) => c === 'PARTY' || c.startsWith('VH'));
+
+/** The columns a list has once those are taken out, as `voter_lists/` keeps it. */
+export const KEPT_COLUMNS: readonly string[] = SOURCE_COLUMNS.filter((c) => !LEFT_OUT_COLUMNS.includes(c));
+
 /** The file's text columns and the `state_voters` column each becomes. */
 const TEXT_COLUMNS: readonly (readonly [source: string, column: string])[] = [
   ['ASCENSION', 'voter_id'],
   ['UN', 'un'],
-  ['PARTY', 'party'],
   ['DP', 'district_precinct'],
   ['LAST_NAME', 'last_name'],
   ['FIRST_NAME', 'first_name'],
@@ -77,7 +83,7 @@ export const RAW_VOTERS = 'stg_state_voters_raw';
 export interface SourceRead {
   /** The file's name, without its directory. */
   sourceName: string;
-  /** Columns of the file's header that are not SOURCE_COLUMNS in order; empty when it matches. */
+  /** How the file's header differs from the Division's, with or without LEFT_OUT_COLUMNS; empty when it matches. */
   headerProblems: string[];
   /** The date the Division produced the list, from the file name; null when the name has none. */
   listDate: IsoDate | null;
@@ -98,7 +104,7 @@ const trimmed = (column: string) => `nullif(trim("${column}"), '')`;
 
 /**
  * Read the file (a local path or an https URL) into `RAW_VOTERS`, compare its
- * header with SOURCE_COLUMNS, and, when it matches, stage its rows in
+ * header with the Division's, and, when it matches, stage its rows in
  * `STAGED_VOTERS` with the list date.
  */
 export async function readSource(db: Database, path: string, listDate?: IsoDate): Promise<SourceRead> {
@@ -116,12 +122,12 @@ export async function readSource(db: Database, path: string, listDate?: IsoDate)
       [RAW_VOTERS],
     )
   ).map((row) => row.column_name);
+  const expected: readonly string[] = header.some((column) => LEFT_OUT_COLUMNS.includes(column)) ? SOURCE_COLUMNS : KEPT_COLUMNS;
   const headerProblems = [
-    ...SOURCE_COLUMNS.filter((column, i) => header[i] !== column).map((column) => `expected ${column}`),
-    ...header.slice(SOURCE_COLUMNS.length).map((column) => `unexpected ${column}`),
+    ...expected.filter((column, i) => header[i] !== column).map((column) => `expected ${column}`),
+    ...header.slice(expected.length).map((column) => `unexpected ${column}`),
   ];
   if (headerProblems.length === 0 && date !== null) {
-    const history = SOURCE_COLUMNS.filter((c) => c.startsWith('VH')).map(trimmed).join(', ');
     await db.run(
       `CREATE TEMP TABLE ${STAGED_VOTERS} AS SELECT ` +
         [
@@ -130,7 +136,6 @@ export async function readSource(db: Database, path: string, listDate?: IsoDate)
             ([source, column]) => `try_strptime(${trimmed(source)}, '%m/%d/%Y')::DATE AS ${column}`,
           ),
           ...ADDRESS_COLUMNS.map(([source, column]) => `${trimmed(source)} AS ${column}`),
-          `list_filter([${history}], lambda v: v IS NOT NULL) AS vote_history`,
           `CAST(? AS DATE) AS list_date`,
         ].join(', ') +
         ` FROM ${RAW_VOTERS}`,
@@ -138,6 +143,14 @@ export async function readSource(db: Database, path: string, listDate?: IsoDate)
     );
   }
   return { sourceName, headerProblems, listDate: date };
+}
+
+/** Write a list to `to`, gzipped, without LEFT_OUT_COLUMNS and otherwise as it is: every value quoted. */
+export async function writeKeptColumns(db: Database, from: string, to: string): Promise<void> {
+  await db.run(
+    `COPY (SELECT ${KEPT_COLUMNS.map((c) => `"${c}"`).join(', ')} FROM read_csv(${sqlLiteral(from)}, header = true, all_varchar = true, quote = '"')) ` +
+      `TO ${sqlLiteral(to)} (HEADER, QUOTE '"', FORCE_QUOTE *, COMPRESSION gzip)`,
+  );
 }
 
 /**

@@ -31,7 +31,7 @@ const RULES: { basis: Basis; title: ReactNode; place: string; strength: string; 
     title: <>The owner is registered to vote at the <DwellingTip word="dwelling" /></>,
     place: 'On the property',
     strength: 'Document',
-    text: 'A voter with the owner\'s first name and surname gives the dwelling as their residence. If the tax bill goes outside Alaska, we also require that they voted in 2024 or later, because otherwise they have probably moved away and stayed on the list.',
+    text: 'A voter with the owner\'s first name and surname gives the dwelling as their residence. If the tax bill goes outside Alaska, we also require that they registered, or updated their registration, in the two years before the list was made, because otherwise they have probably moved away and stayed on the list.',
   },
   {
     basis: 'exemption_elsewhere',

@@ -307,11 +307,10 @@ database downloads, each replaced whole by every scrape. No history.
 From the Division of Elections:
 
 - `state_voters`: every registered voter in the statewide voter list the
-  Division of Elections provides, every column, replaced whole by each load:
-  `voter_id` (the Division's number), name, `party`, `district_precinct`,
+  Division of Elections provides, without party and voting history, replaced whole by each load:
+  `voter_id` (the Division's number), name, `district_precinct`,
   registration dates, residence address (`PRIVATE` when confidential),
-  mailing address, `gender`, `vote_history` (a list, most recent first) and
-  `list_date`. See
+  mailing address, `gender` and `list_date`. See
   [`packages/voters-scraper/README.md`](../packages/voters-scraper/README.md).
 - `former_state_voters`: the last row of each voter who has left the list;
   `list_date` is the last list with them.
@@ -393,6 +392,8 @@ in the text; nothing here is cleaned up for a model.
   are the one amount asked, of all the post states in
   `facebook_offer_prices`: of those at least 30% of the largest, the most
   repeated, then the first. The largest itself is often a move-in total.
+  Both are as posted and can be implausible, such as a sale price that is a
+  placeholder: set a range before averaging them, as the price model does.
 
 ## Curated
 
@@ -542,6 +543,8 @@ time. Each fact has `decided_on`, `decided_by` and `note`:
 - `curated_lodging_decisions`: `seq`, `source` (`listing` or `host`),
   `source_id`, `verdict` (`is`, `is_not`), `lodging_id`, `decided_on`,
   `decided_by`, `note`.
+- `curated_listing_campsites`: whether a `listing_id` is a campsite: `verdict`
+  (`is`, `is_not`), where Airbnb's building type is missing or wrong.
 - `curated_dwelling_file_loads`: one row per load, with the git commit.
 
 Views:
@@ -549,9 +552,14 @@ Views:
 - `listing_lodgings` *(view)*: one row per listing in a lodging, with the
   lodging's name, kind and parcel and `linked_by`: `listing` or `host` for a
   decision, `airbnb_type` for a listing Airbnb types as a hotel or hostel that
-  shows no registration. The latest decision holds, and one about a listing
-  outranks one about its host. Only a registration
-  it shows or was matched to places one in a dwelling.
+  shows no registration, `parcel` for one whose registration is at a lodging's
+  parcel. The latest decision holds, and one about a listing
+  outranks one about its host.
+- `listing_non_dwellings` *(view)*: listings of something that is not a
+  dwelling, by `kind`: `lodging` (in `listing_lodgings`) or `campsite` (an RV,
+  tent, yurt, dome, boat or the like, by Airbnb's building type or a reviewer).
+- `registration_non_dwellings` *(view)*: the same for registrations: at a
+  lodging's parcel, or covering only listings that are not dwellings.
 - `registration_addresses` *(view)*: each registration's
   `registered_address` as `street`, `unit` (the unit designator: `APT 1`,
   `#501`, `Unit:COND 5B` give `1`, `501`, `5B`) and `room` (`ROOM 4`,
@@ -586,7 +594,9 @@ Views:
   `parcel_over` (more dwellings identified on a parcel than living units),
   `several_whole_listings`, `listing_only`.
 - `parcel_dwellings` *(view)*: every parcel with its `living_units` (1 for a
-  condo or house where the Muni gives the count of its whole development),
+  condo or house where the Muni gives the count of its whole development, 0 on
+  bare land, and at a recorded lodging 0, or 1 where its owner claims a homeowner
+  exemption),
   `dwellings` (its living units, or those identified if more),
   `dwellings_identified`, `dwellings_unidentified`, `dwellings_over` (how many
   more are identified than counted), and those identified by STR status.

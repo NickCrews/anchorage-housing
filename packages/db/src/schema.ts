@@ -879,8 +879,6 @@ const stateVotersColumns = {
   voterId: varchar('voter_id').primaryKey(),
   // UN: '*' or '?' on some voters; the file does not say what it marks.
   un: varchar('un'),
-  // PARTY: the party code, 'R', 'D', 'N' (nonpartisan), 'U' (undeclared), ....
-  party: varchar('party'),
   // DP: house district and precinct, '23-825'.
   districtPrecinct: varchar('district_precinct'),
   lastName: varchar('last_name'),
@@ -905,9 +903,6 @@ const stateVotersColumns = {
   mailingZip: varchar('mailing_zip'),
   mailingCountry: varchar('mailing_country'),
   gender: varchar('gender'),
-  // VH1..VH16, most recent first, without the empty ones: the elections the
-  // voter voted in and how, as the Division codes them ('24GENR E').
-  voteHistory: varcharList('vote_history'),
   // The date the Division produced the list.
   listDate: day('list_date').notNull(),
 };
@@ -915,8 +910,8 @@ const stateVotersColumns = {
 /**
  * One row per registered voter in the State of Alaska's statewide voter
  * list, as the Division of Elections provides it (a CSV, on request, for a
- * fee), as of the last load, which replaces every row. Every column of the
- * file is kept. Text is trimmed at both ends and '' is NULL; dates are the
+ * fee), as of the last load, which replaces every row. Party and voting
+ * history are left out; every other column is kept. Text is trimmed at both ends and '' is NULL; dates are the
  * file's MM/DD/YYYY as dates.
  */
 export const stateVoters = pgTable('state_voters', stateVotersColumns);
@@ -1474,6 +1469,17 @@ export const curatedListingRegistrations = pgTable(
   },
   (t) => [primaryKey({ columns: [t.listingId, t.registrationId] })],
 );
+
+/**
+ * `curated/dwellings/listing_campsites.csv`: a listing is ('is') or is not
+ * ('is_not') an RV, a tent or the like, whatever its Airbnb type.
+ */
+export const curatedListingCampsites = pgTable('curated_listing_campsites', {
+  listingId: id('listing_id').primaryKey(),
+  // FACT_VERDICTS
+  verdict: varchar('verdict').notNull(),
+  ...reviewed,
+});
 
 /**
  * `curated/dwellings/lodgings.csv`: each hotel, motel, inn, hostel or other lodging a

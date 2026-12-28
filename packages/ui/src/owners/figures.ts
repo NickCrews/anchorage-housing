@@ -73,10 +73,6 @@ export interface Data {
   stock: Map<string | null, number>;
 }
 
-/** Households in the Municipality of Anchorage, 2020 to 2024. */
-export const HOUSEHOLDS = 108_597;
-export const HOUSEHOLDS_URL = 'https://www.census.gov/quickfacts/fact/table/anchoragemunicipalitycountyalaska/PST045224';
-
 /** A group of listed dwellings: the ones in `area` that are of `kind`. */
 export interface Pick {
   area: string;

@@ -50,7 +50,7 @@ async function seedOwners(db: Database): Promise<void> {
     cohosts: n === DANA ? [{ host_profile_id: LARGE, name: 'Aurora' }] : [],
   })));
   await db.appendRows(airbnbHostObservations, [{ hostId: 4n, scrapeDate: latest, name: 'Dana', profileReadOk: true }, { hostId: 5n, scrapeDate: latest, name: 'Aurora', profileReadOk: true }]);
-  const voter = { districtPrecinct: '1-100', mailingCity: 'ANCHORAGE', mailingState: 'AK', voteHistory: ['24GENR P'], listDate: '2026-04-08' };
+  const voter = { districtPrecinct: '1-100', mailingCity: 'ANCHORAGE', mailingState: 'AK', listDate: '2026-04-08' };
   await db.appendRows(stateVoters, [
     { ...voter, voterId: '1', firstName: 'DANA', lastName: 'DOE', residenceAddress: '4  MAIN ST', residenceCity: 'ANCHORAGE', mailingAddress1: '9 PINE ST' },
     { ...voter, voterId: '2', firstName: 'PAT', lastName: 'POE', residenceAddress: 'PRIVATE', residenceCity: null, mailingAddress1: 'PO BOX 77' },
