@@ -6,9 +6,9 @@ was stored in the database.
 **Summary:** Vrbo's listing pages can be read with the client airbnb-dlp uses,
 and fit the listing model well. They give the Muni's registration id and, on all
 five, a map pin on the registered parcel. They do not fit the host model: a host
-has a name but no account id, and there are no co-hosts. Still unknown: how to
-find every listing in the Muni, whether calendars and reviews can be read, and
-whether a full scrape would be challenged.
+has a name but no account id, and there are no co-hosts. The same client was
+challenged on a landing page, so there is no known way to find every listing in the
+Muni, and the calendar and review requests are known but untested.
 
 ## Size
 
@@ -50,7 +50,7 @@ AMC 10.90.020 requires the id on every hosting platform.
 | Route | Finding |
 | --- | --- |
 | Plain requests (curl) | From a cloud container, every vrbo.com page tried except `robots.txt` gave HTTP 429 and a "Bot or Not?" page, on the first request. |
-| impit, with Chrome's TLS fingerprint | From the same container, five listing pages of five requested gave HTTP 200, 8 seconds apart, with no challenge. This is airbnb-dlp's transport. Search pages, larger volumes and GitHub's runners were not tried. |
+| impit, with Chrome's TLS fingerprint | From the same container, five listing pages of five requested gave HTTP 200, 8 seconds apart, with no challenge. This is airbnb-dlp's transport. Later the same day, the first request of a second run, for the `anchorage-borough` landing page, gave HTTP 429 and "Bot or Not?", and the run stopped. That run also kept cookies, so the page, the cookies or the address may be the cause. Search pages, sitemaps and GitHub's runners were not tried. |
 | `robots.txt` | Disallows `/search?` for general bots. Listing pages are not disallowed. |
 | Terms | The site license excludes scraping, data mining, robots and spiders (read through a search result; the page itself is challenged). |
 | Expedia's XAP partner API | Has weekly files of Vrbo properties, with manager names, but is limited to approved partners, and its [terms](https://developers.expediagroup.com/xap-apis/api/resources/terms-and-conditions) say "not share or redistribute our API or Travel Content to any third party". Unusable for a public database without a separate agreement. |
@@ -61,6 +61,29 @@ Airbnb's [terms](https://www.airbnb.com/help/article/2908) also forbid "bots,
 crawlers, scrapers, or other automated means", so terms do not separate the two
 sites. A Vrbo client should keep airbnb-dlp's limits: a slow pace, no proxies or
 IP rotation, no solving challenges, and stopping at the first one.
+
+### Existing clients
+
+None found that does what airbnb-dlp does. Searched npm by keyword, PyPI by likely
+names, and the web:
+
+- Paid APIs: SerpApi, StayingAPI, ScraperCompany and Apify actors.
+- `@striderlabs/mcp-vrbo` (npm) drives a browser by guessed CSS selectors, and is
+  built around logging in to book.
+- `2scraper/vrbo-scraper` (GitHub, seen only in search results) covers search and
+  property pages, using proxies and a CAPTCHA-solving service.
+- `homeaway` and `homeaway-sdk` (npm) are clients of the old HomeAway API, last
+  released in 2018. `ridiculous/vrbo-calendar-scraper` (Ruby) has examples from 2015.
+
+### Calendar and review requests
+
+Read from the JavaScript the listing page loads, not tried. Both are GraphQL POSTs,
+whose `propertyId` or `eid` is the Expedia id, not the one in the URL:
+
+- `PropertyRatesDateSelectorQuery`: each day's `available`, `displayPrice`,
+  `checkinValidity`, `checkoutValidity`, and minimum and maximum stay.
+- `ReviewsQuery`: pages of reviews by `startIndex` and `size`, each with an `id` and
+  `submissionTimeLocalized`.
 
 ## Fit with the Airbnb model
 
@@ -77,7 +100,7 @@ is from sample output published by two Apify actors
 | Pin | Better | On all five, 1 to 16 m from the centroid of the registered parcel. Airbnb's pins for two of the same homes are marked approximate. No field seen says whether a Vrbo pin is exact. The page also has the city's coordinates, which are not the listing's. |
 | Listing id | Needs care | The id in the URL can end in letters (`4737753ha`), which a BIGINT cannot hold. Numeric ones are in the same range as old Airbnb ids, so they can collide. Each property also has a numeric Expedia id (`91911568`), which would fit. |
 | Registration | Good | Same id, usually in the description. |
-| Calendar | Not verified | memo23's sample has availability and minimum stay by night, plus a price Airbnb lacks. mlg14 says it could not get calendars. |
+| Calendar | Good on paper | The page's own query has availability, minimum stay and a price by day. memo23's sample has the same. mlg14 says it could not get calendars. |
 | Quote | Good | The page prices a stay that Vrbo picks: a total and an average per night. Other dates were not tried. |
 | Reviews | Not verified | Posting date, and "Stayed 2 nights in May 2026" where Airbnb gives one of four labels. |
 | Host | Poor | A name, sometimes with a surname, and a photo, but no account id. The two listings by Evolve, a management company, name it differently (`Evolve`, `Evolve Vacation Rental Network`) but share a `partner_profile/<uuid>` in the photo's URL, which may identify a manager. The other hosts' photo URLs name the listing instead. |
@@ -117,8 +140,9 @@ piece of work.
 
 ## Next steps
 
-1. Find how to list every Vrbo rental in the Muni. `robots.txt` disallows
-   `/search?`, so look first at the landing pages and sitemaps.
+1. Find how to list every Vrbo rental in the Muni without meeting a challenge.
+   `robots.txt` disallows `/search?` and names no sitemap. Without this there is no
+   scraper, only a way to re-read listings already known.
 2. Try the calendar and review requests on the same five listings.
 3. Read about 50 listings found without using their ids. Measure how many show
    one, how many are also on Airbnb, and how close the pins are.
