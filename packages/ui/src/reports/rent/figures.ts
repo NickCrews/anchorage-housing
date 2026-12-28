@@ -138,7 +138,3 @@ export const bandOf = (relative: number) => (relative >= 1 + NEAR ? 'more' : rel
 
 /** HUD's Fair Market Rents for one number of bedrooms, oldest first. */
 export const fairRents = (fmr: FmrRow[], bedrooms: number) => fmr.filter((r) => r.bedrooms === bedrooms).toSorted((a, b) => a.fiscal_year - b.fiscal_year);
-
-/** The share of income a home can take and still count as affordable, by HUD's standard. */
-export const AFFORDABLE = 0.3;
-export const incomeFor = (rent: number) => (12 * rent) / AFFORDABLE;

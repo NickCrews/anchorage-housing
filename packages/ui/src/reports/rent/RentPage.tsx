@@ -12,7 +12,7 @@ import { AD_POSTS_SQL, type AdPost } from '../../queries/offers';
 import { Bars, Columns, Spreads } from '../charts';
 import { quantile, SIZES, spread } from '../dwellings';
 import { Chart, Part, Report, Stat, Stats } from '../Report';
-import { AFFORDABLE, adsOf, bySize, fairRents, incomeFor, relativeBy, ROOM, type Ad, type Kind } from './figures';
+import { adsOf, bySize, fairRents, relativeBy, ROOM, type Ad, type Kind } from './figures';
 import { adCount, difference } from './words';
 import { AdGrid } from './AdGrid';
 import { PlaceList, RentMap } from './Places';
@@ -22,7 +22,6 @@ const SECTIONS = [
   { id: 'place', name: 'Neighborhood' },
   { id: 'kind', name: 'Kind of home' },
   { id: 'years', name: 'Over the years' },
-  { id: 'income', name: 'Income' },
   { id: 'ads', name: 'Every ad' },
 ];
 
@@ -81,7 +80,6 @@ const Figures: FC<{ homes: Ad[]; rooms: Ad[]; fmr: FmrRow[]; posts: AdPost[] }> 
       <Neighborhoods homes={homes} posts={posts} area={area} onArea={setArea} />
       <Kinds homes={homes} />
       <Years fmr={fmr} />
-      <Income homes={homes} />
       <EveryAd ads={ads} area={area} onArea={setArea} />
     </>
   );
@@ -280,37 +278,6 @@ const Years: FC<{ fmr: FmrRow[] }> = ({ fmr }) => {
           name="HUD's Fair Market Rent by fiscal year"
           format={(n) => money(n)}
           columns={years.map((r) => ({ key: r.fiscal_year, value: r.fair_market_rent, label: `’${String(r.fiscal_year).slice(2)}`, title: `Fiscal year ${r.fiscal_year}`, lines: `${money(r.fair_market_rent)} a month.` }))}
-        />
-      </Chart>
-    </Part>
-  );
-};
-
-const Income: FC<{ homes: Ad[] }> = ({ homes }) => {
-  const sizes = useMemo(() => bySize(homes), [homes]);
-  const two = sizes.find((s) => s.key === SIZES[2]);
-  return (
-    <Part
-      id="income"
-      title="What income does that take?"
-      info={
-        <p>
-          By HUD's standard, a home is affordable when rent and utilities take no more than {pct1(AFFORDABLE)} of a household's income before tax. We divide a year of the middle rent by that share. Where the tenant also pays utilities, it takes more.
-        </p>
-      }
-      answer={
-        <p>
-          HUD calls a home affordable when it takes no more than {pct1(AFFORDABLE)} of income before tax.
-          {two && ` By that standard, the middle rent asked for 2 bedrooms takes an income of ${money(incomeFor(middleRent(two.ads)))} a year.`} The standard is a rule of thumb, and households differ in what they can spare.
-        </p>
-      }
-    >
-      <Chart title={`Yearly income at which the middle rent is ${pct1(AFFORDABLE)} of it, by size`}>
-        <Bars
-          rows={sizes.map(({ key, ads }) => {
-            const rent = middleRent(ads);
-            return { key, name: key, value: incomeFor(rent), text: money(incomeFor(rent)), tip: `The middle rent asked is ${money(rent)} a month, or ${money(12 * rent)} a year.` };
-          })}
         />
       </Chart>
     </Part>

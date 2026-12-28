@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { offerRowsSql, type OfferRow } from '@anchorage-housing/price-model/rows';
 
 import { AD_POSTS_SQL } from '../src/queries/offers';
-import { adsOf, bandOf, bySize, fairRents, gridOf, incomeFor, NO_SIZE, OTHER_BUILDING, relativeBy, ROOM, sizeOfAd } from '../src/reports/rent/figures';
+import { adsOf, bandOf, bySize, fairRents, gridOf, NO_SIZE, OTHER_BUILDING, relativeBy, ROOM, sizeOfAd } from '../src/reports/rent/figures';
 import { openSite } from './site';
 
 let next = 0;
@@ -95,10 +95,6 @@ it('has every ad once in the table, by size and building', () => {
 it('orders Fair Market Rents by year', () => {
   const row = (fiscal_year: number, bedrooms: number) => ({ fiscal_year, bedrooms, fair_market_rent: 1000 });
   expect(fairRents([row(2027, 2), row(2026, 2), row(2026, 1)], 2).map((r) => r.fiscal_year)).toEqual([2026, 2027]);
-});
-
-it('works out the income a rent takes 30% of', () => {
-  expect(incomeFor(1500)).toBeCloseTo(60_000);
 });
 
 it('reads the offers from the site’s database', async () => {
