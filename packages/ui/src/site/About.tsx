@@ -119,6 +119,10 @@ export const About: FC = () => (
           housing crisis, I was frustrated by the lack of public, reliable, comprehensive, recent and detailed data on the
           housing market in Anchorage, so I built this.
         </p>
+        <p>
+          This is a personal project, not the Board's, and all views on the site are my own. I have no financial ties to
+          short-term rentals.
+        </p>
       </Section>
 
       <Section title="Where the data comes from">
