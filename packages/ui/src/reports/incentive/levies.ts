@@ -1,10 +1,16 @@
 /**
  * What property is taxed in each part of the Muni, for the year in `LEVY_YEAR`. Update all of it together.
  *
- * Rates are the Muni's levies from AO 2026-43, and the school district's. What each area's
+ * Rates are from the Muni's table for each tax district (`MILL_LEVY_TABLE`), which AO 2026-43
+ * sets for the Muni's own levies and AO 2026-44 for the school district's. What each area's
  * property is worth to the tax collector is summed from the Muni's parcel records.
  */
 export const LEVY_YEAR = 2026;
+
+export const MILL_LEVY_TABLE = 'https://www.muni.org/Documents/Departments/Finance/Treasury/Property%20Taxes/Real%20Estate%20Property%20Taxes/2026%20Mill%20Levy%20Table.pdf';
+/** How the school district's rate is worked out: its tax need, divided by the taxable value of the whole Muni. */
+export const SCHOOL_TAX_CALCULATION =
+  'https://www.muni.org/Documents/Departments/Management%20and%20Budget/Operating%20Budgets/2026%20Revised%20Operating%20Budget/Web-06%20-%20ASD%20Documents%20and%20Tax%202026%201Q.pdf';
 
 /** Mills: dollars a year for each $1,000 of taxable value. */
 export const SCHOOL_MILLS = 6.32;
@@ -26,14 +32,15 @@ export interface PlaceTax {
 export const PLACES: Record<Place, PlaceTax> = {
   // One levy pays for Girdwood's fire, roads, parks and police contract.
   girdwood: { name: 'Girdwood', localMills: 5.34, taxable: 1_029_000_000, home: 589_300 },
-  // Police 3.64, fire 2.27, roads 2.24, parks 0.67. The Hillside's own road districts are counted at these rates too.
-  bowl: { name: 'Anchorage Bowl', localMills: 8.82, taxable: 34_314_000_000, home: 288_700 },
+  // Police 3.64, fire 2.27, roads 2.24, parks 0.67, Chugach State Park access 0.01. The Hillside's own road districts are counted at these rates too.
+  bowl: { name: 'Anchorage Bowl', localMills: 8.83, taxable: 34_314_000_000, home: 288_700 },
   // Police 3.64, fire 2.27, roads 2.10, parks 1.01.
   north: { name: 'Eagle River and Chugiak', localMills: 9.02, taxable: 4_924_000_000, home: 321_750 },
   turnagain: { name: 'Turnagain Arm', localMills: 0.16, taxable: 99_000_000, home: 485_050 },
 };
 
-export const MUNI_TAXABLE = Object.values(PLACES).reduce((sum, p) => sum + p.taxable, 0);
+/** The Muni's own figure, from `SCHOOL_TAX_CALCULATION`. It is more than the places add up to, since it also counts property that is not on a parcel, such as business equipment. */
+export const MUNI_TAXABLE = 43_859_437_334;
 
 /** The most the Girdwood Valley Service Area may levy (AMC 27.30.020). */
 export const GIRDWOOD_MAX_MILLS = 6;
