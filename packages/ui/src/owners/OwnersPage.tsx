@@ -92,7 +92,7 @@ export const OwnersPage: FC<{ search: GroupsSearch }> = ({ search }) => (
     page={OWNERS_REPORT_PAGE}
     search={search}
     sections={SECTIONS}
-    title="Who owns STRs?"
+    title="Who owns short-term rentals?"
     info={
       <InfoDialog title="What the counts include">
         <Counted />
@@ -104,7 +104,7 @@ export const OwnersPage: FC<{ search: GroupsSearch }> = ({ search }) => (
         you can compare neighborhoods or kinds of dwellings side by side. The {how('methodology')} explains how we match owners and operators and work out where they live.
         What the dwellings earn is in{' '}
         <Link to={EARNINGS_REPORT_PAGE} className="text-foreground underline">
-          How much do STRs earn?
+          How much do short-term rentals earn?
         </Link>
       </>
     )}

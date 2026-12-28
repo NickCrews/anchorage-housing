@@ -1,7 +1,7 @@
 # `@anchorage-housing/voters-scraper`
 
 The voter list load: copies the State of Alaska's statewide voter list into
-`state_voters`, without party and voting history. It is a list of people with
+`state_voters`, every voter, without party, gender or voting history. It is a list of people with
 where they live and where they get mail, which the review of names matches
 owners and hosts against. Like `packages/parcels-scraper` it keeps only the
 current state: each load replaces the table. Voters who leave the list are
@@ -10,6 +10,7 @@ kept in `former_state_voters`.
 - `scrape.ts`: the load: read the file, check it, replace the table
 - `store.ts`: reading the CSV, the write and the run log
 - `checks.ts`: the checks the file must pass before the table is replaced
+- `strip.ts`: writes the Division's file to `voter_lists/` without the columns left out
 
 ```sh
 pnpm scrape voters --source packages/voters-scraper/voter_lists/voterlist20260408.csv.gz
@@ -19,8 +20,8 @@ pnpm scrape voters --source ~/voters.csv --list-date 2026-04-08 --db /tmp/scratc
 ## The source
 
 The Division of Elections provides the list as a CSV on request, for a $20
-fee. There is no URL to fetch on a schedule: the list is committed, gzipped,
-to [`voter_lists/`](voter_lists/README.md) without party and voting history. The file name carries the date
+fee. There is no URL to fetch on a schedule: the list is stripped and committed, gzipped,
+to [`voter_lists/`](voter_lists/README.md). The file name carries the date
 the Division produced it (`voterlist20260408.csv`); `--list-date` gives it
 when the name does not. The 2026-04-08 list has 593,241 voters.
 
@@ -35,8 +36,10 @@ when the name does not. The 2026-04-08 list has 593,241 voters.
 | `DIST_DATE` | `district_date` | when the voter was placed in the current district |
 | `RESIDENCE_ADDRESS`, `_CITY`, `_ZIP` | `residence_address`, ... | `PRIVATE`, with no city or zip, for 84,607 voters whose residence is confidential |
 | `MAILING_ADDRESS1` to `3`, `_CITY`, `_STATE`, `_ZIP`, `_COUNTRY` | `mailing_address1`, ... | 25,333 mail outside Alaska; 1,470 abroad |
-| `GENDER` | `gender` | |
-| `PARTY`, `VH1` to `VH16` | none | party and voting history, left out of the database and of the committed file |
+
+`PARTY`, `GENDER` and `VH1` to `VH16`, the voting history, are never stored or
+committed: nothing here needs them, and the repository and the database are
+public.
 
 Text is trimmed at both ends and an empty value is NULL. Spaces inside a
 value are kept: residence addresses have two after the house number
@@ -52,8 +55,7 @@ value are kept: residence addresses have two after the house number
 
 The checks:
 
-- the header is the Division's columns, in order, with or without party and
-  voting history;
+- the header is the Division's columns, in order, or those a stripped file keeps;
 - the list has a date;
 - at least 450,000 voters;
 - every voter number is present and unique;
@@ -69,5 +71,6 @@ and publishes the database.
 ## Tests
 
 `test/scrape.test.ts` writes CSV files shaped like the Division's and loads
-them: the columns, trimming and dates, and each failed check
-leaving the table empty. No network.
+them: the columns, trimming and dates, a stripped file loading as the full one
+does, and each failed check leaving the table empty. It also reads the header of
+each file in `voter_lists/`, which must have no column left out. No network.

@@ -84,7 +84,6 @@ function voter(v: VoterParts) {
     mailingState: 'AK',
     mailingZip: v.mailingZip ?? '99587',
     mailingCountry: null,
-    gender: null,
     listDate: '2026-04-08',
   };
 }

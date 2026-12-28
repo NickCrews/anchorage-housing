@@ -902,7 +902,6 @@ const stateVotersColumns = {
   mailingState: varchar('mailing_state'),
   mailingZip: varchar('mailing_zip'),
   mailingCountry: varchar('mailing_country'),
-  gender: varchar('gender'),
   // The date the Division produced the list.
   listDate: day('list_date').notNull(),
 };
@@ -910,8 +909,8 @@ const stateVotersColumns = {
 /**
  * One row per registered voter in the State of Alaska's statewide voter
  * list, as the Division of Elections provides it (a CSV, on request, for a
- * fee), as of the last load, which replaces every row. Party and voting
- * history are left out; every other column is kept. Text is trimmed at both ends and '' is NULL; dates are the
+ * fee), as of the last load, which replaces every row. Party, gender and voting
+ * history are left out: nothing here needs them, and the database is public. Text is trimmed at both ends and '' is NULL; dates are the
  * file's MM/DD/YYYY as dates.
  */
 export const stateVoters = pgTable('state_voters', stateVotersColumns);

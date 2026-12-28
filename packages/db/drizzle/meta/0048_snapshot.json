@@ -1,5 +1,5 @@
 {
-  "id": "424ef835-d93d-4606-8dc2-000c00a7467f",
+  "id": "1457cc47-b783-49c1-b41c-03e6e26708f6",
   "prevId": "0eaca097-2db8-4bd5-88c0-52f239c72ebf",
   "version": "7",
   "dialect": "postgresql",
@@ -841,49 +841,6 @@
           "name": "name_key",
           "type": "varchar",
           "primaryKey": true,
-          "notNull": true
-        },
-        "decided_on": {
-          "name": "decided_on",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "decided_by": {
-          "name": "decided_by",
-          "type": "varchar",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "note": {
-          "name": "note",
-          "type": "varchar",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.curated_listing_campsites": {
-      "name": "curated_listing_campsites",
-      "schema": "",
-      "columns": {
-        "listing_id": {
-          "name": "listing_id",
-          "type": "bigint",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "verdict": {
-          "name": "verdict",
-          "type": "varchar",
-          "primaryKey": false,
           "notNull": true
         },
         "decided_on": {
@@ -2759,12 +2716,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "gender": {
-          "name": "gender",
-          "type": "varchar",
-          "primaryKey": false,
-          "notNull": false
-        },
         "list_date": {
           "name": "list_date",
           "type": "date",
@@ -4520,12 +4471,6 @@
         },
         "mailing_country": {
           "name": "mailing_country",
-          "type": "varchar",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "gender": {
-          "name": "gender",
           "type": "varchar",
           "primaryKey": false,
           "notNull": false

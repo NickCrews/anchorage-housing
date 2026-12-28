@@ -13,12 +13,13 @@ run in the browser with
 | --- | --- |
 | the site's root | the homepage: what the project is, and a card for the explorer and each report |
 | `/explore/<type>` | the explorer, with that record type's table open: `listings`, `dwellings`, `registrations`, `parcels`, `hosts`, `people`, `companies`, `filings` or `voters` |
-| `/reports/where` | "Where are STRs?": neighborhoods, buildings, sizes, use, nights and starting years, [below](#the-reports-on-dwellings) |
-| `/reports/owners-and-operators` | "Who owns STRs?", [below](#the-owners-and-operators-report) |
-| `/reports/earnings` | "How much do STRs earn?": prices, occupancy, earnings, long-term rent, and which earn most, [below](#the-reports-on-dwellings) |
-| `/reports/economy` | "How do STRs affect the economy?": visitors, what they pay, room tax and housing, [below](#the-reports-on-dwellings) |
+| `/reports/where` | "Where are short-term rentals?": neighborhoods, buildings, sizes, use, nights and starting years, [below](#the-reports-on-dwellings) |
+| `/reports/owners-and-operators` | "Who owns short-term rentals?", [below](#the-owners-and-operators-report) |
+| `/reports/earnings` | "How much do short-term rentals earn?": prices, occupancy, earnings, long-term rent, and how earnings vary, [below](#the-reports-on-dwellings) |
+| `/reports/economy` | "How do short-term rentals affect the economy?": visitors, what they pay, room tax and housing, [below](#the-reports-on-dwellings) |
 | `/reports/policy` | how many dwellings example rules would affect, [below](#the-example-rules-page) |
 | `/reports/tax-incentive` | what a tax incentive to rent long-term would do, [below](#the-tax-incentive-page) |
+| `/reports/rent` | "How much is rent?": asking rents by size, neighborhood and kind of building, and HUD's Fair Market Rents by year, [below](#the-rent-report) |
 | `/reports/registrations` | the listings with a registration problem, [below](#the-registrations-report). `#case-53815925` after it opens that listing's case, and `#about` explains the page |
 | `/about` | the sources, how to use the database with an AI agent (`/about#ai`), what is estimated, privacy and contact |
 | `/about/booking` | how bookings and earnings are estimated and tested, with interactive figures |
@@ -169,8 +170,8 @@ Other maps put a listing at its registered address.
 
 ## The reports on dwellings
 
-"Where are STRs?", "How much do STRs earn?" and "How do STRs affect the
-economy?" are written for the general public, including the people who own and run
+"Where are short-term rentals?", "How much do short-term rentals earn?" and "How do short-term rentals
+affect the economy?" are written for the general public, including the people who own and run
 short-term rentals. They describe what the records show and take no side: no
 conclusions about effects the data doesn't measure, and no individual named.
 "What can't we say?" in the economy report lists what is missing.
@@ -267,8 +268,8 @@ exemption on the dwelling's parcel down to the city on the tax bill. The methodo
 how often two kinds of evidence agree, so change it along with the SQL.
 
 Owners are matched to the voter list by name and address, without a reviewer.
-The report's lists show the resulting place with its `evidence`, which says when
-a match was not checked, so keep the two together. Do not use these matches in a
+The report's lists show the resulting place with its `evidence`, which says whether
+a rule or an AI reviewer made the match, so keep the two together. Do not use these matches in a
 profile, which shows only the voters in `person_voters`. A voter whose
 address is private on the list is matched by name and mailing address
 (`who_precincts`), and only their precinct is used, to say whether they live in
@@ -310,6 +311,24 @@ year, how many homes it adds, and who pays. It is in `src/reports/incentive/`.
   `policy=scope:muni,years:5`.
 
 Groups of fewer than ten dwellings are not counted out, as in the owners report.
+
+## The rent report
+
+"How much is rent?" describes long-term asking rents, in `src/reports/rent/`. It
+counts **advertisements** in Facebook posts, not dwellings, after the same choices of
+which to believe as the price model (`prepare` in
+[`packages/price-model`](../price-model/README.md)), so a repost counts once. The report also counts once the ads in one
+neighborhood that differ only in their words (`withoutRepeats`), which the model keeps. It shows
+what was asked and models nothing. What asking rents leave out is behind the "i" under
+the opening figures.
+
+Neighborhoods and kinds of dwelling differ in how large their homes are, so they
+are compared by each rent over the middle rent for its number of bedrooms
+(`figures.ts`). The map has the ads with an address, colored the same way. Picking a
+neighborhood in the list beside it moves the map and picks it for the table at the
+end, which has every ad as a dot by bedrooms and kind of building (`AdGrid.tsx`).
+A cell opens its ads in `RecordList`. The posts are not charted by month, because which were read, and how
+many, differs by month. The change over the years is HUD's.
 
 ## Estimates
 

@@ -2,6 +2,7 @@ import { useState, type FC, type ReactNode } from 'react';
 
 import { anchorAt, ChartTip, type TipAnchor } from '../components/ChartTip';
 import { InfoTip } from '../components/InfoTip';
+import { int } from '../format';
 import type { Dwelling } from '../owners/figures';
 import { useDwellingList } from './lists';
 import { scaleTo } from './scale';
@@ -89,12 +90,19 @@ export interface SpreadRow extends RowBase {
   middle: number;
   high: number;
   text: string;
+  /** How many values it is over, when it has no `dwellings`. */
+  count?: number;
   /** Another amount to compare the middle with. */
   other?: number;
 }
 
 /** The middle half of each row's values as a band, with the middle one as a dot. */
-export const Spreads: FC<{ rows: SpreadRow[]; format: (n: number) => string; other?: string }> = ({ rows, format, other }) => {
+export const Spreads: FC<{ rows: SpreadRow[]; format: (n: number) => string; other?: string; noun?: { one: string; many: string } }> = ({
+  rows,
+  format,
+  other,
+  noun = { one: 'dwelling', many: 'dwellings' },
+}) => {
   const { top, ticks } = scaleTo(Math.max(...rows.map((r) => Math.max(r.high, r.other ?? 0)), 1));
   const at = (n: number) => `${(100 * n) / top}%`;
   const { shown, more } = useFirst(rows);
@@ -104,7 +112,7 @@ export const Spreads: FC<{ rows: SpreadRow[]; format: (n: number) => string; oth
         <div key={row.key} className={rowClass}>
           <span className="text-sm">
             {row.name}
-            {row.dwellings && <span className="text-muted-foreground ml-1.5 text-xs tabular-nums">{row.dwellings.length}</span>}
+            {(row.dwellings || row.count !== undefined) && <span className="text-muted-foreground ml-1.5 text-xs tabular-nums">{int(row.dwellings?.length ?? row.count)}</span>}
           </span>
           <Told row={row}>
             <span className="grid grid-cols-[minmax(0,1fr)_5rem] items-center gap-3">
@@ -134,8 +142,8 @@ export const Spreads: FC<{ rows: SpreadRow[]; format: (n: number) => string; oth
         </span>
       </div>
       <div className="text-muted-foreground mt-2 flex flex-wrap gap-x-5 gap-y-1 text-xs">
-        <Key mark={<span className="h-3 w-3 rounded-full" style={{ background: BLUE }} />}>The middle dwelling</Key>
-        <Key mark={<span className="h-2 w-7 rounded-full" style={{ background: BLUE, opacity: 0.25 }} />}>The middle half of dwellings</Key>
+        <Key mark={<span className="h-3 w-3 rounded-full" style={{ background: BLUE }} />}>The middle {noun.one}</Key>
+        <Key mark={<span className="h-2 w-7 rounded-full" style={{ background: BLUE, opacity: 0.25 }} />}>The middle half of {noun.many}</Key>
         {other && <Key mark={<span className="h-4 w-1 rounded-full" style={{ background: ORANGE }} />}>{other}</Key>}
       </div>
       {more}

@@ -21,7 +21,7 @@ number.
 | To | Go to |
 | --- | --- |
 | Look around | the [explorer](https://anchoragehousing.info/explore): parcels, dwellings, listings, registrations, people and companies on one map and in linked tables |
-| See one topic | the reports on the [homepage](https://anchoragehousing.info), such as [how much short-term rentals earn](https://anchoragehousing.info/reports/earnings) |
+| See one topic | the reports on the [homepage](https://anchoragehousing.info), such as [how much short-term rentals earn](https://anchoragehousing.info/reports/earnings) or [how much rent is](https://anchoragehousing.info/reports/rent) |
 | Find listings whose registration doesn't line up with the Muni's records | the [registrations report](https://anchoragehousing.info/reports/registrations) |
 | Ask in plain words | [an AI agent](#query-it-from-an-ai-agent) connected to the database |
 | Write SQL | [the database file](#query-it-with-sql) |
@@ -43,7 +43,7 @@ Two things are built on top of the sources:
 - **Dwellings**: each one that can be told apart, and the registrations and
   listings that belong to it. The rest are counted on their parcel.
 - **People and organizations**: the people, companies and trusts behind the names in the
-  sources, as reviewers have linked them.
+  sources, as rules and AI reviewers have linked them.
 
 Sources update on their own schedules, most of them daily, and any one can
 fall behind. The homepage and the `source_freshness` view say when each was
@@ -165,9 +165,9 @@ and
 [New Orleans](https://data.nola.gov/Housing-Land-Use-and-Blight/Active-Short-Term-Rental-Licenses/ufdg-ajws/data_preview).
 
 The database also holds the State of Alaska's voter list: each voter's name,
-residence and mailing address, gender and registration dates, without party or
-voting history. The list is a public record; the
-Division provides it to anyone who asks, for a $20 fee. It is how an owner of
+residence and mailing address, precinct and registration dates. Party, gender and
+voting history are left out. The list is a public record; the
+Division of Elections provides it to anyone who asks, for a $20 fee. It is how an owner of
 record or a host is matched to a person and a primary residence. A voter
 whose residence address is confidential is listed with `PRIVATE` in its
 place. They are still matched, by name and the mailing address on the list, to
@@ -177,11 +177,10 @@ community council in the Muni or a city elsewhere, and for a confidential voter
 only the State House district the list gives, not where they get voter mail or claim a
 primary residence. Its table of voter records holds only the
 voters matched to a person on the site, with their name as listed, their
-ascension number (the Division's number for a voter) and registration date, and
-leaves out gender. The owners and operators report also
+ascension number (the Division's number for a voter) and registration date. The owners and operators report also
 matches owners to voters by name and address, without a reviewer, and lists each
 owner by name with where they likely live: at the dwelling, in the Muni,
-elsewhere in Alaska or outside it, and whether the match was checked. For an owner
+elsewhere in Alaska or outside it, and whether an AI reviewer or a rule made the match. For an owner
 linked to a confidential voter, it says only whether they live in the Muni, never at a
 dwelling. Where the name and mailing address alone suggest such a voter, it uses the
 precinct on that record only to say whether they live in the Muni, and any closer

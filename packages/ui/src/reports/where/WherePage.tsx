@@ -37,7 +37,7 @@ export const WherePage: FC = () => {
   const { data, error } = useDwellings();
   return (
     <Report
-      title="Where are STRs?"
+      title="Where are short-term rentals?"
       intro={
         <>
           The <DwellingTip /> on Airbnb in the Municipality of Anchorage: which neighborhoods and buildings they are in, how much of the year they are rented to visitors, on which nights guests come, and when they started.

@@ -1,0 +1,329 @@
+import { useMemo, useState, type FC, type ReactNode } from 'react';
+
+import { FMR_ROWS_SQL, offerRowsSql, type FmrRow, type OfferRow } from '@anchorage-housing/price-model/rows';
+
+import { InfoDialog } from '../../components/InfoDialog';
+import { Select } from '../../components/ui';
+import { int, money, pct1 } from '../../format';
+import { useRows } from '../../lib/query';
+import { MethodLink } from '../../methods/MethodLink';
+import { ALL, FEWEST, groupBy } from '../../owners/figures';
+import { AD_POSTS_SQL, type AdPost } from '../../queries/offers';
+import { Bars, Columns, Spreads } from '../charts';
+import { quantile, SIZES, spread } from '../dwellings';
+import { Chart, Part, Report, Stat, Stats } from '../Report';
+import { adsOf, bySize, fairRents, relativeBy, ROOM, type Ad, type Kind } from './figures';
+import { adCount, difference } from './words';
+import { AdGrid } from './AdGrid';
+import { PlaceList, RentMap } from './Places';
+
+const SECTIONS = [
+  { id: 'size', name: 'Size' },
+  { id: 'place', name: 'Neighborhood' },
+  { id: 'kind', name: 'Kind of home' },
+  { id: 'years', name: 'Over the years' },
+  { id: 'ads', name: 'Every ad' },
+];
+
+const RENT_ROWS_SQL = offerRowsSql(['for_rent', 'room_for_rent']);
+
+const rentsIn = (ads: Ad[]) => ads.map((a) => a.rent);
+const middleRent = (ads: Ad[]) => quantile(rentsIn(ads), 0.5);
+
+/** What landlords ask of long-term tenants. */
+export const RentPage: FC = () => {
+  const offers = useRows<OfferRow>(RENT_ROWS_SQL);
+  const fmr = useRows<FmrRow>(FMR_ROWS_SQL);
+  const posts = useRows<AdPost>(AD_POSTS_SQL);
+  const ads = useMemo(() => adsOf(offers.rows), [offers.rows]);
+  const loaded = !offers.isLoading && !fmr.isLoading && !posts.isLoading;
+  return (
+    <Report
+      title="How much is rent?"
+      intro={
+        <>
+          What landlords ask for homes rented long-term in the Municipality of Anchorage, from advertisements on Facebook, next to the rents the U.S. Department of Housing and Urban Development (HUD) sets for its programs. No public record shows what
+          tenants pay.
+        </>
+      }
+      sections={SECTIONS}
+      loading="Reading the advertisements"
+      error={offers.error?.message ?? fmr.error?.message ?? posts.error?.message ?? null}
+    >
+      {loaded && (ads.homes.length < FEWEST ? <p className="mt-8">The database holds too few advertisements to say.</p> : <Figures homes={ads.homes} rooms={ads.rooms} fmr={fmr.rows} posts={posts.rows} />)}
+    </Report>
+  );
+};
+
+const Figures: FC<{ homes: Ad[]; rooms: Ad[]; fmr: FmrRow[]; posts: AdPost[] }> = ({ homes, rooms, fmr, posts }) => {
+  /** The neighborhood picked on the map's list or over the table, which share it. */
+  const [area, setArea] = useState(ALL);
+  const ads = useMemo(() => [...rooms, ...homes], [rooms, homes]);
+  const all = spread(rentsIn(homes));
+  const two = homes.filter((a) => a.size === SIZES[2]);
+  return (
+    <>
+      <Stats>
+        <Stat value={money(all.middle)} label="a month, the middle rent asked for a whole home" note={`From ${adCount(homes.length)}`} />
+        <Stat value={`${money(all.low)}–${money(all.high)}`} label="a month for the middle half of homes" />
+        {two.length >= FEWEST && <Stat value={money(middleRent(two))} label="a month, the middle rent asked for 2 bedrooms" />}
+        {rooms.length >= FEWEST && <Stat value={money(middleRent(rooms))} label="a month, the middle rent asked for a room" note={`From ${adCount(rooms.length)}`} />}
+      </Stats>
+      <p className="text-muted-foreground mt-6 max-w-3xl text-sm leading-relaxed">
+        These are asking rents, and what a tenant signs for can differ. Some include utilities and some don't. A home posted again counts once, as far as we can tell, at its latest rent.{' '}
+        <MethodLink method="prices">How we read the posts, and an estimate for any address</MethodLink>{' '}
+        <InfoDialog title="What to know about these rents" className="-my-2 align-middle">
+          <LeftOut />
+        </InfoDialog>
+      </p>
+      <Size ads={ads} fmr={fmr} />
+      <Neighborhoods homes={homes} posts={posts} area={area} onArea={setArea} />
+      <Kinds homes={homes} />
+      <Years fmr={fmr} />
+      <EveryAd ads={ads} area={area} onArea={setArea} />
+    </>
+  );
+};
+
+const ADS = { one: 'ad', many: 'ads' };
+
+const Size: FC<{ ads: Ad[]; fmr: FmrRow[] }> = ({ ads, fmr }) => {
+  const sizes = useMemo(() => bySize(ads), [ads]);
+  const year = Math.max(...fmr.map((r) => r.fiscal_year));
+  const fair = new Map(fmr.filter((r) => r.fiscal_year === year).map((r) => [SIZES[r.bedrooms], r.fair_market_rent]));
+  const compared = sizes.filter((s) => fair.has(s.key));
+  const above = compared.filter((s) => middleRent(s.ads) > fair.get(s.key)!);
+  const whole = sizes.filter((s) => s.key !== ROOM);
+  const [first, last] = [whole[0], whole.at(-1)];
+  return (
+    <Part
+      id="size"
+      title="What does each size cost?"
+      info={
+        <>
+          <p>The number of bedrooms is what the advertisement says. Those that don't say are left out here, as are sizes with fewer than {FEWEST} ads.</p>
+          <p>
+            HUD's Fair Market Rent is its estimate of what a renter who moved in recently pays for a home of standard quality, with utilities. It is set so that 40% of such rents are lower and 60% are higher, so the middle rent should be somewhat above it. Many asking rents
+            leave out utilities, which makes them look lower beside it than they are.
+          </p>
+        </>
+      }
+      answer={
+        first &&
+        last &&
+        first !== last && (
+          <p>
+            The middle ad asks {money(middleRent(first.ads))} for a {first.key.toLowerCase()} and {money(middleRent(last.ads))} for {last.key.toLowerCase()}. Rents vary within every size.
+            {compared.length > 0 && ` The middle rent is above HUD's Fair Market Rent for ${above.length === compared.length ? 'every size that has one' : `${above.length} of the ${compared.length} sizes that have one`}.`}
+          </p>
+        )
+      }
+    >
+      <Chart title="Monthly rent asked, by size" note="The number beside each name is how many ads it has.">
+        <Spreads
+          format={(n) => money(n)}
+          noun={ADS}
+          other={compared.length > 0 ? `HUD's Fair Market Rent, fiscal year ${year}` : undefined}
+          rows={sizes.map(({ key, ads: some }) => {
+            const { low, middle, high } = spread(rentsIn(some));
+            const hud = fair.get(key);
+            return {
+              key,
+              name: key,
+              low,
+              middle,
+              high,
+              count: some.length,
+              other: hud,
+              text: money(middle),
+              tip: `The middle one of ${adCount(some.length)} asks ${money(middle)} a month. The middle half ask between ${money(low)} and ${money(high)}.${hud ? ` HUD's Fair Market Rent is ${money(hud)}, with utilities.` : ''}`,
+            };
+          })}
+        />
+      </Chart>
+    </Part>
+  );
+};
+
+const Relative: FC<{ title: string; kinds: Kind[]; note?: ReactNode }> = ({ title, kinds, note }) => (
+  <Chart title={title} note={note}>
+    <Bars
+      mark={{ value: 1, name: 'The middle rent for the same number of bedrooms' }}
+      rows={kinds.map(({ key, ads, relative }) => ({
+        key,
+        name: key,
+        value: relative,
+        text: difference(relative),
+        note: adCount(ads.length),
+        tip: `The middle one of ${adCount(ads.length)} asks ${relative.toFixed(2)} times the middle rent for its number of bedrooms. In dollars, the middle rent is ${money(middleRent(ads))} a month over all sizes.`,
+      }))}
+    />
+  </Chart>
+);
+
+const SameSize: FC = () => (
+  <p>
+    A place with larger homes has higher rents, whatever else is true of it. So we divide each rent by the middle rent asked across the Muni for the same number of bedrooms, and show the middle of those. Only bedrooms are evened out, not the age, condition or square feet.
+  </p>
+);
+
+const Neighborhoods: FC<{ homes: Ad[]; posts: AdPost[]; area: string; onArea: (area: string) => void }> = ({ homes, posts, area, onArea }) => {
+  const places = useMemo(() => relativeBy(homes, (a) => a.place), [homes]);
+  const placed = homes.filter((a) => a.place !== null).length;
+  const [first, last] = [places[0], places.at(-1)];
+  return (
+    <Part
+      id="place"
+      title="Which neighborhoods cost more?"
+      info={
+        <>
+          <SameSize />
+          <p>
+            An ad with a street address is in the community council there. One without is in the part of town it names, so some names here, such as South Anchorage, cover several councils, and an ad is counted under one name only. Places with fewer than {FEWEST} ads are left out of the list.
+          </p>
+          <p>The map has only the ads with a street address and a number of bedrooms.</p>
+        </>
+      }
+      answer={
+        first && last && first !== last ? (
+          <p>
+            For the same number of bedrooms, rents asked are highest in {first.key} and lowest in {last.key}, among places with enough ads. Only {pct1(placed / homes.length)} of ads say where in the Muni they are, so each place rests on few of them, and small differences may be chance.
+          </p>
+        ) : (
+          <p>Too few ads say where they are.</p>
+        )
+      }
+    >
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
+        <RentMap homes={homes} posts={posts} area={area} />
+        <PlaceList places={places} area={area} onArea={onArea} />
+      </div>
+    </Part>
+  );
+};
+
+const yesNo = (value: boolean | null, yes: string, no: string) => (value === null ? 'Not stated' : value ? yes : no);
+
+const WAYS: { value: string; label: string; of: (a: Ad) => string | null }[] = [
+  { value: 'building', label: 'Building', of: (a) => a.building },
+  { value: 'furnished', label: 'Furniture', of: (a) => yesNo(a.furnished, 'Furnished', 'Unfurnished') },
+  { value: 'utilities', label: 'Utilities', of: (a) => yesNo(a.utilities, 'Some or all included', 'Not included') },
+];
+
+const Kinds: FC<{ homes: Ad[] }> = ({ homes }) => {
+  const [by, setBy] = useState('building');
+  const kinds = useMemo(() => relativeBy(homes, WAYS.find((w) => w.value === by)!.of), [homes, by]);
+  const [first, last] = [kinds[0], kinds.at(-1)];
+  return (
+    <Part
+      id="kind"
+      title="Which kinds of homes cost more?"
+      info={
+        <>
+          <SameSize />
+          <p>These are differences between groups, not effects. Homes with utilities included may differ in other ways that change the rent, for example, such as the kind of building.</p>
+        </>
+      }
+      answer={
+        first &&
+        last &&
+        first !== last && (
+          <p>
+            {difference(first.relative) === difference(last.relative)
+              ? 'Sorted this way, and for the same number of bedrooms, the middle rents asked are about the same.'
+              : `Sorted this way, and for the same number of bedrooms, rents asked are highest under “${first.key}” and lowest under “${last.key}”.`}
+          </p>
+        )
+      }
+    >
+      <div className="text-sm">
+        <Select label="Compare by" value={by} options={WAYS.map(({ value, label }) => ({ value, label }))} onChange={setBy} />
+      </div>
+      <Relative title="Rent asked against the middle for the same number of bedrooms" kinds={kinds} />
+    </Part>
+  );
+};
+
+const Years: FC<{ fmr: FmrRow[] }> = ({ fmr }) => {
+  const [bedrooms, setBedrooms] = useState(2);
+  const years = useMemo(() => fairRents(fmr, bedrooms), [fmr, bedrooms]);
+  const [first, before, last] = [years[0], years.at(-2), years.at(-1)];
+  if (!first || !before || !last) return null;
+  const change = (from: FmrRow) => {
+    const share = last.fair_market_rent / from.fair_market_rent - 1;
+    return Math.round(100 * share) === 0 ? 'about the same as' : `${pct1(Math.abs(share))} ${share > 0 ? 'above' : 'below'}`;
+  };
+  return (
+    <Part
+      id="years"
+      title="How has rent changed?"
+      info={
+        <>
+          <p>HUD sets a Fair Market Rent for the Anchorage area each fiscal year, which starts in the October before. It works them out from Census surveys and price indexes, so they lag what is happening now, and a change from one year to the next can come from the survey or the method and not the market.</p>
+          <p>The amounts are not adjusted for inflation. We don't chart the advertisements by month, because which posts we could read, and how many, differs by month.</p>
+        </>
+      }
+      answer={
+        <p>
+          HUD's Fair Market Rents give the longest record. For {SIZES[bedrooms]!.toLowerCase().replace(/^studio/, 'a studio').replace(/^1 bedroom/, 'one bedroom')}, the one for {last.fiscal_year} is {money(last.fair_market_rent)} a month, {change(first)} that for {first.fiscal_year} and {change(before)} that for{' '}
+          {before.fiscal_year}, before inflation.
+        </p>
+      }
+    >
+      <div className="text-sm">
+        <Select label="Size" value={bedrooms} options={SIZES.slice(0, 5).map((label, value) => ({ value, label }))} onChange={setBedrooms} />
+      </div>
+      <Chart title="HUD's Fair Market Rent by fiscal year" note="A month, with utilities, in the dollars of each year.">
+        <Columns
+          name="HUD's Fair Market Rent by fiscal year"
+          format={(n) => money(n)}
+          columns={years.map((r) => ({ key: r.fiscal_year, value: r.fair_market_rent, label: `’${String(r.fiscal_year).slice(2)}`, title: `Fiscal year ${r.fiscal_year}`, lines: `${money(r.fair_market_rent)} a month.` }))}
+        />
+      </Chart>
+    </Part>
+  );
+};
+
+const LeftOut: FC = () => (
+  <>
+    <p>Asking rents on Facebook are one part of the market.</p>
+    <ul className="list-disc space-y-2 pl-5">
+      <li>
+        <b>Signed rents.</b> A tenant may agree to less than was asked, or more.
+      </li>
+      <li>
+        <b>Current tenants.</b> People who have not moved lately often pay less than a new tenant is asked.
+      </li>
+      <li>
+        <b>Other advertisements.</b> Large landlords and property managers advertise on their own sites or elsewhere, and some homes are rented by word of mouth.
+      </li>
+      <li>
+        <b>Condition.</b> The posts rarely say whether a home is new or worn in a way we can count.
+      </li>
+      <li>
+        <b>Repeats we miss.</b> Ads in one neighborhood with the same rent, size and building count once. The same home can still count twice if its ads differ in those, or name no neighborhood.
+      </li>
+      <li>
+        <b>Mistakes in reading.</b> An AI model reads the posts, and misreads a few. Some ads may be scams, with rents too low to be true.
+      </li>
+    </ul>
+  </>
+);
+
+const EveryAd: FC<{ ads: Ad[]; area: string; onArea: (area: string) => void }> = ({ ads, area, onArea }) => {
+  const places = useMemo(() => [...groupBy(ads, (a) => [a.place])].map(([value, some]) => ({ value, label: `${value} (${int(some.length)})` })).sort((a, b) => a.value.localeCompare(b.value)), [ads]);
+  const here = useMemo(() => (area === ALL ? ads : ads.filter((a) => a.place === area)), [ads, area]);
+  return (
+    <Part
+      id="ads"
+      title="What is asked in one neighborhood?"
+      info={<p>Every ad behind this page is here, however few there are of a kind. Bedrooms and the kind of building are what the ad says. An ad that names no neighborhood is only in the whole Muni.</p>}
+      answer={<p>Each dot is one ad, and the figure above the dots is the middle rent. Where there are few dots, the middle says little. Click a cell to see its ads.</p>}
+    >
+      <div className="text-sm">
+        <Select label="Neighborhood" value={area} options={[{ value: ALL, label: `Whole Muni (${int(ads.length)})` }, ...places]} onChange={onArea} />
+      </div>
+      <AdGrid ads={here} place={area === ALL ? 'the whole Muni' : area} />
+    </Part>
+  );
+};

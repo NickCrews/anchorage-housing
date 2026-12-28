@@ -20,7 +20,7 @@ const SECTIONS = [
   { id: 'occupancy', name: 'Occupancy' },
   { id: 'spread', name: 'High and low' },
   { id: 'rent', name: 'Against rent' },
-  { id: 'who', name: 'Who earns most' },
+  { id: 'who', name: 'How earnings vary' },
 ];
 
 /** What the listed dwellings charge, how often they are booked, and what they earn. */
@@ -30,7 +30,7 @@ export const EarningsPage: FC = () => {
   const places = useMemo(() => (data ? neighborhoods(data.owners) : []), [data]);
   return (
     <Report
-      title="How much do STRs earn?"
+      title="How much do short-term rentals earn?"
       intro={
         <>
           What hosts ask for the <DwellingTip /> they list on Airbnb in the Municipality of Anchorage, how often guests book them, and what that comes to, next to what a long-term tenant would pay. Airbnb does not publish bookings, so we{' '}
@@ -307,7 +307,7 @@ const Who: FC<{ earners: Listed[] }> = ({ earners }) => {
   return (
     <Part
       id="who"
-      title="Which ones earn the most?"
+      title="How do earnings vary?"
       info={
         <>
           <p>Each row compares its dwellings by the middle one, so a few very high earners don't sway it. Groups with fewer than {FEWEST} dwellings are not shown.</p>

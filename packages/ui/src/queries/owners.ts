@@ -56,8 +56,8 @@ const nearest = (place: string) => `min_by(${place}, list_position(['muni', 'ala
 /** The tax exemption an owner claims for their primary residence. */
 const EXEMPT = claimsHomeSql('p.exemption_types_all');
 
-/** Registered to vote, or renewed it, in the two years before the voter list was made. */
-const REGISTERED_LATELY = `coalesce(s.registration_date >= s.list_date - INTERVAL 2 YEAR, false)`;
+/** Registered, or changed their registration, from 2024 on. */
+const REGISTERED_LATELY = `coalesce(s.registration_date >= DATE '2024-01-01', false)`;
 
 /** The most people a State filing can name for a company to count as those people. */
 export const SMALL_COMPANY = 4;

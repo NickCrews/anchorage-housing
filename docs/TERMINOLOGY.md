@@ -50,7 +50,8 @@ days, which is what the Muni requires a registration for — the ordinance's
 database cannot count these exactly; estimate from listings and
 registrations, which are what it holds. An adjective, not a
 countable thing: an "STR registration", never "2,600 STRs". The one exception
-is the title of a report, such as "Where are STRs?", whose text then says what it counts.
+is the title of a report, which spells it out, such as "Where are short-term
+rentals?", and whose text then says what it counts.
 _Avoid_: using it to mean a listing, a dwelling or a room
 
 **Listing**:
@@ -257,7 +258,7 @@ _Avoid_: applicant, registrant, business, license holder
 The listed dwellings in the Muni that one owner owns, or that one operator runs.
 Say which: an owner's fleet and an operator's fleet are different numbers for the
 same person. It counts dwellings, not listings, and only those with an active
-Airbnb listing. The owners and operators report uses it.
+Airbnb listing. A word for code: UI copy asks how many dwellings someone owns or runs.
 _Avoid_: portfolio (which counts everything the party holds)
 
 **Portfolio**:
@@ -296,6 +297,12 @@ names in a source. A column that can hold either is a `linked_id`.
 The site shows them in the tabs **People** and **Companies and trusts**, and
 writes "person, company or trust" where a field can be any.
 _Avoid_: entity, party, owner (for one who owns nothing); organization (in UI copy)
+
+**Reviewer**:
+Whoever records a fact in `curated/`, a person or an AI agent; `decided_by`
+says which. UI copy says "AI reviewer" for an agent, so that nobody takes its
+work for a person's.
+_Avoid_: by hand, checked (for an agent's work)
 
 **Mention**:
 One appearance of a name in a source, in a role: a parcel's owner of record,

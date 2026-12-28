@@ -307,10 +307,11 @@ database downloads, each replaced whole by every scrape. No history.
 From the Division of Elections:
 
 - `state_voters`: every registered voter in the statewide voter list the
-  Division of Elections provides, without party and voting history, replaced whole by each load:
+  Division of Elections provides, without party, gender or voting history,
+  replaced whole by each load:
   `voter_id` (the Division's number), name, `district_precinct`,
   registration dates, residence address (`PRIVATE` when confidential),
-  mailing address, `gender` and `list_date`. See
+  mailing address and `list_date`. See
   [`packages/voters-scraper/README.md`](../packages/voters-scraper/README.md).
 - `former_state_voters`: the last row of each voter who has left the list;
   `list_date` is the last list with them.

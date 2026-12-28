@@ -12,6 +12,8 @@ export const RULES_REPORT_PAGE = '/reports/policy';
 
 export const INCENTIVE_REPORT_PAGE = '/reports/tax-incentive';
 
+export const RENT_REPORT_PAGE = '/reports/rent';
+
 export const REGISTRATIONS_REPORT_PAGE = '/reports/registrations';
 
 export type ReportPage =
@@ -21,4 +23,5 @@ export type ReportPage =
   | typeof ECONOMY_REPORT_PAGE
   | typeof RULES_REPORT_PAGE
   | typeof INCENTIVE_REPORT_PAGE
+  | typeof RENT_REPORT_PAGE
   | typeof REGISTRATIONS_REPORT_PAGE;
