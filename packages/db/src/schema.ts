@@ -879,8 +879,6 @@ const stateVotersColumns = {
   voterId: varchar('voter_id').primaryKey(),
   // UN: '*' or '?' on some voters; the file does not say what it marks.
   un: varchar('un'),
-  // PARTY: the party code, 'R', 'D', 'N' (nonpartisan), 'U' (undeclared), ....
-  party: varchar('party'),
   // DP: house district and precinct, '23-825'.
   districtPrecinct: varchar('district_precinct'),
   lastName: varchar('last_name'),
@@ -904,10 +902,6 @@ const stateVotersColumns = {
   mailingState: varchar('mailing_state'),
   mailingZip: varchar('mailing_zip'),
   mailingCountry: varchar('mailing_country'),
-  gender: varchar('gender'),
-  // VH1..VH16, most recent first, without the empty ones: the elections the
-  // voter voted in and how, as the Division codes them ('24GENR E').
-  voteHistory: varcharList('vote_history'),
   // The date the Division produced the list.
   listDate: day('list_date').notNull(),
 };
@@ -915,8 +909,8 @@ const stateVotersColumns = {
 /**
  * One row per registered voter in the State of Alaska's statewide voter
  * list, as the Division of Elections provides it (a CSV, on request, for a
- * fee), as of the last load, which replaces every row. Every column of the
- * file is kept. Text is trimmed at both ends and '' is NULL; dates are the
+ * fee), as of the last load, which replaces every row. Party, gender and voting
+ * history are left out: nothing here needs them, and the database is public. Text is trimmed at both ends and '' is NULL; dates are the
  * file's MM/DD/YYYY as dates.
  */
 export const stateVoters = pgTable('state_voters', stateVotersColumns);

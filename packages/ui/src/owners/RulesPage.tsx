@@ -13,7 +13,7 @@ export const RulesPage: FC<{ search: GroupsSearch }> = ({ search }) => (
   <GroupsReport
     page={RULES_REPORT_PAGE}
     search={search}
-    title="Which STRs would be affected by a policy?"
+    title="What would different rules change?"
     info={
       <InfoDialog title="How the example rules are counted">
         <RulesMade />
@@ -24,7 +24,7 @@ export const RulesPage: FC<{ search: GroupsSearch }> = ({ search }) => (
         This page takes some example rules and shows what share of the <DwellingTip /> now listed on Airbnb each one would not allow as they are rented today. The rules are examples, not proposals. The figures
         come from the same records as the report on{' '}
         <Link to={OWNERS_REPORT_PAGE} search={search} className="text-foreground underline">
-          who owns STRs
+          who owns short-term rentals
         </Link>
         , and the {how('methodology')} explains how those records are matched.
       </>

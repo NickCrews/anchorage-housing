@@ -90,7 +90,7 @@ export const IncentivePage: FC<{ search: IncentiveSearch }> = ({ search }) => {
           </div>
         </aside>
         <article className="min-w-0 flex-1 px-4 py-10 lg:px-0">
-          <h1 className="text-3xl font-semibold tracking-tight text-balance sm:text-4xl">Would a tax break turn STRs into long-term homes?</h1>
+          <h1 className="text-3xl font-semibold tracking-tight text-balance sm:text-4xl">Would a tax break turn short-term rentals into long-term homes?</h1>
           <p className="text-muted-foreground mt-5 text-lg leading-relaxed">
             State law lets the Muni exempt a building from property tax when a short-term rental (STR) in it becomes a long-term rental. This report estimates which owners might take that offer, how many homes it would add, and who would
             pay for it, in Girdwood alone or across the Muni.
