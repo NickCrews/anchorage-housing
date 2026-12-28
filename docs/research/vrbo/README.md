@@ -1,13 +1,14 @@
 # Vrbo as a second rental platform
 
-Investigated 2026-12-27. Nothing was scraped or stored.
+Investigated 2026-12-27 and 28. Five listing pages were read by hand; nothing
+was stored in the database.
 
-**Summary:** Vrbo's data fits the listing, calendar and review model, and its
-pages show the Muni's registration id, so listings on both sites can be tied to
-one dwelling. It does not fit the host model: no source seen gives a host
-account id, and there are no co-hosts. The blocker is access. Vrbo answered
-plain requests with a bot challenge, and Expedia's partner API forbids
-redistribution.
+**Summary:** Vrbo's listing pages can be read with the client airbnb-dlp uses,
+and fit the listing model well. They give the Muni's registration id and, on all
+five, a map pin on the registered parcel. They do not fit the host model: a host
+has a name but no account id, and there are no co-hosts. Still unknown: how to
+find every listing in the Muni, whether calendars and reviews can be read, and
+whether a full scrape would be challenged.
 
 ## Size
 
@@ -26,8 +27,8 @@ in hotels, and it also answered with a JavaScript challenge.
 
 ## Registration ids join
 
-A search engine's index of vrbo.com gave registration ids for four Anchorage
-listings. All four are active registrations with a parcel:
+A search engine's index of vrbo.com gave registration ids for five listings, and
+their pages confirm them. All five are active registrations with a parcel:
 
 | Vrbo listing | Registration | Active Airbnb listing showing it |
 | --- | --- | --- |
@@ -35,10 +36,12 @@ listings. All four are active registrations with a parcel:
 | 3297472 | STR20262279 | 31471150, with the same name |
 | 4737753ha | STR20260625 | none |
 | 9720008ha | STR20262508 | none |
+| 773626 | STR20261897 | 715065 |
 
-One is under "Important information" as "Property Registration Number". Another
-listing, 773626, has its id as free text ("MOA #STR20261897"), so a parser needs
-the description too. This says ids can be joined, not how many listings show one.
+Only the first has it in a field of its own, "Property Registration Number" under
+"Important information". The other four have it in the description ("MOA
+#STR20261897"), so a parser needs both. These five were found by their ids, so
+they say nothing about how many listings show one.
 
 AMC 10.90.020 requires the id on every hosting platform.
 
@@ -46,37 +49,38 @@ AMC 10.90.020 requires the id on every hosting platform.
 
 | Route | Finding |
 | --- | --- |
-| Plain requests | From a cloud container, every vrbo.com page tried except `robots.txt` gave HTTP 429 and a "Bot or Not?" page, on the first request. Not tried from GitHub's runners or a home connection. |
+| Plain requests (curl) | From a cloud container, every vrbo.com page tried except `robots.txt` gave HTTP 429 and a "Bot or Not?" page, on the first request. |
+| impit, with Chrome's TLS fingerprint | From the same container, five listing pages of five requested gave HTTP 200, 8 seconds apart, with no challenge. This is airbnb-dlp's transport. Search pages, larger volumes and GitHub's runners were not tried. |
 | `robots.txt` | Disallows `/search?` for general bots. Listing pages are not disallowed. |
 | Terms | The site license excludes scraping, data mining, robots and spiders (read through a search result; the page itself is challenged). |
 | Expedia's XAP partner API | Has weekly files of Vrbo properties, with manager names, but is limited to approved partners, and its [terms](https://developers.expediagroup.com/xap-apis/api/resources/terms-and-conditions) say "not share or redistribute our API or Travel Content to any third party". Unusable for a public database without a separate agreement. |
-| Paid scrapers | SerpApi and several Apify actors sell the data; Apify prices seen were $2.50 to $5 per 1,000 rows, a few dollars per pass over Anchorage. They get past the challenge on the buyer's behalf, so the terms question remains. |
-| A person's own browser | How the Facebook posts are collected. Same terms question, and hard to run daily. |
+| Paid scrapers | SerpApi and several Apify actors sell the data; Apify prices seen were $2.50 to $5 per 1,000 rows, a few dollars per pass over Anchorage. |
+| A person's own browser | How the Facebook posts are collected. Hard to run daily. |
 
 Airbnb's [terms](https://www.airbnb.com/help/article/2908) also forbid "bots,
 crawlers, scrapers, or other automated means", so terms do not separate the two
-sites. The bot challenge does: Airbnb serves airbnb-dlp, which sends Chrome's TLS
-fingerprint and stops when it meets a challenge. Whether Vrbo would serve the same
-client was not tested.
+sites. A Vrbo client should keep airbnb-dlp's limits: a slow pace, no proxies or
+IP rotation, no solving challenges, and stopping at the first one.
 
 ## Fit with the Airbnb model
 
-Vrbo's pages could not be read, so this rests on sample output published by
-[SerpApi](https://serpapi.com/vrbo-property-api), two Apify actors
+Listing facts, pins and hosts are from the five pages, in the JSON of
+`window.__APOLLO_STATE__`. Calendars and reviews are not in a page's HTML: the
+page loads them with later requests, which were not tried. What is said of those
+is from sample output published by two Apify actors
 ([memo23](https://apify.com/memo23/vrbo-scraper),
-[mlg14](https://apify.com/mlg14/vrbo-scraper)) and
-[Expedia](https://developers.expediagroup.com/xap/products/xap/static-data-platform/references/vacation-rental-data).
-Check it against real Anchorage pages before writing a schema.
+[mlg14](https://apify.com/mlg14/vrbo-scraper)).
 
 | Concept | Fit | Differences |
 | --- | --- | --- |
-| Listing | Good | Name, pin, capacity, bedrooms and bathrooms are there. Bedrooms and bathrooms are numbers, not text. Ratings are out of 10, not 5. Whether a pin is exact is not stated. |
-| Listing id | Needs care | The id in the URL can end in letters (`4737753ha`), which a BIGINT cannot hold. Numeric ones are in the same range as old Airbnb ids, so they can collide. Expedia has a second id for each property. |
-| Registration | Good | Same id, sometimes only in the description. |
-| Calendar | Probably good | memo23's sample has availability and minimum stay by night, plus a price Airbnb lacks. mlg14 says it could not get calendars. |
-| Quote | Good | Total for a stay, with fees and taxes. |
-| Reviews | Good, more detailed | Posting date, and "Stayed 2 nights in May 2026" where Airbnb gives one of four labels. |
-| Host | Poor | A name, bio and photo, but no account id in any sample. Names can include a surname. |
+| Listing | Good | Name, pin, capacity (`Sleeps 6`), bedrooms (`3 bedrooms`), description and photos are there. Ratings are out of 10, not 5. |
+| Pin | Better | On all five, 1 to 16 m from the centroid of the registered parcel. Airbnb's pins for two of the same homes are marked approximate. No field seen says whether a Vrbo pin is exact. The page also has the city's coordinates, which are not the listing's. |
+| Listing id | Needs care | The id in the URL can end in letters (`4737753ha`), which a BIGINT cannot hold. Numeric ones are in the same range as old Airbnb ids, so they can collide. Each property also has a numeric Expedia id (`91911568`), which would fit. |
+| Registration | Good | Same id, usually in the description. |
+| Calendar | Not verified | memo23's sample has availability and minimum stay by night, plus a price Airbnb lacks. mlg14 says it could not get calendars. |
+| Quote | Good | The page prices a stay that Vrbo picks: a total and an average per night. Other dates were not tried. |
+| Reviews | Not verified | Posting date, and "Stayed 2 nights in May 2026" where Airbnb gives one of four labels. |
+| Host | Poor | A name, sometimes with a surname, and a photo, but no account id. The two listings by Evolve, a management company, name it differently (`Evolve`, `Evolve Vacation Rental Network`) but share a `partner_profile/<uuid>` in the photo's URL, which may identify a manager. The other hosts' photo URLs name the listing instead. |
 | Co-host | None | Vrbo is reported not to show any. |
 
 ## Suggested design
@@ -93,11 +97,12 @@ alter Airbnb's history.
   `(platform, listing_id)`, gives wrong rows without an error wherever a
   join forgets `platform`. The cost is a breaking change for anyone who
   joins on `listing_id`, and for `curated/dwellings/` and site links.
-- **Hosts stay per platform.** Leave `host_id` NULL for Vrbo unless real pages
-  turn out to have an account id, and keep the host's name on the listing. People and
+- **Hosts stay per platform.** Leave `host_id` NULL for Vrbo, and keep the host's name on the listing. People and
   organizations are already the level above accounts: link Vrbo names there,
   through the registration's owner and registrant. Without an id, hosts of the
   same name cannot be told apart, so do not make one up from the name.
+- **Decide what to publish of a pin.** A Vrbo pin can give the address of a
+  listing that shows no registration id, which an approximate Airbnb pin does not.
 - **Unknown is not none.** Vrbo co-hosts are NULL, not `[]`.
 - **Count dwellings, not listings.** One dwelling on both sites is two listings,
   and a booking on either usually closes both calendars. Adding up
@@ -112,10 +117,10 @@ piece of work.
 
 ## Next steps
 
-1. Settle access: ask Expedia Group for permission to publish a limited set of
-   fields, or decide whether a paid provider is acceptable.
-2. Get about 50 Anchorage listings by that route. Measure how many show a
-   registration id, how many are also on Airbnb, and whether calendars and
-   a host id are available.
-3. If that is worth having, add `platform` and the text `listing_id` with
+1. Find how to list every Vrbo rental in the Muni. `robots.txt` disallows
+   `/search?`, so look first at the landing pages and sitemaps.
+2. Try the calendar and review requests on the same five listings.
+3. Read about 50 listings found without using their ids. Measure how many show
+   one, how many are also on Airbnb, and how close the pins are.
+4. If that is worth having, add `platform` and the text `listing_id` with
    Airbnb alone, then the dwelling-level counts, then Vrbo.
