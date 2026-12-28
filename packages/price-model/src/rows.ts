@@ -3,8 +3,11 @@
  * `Database` class) and the browser (DuckDB-WASM) run the same query.
  */
 
-/** One row per offer with a stated monthly rent or sale price. */
-export const OFFER_ROWS_SQL = `
+/** What an advertisement offers: a whole dwelling to rent, a room in one, or a dwelling for sale. */
+export type OfferKind = 'for_rent' | 'room_for_rent' | 'for_sale';
+
+/** One row per offer of these kinds, with the monthly rent or sale price it states. */
+export const offerRowsSql = (kinds: readonly OfferKind[]) => `
 SELECT
     post_occurrence_id, offer_index::INTEGER AS offer_index, offer_kind,
     strftime(coalesce(posted_at, fetched_at), '%Y-%m-%d') AS posted_on,
@@ -15,13 +18,16 @@ SELECT
     parcel_appraised_land_value, parcel_appraised_building_value, parcel_total_living_units, parcel_year_built,
     asking_monthly_rent AS monthly_rent, asking_sale_price AS sale_price
 FROM facebook_offers_located
-WHERE offer_kind IN ('for_rent', 'for_sale')
+WHERE offer_kind IN (${kinds.map((kind) => `'${kind}'`).join(', ')})
 `;
+
+/** The offers the models learn from. */
+export const OFFER_ROWS_SQL = offerRowsSql(['for_rent', 'for_sale']);
 
 export interface OfferRow {
   post_occurrence_id: string;
   offer_index: number;
-  offer_kind: 'for_rent' | 'for_sale';
+  offer_kind: OfferKind;
   posted_on: string;
   normalized_text_key: string | null;
   building_kind: string | null;

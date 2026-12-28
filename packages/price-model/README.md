@@ -36,6 +36,8 @@ Node and DuckDB-WASM:
   (values, living units, year built and type; a condo building's medians when
   the unit is not known), and the view's `asking_monthly_rent` and
   `asking_sale_price`, as `monthly_rent` and `sale_price`.
+  `offerRowsSql(kinds)` gives the same rows for other kinds, such as
+  `room_for_rent`, which the models do not use and `prepare` accepts.
 - `FMR_ROWS_SQL` → `FmrRow[]`: `{ fiscal_year, bedrooms, fair_market_rent }`
   from `hud_fair_market_rents` for the Muni (`county_fips` `02020`).
 

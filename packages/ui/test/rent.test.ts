@@ -1,0 +1,104 @@
+import { describe, expect, it } from 'vitest';
+
+import { offerRowsSql, type OfferRow } from '@anchorage-housing/price-model/rows';
+
+import { AD_POSTS_SQL } from '../src/queries/offers';
+import { adsOf, bandOf, bySize, fairRents, gridOf, NO_SIZE, OTHER_BUILDING, relativeBy, ROOM, sizeOfAd } from '../src/reports/rent/figures';
+import { openSite } from './site';
+
+let next = 0;
+const offer = (changes: Partial<OfferRow> = {}): OfferRow => ({
+  post_occurrence_id: `p${next++}`, offer_index: 0, offer_kind: 'for_rent', posted_on: '2026-06-01', normalized_text_key: null, building_kind: 'apartment',
+  bedrooms: 2, bathrooms: 1, sqft: null, furnished: null, utilities_included: null, place_hint: 'Anchorage', group_place_hint: 'anchorage',
+  community_council: null, geocoded_address: null, parcel_id: null, parcel_type: null, parcel_appraised_total_value: null, parcel_appraised_land_value: null,
+  parcel_appraised_building_value: null, parcel_total_living_units: null, parcel_year_built: null, monthly_rent: 1500, sale_price: null, ...changes,
+});
+const many = (n: number, changes: Partial<OfferRow>) => Array.from({ length: n }, (_, i) => offer({ sqft: 500 + i, ...changes }));
+
+describe('the advertisements', () => {
+  it('counts reposts once, and leaves out other places and rents not to believe', () => {
+    const { homes, rooms } = adsOf([
+      offer({ normalized_text_key: 'same', posted_on: '2026-05-01', monthly_rent: 1600 }),
+      offer({ normalized_text_key: 'same', monthly_rent: 1500 }),
+      offer({ place_hint: 'Wasilla' }),
+      offer({ monthly_rent: 5 }),
+      offer({ monthly_rent: null }),
+      offer({ offer_kind: 'room_for_rent', bedrooms: 1, monthly_rent: 800 }),
+    ]);
+    expect(homes.map((a) => a.rent)).toEqual([1500]);
+    expect(rooms).toMatchObject([{ rent: 800, size: ROOM, relative: null }]);
+  });
+
+  it('counts an ad in other words once where it names a place', () => {
+    const same = { place_hint: 'Girdwood', monthly_rent: 4150 };
+    const { homes } = adsOf([
+      offer({ ...same, normalized_text_key: 'a' }),
+      offer({ ...same, normalized_text_key: 'b' }),
+      offer({ ...same, bathrooms: 2 }),
+      offer({ ...same, geocoded_address: '1 Example St' }),
+      offer(),
+      offer(),
+    ]);
+    expect(homes.map((a) => a.place)).toEqual(['Girdwood', 'Girdwood', 'Girdwood', null, null]);
+  });
+
+  it('places an ad by its address, or else by the part of town it names', () => {
+    const { homes } = adsOf([offer({ community_council: 'Spenard', place_hint: 'Midtown' }), offer({ place_hint: 'Midtown' }), offer()]);
+    expect(homes.map((a) => a.place)).toEqual(['Spenard', 'Midtown', null]);
+  });
+
+  it('sorts by bedrooms, with those of 5 or more together', () => {
+    expect([null, 0, 1, 2.5, 7].map(sizeOfAd)).toEqual([null, 'Studio', '1 bedroom', '2 bedrooms', '5 or more bedrooms']);
+    const { homes, rooms } = adsOf([...many(10, { bedrooms: 3 }), ...many(9, { bedrooms: 1 }), ...many(10, { offer_kind: 'room_for_rent', monthly_rent: 800 })]);
+    expect(bySize([...homes, ...rooms]).map((s) => [s.key, s.ads.length])).toEqual([[ROOM, 10], ['3 bedrooms', 10]]);
+  });
+});
+
+describe('rents for the same number of bedrooms', () => {
+  it('evens out how large the homes in a place are', () => {
+    // Girdwood's homes are larger, but cost the same as others of their size; Spenard's cost 20% less.
+    const { homes } = adsOf([
+      ...many(30, { monthly_rent: 1500 }),
+      ...many(30, { bedrooms: 3, monthly_rent: 2500 }),
+      ...many(10, { bedrooms: 3, monthly_rent: 2500, community_council: 'Girdwood' }),
+      ...many(10, { monthly_rent: 1200, community_council: 'Spenard' }),
+      ...many(9, { monthly_rent: 3000, community_council: 'Hillside' }),
+    ]);
+    expect(relativeBy(homes, (a) => a.place).map((k) => [k.key, k.ads.length, k.relative])).toEqual([['Girdwood', 10, 1], ['Spenard', 10, 0.8]]);
+  });
+  it('has none for a size with too few ads', () => {
+    expect(adsOf(many(9, {})).homes.every((a) => a.relative === null)).toBe(true);
+  });
+});
+
+it('calls a rent more or less than usual from 10% away', () => {
+  expect([0.9, 0.95, 1, 1.05, 1.2].map(bandOf)).toEqual(['less', 'near', 'near', 'near', 'more']);
+});
+
+it('has every ad once in the table, by size and building', () => {
+  const { homes, rooms } = adsOf([
+    offer(),
+    offer({ building_kind: 'house' }),
+    offer({ building_kind: 'other' }),
+    offer({ building_kind: null, bedrooms: null }),
+    offer({ offer_kind: 'room_for_rent', building_kind: 'house', monthly_rent: 800 }),
+  ]);
+  const { columns, rows } = gridOf([...homes, ...rooms]);
+  expect(columns).toEqual(['House', 'Apartment', OTHER_BUILDING]);
+  expect(rows.map((r) => [r.size, r.ads.length, r.cells.map((c) => c.length)])).toEqual([
+    [ROOM, 1, [1, 0, 0]],
+    ['2 bedrooms', 3, [1, 1, 1]],
+    [NO_SIZE, 1, [0, 0, 1]],
+  ]);
+});
+
+it('orders Fair Market Rents by year', () => {
+  const row = (fiscal_year: number, bedrooms: number) => ({ fiscal_year, bedrooms, fair_market_rent: 1000 });
+  expect(fairRents([row(2027, 2), row(2026, 2), row(2026, 1)], 2).map((r) => r.fiscal_year)).toEqual([2026, 2027]);
+});
+
+it('reads the offers from the site’s database', async () => {
+  const site = await openSite();
+  expect(await site.rows(offerRowsSql(['for_rent', 'room_for_rent']))).toEqual([]);
+  expect(await site.read(AD_POSTS_SQL)).toEqual([]);
+});

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, type FC } from 'react';
 
+import { RENT_ADS } from '../prices/offerSources';
 import { useRoute } from '../records/route';
 import { sqlLiteral } from '@anchorage-housing/utils/sql';
 import type { Column, RecordType } from '../records/types';
@@ -13,7 +14,7 @@ export interface List {
   title: string;
   /** What the figure says, in a sentence. */
   text: string;
-  of: 'dwelling' | 'listing' | 'person';
+  of: 'dwelling' | 'listing' | 'person' | 'ad';
   ids: string[];
 }
 
@@ -91,6 +92,7 @@ const SOURCES: Record<List['of'], { source: Source; columns?: string[]; hint: st
     hint: 'Click a row to open the listing.',
   },
   person: { source: PEOPLE, hint: "Click a row to open an owner's property record or a host's profile, or a badge to open what it names." },
+  ad: { source: RENT_ADS, columns: ['label', 'rent', 'offer', 'building_kind', 'bedrooms', 'bathrooms', 'sqft', 'community_council', 'parcel_id', 'posted_on', 'url'], hint: 'The last column opens the post on Facebook.' },
 };
 
 /** The records behind a figure, in a dialog under any record opened from it. Esc, the close button or a click outside closes it. */

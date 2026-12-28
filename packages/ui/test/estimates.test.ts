@@ -6,7 +6,7 @@ import { facebookOfferPrices, facebookOffers, facebookPostOccurrences } from '@a
 
 import { DWELLING_USE_SQL, lastMonthOfSql, STATUSES_SQL, TIMELINE_RUNS_SQL, timelineNightsSql, timelineOpenSql, typicalSql } from '../src/queries/estimates';
 import { prepareNames } from '../src/queries/names';
-import { OFFERS_SQL, presentSql } from '../src/queries/offers';
+import { offersSql, presentSql } from '../src/queries/offers';
 import { prepareRecords } from '../src/queries/records';
 import { HOME_1, RUNS, seedCity } from './city';
 import { day, openSite, type Site } from './site';
@@ -88,7 +88,7 @@ describe('the offers', () => {
       const price = (offerIndex: number, priceIndex: number, amount: number, role: string, period: string | null) => ({ postOccurrenceId: 'a', offerIndex, priceIndex, amount, role, period });
       await db.appendRows(facebookOfferPrices, [price(0, 0, 1800, 'rent', 'month'), price(0, 1, 1800, 'deposit', null), price(0, 2, 90, 'rent', 'night'), price(1, 0, 300_000, 'sale', null)]);
     });
-    expect(await offers.rows(`SELECT id, label, offer, bedrooms, rent, sale, posted_on FROM ${OFFERS_SQL} ORDER BY id`)).toEqual([
+    expect(await offers.rows(`SELECT id, label, offer, bedrooms, rent, sale, posted_on FROM ${offersSql(['for_rent', 'for_sale'])} ORDER BY id`)).toEqual([
       { id: 'a-0', label: '1 MAIN ST', offer: 'For rent', bedrooms: 2, rent: 1800, sale: null, posted_on: day('2026-11-03') },
       { id: 'a-1', label: 'Midtown', offer: 'For sale', bedrooms: null, rent: null, sale: 300_000, posted_on: day('2026-11-03') },
       { id: 'b-1', label: 'No address given', offer: 'For rent', bedrooms: null, rent: null, sale: null, posted_on: day('2026-11-06') },

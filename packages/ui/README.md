@@ -19,6 +19,7 @@ run in the browser with
 | `/reports/economy` | "How do short-term rentals affect the economy?": visitors, what they pay, room tax and housing, [below](#the-reports-on-dwellings) |
 | `/reports/policy` | how many dwellings example rules would affect, [below](#the-example-rules-page) |
 | `/reports/tax-incentive` | what a tax incentive to rent long-term would do, [below](#the-tax-incentive-page) |
+| `/reports/rent` | "How much is rent?": asking rents by size, neighborhood and kind of building, and HUD's Fair Market Rents by year, [below](#the-rent-report) |
 | `/reports/registrations` | the listings with a registration problem, [below](#the-registrations-report). `#case-53815925` after it opens that listing's case, and `#about` explains the page |
 | `/about` | the sources, how to use the database with an AI agent (`/about#ai`), what is estimated, privacy and contact |
 | `/about/booking` | how bookings and earnings are estimated and tested, with interactive figures |
@@ -311,6 +312,24 @@ year, how many homes it adds, and who pays. It is in `src/reports/incentive/`.
   `policy=scope:muni,years:5`.
 
 Groups of fewer than ten dwellings are not counted out, as in the owners report.
+
+## The rent report
+
+"How much is rent?" describes long-term asking rents, in `src/reports/rent/`. It
+counts **advertisements** in Facebook posts, not dwellings, after the same choices of
+which to believe as the price model (`prepare` in
+[`packages/price-model`](../price-model/README.md)), so a repost counts once. The report also counts once the ads in one
+neighborhood that differ only in their words (`withoutRepeats`), which the model keeps. It shows
+what was asked and models nothing. What asking rents leave out is behind the "i" under
+the opening figures.
+
+Neighborhoods and kinds of dwelling differ in how large their homes are, so they
+are compared by each rent over the middle rent for its number of bedrooms
+(`figures.ts`). The map has the ads with an address, colored the same way. Picking a
+neighborhood in the list beside it moves the map and picks it for the table at the
+end, which has every ad as a dot by bedrooms and kind of building (`AdGrid.tsx`).
+A cell opens its ads in `RecordList`. The posts are not charted by month, because which were read, and how
+many, differs by month. The change over the years is HUD's.
 
 ## Estimates
 
