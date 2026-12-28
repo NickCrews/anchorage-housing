@@ -5,7 +5,7 @@
  *
  * The Division provides the list on request, for a fee, so there is no URL to
  * fetch on a schedule: a load reads the file it is given, a CSV or a gzipped
- * one, as kept in `voter_lists/`.
+ * one. It takes the Division's file, or one that `strip.ts` made for `voter_lists/`.
  */
 
 import { connect } from '@anchorage-housing/db/connect';

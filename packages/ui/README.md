@@ -13,10 +13,10 @@ run in the browser with
 | --- | --- |
 | the site's root | the homepage: what the project is, and a card for the explorer and each report |
 | `/explore/<type>` | the explorer, with that record type's table open: `listings`, `dwellings`, `registrations`, `parcels`, `hosts`, `people`, `companies`, `filings` or `voters` |
-| `/reports/where` | "Where are STRs?": neighborhoods, buildings, sizes, use, nights and starting years, [below](#the-reports-on-dwellings) |
-| `/reports/owners-and-operators` | "Who owns STRs?", [below](#the-owners-and-operators-report) |
-| `/reports/earnings` | "How much do STRs earn?": prices, occupancy, earnings, long-term rent, and which earn most, [below](#the-reports-on-dwellings) |
-| `/reports/economy` | "How do STRs affect the economy?": visitors, what they pay, room tax and housing, [below](#the-reports-on-dwellings) |
+| `/reports/where` | "Where are short-term rentals?": neighborhoods, buildings, sizes, use, nights and starting years, [below](#the-reports-on-dwellings) |
+| `/reports/owners-and-operators` | "Who owns short-term rentals?", [below](#the-owners-and-operators-report) |
+| `/reports/earnings` | "How much do short-term rentals earn?": prices, occupancy, earnings, long-term rent, and how earnings vary, [below](#the-reports-on-dwellings) |
+| `/reports/economy` | "How do short-term rentals affect the economy?": visitors, what they pay, room tax and housing, [below](#the-reports-on-dwellings) |
 | `/reports/policy` | how many dwellings example rules would affect, [below](#the-example-rules-page) |
 | `/reports/tax-incentive` | what a tax incentive to rent long-term would do, [below](#the-tax-incentive-page) |
 | `/reports/registrations` | the listings with a registration problem, [below](#the-registrations-report). `#case-53815925` after it opens that listing's case, and `#about` explains the page |
@@ -169,8 +169,8 @@ Other maps put a listing at its registered address.
 
 ## The reports on dwellings
 
-"Where are STRs?", "How much do STRs earn?" and "How do STRs affect the
-economy?" are written for the general public, including the people who own and run
+"Where are short-term rentals?", "How much do short-term rentals earn?" and "How do short-term rentals
+affect the economy?" are written for the general public, including the people who own and run
 short-term rentals. They describe what the records show and take no side: no
 conclusions about effects the data doesn't measure, and no individual named.
 "What can't we say?" in the economy report lists what is missing.
@@ -268,8 +268,8 @@ exemption on the dwelling's parcel down to the city on the tax bill. The methodo
 how often two kinds of evidence agree, so change it along with the SQL.
 
 Owners are matched to the voter list by name and address, without a reviewer.
-The report's lists show the resulting place with its `evidence`, which says when
-a match was not checked, so keep the two together. Do not use these matches in a
+The report's lists show the resulting place with its `evidence`, which says whether
+a rule or an AI reviewer made the match, so keep the two together. Do not use these matches in a
 profile, which shows only the voters in `person_voters`. A voter whose
 address is private on the list is matched by name and mailing address
 (`who_precincts`), and only their precinct is used, to say whether they live in

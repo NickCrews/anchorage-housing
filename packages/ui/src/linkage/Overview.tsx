@@ -12,7 +12,7 @@ import { Section } from './Section';
 /** Each kind of link in `linkage_history`, in the order shown. */
 const LINKS: { key: string; label: string; to: string; help: string }[] = [
   { key: 'listing_dwelling', label: 'Listing', to: 'dwelling', help: 'A listing whose dwelling is on a known parcel. A hotel’s is left out. Doubtful dwellings are in pnpm dwellings conflicts.' },
-  { key: 'listing_registration', label: 'Listing', to: 'registration', help: 'By rule: the id it shows is on file. By a reviewer: one it does not show. The rest show none, or one that is not theirs.' },
+  { key: 'listing_registration', label: 'Listing', to: 'registration', help: 'By rule: the id it shows is on file. By an AI reviewer: one it does not show. The rest show none, or one that is not theirs.' },
   { key: 'registration_dwelling', label: 'Registration', to: 'dwelling', help: 'A registration whose dwelling is on a known parcel.' },
   { key: 'owner_name', label: 'Parcel owner', to: 'person or org', help: 'The owner of record’s name.' },
   { key: 'registrant_name', label: 'Registrant', to: 'person or org', help: 'The business name on the registration, which has no mailing address to go by.' },
@@ -26,7 +26,7 @@ const LINKS: { key: string; label: string; to: string; help: string }[] = [
 type Scope = 'str' | 'all';
 
 const PARTS = [
-  { key: 'reviewed', label: 'Linked by a reviewer', color: '#257de0' },
+  { key: 'reviewed', label: 'Linked by an AI reviewer', color: '#257de0' },
   { key: 'by_rule', label: 'Linked by a rule', color: '#00b894' },
   { key: 'conflict', label: 'In conflict', color: '#ec4647' },
   { key: 'unlinked', label: 'Not linked', color: 'hsl(var(--border))' },
@@ -91,7 +91,7 @@ const CoverageBars: FC<{ rows: Coverage[] }> = ({ rows }) => {
               <th className="px-2 text-right font-normal">Linked</th>
               {PARTS.map((p) => (
                 <th key={p.key} className="px-2 text-right font-normal">
-                  {{ reviewed: 'Reviewer', by_rule: 'Rule', conflict: 'Conflict', unlinked: 'Not linked' }[p.key]}
+                  {{ reviewed: 'AI reviewer', by_rule: 'Rule', conflict: 'Conflict', unlinked: 'Not linked' }[p.key]}
                 </th>
               ))}
               <th className="pl-2 text-right font-normal">Not applicable</th>
@@ -146,7 +146,7 @@ const CoverageBars: FC<{ rows: Coverage[] }> = ({ rows }) => {
 const Progress: FC<{ rows: Coverage[]; isLoading: boolean; error: Error | null }> = ({ rows, isLoading, error }) => {
   const days = new Set(rows.map((r) => r.day));
   return (
-    <Section title="Progress" note="Share linked, by a reviewer or a rule, on each day a run counted it.">
+    <Section title="Progress" note="Share linked, by an AI reviewer or a rule, on each day a run counted it.">
       {!isLoading && !error && days.size < 2 ? (
         <p className="text-muted-foreground">
           {days.size ? 'Only one day is counted so far. The next daily run adds a second.' : 'No run has counted it yet.'}
@@ -188,7 +188,7 @@ const Reviewing: FC = () => {
   const byDay = new Map(rows.map((r) => [r.day, r]));
   const days = rows.length ? Array.from({ length: (rows.at(-1)!.day - rows[0]!.day) / DAY_MS + 1 }, (_, i) => rows[0]!.day + i * DAY_MS) : [];
   return (
-    <Section title="Reviewing" note="Facts in the curated files, by the day a reviewer last changed each.">
+    <Section title="Reviewing" note="Facts in the curated files, by the day an AI reviewer last changed each.">
       <div className="relative h-44">
         <ChartBox isLoading={isLoading} error={error}>
           <ResponsiveContainer width="100%" height="100%">
@@ -247,7 +247,7 @@ const Health: FC = () => {
               ? 'Never.'
               : `Last worked out ${ago(row.dwellings_days)}: ${int(row.dwellings)} dwellings.`}
         </Check>
-        <Check status={row.conflicts ? 'look' : 'good'} label="Conflicts between reviewers’ links">
+        <Check status={row.conflicts ? 'look' : 'good'} label="Conflicts between AI reviewers’ links">
           {row.conflicts ? `${int(row.conflicts)} names are linked to several at once. See Conflicts below.` : 'None.'}
         </Check>
         <Check status={row.missing ? 'bad' : 'good'} label="Ids the State has">
