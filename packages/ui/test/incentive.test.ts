@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 
 import { DEFAULT_ASSUMPTIONS } from '@anchorage-housing/booking-model/assumptions';
 
-import { PLACES, totalMills } from '../src/reports/incentive/levies';
+import { MUNI_TAXABLE, PLACES, totalMills } from '../src/reports/incentive/levies';
 import { benefitOf, calculus, describeDwellings, movedBy, outcome, profileOf, type Dwelling } from '../src/reports/incentive/model';
 import { DEFAULTS, formatSettings, parseSettings, type Settings } from '../src/reports/incentive/settings';
 import { INCENTIVE_DWELLINGS_SQL, type IncentiveDwelling } from '../src/queries/incentive';
@@ -70,6 +70,15 @@ describe('profiles', () => {
   });
 });
 
+describe('the tax rates', () => {
+  it('add up to the totals in the Muni’s table for the main district of each place', () => {
+    expect(totalMills('girdwood')).toBeCloseTo(12.08);
+    expect(totalMills('bowl')).toBeCloseTo(15.57);
+    expect(totalMills('north')).toBeCloseTo(15.76);
+    expect(totalMills('turnagain')).toBeCloseTo(6.9);
+  });
+});
+
 describe('the benefit', () => {
   it('is the building at every rate, or only the service area’s', () => {
     expect(benefitOf(dwelling(), settings())).toBeCloseTo((400_000 * totalMills('girdwood')) / 1000);
@@ -118,8 +127,7 @@ describe('the outcome', () => {
   });
   it('spreads all of the cost over those who pay each levy', () => {
     const o = outcome([...many(100), ...many(100, { council: 'Downtown' })], settings({ scope: 'muni' }));
-    const everyone = Object.values(PLACES).reduce((sum, p) => sum + p.taxable, 0);
-    const paid = (o.sharedMills * everyone + Object.entries(o.localMills).reduce((sum, [place, mills]) => sum + mills * PLACES[place as keyof typeof PLACES].taxable, 0)) / 1000;
+    const paid = (o.sharedMills * MUNI_TAXABLE + Object.entries(o.localMills).reduce((sum, [place, mills]) => sum + mills * PLACES[place as keyof typeof PLACES].taxable, 0)) / 1000;
     expect(paid).toBeCloseTo(o.cost, 4);
     expect(o.localMills.north).toBe(0);
   });
