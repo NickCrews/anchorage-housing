@@ -326,6 +326,27 @@ A voter or company known only from a State license is left out, as it has no
 known tie to housing here. `linkNamesSql` in `packages/db/src/nameViews.ts` has
 the rules, and the `rule` column of `name_links` says what made each link.
 
+### Combined owners
+
+The rules above link a name to one person or company. To count how many dwellings
+an owner has, `pnpm names load` then works out `derived_combined_owners` for every
+parcel (`packages/names/src/owners.ts`): which parcels have one owner, though the
+names on them differ. Parcels are joined when any of these holds, and so are those
+joined through others:
+
+- `same_name`: a company's name, or a person's of several words, at any address.
+- `same_name_and_address`: any name at one mailing address, or two that begin
+  alike there.
+- `linked`: `name_links` leads to one person, organization or owner group.
+- `state_filing`: the State's filings give both companies an owner in common, or
+  give a company the other parcel's owner. Limited partners, managers and
+  registered agents do not count.
+- `shared_office`: companies at one mailing address, most of which the other rules
+  give one owner.
+
+A wrong link in `curated/names/` or a missing mail drop there can join two owners, so
+fix those first. After a change, look through the largest owners' names.
+
 ### Reviewing
 
 ```sh

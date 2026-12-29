@@ -1351,6 +1351,25 @@ export const derivedNameLinks = pgTable(
   (t) => [primaryKey({ columns: [t.nameKey, t.addressKey, t.linkedId] })],
 );
 
+/**
+ * Which parcels have one owner, whatever names the Muni's records give: one row
+ * per parcel whose owner they name. Worked out afresh by each `names load`,
+ * after the name links (`packages/names/src/owners.ts`).
+ */
+export const derivedCombinedOwners = pgTable('derived_combined_owners', {
+  parcelId: varchar('parcel_id').primaryKey(),
+  // 'own' and the smallest parcel_id the owner has.
+  combinedOwnerId: varchar('combined_owner_id').notNull(),
+  // The owner's name, or that of the company behind the names, that covers the most living units.
+  combinedOwnerName: varchar('combined_owner_name').notNull(),
+  // person, trust, company, nonprofit or government.
+  ownerKind: varchar('owner_kind').notNull(),
+  // The parcel's, as `parcel_dwellings` has them.
+  livingUnits: integer('living_units').notNull(),
+  // What ties this parcel to the owner's others; empty where nothing does.
+  rules: varcharList('rules').notNull(),
+});
+
 // --------------------------------------------------------------------------
 // Dwellings: what the resolver worked out, written by
 // `anchorage-housing dwellings resolve`. Replaced whole by every run, so it

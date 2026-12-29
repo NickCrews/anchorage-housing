@@ -42,11 +42,10 @@ const LAKE_TABLES = [
 ] as const;
 
 /**
- * Tables and views only a database built after the Facebook and HUD
- * sources were added has. Each is exposed when present; the prices page
- * (`prices/PricesMethod.tsx`) says so when they are missing.
+ * Tables and views an older database can lack. Each is exposed when present;
+ * the pages that read them say so when they are missing.
  */
-const OPTIONAL_LAKE_TABLES = ['facebook_offers_located', 'facebook_offer_prices', 'hud_fair_market_rents'] as const;
+const OPTIONAL_LAKE_TABLES = ['facebook_offers_located', 'facebook_offer_prices', 'hud_fair_market_rents', 'derived_combined_owners'] as const;
 
 const view = (name: string) => `CREATE OR REPLACE VIEW ${name} AS SELECT * FROM ${ATTACHED_SCHEMA}.${name}`;
 

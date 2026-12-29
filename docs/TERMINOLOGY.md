@@ -242,6 +242,15 @@ may hold several dwellings. Never substitute host or registrant for it. A
 reviewer links it to the **person** or **organization** it names.
 _Avoid_: using it for host or registrant; landlord, taxpayer
 
+**Combined owner**:
+The owner of every parcel that is one owner's as far as the records show,
+though they spell the name several ways or name a different company on each.
+Rules work it out for all parcels (`derived_combined_owners`), so it is a
+grouping of parcels, not an identity: it can hold several people who own a
+company together, and it is not an **owner group**, which joins only people and
+organizations a rule or a reviewer has identified. UI copy says "owner".
+_Avoid_: landlord, portfolio, parent company
+
 **Registrant**:
 The person or business named on a registration, as `business_name`. Typed text, not an
 identity: the same business is spelled several ways, and it is blank or

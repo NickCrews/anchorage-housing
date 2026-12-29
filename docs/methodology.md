@@ -402,6 +402,13 @@ browser, from the published tables:
   one is read as 1. With data to 2026-12-25 there are 115,100 dwellings, 39,505
   of them unidentified. 1,811 are listed whole, from 1,947 active entire-home
   listings; Girdwood's 245 are 14.2% of its 1,726 living units.
+- **An owner's dwellings are a lower bound.** `derived_combined_owners` joins the
+  parcels of one owner by name, mailing address and State filings. A company whose
+  owners are not on file, or are only on file in another state, stays apart, so
+  large owners can have more than it shows. A person with a common name and two
+  mailing addresses counts as two. Owners who share a company count as one.
+- **No homeowner exemption does not mean rented.** Some owners who live in
+  their dwelling have not claimed it, and others leave the dwelling empty.
 - **The rules that identify dwellings go wrong in known ways.**
   `dwelling_conflicts` lists each case for a reviewer:
   - Registrations at one address with no unit designator are taken for one

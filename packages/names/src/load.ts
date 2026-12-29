@@ -1,6 +1,6 @@
 /**
  * Loading the files into the database: check them, replace the `curated_`
- * tables, link by rule the names they leave, and log the load, in one
+ * tables, link by rule the names they leave, combine the parcels' owners, and log the load, in one
  * transaction. A file with a
  * problem leaves the tables as they were.
  */
@@ -28,6 +28,7 @@ import { todayUtc, toSqlTimestamp } from '@anchorage-housing/utils/dates';
 import { gitCommit } from '@anchorage-housing/utils/git';
 
 import { checkFiles, NameFilesError, readFiles, type NameFiles } from './files.ts';
+import { combineOwners } from './owners.ts';
 
 /** Every pair of a first name and a nickname, each way. */
 function nicknamePairs(): { name: string; nickname: string }[] {
@@ -76,6 +77,7 @@ export async function loadNames(db: Database, dir: string): Promise<NameFiles> {
     await db.appendRows(curatedFormerIds, files.formerIds);
     await db.appendRows(nicknames, nicknamePairs());
     await db.run(linkNamesSql());
+    await combineOwners(db);
     await db.orm.insert(curatedNameLoadRuns).values({
       loadedAt: toSqlTimestamp(new Date()),
       gitCommit: gitCommit(dir),

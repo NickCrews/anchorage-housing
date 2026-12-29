@@ -19,6 +19,7 @@ run in the browser with
 | `/reports/economy` | "How do short-term rentals affect the economy?": visitors, what they pay, room tax and housing, [below](#the-reports-on-dwellings) |
 | `/reports/policy` | how many dwellings example rules would affect, [below](#the-example-rules-page) |
 | `/reports/tax-incentive` | what a tax incentive to rent long-term would do, [below](#the-tax-incentive-page) |
+| `/reports/ownership` | "Who owns Anchorage's homes?": all dwellings, listed or not, by their owner, [below](#the-ownership-report) |
 | `/reports/rent` | "How much is rent?": asking rents by size, neighborhood and kind of building, and HUD's Fair Market Rents by year, [below](#the-rent-report) |
 | `/reports/registrations` | the listings with a registration problem, [below](#the-registrations-report). `#case-53815925` after it opens that listing's case, and `#about` explains the page |
 | `/about` | the sources, how to use the database with an AI agent (`/about#ai`), what is estimated, privacy and contact |
@@ -312,6 +313,19 @@ year, how many homes it adds, and who pays. It is in `src/reports/incentive/`.
   `policy=scope:muni,years:5`.
 
 Groups of fewer than ten dwellings are not counted out, as in the owners report.
+
+## The ownership report
+
+"Who owns Anchorage's homes?" covers every dwelling in the Muni, not only those on
+Airbnb, in `src/reports/ownership/`. It calls them homes. It reads
+`property_parcels` and `derived_combined_owners`, which says which parcels have one owner
+([how](../../CONTRIBUTING.md#combined-owners)), and none of the tables about listings, so
+it loads without them. `src/queries/ownership.ts` says which land counts as housing.
+
+An owner's size is how many dwellings they have in the whole Muni, whichever
+neighborhood is picked. A dwelling is lived in by its owner when they claim the
+homeowner exemption there, once per parcel. The voter list is not used. Only
+owners in the largest band are named.
 
 ## The rent report
 

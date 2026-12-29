@@ -421,6 +421,14 @@ The files are the record; see
   (`one_filing`, `one_voter`, `each_voter`, `only_voter`,
   `owner_registered` or `host_first_name`), the links made by rule, one row per person a
   name lists, with whom else it lists in `unlinked_people`. Read `name_links`.
+- `derived_combined_owners`: one row per parcel with a named owner, listed or
+  not: `combined_owner_id`, the same for every parcel of one owner;
+  `combined_owner_name`; `owner_kind` (`person`, `trust`, `company`, `nonprofit`
+  or `government`); `living_units`, as in `parcel_dwellings`; and `rules`, what
+  ties the parcel to the owner's others (`same_name`, `same_name_and_address`,
+  `linked`, `state_filing`, `shared_office`), empty where nothing does. Sum
+  `living_units` by `combined_owner_id` for how many dwellings an owner has. Leave
+  out land not used for housing, where the Muni's living units are mostly mistakes.
 - `nicknames`: `name` and `nickname`, in capitals, one row each way.
 - `derived_name_keys`, `derived_address_keys`: the keys of every name and
   address in the sources, refreshed on each connection. The views compute

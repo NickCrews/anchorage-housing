@@ -3,6 +3,7 @@ import {
   ECONOMY_REPORT_PAGE,
   INCENTIVE_REPORT_PAGE,
   OWNERS_REPORT_PAGE,
+  OWNERSHIP_REPORT_PAGE,
   REGISTRATIONS_REPORT_PAGE,
   RENT_REPORT_PAGE,
   RULES_REPORT_PAGE,
@@ -56,6 +57,12 @@ export const REPORTS: Report[] = [
     title: 'Would a tax break turn short-term rentals into long-term homes?',
     summary: 'Which owners might switch to long-term renting for a property tax break or a payment, how many homes it would add, and who would pay, in Girdwood or across the Municipality. You can change the policy.',
     preview: 'report-tax-incentive.jpg',
+  },
+  {
+    page: OWNERSHIP_REPORT_PAGE,
+    title: "Who owns Anchorage's homes?",
+    summary: 'How many of all homes are lived in by their owner, how many homes each owner has, what kind of owner has them, where owners get their mail, and who the largest owners are.',
+    preview: 'report-ownership.jpg',
   },
   {
     page: RENT_REPORT_PAGE,

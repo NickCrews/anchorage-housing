@@ -40,6 +40,7 @@ import {
   union,
   unionAll,
   unnest,
+  sqlText,
   withCtes,
   withTypeOf,
 } from './query.ts';
@@ -91,6 +92,9 @@ export function livingUnits(p: { totalLivingUnits: SQLWrapper; landUse: SQLWrapp
   return sql`CASE WHEN ${p.totalLivingUnits} > 2 AND ${p.landUse} IN ('Condo (Fee simple)', 'Residential 1 Family')
     THEN 1 ELSE ${p.totalLivingUnits} END`;
 }
+
+/** `livingUnits` of the parcel `p`, as text for a query written by hand. */
+export const livingUnitsText = (): string => sqlText(livingUnits({ totalLivingUnits: sql.raw('p.total_living_units'), landUse: sql.raw('p.land_use') }));
 
 /**
  * Days a listing may be absent from search before `listings.is_active` goes

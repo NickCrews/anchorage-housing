@@ -25,7 +25,7 @@ summed up to any community council, host, month or season.
 
 **Who owns and runs them**
 
-6. Who owns each rental and who runs it: an owner living in the Muni, one
+6. Who owns each dwelling, and who runs each rental: an owner living in the Muni, one
    outside the Muni or the state, or a company? A host with one listing, or
    a manager with dozens?
 
@@ -52,12 +52,12 @@ Read the [limitations](methodology.md#limitations) before quoting a number.
 
 | # | Answered today | Missing |
 | --- | --- | --- |
-| 1 | How many dwellings there are on every parcel (`parcel_dwellings`). Which are listed or registered as short-term rentals, and which parcels carry a homeowner exemption (`dwellings`, `council_housing`) | Which of the rest are rented long-term, empty or seasonal |
+| 1 | How many dwellings there are on every parcel (`parcel_dwellings`). Which are listed or registered as short-term rentals, and which parcels carry a homeowner exemption (`dwellings`, `council_housing`, "Who owns Anchorage's homes?") | Which of the rest are rented long-term, empty or seasonal |
 | 2 | Whole dwelling or room for every listing. For registered listings, whether the owner of record claims the homeowner exemption on the parcel | Whether the owner lives on site, seasonality and past use: the Muni asks registrants all three but does not publish the answers |
 | 3 | Estimated nightly, shown by month, per listing, host and dwelling, and by size, building, neighborhood and sort of owner ("How much do short-term rentals earn?") | Hosts' listings outside the Muni |
 | 4 | Each listing's asking price for its earliest open stay, every day ("How much do short-term rentals earn?"). Long-term asking rents by size, neighborhood and kind of building ("How much is rent?"), and sale prices, from Facebook posts | What guests actually paid: a booked night has no price. Signed rents and closed sales. Rent and sale estimates reliable enough to quote |
 | 5 | Open or closed for every listing and night; closed nights estimated as booked or closed by the host ("How much do short-term rentals earn?") | Airbnb does not say why a night is closed, so booked nights are a range |
-| 6 | Owner kind and where their tax bill goes, for registered listings. The people and companies behind owners, registrants and hosts, where a reviewer has linked them, and where those people vote. Where owners and operators live, how many dwellings each has, and who runs them for whom ("Who owns short-term rentals?"). Which dwellings [example rules](https://anchoragehousing.info/reports/policy) would affect | Owners of listings that show no registration. Names no reviewer has linked yet (`name_link_stats`) |
+| 6 | Owner kind and where their tax bill goes, for registered listings. The people and companies behind owners, registrants and hosts, where a reviewer has linked them, and where those people vote. Where owners and operators live, how many dwellings each has, and who runs them for whom ("Who owns short-term rentals?"). For every dwelling, listed or not, the kind of owner, where their tax bill goes and how many dwellings they have ("Who owns Anchorage's homes?"). Which dwellings [example rules](https://anchoragehousing.info/reports/policy) would affect | Owners of listings that show no registration. Names no reviewer has linked yet (`name_link_stats`) |
 | 7 | Earnings against an estimated long-term rent for each dwelling listed whole, for a cost of running it that the reader chooses ("How much do short-term rentals earn?"). Asking rents from Facebook. What a tax incentive to rent long-term would change for owners, homes and tax bills ("Would a tax break turn short-term rentals into long-term homes?") | A full year of earnings; signed Anchorage rents; what it costs to run a short-term rental; a rent estimate reliable enough for one dwelling |
 | 8 | Listed dwellings by community council, as a share of all dwellings there, by kind of building, and how many are mainly short-term rentals ("Where are short-term rentals?"). `dwellings` and `council_housing` count dwellings, and the share of each council's living units listed whole | Whether several registrations at one address with no unit designator are rooms or separate dwellings, until a reviewer says |
 | 9 | Guest nights and guest capacity per night ("How do short-term rentals affect the economy?") | Hotel rooms and occupancy by night |
