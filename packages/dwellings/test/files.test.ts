@@ -17,6 +17,7 @@ const empty = (): DwellingFiles => ({
   registrationDwellings: [],
   listingRegistrations: [],
   dwellings: [],
+  listingCampsites: [],
   lodgings: [],
   lodgingDecisions: [],
 });

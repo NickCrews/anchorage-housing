@@ -9,7 +9,7 @@ const TIES: Record<string, string> = {
   registrant: 'registered it',
   official: "are named in the State filing of the company that owns or registered it",
   licensee: 'hold the business license under the name it is registered to',
-  household: "share an owner's surname and mailing address",
+  'shared surname and mail': "share an owner's surname and mailing address",
   resident: "live at an owner's mailing address",
 };
 

@@ -11,7 +11,7 @@ import { useQuery } from '../../records/sql';
 import { useRoomStore } from '../../store';
 import { Bars, BLUE, Columns, GREY, ORANGE, Split } from '../charts';
 import { Covered } from '../Covered';
-import { isCovered, moneyBy, total, type Listed, type Listings } from '../dwellings';
+import { moneyBy, total, type Listed, type Listings } from '../dwellings';
 import { useDwellings, useMonths } from '../useDwellings';
 import { dwellingCount } from '../lists';
 import { MoneyMonths } from '../Months';
@@ -60,7 +60,7 @@ export const EconomyPage: FC = () => {
 const Figures: FC<{ data: Listings }> = ({ data }) => {
   const model = useRoomStore((s) => s.estimates.assumptions.model);
   const nights = useQuery(guestNightsSql(model), 'owners').previous.map((r) => ({ night: Number(r.night), past: r.past === true, dwellings: Number(r.dwellings), capacity: Number(r.capacity) }));
-  const months = useMonths(everywhere).filter(isCovered);
+  const months = useMonths(everywhere);
   const done = months.filter((m) => m.finished);
   const past = nights.filter((n) => n.past);
   if (!done.length || !past.length) return null;
@@ -94,7 +94,7 @@ const Figures: FC<{ data: Listings }> = ({ data }) => {
         }
         answer={
           <p>
-            On an average night about {int(housed)} dwellings have guests. The busiest so far was {longDate(busiest.night)}, with {int(busiest.dwellings)}. If every one had been full, that would be {int(busiest.capacity)} people. The real number is lower.
+            On an average night about {int(housed)} dwellings have guests. The busiest since the start of {monthName(past[0]!.night)} was {longDate(busiest.night)}, with about {int(busiest.dwellings)}. If every one had been full, that would be {int(busiest.capacity)} people. The real number is lower.
           </p>
         }
       >

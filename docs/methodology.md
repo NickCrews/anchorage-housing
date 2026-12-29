@@ -307,8 +307,9 @@ rest are only a number, the parcel's living units less those identified.
 Which dwelling each record is for is worked out afresh on every run. A
 registration is for the dwelling at its address, and a listing for the dwelling
 of the registration it shows or was matched to. A listing with neither stands
-for a dwelling of its own, unless it is in a hotel, hostel or other lodging,
-which is not a dwelling. Where the sources say too little or are wrong, a
+for a dwelling of its own. Hotels, inns, hostels and other lodgings, and
+campsites such as RVs, tents and yurts, are not dwellings: a listing or
+registration of one has none, whatever else says otherwise. Where the sources say too little or are wrong, a
 reviewer records a fact in `curated/dwellings/`, which outranks every rule. A
 dwelling's id says what identified it, so it changes when a better fact
 arrives. The tables are in [tables.md](tables.md#dwellings), and the ways the

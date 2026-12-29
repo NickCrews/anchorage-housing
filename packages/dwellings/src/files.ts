@@ -13,6 +13,8 @@
  * - `listing_registrations.csv`: a registration that covers a listing ('is'),
  *   or does not ('is_not'), whatever the listing shows.
  * - `dwellings.csv`: dwellings no listing or registration shows.
+ * - `listing_campsites.csv`: a listing is ('is') or is not ('is_not') an RV, a
+ *   tent or the like, which is not a dwelling, whatever its Airbnb type.
  *
  * Lodgings:
  *
@@ -47,6 +49,7 @@ export const FILES = {
   registrationDwellings: { name: 'registration_dwellings.csv', header: ['registration_id', 'parcel_id', 'unit', ...REVIEW] },
   listingRegistrations: { name: 'listing_registrations.csv', header: ['listing_id', 'registration_id', 'verdict', ...REVIEW] },
   dwellings: { name: 'dwellings.csv', header: ['parcel_id', 'unit', ...REVIEW] },
+  listingCampsites: { name: 'listing_campsites.csv', header: ['listing_id', 'verdict', ...REVIEW] },
   lodgings: { name: 'lodgings.csv', header: ['lodging_id', 'name', 'lodging_kind', 'parcel_id', 'decided_on', 'decided_by', 'evidence'] },
   lodgingDecisions: {
     name: 'lodging_decisions.csv',
@@ -62,6 +65,7 @@ const FACT_KEYS = {
   registrationDwellings: ['registration_id'],
   listingRegistrations: ['listing_id', 'registration_id'],
   dwellings: ['parcel_id', 'unit'],
+  listingCampsites: ['listing_id'],
 } as const satisfies Partial<Record<FileName, readonly string[]>>;
 
 export type FactFile = keyof typeof FACT_KEYS;
@@ -98,6 +102,11 @@ export interface ListingRegistration extends Review {
   verdict: FactVerdict;
 }
 
+export interface ListingCampsite extends Review {
+  listingId: string;
+  verdict: FactVerdict;
+}
+
 export interface Lodging {
   lodgingId: string;
   name: string;
@@ -126,6 +135,7 @@ export interface DwellingFiles {
   registrationDwellings: RegistrationDwelling[];
   listingRegistrations: ListingRegistration[];
   dwellings: (Place & Review)[];
+  listingCampsites: ListingCampsite[];
   lodgings: Lodging[];
   lodgingDecisions: LodgingDecision[];
 }
@@ -144,11 +154,12 @@ const place = (r: CsvRow): Place => ({ parcelId: r.parcel_id!, unit: r.unit! });
 
 /** Read the files. Throws if one is missing or malformed; `checkFiles` judges the values. */
 export async function readFiles(dir: string): Promise<DwellingFiles> {
-  const [listingDwellings, registrationDwellings, listingRegistrations, dwellings, lodgings, lodgingDecisions] = await Promise.all([
+  const [listingDwellings, registrationDwellings, listingRegistrations, dwellings, listingCampsites, lodgings, lodgingDecisions] = await Promise.all([
     readRows(dir, 'listingDwellings'),
     readRows(dir, 'registrationDwellings'),
     readRows(dir, 'listingRegistrations'),
     readRows(dir, 'dwellings'),
+    readRows(dir, 'listingCampsites'),
     readRows(dir, 'lodgings'),
     readRows(dir, 'lodgingDecisions'),
   ]);
@@ -162,6 +173,7 @@ export async function readFiles(dir: string): Promise<DwellingFiles> {
       ...review(r),
     })),
     dwellings: dwellings.map((r) => ({ ...place(r), ...review(r) })),
+    listingCampsites: listingCampsites.map((r) => ({ listingId: r.listing_id!, verdict: r.verdict as FactVerdict, ...review(r) })),
     lodgings: lodgings.map((r) => ({
       lodgingId: r.lodging_id!,
       name: r.name!,

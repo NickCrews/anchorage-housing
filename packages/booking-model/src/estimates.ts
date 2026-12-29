@@ -56,6 +56,9 @@ const COUNCIL_AREA = `CASE
   ELSE 'Anchorage Bowl'
 END`;
 
+/** The first month whose calendars were read from its first day, as a scalar subquery. Bookings in the days before it closed before anyone looked. */
+export const FIRST_MONTH_SQL = `(SELECT date_trunc('month', first_run_date + INTERVAL 1 MONTH - INTERVAL 1 DAY)::DATE FROM est_run_dates)`;
+
 /** The last month that is over for every listing, as a scalar subquery. */
 export const LAST_MONTH_SQL = `(SELECT max(month) FROM (SELECT month FROM est_listing_months GROUP BY month HAVING bool_and(is_past)))`;
 

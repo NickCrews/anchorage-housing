@@ -1,5 +1,5 @@
 import { bookedNightCol, MODEL_COLUMNS, type Model } from '@anchorage-housing/booking-model/assumptions';
-import { LAST_MONTH_SQL } from '@anchorage-housing/booking-model/estimates';
+import { FIRST_MONTH_SQL, LAST_MONTH_SQL } from '@anchorage-housing/booking-model/estimates';
 
 import type { Query } from './database';
 import { DWELLING_TYPE } from './records';
@@ -7,8 +7,8 @@ import { DWELLING_TYPE } from './records';
 /**
  * What the reports know of each dwelling with an active Airbnb listing: what it
  * is, when it is booked and what it earns. They count dwellings, not listings,
- * so one listed twice counts once. They read `who_listings` (`owners.ts`),
- * which leaves out hotels and similar lodgings.
+ * so one listed twice counts once. They read `who_listings` (`owners.ts`). Their
+ * nights start with the first month whose calendars were read from its first day.
  */
 
 /** How many nights ahead the reports look. Calendars further ahead say little about bookings. */
@@ -56,7 +56,7 @@ export interface Earned {
 /** What each dwelling earned over the finished months. */
 export const dwellingEarningsSql = (model: Model): Query<Earned> => `
   SELECT dwelling_id AS id, sum(revenue) AS revenue, sum(low) AS low, sum(high) AS high, sum(nights) AS nights, sum(booked) AS booked, sum(offered) AS offered
-  FROM (${monthsSql(model)}) WHERE month <= ${LAST_MONTH_SQL}
+  FROM (${monthsSql(model)}) WHERE month BETWEEN ${FIRST_MONTH_SQL} AND ${LAST_MONTH_SQL}
   GROUP BY 1`;
 
 export interface CouncilMonth {
@@ -73,11 +73,11 @@ export interface CouncilMonth {
   offered: number;
 }
 
-/** Every month so far, and any that is over soon, by community council. Those not over hold only the bookings made so far. */
+/** Every month from the first whose calendars were read from its first day, and any that is over soon, by community council. Those not over hold only the bookings made so far. */
 export const councilMonthsSql = (model: Model): Query<CouncilMonth> => `
   SELECT community_council AS council, month, month <= ${LAST_MONTH_SQL} AS finished, count(DISTINCT dwelling_id)::INTEGER AS dwellings, sum(revenue) AS revenue, sum(low) AS low, sum(high) AS high,
     sum(nights) AS nights, sum(booked) AS booked, sum(offered) AS offered
-  FROM (${monthsSql(model)}) WHERE month + INTERVAL 1 MONTH <= ${AHEAD} GROUP BY ALL ORDER BY month, council`;
+  FROM (${monthsSql(model)}) WHERE month >= ${FIRST_MONTH_SQL} AND month + INTERVAL 1 MONTH <= ${AHEAD} GROUP BY ALL ORDER BY month, council`;
 
 /** What each dwelling is, and what guests are asked to pay. */
 export interface Facts {
@@ -119,7 +119,7 @@ export const TYPE_DWELLINGS_SQL: Query<{ type: string | null; dwellings: number 
 export const weekdaysSql = (model: Model): Query<{ council: string | null; weekday: number; nights: number; booked: number }> => `
   SELECT w.community_council AS council, dayofweek(n.night_date)::INTEGER AS weekday, count(*)::INTEGER AS nights, sum(n.${bookedNightCol(model)}) AS booked
   FROM who_listings w JOIN est_nights n ON n.listing_id::VARCHAR = w.listing_id
-  WHERE n.is_past GROUP BY ALL ORDER BY council, weekday`;
+  WHERE n.is_past AND n.night_date >= ${FIRST_MONTH_SQL} GROUP BY ALL ORDER BY council, weekday`;
 
 /**
  * Each night's dwellings with a guest, and how many guests those dwellings have
@@ -133,16 +133,25 @@ export const guestNightsSql = (model: Model): Query<{ night: number; past: boole
       coalesce(max(${booked}) FILTER (WHERE w.is_whole), 0) AS whole, coalesce(max(${booked} * l.guest_capacity / w.shared) FILTER (WHERE w.is_whole), 0) AS whole_guests,
       least(1, coalesce(sum(${booked}) FILTER (WHERE NOT w.is_whole), 0)) AS rooms, coalesce(sum(${booked} * l.guest_capacity) FILTER (WHERE NOT w.is_whole), 0) AS room_guests
     FROM (${LISTED}) w JOIN est_nights n ON n.listing_id::VARCHAR = w.listing_id JOIN est_listings l ON l.listing_id = n.listing_id
-    WHERE n.night_date < ${AHEAD}
+    WHERE n.night_date >= ${FIRST_MONTH_SQL} AND n.night_date < ${AHEAD}
     GROUP BY ALL
   )
   SELECT night_date AS night, is_past AS past, sum(greatest(whole, rooms)) AS dwellings, sum(greatest(whole_guests, room_guests)) AS capacity
   FROM each GROUP BY ALL ORDER BY night`;
 };
 
-/** Active registrations, and those that no active Airbnb listing shows. */
+/** The days of the finished months, and on how many of them the calendars were read. */
+export const DAYS_READ_SQL: Query<{ days: number; looked: number }> = `
+  SELECT date_diff('day', m.first, m.until)::INTEGER AS days, count(DISTINCT r.scrape_date)::INTEGER AS looked
+  FROM (SELECT ${FIRST_MONTH_SQL} AS first, ${LAST_MONTH_SQL} + INTERVAL 1 MONTH AS until) m
+  LEFT JOIN airbnb_scrape_runs r ON r.scrape_date >= m.first AND r.scrape_date < m.until
+  GROUP BY ALL`;
+
+/** Active registrations, and those that no active Airbnb listing shows or was matched to. */
 export const REGISTRATIONS_SQL: Query<{ active: number; elsewhere: number }> = `
-  SELECT count(*)::INTEGER AS active, count(*) FILTER (WHERE airbnb_listings_active = 0)::INTEGER AS elsewhere FROM registrations_active`;
+  SELECT count(*)::INTEGER AS active,
+    count(*) FILTER (WHERE airbnb_listings_active = 0 AND registration_id NOT IN (SELECT m.registration_id FROM listing_registration_matches m JOIN listings_active USING (listing_id)))::INTEGER AS elsewhere
+  FROM registrations_active`;
 
 /** The parcels under the dwellings listed whole, as the rent model reads them. */
 export const listedParcelsSql = (columns: string): Query<Record<string, unknown>> => `

@@ -81,15 +81,21 @@ import {
  */
 export const HOMEOWNER_EXEMPTION = 'PRIMARY RES';
 
+/** Land uses with nothing to live in, unless the Muni appraises a building there. */
+const BARE_LAND = '(?i)vacant|right of way|common element|unfinished';
+
 /**
  * A parcel's living units. The Muni's records of some condos and single-family
  * houses carry the count of their whole development (80 on each of 70 houses),
- * so 3 or more on one of those is read as 1. A house with 2 can have an
- * apartment.
+ * and one of a mini-warehouse its storage units, so 3 or more on one of those
+ * is read as 1. A house with 2 can have an apartment. Bare land with no
+ * building carries the count of what stood, stands beside or is planned there,
+ * and is read as 0.
  */
-export function livingUnits(p: { totalLivingUnits: SQLWrapper; landUse: SQLWrapper }): SQL {
-  return sql`CASE WHEN ${p.totalLivingUnits} > 2 AND ${p.landUse} IN ('Condo (Fee simple)', 'Residential 1 Family')
-    THEN 1 ELSE ${p.totalLivingUnits} END`;
+export function livingUnits(p: { totalLivingUnits: SQLWrapper; landUse: SQLWrapper; appraisedBuildingValue: SQLWrapper }): SQL {
+  return sql`CASE WHEN regexp_matches(${p.landUse}, ${BARE_LAND}) AND coalesce(${p.appraisedBuildingValue}, 0) = 0 THEN 0
+    WHEN ${p.totalLivingUnits} > 2 AND ${p.landUse} IN ('Condo (Fee simple)', 'Residential 1 Family', 'Mini - Warehouse') THEN 1
+    ELSE ${p.totalLivingUnits} END`;
 }
 
 /**

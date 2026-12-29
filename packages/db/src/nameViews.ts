@@ -2155,7 +2155,7 @@ function mailOutsideAlaskaSql(m: With<'state'>): SQL {
 
 /** What a group of parcels `p` adds up to; `strActive` is whether the parcel has an active registration. */
 function parcelTotals(
-  p: With<'totalLivingUnits' | 'landUse' | 'parcelAddress' | 'exemptionTypesAll'>,
+  p: With<'totalLivingUnits' | 'landUse' | 'appraisedBuildingValue' | 'parcelAddress' | 'exemptionTypesAll'>,
   strActive: SQLWrapper,
 ) {
   return {

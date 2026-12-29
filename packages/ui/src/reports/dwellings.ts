@@ -82,9 +82,6 @@ export function rentsOf(model: Pick<RentModel, 'predict'>, dwellings: Listed[], 
   );
 }
 
-/** Months with calendars for most of their nights. The first on record can hold only its last few. */
-export const isCovered = (month: Month) => month.nights >= 20 * month.dwellings;
-
 /** Whether any of June to August, the busiest season, is among these months. */
 export const hasSummer = (months: Month[]) => months.some((m) => [5, 6, 7].includes(new Date(m.month).getUTCMonth()));
 

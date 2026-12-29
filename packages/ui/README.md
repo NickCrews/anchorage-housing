@@ -182,7 +182,7 @@ figures behind it, and keeps how they are counted behind its "i". Never write a
 number into the text: the data changes daily.
 
 They count **dwellings**, not listings, so one with two listings counts once, and
-leave out hotels and similar lodgings. A dwelling's earnings in a month are those
+leave out hotels, campsites and other places that are not dwellings. A dwelling's earnings in a month are those
 of the listing of the whole dwelling that earned most, or of its rooms together
 if they earned more. A listing of several dwellings gives each an equal part
 (`src/queries/dwellings.ts`). The owners and operators report uses the same
@@ -213,9 +213,8 @@ them in `groups`. A group
 with fewer than `FEWEST` known owners' dwellings is not shown.
 
 Right under the groups' controls, with no title of its own, the page counts **dwellings** with an active listing, as a share of every
-dwelling in the area, and the **people and companies** who own or run them. Those
-who live in the Muni, without companies, are set against the Census count of
-households. Then come three chapters, one for each grain of the data:
+dwelling in the area, and the **people and companies** who own or run them. It says how
+many of those people live in the Muni. Then come three chapters, one for each grain of the data:
 dwellings, owners and operators. A chapter asks the same kinds of question of its
 grain: what sort they are, where the owner or operator lives, how big a fleet is,
 and who runs the dwellings. `questions.tsx` holds every question, with its rows,

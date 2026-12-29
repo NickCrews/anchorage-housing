@@ -24,8 +24,8 @@ export const BookingMethod: FC = () => {
   return (
     <article className="mx-auto max-w-3xl">
       <p className="text-muted-foreground text-lg leading-relaxed">
-        Airbnb shows whether a night is open or closed. It never says whether a closed night was booked. We look at every
-        listing's calendar daily and work it out from <em>how</em> nights close, and from the reviews guests leave.
+        Airbnb shows whether a night is open or closed. It never says whether a closed night was booked. We try to look at every
+        listing's calendar daily, and work it out from <em>how</em> nights close, and from the reviews guests leave.
       </p>
 
       <Part n={1} title="What Airbnb shows, and what we want to know">
@@ -98,7 +98,7 @@ export const BookingMethod: FC = () => {
 
       <Part n={6} title="Filling in the days we didn't look">
         <p>
-          Some days our look fails, and bookings made after the last look before a night are never seen, except when that guest writes
+          Some days our look fails, sometimes for several days in a row, and bookings made after the last look before a night are never seen, except when that guest writes
           a review.
         </p>
         <Figure>

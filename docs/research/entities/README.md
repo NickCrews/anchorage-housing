@@ -44,7 +44,7 @@ the voter list of 2026-04-08, in two passes:
 
 | pass | sources | hosts linked | linked with shuffled names |
 | --- | --- | ---: | ---: |
-| 1 | owners, registrants, company officials, licensees, owners' households; exact first names | 574 | 2 to 3 |
+| 1 | owners, registrants, company officials, licensees, voters sharing an owner's surname and mailing address; exact first names | 574 | 2 to 3 |
 | 2 | also other voters at the owner's mailing address, officials of a licensee company, nicknames, and listings sharing a registrant name | 139 | 0 to 7 |
 
 The script holds the rules of the second pass. Another 46 hosts were decided
@@ -132,7 +132,7 @@ agent (`decided_by` `claude`). Its docstring gives the rules. It was run on
 
 - **Chance.** With the accounts' names shuffled, four runs link 7, 5, 2 and 4
   accounts, about 3 in 100 of the real ones. Most of those are names swapped
-  within one household.
+  within one home.
 - **An address alone** can be a tenant or a relative of the owner who has the
   host's first name. Each `note` says what the link rests on.
 

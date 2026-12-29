@@ -8,6 +8,7 @@ import type { Database } from '@anchorage-housing/db/database';
 import {
   curatedDwellingFileLoads,
   curatedDwellings,
+  curatedListingCampsites,
   curatedListingDwellings,
   curatedListingRegistrations,
   curatedLodgingDecisions,
@@ -41,6 +42,7 @@ export async function loadDwellings(db: Database, dir: string): Promise<Dwelling
       'curated_registration_dwellings',
       'curated_listing_registrations',
       'curated_dwellings',
+      'curated_listing_campsites',
       'curated_lodgings',
       'curated_lodging_decisions',
     ]) {
@@ -54,6 +56,7 @@ export async function loadDwellings(db: Database, dir: string): Promise<Dwelling
       files.listingRegistrations.map((f) => ({ ...f, listingId: BigInt(f.listingId), note: blank(f.note) })),
     );
     await db.appendRows(curatedDwellings, files.dwellings.map(nullable));
+    await db.appendRows(curatedListingCampsites, files.listingCampsites.map((f) => ({ ...f, listingId: BigInt(f.listingId), note: blank(f.note) })));
     await db.appendRows(curatedLodgings, files.lodgings);
     await db.appendRows(
       curatedLodgingDecisions,
@@ -76,6 +79,7 @@ export async function unknownRecords(db: Database): Promise<string[]> {
   const rows = await db.rows<{ problem: string }>(
     `SELECT file || ': no ' || kind || ' ' || id AS problem FROM (
        SELECT 'listing_dwellings.csv' AS file, 'listing' AS kind, listing_id::VARCHAR AS id FROM curated_listing_dwellings ANTI JOIN listings USING (listing_id)
+       UNION SELECT 'listing_campsites.csv', 'listing', listing_id::VARCHAR FROM curated_listing_campsites ANTI JOIN listings USING (listing_id)
        UNION SELECT 'listing_registrations.csv', 'listing', listing_id::VARCHAR FROM curated_listing_registrations ANTI JOIN listings USING (listing_id)
        UNION SELECT 'listing_registrations.csv', 'registration', registration_id FROM curated_listing_registrations ANTI JOIN registrations USING (registration_id)
        UNION SELECT 'registration_dwellings.csv', 'registration', registration_id FROM curated_registration_dwellings ANTI JOIN registrations USING (registration_id)

@@ -30,9 +30,9 @@ export const DEFINITIONS: Record<RecordType, Definition> = {
     caution: 'Covers every parcel in the Muni, including offices and vacant land. Filter by living units, the Muni’s count of the dwellings on each, to see only housing.',
   },
   dwelling: {
-    about: 'One separate place for a household to live year-round, with its own place to sleep, cook and wash. It counts as a dwelling however it is used: lived in by its owner, rented long-term or rented to visitors.',
+    about: 'One separate place that someone could live in long term, with its own place to sleep, cook and wash. It counts as a dwelling however it is used: lived in by its owner, rented long-term or rented to visitors.',
     examples: ['A house', 'One condo or apartment', 'A cabin or a mother-in-law apartment with its own kitchen', 'Each half of a duplex: two dwellings on one parcel'],
-    counterexamples: ['A bedroom rented out in someone’s house. It is part of a dwelling.', 'A whole apartment building. That is a parcel with many dwellings.', 'A hotel room'],
+    counterexamples: ['A bedroom rented out in someone’s house. It is part of a dwelling.', 'A whole apartment building. That is a parcel with many dwellings.', 'A room in a hotel, inn or hostel', 'An RV, tent or yurt'],
     related: [
       { type: 'parcel', text: 'hold dwellings. The owner shown for a dwelling is its parcel’s owner.' },
       { type: 'listing', text: 'rent out a dwelling, a room in it, or several dwellings together. One dwelling can have several listings, such as one per bedroom and one for the whole triplex it is in.' },

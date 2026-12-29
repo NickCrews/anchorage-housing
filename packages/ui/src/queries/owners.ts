@@ -83,8 +83,7 @@ const TABLES: [name: string, sql: string][] = [
             l.listing_type = 'entire_home' AS is_whole
      FROM listings_active_with_host l
      JOIN dwelling_listings m USING (listing_id)
-     JOIN dwelling_records d ON d.id = m.dwelling_id
-     WHERE l.listing_id NOT IN (SELECT listing_id FROM listing_lodgings)`,
+     JOIN dwelling_records d ON d.id = m.dwelling_id`,
   ],
   // Whom each Airbnb profile is linked to. A profile is known by the id of its host record.
   [

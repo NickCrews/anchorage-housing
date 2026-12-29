@@ -1470,6 +1470,17 @@ export const curatedListingRegistrations = pgTable(
 );
 
 /**
+ * `curated/dwellings/listing_campsites.csv`: a listing is ('is') or is not
+ * ('is_not') an RV, a tent or the like, whatever its Airbnb type.
+ */
+export const curatedListingCampsites = pgTable('curated_listing_campsites', {
+  listingId: id('listing_id').primaryKey(),
+  // FACT_VERDICTS
+  verdict: varchar('verdict').notNull(),
+  ...reviewed,
+});
+
+/**
  * `curated/dwellings/lodgings.csv`: each hotel, motel, inn, hostel or other lodging a
  * reviewer has identified, on its parcel. `evidence` says what ties the name
  * to the parcel.
