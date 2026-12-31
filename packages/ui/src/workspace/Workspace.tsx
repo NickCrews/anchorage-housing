@@ -31,7 +31,6 @@ const useWide = () =>
 export async function boundsOf(view: View): Promise<Bounds | null> {
   const [row] = await queryRows(
     extentOnMapSql({ table: view.source.table, predicate: view.predicate }),
-    view.source.needs,
   );
   return row?.west == null ? null : (row as unknown as Bounds);
 }

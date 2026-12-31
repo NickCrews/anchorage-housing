@@ -1,7 +1,8 @@
 name: Publish the database
 description: >-
   Compact the DuckDB file and upload it to the R2 bucket, replacing the
-  production database. Needs the workspace's dependencies installed.
+  production database, then publish the site cache built from it. Needs the
+  workspace's dependencies installed.
 inputs:
   db-path:
     description: The database to upload.
@@ -32,3 +33,9 @@ runs:
         source "$GITHUB_ACTION_PATH/../r2-credentials.sh"
         aws s3 cp "$DB_PATH" s3://anchorage-housing/anchorage_housing.duckdb \
           --content-type application/octet-stream --no-progress
+
+    - uses: ./.github/actions/publish-site-cache
+      with:
+        db-path: ${{ inputs.db-path }}
+        account-id: ${{ inputs.account-id }}
+        api-token: ${{ inputs.api-token }}

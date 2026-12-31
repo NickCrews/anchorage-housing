@@ -7,6 +7,7 @@ configured in [`wrangler.jsonc`](wrangler.jsonc):
 | --- | --- |
 | `www.anchoragehousing.info/*` | a 301 to `anchoragehousing.info` |
 | `anchoragehousing.info/anchorage_housing.duckdb` | the `anchorage-housing` R2 bucket, readable from any origin (CORS) |
+| `anchoragehousing.info/site-cache/*` | the same bucket: the [site cache](../ui/README.md#site-cache), the tables the pages read |
 | `anchoragehousing.info/*` | the site's static assets, `packages/ui/dist`; its `index.html` for a path that is no file, since the site routes in the browser |
 | `mcp.anchoragehousing.info` | the SQL MCP server, [`src/mcp.ts`](src/mcp.ts) |
 
@@ -15,6 +16,10 @@ to it and replace it (see "CI" in [CONTRIBUTING.md](../../CONTRIBUTING.md#ci)).
 [`src/index.ts`](src/index.ts) serves it with an ETag, Range support and a
 five-minute `Cache-Control`. It is not a static asset because those are capped
 at 25 MiB a file.
+
+Each publish adds a version of the site cache under `site-cache/` and removes
+none, since open pages may still read the last one. A lifecycle rule on the bucket
+should delete objects under `site-cache/` after 30 days.
 
 ## MCP server
 

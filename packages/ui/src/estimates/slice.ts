@@ -3,10 +3,10 @@ import type { RoomShellSliceState } from '@sqlrooms/room-shell';
 import type { StateCreator } from 'zustand';
 
 import type { DataInitSliceState } from '../dataInitSlice';
-import { replacing } from '../lib/keptTables';
+import { run } from '../lib/siteCache';
+import { buildRecordEstimates } from '../queries/records';
 import { DEFAULT_ASSUMPTIONS, type Assumptions } from '@anchorage-housing/booking-model/assumptions';
 import { assumedStatements } from '@anchorage-housing/booking-model/estimates';
-import { rebuildRecordEstimates } from '../lib/siteDatabase';
 
 export type EstimatesSliceState = {
   estimates: {
@@ -27,11 +27,8 @@ export type EstimatesSliceState = {
 };
 
 async function rebuild(connector: DuckDbConnector, assumptions: Assumptions): Promise<void> {
-  for (const { name, sql } of assumedStatements(assumptions)) {
-    replacing(name);
-    await connector.execute(sql).result;
-  }
-  await rebuildRecordEstimates(connector, assumptions);
+  for (const { sql } of assumedStatements(assumptions)) await run(connector, sql);
+  await buildRecordEstimates({ run: (sql) => run(connector, sql) }, assumptions);
 }
 
 /** The reader's assumptions, and the estimate tables built from them. */

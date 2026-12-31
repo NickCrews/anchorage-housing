@@ -7,6 +7,7 @@
  *   publish it. It is over the 25 MiB per-file limit for static assets.
  *   Any origin may read it (CORS), so notebooks running in the browser, such
  *   as marimo's WebAssembly previews, can attach it.
+ * - /site-cache/ is the site's tables, built from that database and also in R2.
  * - Everything else is the site's static assets.
  */
 
@@ -23,8 +24,11 @@ const DB_KEY = 'anchorage_housing.duckdb';
 // Browsers revalidate with the ETag after five minutes.
 const DB_CACHE_CONTROL = 'public, max-age=300';
 
-/** The database is public; a page on any origin may read it, ranges included. */
-const DB_CORS_HEADERS: Record<string, string> = {
+/** A version's tables never change; `latest.json`, which names the version to read, does. */
+const siteCacheControl = (path: string) => (path.endsWith('/latest.json') ? 'no-cache' : 'public, max-age=31536000, immutable');
+
+/** The files are public; a page on any origin may read them, ranges included. */
+const CORS_HEADERS: Record<string, string> = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, HEAD, OPTIONS',
   'Access-Control-Allow-Headers': 'Range, If-None-Match, If-Modified-Since',
@@ -51,33 +55,37 @@ export default {
     }
 
     if (url.pathname === `/${DB_KEY}`) {
-      return serveDatabase(request, env);
+      return serveFile(request, env, DB_KEY, DB_CACHE_CONTROL);
+    }
+    if (url.pathname.startsWith('/site-cache/')) {
+      return serveFile(request, env, url.pathname.slice(1), siteCacheControl(url.pathname));
     }
 
     return env.ASSETS.fetch(request);
   },
 } satisfies ExportedHandler<Env>;
 
-async function serveDatabase(request: Request, env: Env): Promise<Response> {
+/** Serves the object `key` of the R2 bucket. */
+async function serveFile(request: Request, env: Env, key: string, cacheControl: string): Promise<Response> {
   if (request.method === 'OPTIONS') {
-    return new Response(null, { status: 204, headers: DB_CORS_HEADERS });
+    return new Response(null, { status: 204, headers: CORS_HEADERS });
   }
   if (request.method !== 'GET' && request.method !== 'HEAD') {
     return new Response('Method not allowed', { status: 405, headers: { Allow: 'GET, HEAD, OPTIONS' } });
   }
 
-  const object = await env.DB_BUCKET.get(DB_KEY, {
+  const object = await env.DB_BUCKET.get(key, {
     onlyIf: request.headers,
     range: request.headers,
   });
   if (object === null) {
-    return new Response(`${DB_KEY} not found`, { status: 404, headers: DB_CORS_HEADERS });
+    return new Response(`${key} not found`, { status: 404, headers: CORS_HEADERS });
   }
 
-  const headers = new Headers(DB_CORS_HEADERS);
+  const headers = new Headers(CORS_HEADERS);
   object.writeHttpMetadata(headers);
   headers.set('ETag', object.httpEtag);
-  headers.set('Cache-Control', DB_CACHE_CONTROL);
+  headers.set('Cache-Control', cacheControl);
   headers.set('Accept-Ranges', 'bytes');
   if (!headers.has('Content-Type')) headers.set('Content-Type', 'application/octet-stream');
 

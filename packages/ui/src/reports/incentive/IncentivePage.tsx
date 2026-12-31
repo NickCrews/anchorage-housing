@@ -27,7 +27,7 @@ import { Controls } from './Sidebar';
 
 /** Every dwelling listed whole, with the rent the price model gives it. */
 function useDwellings(): { dwellings: Dwelling[] | null; error: string | null } {
-  const found = useQuery(INCENTIVE_DWELLINGS_SQL, 'owners');
+  const found = useQuery(INCENTIVE_DWELLINGS_SQL);
   const offers = useRows<OfferRow>(OFFER_ROWS_SQL);
   return useMemo(() => {
     const failed = found.error ?? offers.error?.message ?? null;

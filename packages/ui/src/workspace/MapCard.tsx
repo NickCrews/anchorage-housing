@@ -92,8 +92,8 @@ const RowContent: FC<{ mark: Mark }> = ({ mark: { source, id, name, count } }) =
   }, []);
   const { type } = source;
   // Another table of a type's records, such as a report's, may lack columns that the type's card shows.
-  const [table, idKey, needs] = type ? [RECORD_SOURCES[type].table, 'id', 'records' as const] : [source.table, source.idKey, source.needs];
-  const { rows } = useQuery(rested ? `SELECT * FROM ${table} WHERE ${ident(idKey)} = ${sqlLiteral(id)}` : null, needs);
+  const [table, idKey] = type ? [RECORD_SOURCES[type].table, 'id'] : [source.table, source.idKey];
+  const { rows } = useQuery(rested ? `SELECT * FROM ${table} WHERE ${ident(idKey)} = ${sqlLiteral(id)}` : null);
   const row = rows[0];
   return (
     <>

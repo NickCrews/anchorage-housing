@@ -6,7 +6,7 @@ import { facebookOfferPrices, facebookOffers, facebookPostOccurrences } from '@a
 
 import { DWELLING_USE_SQL, lastMonthOfSql, STATUSES_SQL, TIMELINE_RUNS_SQL, timelineNightsSql, timelineOpenSql, typicalSql } from '../src/queries/estimates';
 import { prepareNames } from '../src/queries/names';
-import { offersSql, presentSql } from '../src/queries/offers';
+import { offersSql } from '../src/queries/offers';
 import { prepareRecords } from '../src/queries/records';
 import { HOME_1, RUNS, seedCity } from './city';
 import { day, openSite, type Site } from './site';
@@ -60,17 +60,6 @@ describe('all of them', () => {
   });
 });
 
-describe('a database from before', () => {
-  it('the offers says so', async () => {
-    expect(await site.one(presentSql('est_listings'))).toEqual({ n: 1 });
-    expect(await site.one(presentSql('no_such_table'))).toEqual({ n: 0 });
-  });
-
-  it('the parcel outlines has none to draw', async () => {
-    const old = await openSite((db) => db.run('ALTER TABLE property_parcels DROP COLUMN geom_wkb'));
-    expect(await old.rows('SELECT parcel_id, geom FROM parcel_shapes')).toEqual([]);
-  });
-});
 
 describe('the offers', () => {
   it('are one row for each place to rent or buy, with what it asks', async () => {

@@ -59,7 +59,7 @@ export const EconomyPage: FC = () => {
 
 const Figures: FC<{ data: Listings }> = ({ data }) => {
   const model = useRoomStore((s) => s.estimates.assumptions.model);
-  const nights = useQuery(guestNightsSql(model), 'owners').previous.map((r) => ({ night: Number(r.night), past: r.past === true, dwellings: Number(r.dwellings), capacity: Number(r.capacity) }));
+  const nights = useQuery(guestNightsSql(model)).previous.map((r) => ({ night: Number(r.night), past: r.past === true, dwellings: Number(r.dwellings), capacity: Number(r.capacity) }));
   const months = useMonths(everywhere);
   const done = months.filter((m) => m.finished);
   const past = nights.filter((n) => n.past);
