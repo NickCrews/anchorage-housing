@@ -46,3 +46,34 @@ export const POSTS_READ_SQL: Query<PostsRead> = `SELECT (SELECT count(*) FROM fa
     (SELECT min(window_start)::DATE FROM facebook_fetch_windows) AS since,
     max(fetched_at)::DATE AS until
   FROM facebook_post_occurrences`;
+
+/** What was read of one Facebook group, or of Marketplace, whose `name` is null. */
+export interface GroupRead {
+  name: string | null;
+  url: string | null;
+  /** The place the group is for, as the scraper writes it: `mat_su`. */
+  area: string | null;
+  /** The earliest posts asked for. */
+  since: number | null;
+  /** Of the posts with a date, and null for Marketplace, where few have one. The few from before the earliest that any group was asked for are left out of `first`. */
+  first: number | null;
+  latest: number | null;
+  posts: number;
+  /** Places offered for rent in its posts, reposts and all. */
+  offered: number;
+}
+export const GROUPS_READ_SQL: Query<GroupRead> = `WITH asked AS (
+    SELECT group_id, min(window_start) AS since FROM facebook_fetch_windows WHERE group_id IS NOT NULL GROUP BY group_id
+  ), offered AS (
+    SELECT post_occurrence_id, count(*) AS n FROM facebook_offers_located WHERE offer_kind IN ('for_rent', 'room_for_rent') GROUP BY post_occurrence_id
+  ), read AS (
+    SELECT p.group_id, count(*)::INT AS posts, coalesce(sum(o.n), 0)::INT AS offered,
+      (min(p.posted_at) FILTER (p.posted_at >= (SELECT min(since) FROM asked)))::DATE AS first, max(p.posted_at)::DATE AS latest
+    FROM facebook_post_occurrences p LEFT JOIN offered o USING (post_occurrence_id)
+    GROUP BY p.group_id
+  )
+  SELECT g.name, g.url, g.place_hint AS area, a.since::DATE AS since,
+    CASE WHEN g.group_id IS NOT NULL THEN r.first END AS first, CASE WHEN g.group_id IS NOT NULL THEN r.latest END AS latest,
+    coalesce(r.posts, 0) AS posts, coalesce(r.offered, 0) AS offered
+  FROM facebook_groups g LEFT JOIN asked a USING (group_id) FULL JOIN read r ON r.group_id = g.group_id
+  ORDER BY g.name IS NULL, posts DESC, g.name`;

@@ -8,10 +8,11 @@ import { Loading } from '../../components/Loading';
 import { int, longDate, money, monthName } from '../../format';
 import { useRow, useRows } from '../../lib/query';
 import { MethodLink } from '../../methods/MethodLink';
-import { POSTS_READ_SQL, type PostsRead } from '../../queries/offers';
+import { GROUPS_READ_SQL, POSTS_READ_SQL, type GroupRead, type PostsRead } from '../../queries/offers';
 import { Bars } from '../charts';
 import { Chart } from '../Report';
 import { stepsOf, type Steps } from './figures';
+import { GroupTable } from './GroupTable';
 
 const RENT_ROWS_SQL = offerRowsSql(['for_rent', 'room_for_rent']);
 const [LOWEST, HIGHEST] = DEFAULT_SETTINGS.rentRange;
@@ -20,31 +21,40 @@ const [LOWEST, HIGHEST] = DEFAULT_SETTINGS.rentRange;
 export const AdsMethod: FC = () => {
   const offers = useRows<OfferRow>(RENT_ROWS_SQL);
   const { row: read, ...reading } = useRow<PostsRead>(POSTS_READ_SQL);
+  const groups = useRows<GroupRead>(GROUPS_READ_SQL);
   const steps = useMemo(() => stepsOf(offers.rows), [offers.rows]);
-  const error = offers.error ?? reading.error;
+  const error = offers.error ?? reading.error ?? groups.error;
   if (error) return <p className="text-destructive mx-auto max-w-3xl text-sm">{error.message}</p>;
-  if (offers.isLoading || reading.isLoading || !read)
+  if (offers.isLoading || reading.isLoading || groups.isLoading || !read)
     return (
       <div className="h-48">
         <Loading message="Reading the advertisements" />
       </div>
     );
-  return <Explained read={read} steps={steps} />;
+  return <Explained read={read} groups={groups.rows} steps={steps} />;
 };
 
-const Explained: FC<{ read: PostsRead; steps: Steps }> = ({ read, steps }) => {
+const Explained: FC<{ read: PostsRead; groups: GroupRead[]; steps: Steps }> = ({ read, groups, steps }) => {
   const parts: { title: string; text: ReactNode }[] = [
     {
       title: 'Collect the posts',
       text: (
         <>
           <p>
-            Some of the groups are only for housing, and others are for a town's news or for buying and selling. I collected their posts with a scraper{read.since !== null && `, going back to ${monthName(read.since)}`}, and the housing ads that searches of Facebook Marketplace found.
+            Some of the groups are only for housing, and others are for a town's news or for buying and selling. Anyone on Facebook can see the posts in some, and I had to join others to see theirs. I collected their posts with a scraper{read.since !== null && `, going back to ${monthName(read.since)}`}, and the housing ads that searches of Facebook Marketplace found.
             {read.until !== null && ` The latest were collected on ${longDate(read.until)}.`}
           </p>
           <p>
             That came to {int(read.posts)} posts, {int(read.marketplace)} of them from Marketplace. A post shared to several groups is counted in each.
           </p>
+          <Figure>
+            <Chart
+              title="What we read of each group"
+              note="“Read back to” is the earliest date the scraper asked for, and the posts it found can start later. A few older posts turned up too, and the first post leaves them out. Marketplace has no dates here because most of its ads don't show one. Places for rent are counted before leaving any out."
+            >
+              <GroupTable groups={groups} />
+            </Chart>
+          </Figure>
         </>
       ),
     },
@@ -108,7 +118,7 @@ const Explained: FC<{ read: PostsRead; steps: Steps }> = ({ read, steps }) => {
       title: 'What we publish',
       text: (
         <p>
-          The database has what was read in each post, a few words of it as evidence and a link to it, but not its full text, its photos, or who wrote it. The same ads are used to <MethodLink method="prices">estimate the rent at any address</MethodLink>.
+          The database has what was read in each post, a few words of it as evidence and a link to it, but not its full text, its photos, or who wrote it. A link to a post in a private group opens only for its members. The same ads are used to <MethodLink method="prices">estimate the rent at any address</MethodLink>.
         </p>
       ),
     },
@@ -116,7 +126,7 @@ const Explained: FC<{ read: PostsRead; steps: Steps }> = ({ read, steps }) => {
   return (
     <article className="mx-auto max-w-3xl">
       <p className="text-muted-foreground text-lg leading-relaxed">
-        I'm Nick Crews, and I make this site. No public record shows what each home rents for, so I joined {int(read.group_count)} Facebook groups across the state where people advertise housing.
+        I'm Nick Crews, and I make this site. No public record shows what each home rents for, so I scraped {int(read.group_count)} Facebook groups across the state where people advertise housing, and Facebook Marketplace.
       </p>
       {parts.map(({ title, text }, i) => (
         <Part key={title} n={i + 1} title={title}>

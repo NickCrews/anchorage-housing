@@ -193,8 +193,8 @@ What this repo does not do:
 - Store anything about guests. A booked night is an estimate from the
   calendar and names no one.
 - Read anything that requires an account or is not public, except
-  Facebook housing posts. Those are read by a separate scraper from a
-  logged-in browser and kept private; this repo publishes only what a
+  Facebook housing posts, some of them in groups only members can see. Those
+  are read by a separate scraper from a logged-in browser and kept private; this repo publishes only what a
   parser read from each post (kind of offer, size, prices, and the
   address of an advertisement to rent or sell), with the text
   replaced by hashes and no authors, photos or contact details, and

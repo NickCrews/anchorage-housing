@@ -331,7 +331,7 @@ A cell opens its ads in `RecordList`. The posts are not charted by month, becaus
 many, differs by month. The change over the years is HUD's.
 
 `AdsMethod.tsx` is the [method page](#the-method-pages) on how the posts are collected and which count. Its counts
-and dates come from the `facebook_` tables (`POSTS_READ_SQL`) and `stepsOf`, so a new import changes them.
+and dates come from the `facebook_` tables (`POSTS_READ_SQL`, and `GROUPS_READ_SQL` for the table of groups) and `stepsOf`, so a new import changes them.
 
 ## Estimates
 
