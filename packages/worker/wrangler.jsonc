@@ -1,8 +1,8 @@
 // One Worker for every anchoragehousing.info hostname:
 //
 // - anchoragehousing.info: the site (packages/ui's Vite build) and
-//   /anchorage_housing.duckdb, the production database, served from R2: it
-//   is over the 25 MiB per-asset limit.
+//   /anchorage_housing.duckdb, the production database, and /site-cache/, the
+//   tables the site reads from it, both served from R2.
 // - mcp.anchoragehousing.info: the SQL MCP server. Queries run in a
 //   DuckDB container (packages/sql-server) managed by the SqlContainer
 //   Durable Object.
@@ -20,7 +20,7 @@
     // file, such as /explore/dwellings, gets index.html.
     "not_found_handling": "single-page-application",
     // Every request goes through the Worker first, so it can route by
-    // hostname and serve the database from R2.
+    // hostname and serve the files in R2.
     "run_worker_first": true,
   },
   "r2_buckets": [{"binding": "DB_BUCKET", "bucket_name": "anchorage-housing"}],

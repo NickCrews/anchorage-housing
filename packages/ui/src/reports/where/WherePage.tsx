@@ -57,7 +57,7 @@ const Figures: FC<{ data: Listings }> = ({ data }) => {
   const councils = useMemo(() => kindsOf(dwellings, (d) => d.council), [dwellings]);
   const listings = useMemo(() => new Set(dwellings.flatMap((d) => d.listings)).size, [dwellings]);
   const half = councils.findIndex((_, i) => total(councils.slice(0, i + 1), (c) => c.dwellings.length) >= dwellings.length / 2) + 1;
-  const [registered] = useQuery(REGISTRATIONS_SQL, 'database').previous;
+  const [registered] = useQuery(REGISTRATIONS_SQL).previous;
   return (
     <>
       <Stats>
@@ -86,7 +86,7 @@ const Figures: FC<{ data: Listings }> = ({ data }) => {
 };
 
 const LAYER: MapLayer = {
-  view: fixedView({ ...RECORD_SOURCES.dwelling, table: '(SELECT * FROM records_dwellings WHERE id IN (SELECT dwelling_id FROM who_listings))', needs: 'owners' }, 'true'),
+  view: fixedView({ ...RECORD_SOURCES.dwelling, table: '(SELECT * FROM records_dwellings WHERE id IN (SELECT dwelling_id FROM who_listings))' }, 'true'),
   style: { shape: 'points', color: [28, 98, 179], colorBy: null, size: 3.5, opacity: 0.75 },
 };
 const LAYERS = [LAYER];
@@ -325,7 +325,7 @@ const PLACES: { name: string; has: (council: string | null) => boolean }[] = [
 
 const Nights: FC = () => {
   const model = useRoomStore((s) => s.estimates.assumptions.model);
-  const { previous } = useQuery(weekdaysSql(model), 'owners');
+  const { previous } = useQuery(weekdaysSql(model));
   if (!previous.length) return null;
   const shares = PLACES.map(({ has }) =>
     DAYS.map((_, weekday) => {

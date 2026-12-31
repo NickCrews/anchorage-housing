@@ -15,14 +15,12 @@ export function useDatabase() {
 
 /**
  * What a map, table or chart shows in its own space until its data is
- * there: how far the database has loaded, then `message` while its own query
+ * there: that the database is starting, then `message` while its own query
  * runs, or why loading failed. `compact` is for small spaces beside a
  * component that already shows the details.
  */
 export const Loading: FC<{ message?: string; compact?: boolean }> = ({ message, compact }) => {
   const status = useDatabase();
-  const loading = useRoomStore((s) => s.dataInit.message);
-  const progress = useRoomStore((s) => s.dataInit.progress);
   const error = useRoomStore((s) => s.dataInit.error);
 
   if (status === 'error') {
@@ -36,12 +34,7 @@ export const Loading: FC<{ message?: string; compact?: boolean }> = ({ message, 
   return (
     <div role="status" className="text-muted-foreground flex h-full min-h-12 flex-col items-center justify-center gap-2 p-4 text-xs">
       <Spinner className="h-5 w-5" />
-      {!compact && <p>{status === 'ready' ? (message ?? 'Loading') : loading}…</p>}
-      {!compact && progress !== null && (
-        <div className="bg-muted h-1.5 w-48 overflow-hidden rounded-full">
-          <div className="bg-primary h-full" style={{ width: `${progress * 100}%` }} />
-        </div>
-      )}
+      {!compact && <p>{status === 'ready' ? (message ?? 'Loading') : 'Starting the database'}…</p>}
     </div>
   );
 };

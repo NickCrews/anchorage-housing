@@ -37,9 +37,9 @@ const stayed = (stay: Stay) => {
 /** One listing's calendar as we saw it: a column for each night, a row for each day we looked, and what the model makes of them. */
 export const Timeline: FC<{ id: string }> = ({ id }) => {
   const [over, setOver] = useState<{ night: number; run: number } | null>(null);
-  const { previous: nights, loading, error } = useQuery(timelineNightsSql(id), 'database');
-  const { previous: open } = useQuery(timelineOpenSql(id), 'database');
-  const { rows: runRows } = useQuery(TIMELINE_RUNS_SQL, 'database');
+  const { previous: nights, loading, error } = useQuery(timelineNightsSql(id));
+  const { previous: open } = useQuery(timelineOpenSql(id));
+  const { rows: runRows } = useQuery(TIMELINE_RUNS_SQL);
 
   if (error) return <p className="text-destructive text-sm">{error}</p>;
   if (!loading && nights.length === 0) return <p className="text-muted-foreground text-sm">No calendar was recorded for these weeks.</p>;

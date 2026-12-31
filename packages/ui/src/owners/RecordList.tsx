@@ -52,7 +52,6 @@ const PEOPLE_COLUMNS: Column[] = [
 
 const PEOPLE: Source = {
   table: 'who_people',
-  needs: 'owners',
   noun: 'people and companies',
   opens: (row) => ({ type: row.opens_type as RecordType, id: String(row.opens_id) }),
   idKey: 'id',
@@ -67,7 +66,6 @@ const SOURCES: Record<List['of'], { source: Source; columns?: string[]; hint: st
     source: {
       ...RECORD_SOURCES.dwelling,
       table: '(SELECT r.*, w.place, w.evidence, w.operated_by, w.cohost_ids FROM records_dwellings r JOIN who_dwellings w ON w.dwelling_id = r.id)',
-      needs: 'owners',
       mapped: false,
       columns: [
         ...RECORD_SOURCES.dwelling.columns,

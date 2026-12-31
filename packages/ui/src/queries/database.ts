@@ -1,7 +1,7 @@
 /**
- * The database the site builds its tables in. The site runs these modules on
- * DuckDB-WASM (`lib/siteDatabase.ts`) and the tests run them in Node, so
- * nothing in `queries/` imports React, Arrow or a connector.
+ * The database the site's tables are built in. Node runs these modules to build
+ * the site cache (`siteCache/build.ts`) and in the tests, and the page runs their queries on
+ * DuckDB-WASM, so nothing in `queries/` imports React, Arrow or a connector.
  */
 
 /** The name the published database file is attached under. */
@@ -10,10 +10,13 @@ export const ATTACHED_SCHEMA = 'str';
 export interface SiteDatabase {
   run(sql: string): Promise<void>;
   rows<T>(sql: string): Promise<T[]>;
-  /** Creates `table` with `statement`, a `CREATE OR REPLACE TABLE`, or from a kept copy of its result. */
-  createTable(table: string, statement: string): Promise<void>;
-  /** Computes `view` once: replaces it with a table of its rows. */
-  materialize(view: string): Promise<void>;
+}
+
+/** Computes `view` once: replaces it with a table of its rows. */
+async function materialize(db: SiteDatabase, view: string): Promise<void> {
+  await db.run(`CREATE TABLE ${view}_table AS SELECT * FROM ${view}`);
+  await db.run(`DROP VIEW ${view}`);
+  await db.run(`ALTER TABLE ${view}_table RENAME TO ${view}`);
 }
 
 declare const row: unique symbol;
@@ -31,6 +34,6 @@ export async function rebind(db: SiteDatabase, views: readonly string[], materia
     const [found] = await db.rows<{ sql: string }>(`SELECT sql FROM duckdb_views() WHERE database_name = '${ATTACHED_SCHEMA}' AND view_name = '${view}'`);
     if (!found) throw new Error(`The database has no ${view} view; it predates it.`);
     await db.run(found.sql.replace(/^CREATE VIEW/, 'CREATE OR REPLACE VIEW'));
-    if (materialized.has(view)) await db.materialize(view);
+    if (materialized.has(view)) await materialize(db, view);
   }
 }

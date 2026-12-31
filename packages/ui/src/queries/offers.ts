@@ -3,11 +3,6 @@ import type { OfferKind } from '@anchorage-housing/price-model/rows';
 
 import type { Query } from './database';
 
-/** Whether the database has a table or view, 1 or 0: one can predate the offers. */
-export const presentSql = (name: string): Query<{ n: number }> =>
-  `SELECT count(*)::INT AS n FROM (SELECT view_name AS name FROM duckdb_views() UNION ALL SELECT table_name FROM duckdb_tables())
-   WHERE name = '${name}'`;
-
 /** One row per place advertised in a post, of these kinds, with its asking price, as a table to select from. */
 export const offersSql = (kinds: readonly OfferKind[]) => `(SELECT o.post_occurrence_id || '-' || o.offer_index AS id,
       coalesce(o.address, o.place_hint, o.group_place_hint, 'No address given') AS label,

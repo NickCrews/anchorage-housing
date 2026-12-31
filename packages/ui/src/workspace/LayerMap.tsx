@@ -101,14 +101,13 @@ const constantScale = (color: Rgb): Scale => ({ colorOf: () => color, legend: []
 async function scaleFor({ view, style }: MapLayer): Promise<Scale | null> {
   const column = style.colorBy === null ? undefined : columnOf(view.source, style.colorBy);
   if (!column || !isMarked(style.shape)) return null;
-  const { table, needs } = view.source;
+  const { table } = view.source;
   if (isCategory(column)) {
-    const rows = await queryRows(`SELECT ${valueSql(column)} AS v FROM ${table} WHERE lng IS NOT NULL GROUP BY 1 ORDER BY count(*) DESC, 1`, needs);
+    const rows = await queryRows(`SELECT ${valueSql(column)} AS v FROM ${table} WHERE lng IS NOT NULL GROUP BY 1 ORDER BY count(*) DESC, 1`);
     return categoryScale(column, rows.map((r) => r.v as string | null), (v) => valueName(column, v));
   }
   const [row] = await queryRows(
     `SELECT quantile_cont(${ident(column.key)}::DOUBLE, [0.2, 0.4, 0.6, 0.8]) AS breaks, min(${ident(column.key)})::DOUBLE AS least FROM ${table} WHERE lng IS NOT NULL`,
-    needs,
   );
   const round = (n: number) => (Math.abs(n) >= 1000 ? Math.round(n / 100) * 100 : Math.round(n));
   return stepScale(((row?.breaks as number[] | null) ?? []).map(round).filter((b) => b > Number(row?.least)), (n) => numberLabel(column, n));
@@ -135,7 +134,7 @@ async function loadOutlines(layer: MapLayer, where: string): Promise<LayerData |
   const lots = await lotShapes();
   if (lots.size === 0) return null;
   const { view, style } = layer;
-  const { table, needs, idKey, labelKey } = view.source;
+  const { table, idKey, labelKey } = view.source;
   const scale = await scaleFor(layer);
   const column = scale && style.colorBy ? columnOf(view.source, style.colorBy) : undefined;
   const value = !column ? 'NULL' : isCategory(column) ? valueSql(column) : `${ident(column.key)}::DOUBLE`;
@@ -147,7 +146,6 @@ async function loadOutlines(layer: MapLayer, where: string): Promise<LayerData |
        JOIN parcel_lots l ON l.parcel_id = r.id
        GROUP BY lot
      )`,
-    needs,
   );
   const { colorOf } = scale ?? constantScale(style.color);
   const values = [...(t.getChild('v') ?? [])];
@@ -174,13 +172,12 @@ async function loadOutlines(layer: MapLayer, where: string): Promise<LayerData |
 
 async function loadLayer(layer: MapLayer, where: string): Promise<LayerData> {
   const { view, style } = layer;
-  const { table, needs, idKey, labelKey } = view.source;
+  const { table, idKey, labelKey } = view.source;
   const located = `${where} AND lng IS NOT NULL AND lat IS NOT NULL`;
   if (style.shape === 'councils') {
     const t = await queryTable(
       `SELECT community_council AS id, avg(lng) AS lng, avg(lat) AS lat, count(*)::DOUBLE AS n
        FROM ${table} WHERE ${located} AND community_council IS NOT NULL GROUP BY 1 ORDER BY n DESC`,
-      needs,
     );
     const n = numbers(t, 'n');
     const most = Math.max(1, ...n);
@@ -206,7 +203,7 @@ async function loadLayer(layer: MapLayer, where: string): Promise<LayerData> {
   const scale = await scaleFor(layer);
   const column = scale && style.colorBy ? columnOf(view.source, style.colorBy) : undefined;
   const value = !column ? 'NULL' : isCategory(column) ? valueSql(column) : `${ident(column.key)}::DOUBLE`;
-  const t = await queryTable(`SELECT ${ident(idKey)}::VARCHAR AS id, lng, lat, ${value} AS v, ${ident(labelKey)}::VARCHAR AS name FROM ${table} WHERE ${located}`, needs);
+  const t = await queryTable(`SELECT ${ident(idKey)}::VARCHAR AS id, lng, lat, ${value} AS v, ${ident(labelKey)}::VARCHAR AS name FROM ${table} WHERE ${located}`);
   const values = column ? [...(t.getChild('v') ?? [])] : [];
   const { colorOf } = scale ?? constantScale(style.color);
   return {
@@ -221,7 +218,7 @@ async function loadLayer(layer: MapLayer, where: string): Promise<LayerData> {
 }
 
 async function loadBackdrop(view: View): Promise<LayerData> {
-  const t = await queryTable(`SELECT lng, lat FROM ${view.source.table} WHERE lng IS NOT NULL AND lat IS NOT NULL`, view.source.needs);
+  const t = await queryTable(`SELECT lng, lat FROM ${view.source.table} WHERE lng IS NOT NULL AND lat IS NOT NULL`);
   return {
     count: t.numRows,
     positions: interleave(numbers(t, 'lng'), numbers(t, 'lat')),

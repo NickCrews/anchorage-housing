@@ -329,7 +329,7 @@ const ShareBar: FC<{ label: ReactNode; share: number; value: string; color: stri
 const STATUS_COLOR: Record<string, string> = { 'Has guests': COLOR.booked, 'Open, no bookings': COLOR.available, 'Closed by host': COLOR.blocked };
 
 const Statuses: FC = () => {
-  const { previous, error } = useQuery(STATUSES_SQL, 'database');
+  const { previous, error } = useQuery(STATUSES_SQL);
   if (error) return <p className="text-destructive text-sm">{error}</p>;
   const total = previous.reduce((sum, r) => sum + Number(r.n), 0);
   return (
