@@ -27,13 +27,15 @@ export function createDataInitSlice(): StateCreator<
       set((s) => ({ dataInit: { ...s.dataInit, ...patch } }));
     let loading: Promise<void> | null = null;
     const run = async () => {
-      report({ status: 'loading' });
+      report({ status: 'loading', error: null });
       // Nothing reads these; browsers that still hold them get the space back.
       for (const unused of ['anchorage-housing-database', 'anchorage-housing-tables']) void globalThis.caches?.delete(unused).catch(() => {});
       try {
         await Promise.all([get().db.getConnector(), openSiteCache()]);
         report({ status: 'ready' });
       } catch (err) {
+        // The next page that needs data tries again.
+        loading = null;
         report({ status: 'error', error: err instanceof Error ? err.message : String(err) });
         throw err;
       }

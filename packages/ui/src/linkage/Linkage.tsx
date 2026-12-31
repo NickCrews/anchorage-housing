@@ -140,12 +140,7 @@ function Table<Row extends Record<string, unknown>>({
   );
 }
 
-function asArray(value: unknown): unknown[] {
-  if (Array.isArray(value)) return value;
-  if (value && typeof value === 'object' && 'toArray' in value)
-    return [...(value as { toArray: () => unknown[] }).toArray()];
-  return [];
-}
+const asArray = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
 
 function firstFew(value: unknown, n = 3): string {
   const items = asArray(value);

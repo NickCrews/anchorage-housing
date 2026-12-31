@@ -1,4 +1,4 @@
-# Sourced by restore-db and publish-db. Exports the S3 credentials that R2
+# Sourced by restore-db, publish-db and publish-site-cache. Exports the S3 credentials that R2
 # accepts for the Cloudflare API token in CLOUDFLARE_API_TOKEN: the access key
 # id is the token's id, and the secret is the SHA-256 of its value. See
 # https://developers.cloudflare.com/r2/api/tokens/

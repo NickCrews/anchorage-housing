@@ -48,9 +48,8 @@ it('has a file for each table it lists', async () => {
   expect((await readdir(join(dir, 'cache', index.version))).toSorted()).toEqual(index.tables.map((t) => `${t}.parquet`).toSorted());
 });
 
-it('leaves out the unreviewed matches of owners to voters', () => {
-  expect(index.tables).not.toContain('who_voters');
-  expect(index.tables).not.toContain('who_precincts');
+it('leaves out which voter an owner was matched to', () => {
+  expect(index.tables.filter((t) => t.startsWith('who_'))).toEqual(['who_dwellings', 'who_listings', 'who_people']);
 });
 
 it("answers the pages' queries", async () => {

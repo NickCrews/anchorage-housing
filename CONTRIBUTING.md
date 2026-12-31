@@ -509,7 +509,8 @@ run from waiting behind another.
 
 The MCP server reads that same file, and the site reads tables built from it in the
 same run (the [site cache](packages/ui/README.md#site-cache)), so a source's data is live
-once its run succeeds. The table of sources on the site's homepage reads the `source_freshness` view, which has each
+once its run succeeds. If a deploy changes the code that builds those tables during a
+run, the site shows that run's data from the next publish on. The table of sources on the site's homepage reads the `source_freshness` view, which has each
 source's latest successful run. Two more workflows use the file:
 
 - [`deploy.yml`](.github/workflows/deploy.yml) deploys the code to
@@ -571,8 +572,8 @@ Every run fails with `LegacySchemaError` until someone:
   geocode's community council), its README says so and why.
 - **Estimates live outside the database.** Revenue, occupancy and
   booked-or-blocked are interpretations of the calendar and quotes, with
-  tunable rules (`DEFAULT_ASSUMPTIONS`). The site builds them in
-  the browser with `packages/booking-model`, from the published tables, so changing a rule
+  tunable rules (`DEFAULT_ASSUMPTIONS`). The site cache builds them
+  with `packages/booking-model`, from the published tables, so changing a rule
   needs no migration and the database keeps only what the sources said.
 
 ## Tests

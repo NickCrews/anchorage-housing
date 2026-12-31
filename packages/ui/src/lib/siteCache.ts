@@ -26,8 +26,12 @@ async function readIndex(): Promise<SiteCache> {
 
 let opened: Promise<SiteCache> | null = null;
 
-/** Finds the latest tables, once per page load. */
-export const openSiteCache = (): Promise<SiteCache> => (opened ??= readIndex());
+/** Finds the latest tables, once per page load. After a failure the next call tries again. */
+export const openSiteCache = (): Promise<SiteCache> =>
+  (opened ??= readIndex().catch((err: unknown) => {
+    opened = null;
+    throw err;
+  }));
 
 async function loadTable(connector: DuckDbConnector, url: string, table: string): Promise<void> {
   if (!isWasmDuckDbConnector(connector)) throw new Error('Expected the in-browser (WASM) DuckDB connector.');

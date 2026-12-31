@@ -60,7 +60,6 @@ describe('all of them', () => {
   });
 });
 
-
 describe('the offers', () => {
   it('are one row for each place to rent or buy, with what it asks', async () => {
     const offers = await openSite(async (db) => {

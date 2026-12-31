@@ -366,14 +366,14 @@ an owner lives there or whether a listing-month had no guests are SQL in
 records, such as which registrations are active, is a view in `packages/db`.
 A query builds on those instead of repeating their conditions.
 
-The setup of the page's database is there too, written against `SiteDatabase`
+The setup of the tables is there too, written against `SiteDatabase`
 (`database.ts`), which the site cache's build and the tests run in Node.
 
 ## Tests
 
 `pnpm --filter @anchorage-housing/ui test` checks what the queries return. No
 browser or network is needed. `openSite` (`test/site.ts`) fills a database made by the
-real migrations, attaches it and sets it up as the page does. The data
+real migrations, attaches it and builds its tables as the site cache does. The data
 is small enough to work out by hand: `test/city.ts` has parcels, licenses, listings and a calendar as the scrapers
 write them, linked by the real linking runs. The tests of the owners report and of
 the reports on dwellings add more owners.
@@ -443,9 +443,12 @@ the site should read it. Anyone else should use the database.
 [`src/lib/siteCache.ts`](src/lib/siteCache.ts) loads a table into DuckDB-WASM
 when a query first names it. A component just runs its query with `useQuery` or
 `useRows`, and shows [`Loading`](src/components/Loading.tsx) meanwhile. The
-browser's HTTP cache keeps the files between visits.
+browser's HTTP cache keeps the files between visits. DuckDB-WASM fetches its Parquet
+reader from `extensions.duckdb.org`, so the site needs that host too.
 
 A query can read any table that the build makes, and the views in `VIEWS` in
 [`src/queries/build.ts`](src/queries/build.ts); add a view there before querying it.
 `test/siteCache.test.ts` runs the pages' queries on the published files alone.
-The tables that match owners to voters without a reviewer are not published.
+The tables that say which voter an owner was matched to are not published; the
+ones that are say only where the owner likely lives and on what evidence, as the
+owners and operators report does.

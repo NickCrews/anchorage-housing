@@ -74,13 +74,15 @@ const VIEWS = [
 ];
 
 /**
- * Tables built only for others to read. The `who_` ones match owners to voters
- * without a reviewer, so they are not published.
+ * The only `who_` tables the pages read. The others are steps towards them that
+ * match owners to voters without a reviewer, so they are not published.
  */
-const INTERNAL = ['dwellings', 'who_voters', 'who_precincts'];
+const WHO = ['who_dwellings', 'who_listings', 'who_people'];
 
 /** The names of the tables and views to publish, once `buildSite` has run. */
 export async function publishedNames(db: SiteDatabase): Promise<string[]> {
   const built = await db.rows<{ name: string }>('SELECT table_name AS name FROM duckdb_tables() WHERE database_name = current_database() ORDER BY 1');
-  return [...built.map((t) => t.name).filter((name) => !INTERNAL.includes(name)), ...VIEWS];
+  // `dwellings` is only read by the build, and as a common word in queries it would be loaded for nothing.
+  const read = built.map((t) => t.name).filter((name) => name !== 'dwellings' && (!name.startsWith('who_') || WHO.includes(name)));
+  return [...read, ...VIEWS];
 }
