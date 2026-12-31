@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 
 import { offerRowsSql, type OfferRow } from '@anchorage-housing/price-model/rows';
 
-import { AD_POSTS_SQL } from '../src/queries/offers';
-import { adsOf, bandOf, bySize, fairRents, gridOf, NO_SIZE, OTHER_BUILDING, relativeBy, ROOM, sizeOfAd } from '../src/reports/rent/figures';
+import { AD_POSTS_SQL, POSTS_READ_SQL } from '../src/queries/offers';
+import { adsOf, bandOf, bySize, fairRents, gridOf, NO_SIZE, OTHER_BUILDING, relativeBy, ROOM, sizeOfAd, stepsOf } from '../src/reports/rent/figures';
 import { openSite } from './site';
 
 let next = 0;
@@ -27,6 +27,20 @@ describe('the advertisements', () => {
     ]);
     expect(homes.map((a) => a.rent)).toEqual([1500]);
     expect(rooms).toMatchObject([{ rent: 800, size: ROOM, relative: null }]);
+  });
+
+  it('counts what is left after each step, ending with the ads shown', () => {
+    const rows = [
+      offer({ normalized_text_key: 'same' }),
+      offer({ normalized_text_key: 'same' }),
+      offer({ place_hint: 'Wasilla' }),
+      offer({ monthly_rent: 5 }),
+      offer({ monthly_rent: null }),
+      offer({ offer_kind: 'room_for_rent', monthly_rent: 800 }),
+    ];
+    expect(stepsOf(rows)).toEqual({ offered: 6, priced: 4, inMuni: 3, counted: 2 });
+    const { homes, rooms } = adsOf(rows);
+    expect(homes.length + rooms.length).toBe(2);
   });
 
   it('places an ad by its address, or else by the part of town it names', () => {
@@ -88,4 +102,5 @@ it('reads the offers from the site’s database', async () => {
   const site = await openSite();
   expect(await site.rows(offerRowsSql(['for_rent', 'room_for_rent']))).toEqual([]);
   expect(await site.read(AD_POSTS_SQL)).toEqual([]);
+  expect(await site.one(POSTS_READ_SQL)).toEqual({ group_count: 0, posts: 0, marketplace: 0, wordless: 0, since: null, until: null });
 });

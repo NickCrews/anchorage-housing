@@ -5,16 +5,16 @@ import { FMR_ROWS_SQL, offerRowsSql, type FmrRow, type OfferRow } from '@anchora
 import { InfoDialog } from '../../components/InfoDialog';
 import { Select } from '../../components/ui';
 import { int, money, pct1 } from '../../format';
-import { useRows } from '../../lib/query';
-import { MethodLink } from '../../methods/MethodLink';
+import { useRow, useRows } from '../../lib/query';
 import { ALL, FEWEST, groupBy } from '../../owners/figures';
-import { AD_POSTS_SQL, type AdPost } from '../../queries/offers';
+import { AD_POSTS_SQL, POSTS_READ_SQL, type AdPost, type PostsRead } from '../../queries/offers';
 import { Bars, Columns, Spreads } from '../charts';
 import { quantile, SIZES, spread } from '../dwellings';
 import { Chart, Part, Report, Stat, Stats } from '../Report';
-import { adsOf, bySize, fairRents, relativeBy, ROOM, type Ad, type Kind } from './figures';
+import { adsOf, bySize, fairRents, relativeBy, ROOM, stepsOf, type Ad, type Kind, type Steps } from './figures';
 import { adCount, difference } from './words';
 import { AdGrid } from './AdGrid';
+import { Method } from './Method';
 import { PlaceList, RentMap } from './Places';
 
 const SECTIONS = [
@@ -23,6 +23,7 @@ const SECTIONS = [
   { id: 'kind', name: 'Kind of home' },
   { id: 'years', name: 'Over the years' },
   { id: 'ads', name: 'Every ad' },
+  { id: 'method', name: 'Method' },
 ];
 
 const RENT_ROWS_SQL = offerRowsSql(['for_rent', 'room_for_rent']);
@@ -35,8 +36,10 @@ export const RentPage: FC = () => {
   const offers = useRows<OfferRow>(RENT_ROWS_SQL);
   const fmr = useRows<FmrRow>(FMR_ROWS_SQL);
   const posts = useRows<AdPost>(AD_POSTS_SQL);
+  const read = useRow<PostsRead>(POSTS_READ_SQL);
   const ads = useMemo(() => adsOf(offers.rows), [offers.rows]);
-  const loaded = !offers.isLoading && !fmr.isLoading && !posts.isLoading;
+  const steps = useMemo(() => stepsOf(offers.rows), [offers.rows]);
+  const loaded = !offers.isLoading && !fmr.isLoading && !posts.isLoading && !read.isLoading;
   return (
     <Report
       title="How much is rent?"
@@ -48,14 +51,14 @@ export const RentPage: FC = () => {
       }
       sections={SECTIONS}
       loading="Reading the advertisements"
-      error={offers.error?.message ?? fmr.error?.message ?? posts.error?.message ?? null}
+      error={offers.error?.message ?? fmr.error?.message ?? posts.error?.message ?? read.error?.message ?? null}
     >
-      {loaded && (ads.homes.length < FEWEST ? <p className="mt-8">The database holds too few advertisements to say.</p> : <Figures homes={ads.homes} rooms={ads.rooms} fmr={fmr.rows} posts={posts.rows} />)}
+      {loaded && (ads.homes.length < FEWEST ? <p className="mt-8">The database holds too few advertisements to say.</p> : <Figures homes={ads.homes} rooms={ads.rooms} fmr={fmr.rows} posts={posts.rows} read={read.row!} steps={steps} />)}
     </Report>
   );
 };
 
-const Figures: FC<{ homes: Ad[]; rooms: Ad[]; fmr: FmrRow[]; posts: AdPost[] }> = ({ homes, rooms, fmr, posts }) => {
+const Figures: FC<{ homes: Ad[]; rooms: Ad[]; fmr: FmrRow[]; posts: AdPost[]; read: PostsRead; steps: Steps }> = ({ homes, rooms, fmr, posts, read, steps }) => {
   /** The neighborhood picked on the map's list or over the table, which share it. */
   const [area, setArea] = useState(ALL);
   const ads = useMemo(() => [...rooms, ...homes], [rooms, homes]);
@@ -71,7 +74,9 @@ const Figures: FC<{ homes: Ad[]; rooms: Ad[]; fmr: FmrRow[]; posts: AdPost[] }> 
       </Stats>
       <p className="text-muted-foreground mt-6 max-w-3xl text-sm leading-relaxed">
         These are asking rents, and what a tenant signs for can differ. Some include utilities and some don't. A home posted again counts once, as far as we can tell, at its latest rent.{' '}
-        <MethodLink method="prices">How we read the posts, and an estimate for any address</MethodLink>{' '}
+        <button type="button" onClick={() => document.getElementById('method')?.scrollIntoView()} className="text-foreground underline">
+          How the ads were collected
+        </button>{' '}
         <InfoDialog title="What to know about these rents" className="-my-2 align-middle">
           <LeftOut />
         </InfoDialog>
@@ -81,6 +86,7 @@ const Figures: FC<{ homes: Ad[]; rooms: Ad[]; fmr: FmrRow[]; posts: AdPost[] }> 
       <Kinds homes={homes} />
       <Years fmr={fmr} />
       <EveryAd ads={ads} area={area} onArea={setArea} />
+      <Method read={read} steps={steps} />
     </>
   );
 };

@@ -61,6 +61,25 @@ export function adsOf(rows: OfferRow[]): { homes: Ad[]; rooms: Ad[] } {
   };
 }
 
+/** How many places offered for rent are left after each choice of which to count, the last being the ads the report shows. */
+export interface Steps {
+  offered: number;
+  priced: number;
+  inMuni: number;
+  counted: number;
+}
+
+export function stepsOf(rows: OfferRow[]): Steps {
+  const steps: Steps = { offered: rows.length, priced: rows.length, inMuni: 0, counted: 0 };
+  for (const kind of ['for_rent', 'room_for_rent'] as const) {
+    const { examples, dropped } = prepare(rows, kind, DEFAULT_SETTINGS);
+    steps.priced -= (dropped['no price'] ?? 0) + (dropped['price out of range'] ?? 0);
+    steps.inMuni += examples.length + (dropped.repost ?? 0);
+    steps.counted += examples.length;
+  }
+  return steps;
+}
+
 export interface Kind {
   key: string;
   ads: Ad[];

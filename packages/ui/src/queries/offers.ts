@@ -26,3 +26,23 @@ export interface AdPost {
   url: string | null;
 }
 export const AD_POSTS_SQL: Query<AdPost> = `SELECT id, lng, lat, url FROM ${offersSql(['for_rent', 'room_for_rent'])}`;
+
+/** What was read on Facebook. */
+export interface PostsRead {
+  group_count: number;
+  /** A post shared to several groups counts in each. */
+  posts: number;
+  marketplace: number;
+  /** Posts with nothing to read, such as a photo. */
+  wordless: number;
+  /** The earliest posts asked for, and the latest read. */
+  since: number | null;
+  until: number | null;
+}
+export const POSTS_READ_SQL: Query<PostsRead> = `SELECT (SELECT count(*) FROM facebook_groups)::INT AS group_count,
+    count(*)::INT AS posts,
+    (count(*) FILTER (surface = 'marketplace'))::INT AS marketplace,
+    (count(*) FILTER (coalesce(text_length, 0) = 0))::INT AS wordless,
+    (SELECT min(window_start)::DATE FROM facebook_fetch_windows) AS since,
+    max(fetched_at)::DATE AS until
+  FROM facebook_post_occurrences`;

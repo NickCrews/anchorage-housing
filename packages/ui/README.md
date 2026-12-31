@@ -329,6 +329,9 @@ end, which has every ad as a dot by bedrooms and kind of building (`AdGrid.tsx`)
 A cell opens its ads in `RecordList`. The posts are not charted by month, because which were read, and how
 many, differs by month. The change over the years is HUD's.
 
+`Method.tsx` ends the report with how the posts were collected and which count. Its counts
+and dates come from the `facebook_` tables (`POSTS_READ_SQL`) and `stepsOf`, so a new import changes them.
+
 ## Estimates
 
 Revenue and occupancy are not in the database. The site builds them as `est_*`

@@ -46,7 +46,7 @@ const LAKE_TABLES = [
  * sources were added has. Each is exposed when present; the prices page
  * (`prices/PricesMethod.tsx`) says so when they are missing.
  */
-const OPTIONAL_LAKE_TABLES = ['facebook_offers_located', 'facebook_offer_prices', 'hud_fair_market_rents'] as const;
+const OPTIONAL_LAKE_TABLES = ['facebook_offers_located', 'facebook_offer_prices', 'facebook_groups', 'facebook_fetch_windows', 'facebook_post_occurrences', 'hud_fair_market_rents'] as const;
 
 const view = (name: string) => `CREATE OR REPLACE VIEW ${name} AS SELECT * FROM ${ATTACHED_SCHEMA}.${name}`;
 
