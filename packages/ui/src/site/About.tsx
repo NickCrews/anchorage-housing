@@ -148,7 +148,7 @@ export const About: FC = () => (
           example, shows whether a night is open or closed but not whether a closed night was booked, so bookings and earnings
           have a low and a high value. In the tables, the "i" beside a field's name says how to read it.
         </p>
-        <p>Two pages show how the estimates are made, and how far to trust them:</p>
+        <p>These pages show how the ads are collected and the estimates made, and how far to trust them:</p>
         <ul className="list-disc space-y-1.5 pl-5">
           {Object.values(METHODS).map(({ page, title }) => (
             <li key={page}>
