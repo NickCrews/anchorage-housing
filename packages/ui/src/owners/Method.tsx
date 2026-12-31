@@ -191,7 +191,7 @@ export const MethodDialog: FC<{ data: Data | null; open: boolean; onClose: () =>
           <Section title="What the report leaves out">
             <p>The report covers only what Airbnb and public records show, so it leaves out the following:</p>
             <ul className="list-disc space-y-1 pl-5">
-              <li>Dwellings rented only through Vrbo or booked directly, and registrations with no active Airbnb listing. <MethodLink method="coverage">How many we see</MethodLink>.</li>
+              <li>Dwellings rented only through Vrbo or booked directly, and registrations with no active Airbnb listing. <MethodLink method="coverage">What we miss</MethodLink>.</li>
               <li>Cleaners and others paid by an owner or operator, unless the listing names them as a co-host.</li>
               <li>Ties between an owner's companies that no source shows, so that such an owner is counted once for each company.</li>
               <li>How an operator and an owner split what a dwelling earns.</li>

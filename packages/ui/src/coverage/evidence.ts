@@ -1,35 +1,30 @@
 /**
  * What a sample of Vrbo listings showed when it was matched to ours, for the page on
- * coverage. The site has no Vrbo data, so these come from `docs/research/vrbo`.
+ * coverage and the reports that quote it. The site has no Vrbo data, so these come from
+ * `docs/research/vrbo`. When a new sample is read, update all of them together.
  */
 
 export const SAMPLE_DATES = 'December 28 to 31, 2026';
 
-/** The Vrbo listings read, by what we have of the same place on Airbnb. `withId` show the Muni's registration id on Vrbo. */
+/** The Vrbo listings read, by whether we have the same place on Airbnb. `withId` show the Muni's registration id on Vrbo. */
 export const SAMPLE = {
   now: { count: 22, withId: 9 },
-  until: { count: 10, withId: 0 },
+  earlier: { count: 10, withId: 0 },
   never: { count: 13, withId: 1 },
 } as const;
 
-export const SAMPLED = SAMPLE.now.count + SAMPLE.until.count + SAMPLE.never.count;
+export const SAMPLED = SAMPLE.now.count + SAMPLE.earlier.count + SAMPLE.never.count;
 
 /** Rentals on Vrbo in and near Anchorage: the middle of the 1,150 to 1,200 its own pages give. */
 export const VRBO_LISTINGS = 1175;
-/** Active Airbnb listings when the sample was read. */
+/** Active Airbnb listings when the sample was read, and those of a whole home. Kept at that date to match the sample, so not a live count. */
 export const AIRBNB_LISTINGS = 2253;
-
-/** The last day Airbnb showed a few hundred listings without a registration id. */
-export const DROPPED_AFTER = '2026-09-30';
-
-/** The 95% range of a share seen in `hits` of `n` (Wilson's interval). */
-export function shareRange(hits: number, n: number): [number, number] {
-  const z = 1.96;
-  const p = hits / n;
-  const middle = p + z ** 2 / (2 * n);
-  const half = z * Math.sqrt((p * (1 - p)) / n + z ** 2 / (4 * n ** 2));
-  return [middle - half, middle + half].map((x) => x / (1 + z ** 2 / n)) as [number, number];
-}
+export const AIRBNB_WHOLE_HOMES = 1934;
 
 /** Airbnb's share of the listings on either site, when `both` of Vrbo's are on Airbnb too. */
-export const airbnbShare = (both: number) => AIRBNB_LISTINGS / (AIRBNB_LISTINGS + VRBO_LISTINGS * (1 - both));
+export const airbnbShare = (both: number, airbnb = AIRBNB_LISTINGS) => airbnb / (airbnb + VRBO_LISTINGS * (1 - both));
+
+/** That share in words, for a report. Always beside a link to the page on coverage. */
+export const ABOUT_SHARE = 'about four in five';
+/** The range the share could be in: a judgment that allows for the sample's size and an uncertain Vrbo count. */
+export const SHARE_RANGE = 'roughly 70% to 90%';

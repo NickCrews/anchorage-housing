@@ -107,7 +107,10 @@ on 2026-09-24:
 - 71% of the sample was on Airbnb at some time since September, which is what AirDNA's
   split [above](#size) implies (22 of 31). Now it is 49% (95% range 35% to 63%).
 - With about 1,175 Vrbo listings, Airbnb's 2,253 are about 79% of the listings on either
-  site (75% to 84%).
+  site, or 76% counting only whole homes (1,934). Sampling error alone gives 75% to 84%. A Vrbo
+  count of 840 (AirDNA's ratio) to 1,400, or a few wrong or missed matches, moves the estimate to
+  between 75% and 84% before sampling error, so 70% to 90% is a fair range. It is a judgment, not a
+  95% interval.
 
 Limits: matches were made by eye and not reviewed. The least sure are by host and
 place alone (1139650, 4623389ha, 1141707, 9503019ha, 7626139ha, 4335899). A search engine's results are not

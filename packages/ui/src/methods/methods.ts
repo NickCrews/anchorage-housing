@@ -2,7 +2,7 @@
 export const METHODS = {
   booking: { page: '/about/booking', title: 'How we estimate bookings and earnings' },
   prices: { page: '/about/prices', title: 'How we estimate what a place rents or sells for' },
-  coverage: { page: '/about/coverage', title: 'How many short-term rentals we see' },
+  coverage: { page: '/about/coverage', title: 'What our short-term rental data misses' },
 } as const;
 
 export type Method = keyof typeof METHODS;

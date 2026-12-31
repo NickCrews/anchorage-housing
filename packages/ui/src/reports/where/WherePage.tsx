@@ -1,6 +1,7 @@
 import { useMemo, useState, type FC } from 'react';
 
 import { boundsOf } from '@anchorage-housing/registration-problems/places';
+import { ABOUT_SHARE } from '../../coverage/evidence';
 import { Segmented } from '../../components/ui';
 import { Estimated } from '../../estimates/Estimated';
 import { int, pct1 } from '../../format';
@@ -68,11 +69,11 @@ const Figures: FC<{ data: Listings }> = ({ data }) => {
         <Stat value={pct1(dwellings.filter((d) => d.isWhole).length / dwellings.length)} label="are listed whole" note="The rest only by the room" />
       </Stats>
       <p className="text-muted-foreground mt-6 max-w-3xl text-sm leading-relaxed">
-        This covers Airbnb alone. Hotels, inns, RVs, tents and the like are not dwellings, so they are left out.
+        This covers Airbnb alone. By a rough estimate, Airbnb has {ABOUT_SHARE} of the listings on Airbnb or Vrbo, so there are more short-term rentals than these: see <MethodLink method="coverage">what we miss</MethodLink>. Hotels, inns, RVs, tents and the like are not dwellings, so they are left out.
         {registered && (
           <>
             {' '}
-            Of the Muni's {int(Number(registered.active))} active short-term rental registrations, {int(Number(registered.elsewhere))} are on no Airbnb listing. Those may be rented on another site, listed without their number, or not rented now. <MethodLink method="coverage">How many we see</MethodLink>.
+            Of the Muni's {int(Number(registered.active))} active short-term rental registrations, {int(Number(registered.elsewhere))} are on no Airbnb listing. Those may be rented on another site, listed without their number, or not rented now.
           </>
         )}
       </p>

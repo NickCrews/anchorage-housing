@@ -78,7 +78,7 @@ const Figures: FC<{ data: Listings }> = ({ data }) => {
         <Stat value={int(dwellings.filter((d) => d.mainly === 'Yes').length)} label="dwellings used mainly as short-term rentals" />
       </Stats>
       <p className="text-muted-foreground mt-6 max-w-3xl text-sm leading-relaxed">
-        <Covered />
+        <Covered /> They count Airbnb alone, so the totals for all short-term rentals are higher: see <MethodLink method="coverage">what we miss</MethodLink>.
       </p>
 
       <Part
@@ -255,7 +255,7 @@ const Unknown: FC = () => (
       <Item name="Other spending">What guests spend on food, tours, shops and transport.</Item>
       <Item name="Jobs">How many people clean, repair and manage these dwellings, and what they are paid.</Item>
       <Item name="Tax collected">The room tax that Airbnb pays the Muni, and property tax on what the dwellings would be worth otherwise.</Item>
-      <Item name="Other sites">Dwellings only on Vrbo, or that take bookings only directly. <MethodLink method="coverage">How many we see</MethodLink>.</Item>
+      <Item name="Other sites">Dwellings only on Vrbo, or that take bookings only directly. <MethodLink method="coverage">What we miss</MethodLink>.</Item>
       <Item name="Rents and prices">What happens to them where short-term rentals open or close.</Item>
     </ul>
   </Part>
