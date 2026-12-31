@@ -71,7 +71,7 @@ const useAssumptions = () => useRoomStore((s) => s.estimates.assumptions);
 /** The two sums, with one listing's numbers for the last full month. */
 const Sums: FC<{ listing: string | null }> = ({ listing }) => {
   const assumptions = useAssumptions();
-  const { previous, error } = useQuery(listing === null ? null : lastMonthOfSql(listing, assumptions.model), 'database');
+  const { previous, error } = useQuery(listing === null ? null : lastMonthOfSql(listing, assumptions.model));
   const row = previous[0];
   const n = (key: string) => (row?.[key] == null ? null : Number(row[key]));
   const [nights, open, taken, price] = [n('nights') ?? 0, n('open') ?? 0, n('booked') ?? 0, n('price')];
@@ -215,7 +215,7 @@ const Effect: FC = () => {
   const applying = useRoomStore((s) => s.estimates.applying);
   const error = useRoomStore((s) => s.estimates.error);
   const assume = useRoomStore((s) => s.estimates.assume);
-  const { rows, previous } = useQuery(typicalSql(assumptions.model), 'database');
+  const { rows, previous } = useQuery(typicalSql(assumptions.model));
   const loaded = rows[0] as unknown as Typical | undefined;
   useEffect(() => {
     if (loaded && version === 0 && isDefault(assumptions)) usual = loaded;
@@ -264,7 +264,7 @@ const Fold: FC<{ title: string; children: ReactNode }> = ({ title, children }) =
 );
 
 const More: FC = () => {
-  const { rows } = useQuery(RUN_DATES_SQL, 'database');
+  const { rows } = useQuery(RUN_DATES_SQL);
   const { model } = useAssumptions();
   const date = (key: string) => (rows[0] ? longDate(Number(rows[0][key])) : '…');
   return (

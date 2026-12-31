@@ -1,4 +1,4 @@
-// DuckDB DATE columns come back from useSql as epoch-millisecond numbers,
+// DuckDB DATE columns come back from queries as epoch-millisecond numbers,
 // not Date instances. They are calendar dates, so format them in UTC.
 
 export const shortDate = (epochMs: number) =>

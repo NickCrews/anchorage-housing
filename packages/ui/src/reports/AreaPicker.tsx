@@ -19,7 +19,7 @@ const PAGES: { page: AreaPage; name: string }[] = [
 
 /** The rows of a query over the `stock_*` tables. The last ones stay while the next ones load. */
 export function useStock<Row>(query: Query<Row> | null): { rows: Row[]; loading: boolean; error: string | null } {
-  const { previous, loading, error } = useQuery(query, 'stock');
+  const { previous, loading, error } = useQuery(query);
   return { rows: previous as Row[], loading, error };
 }
 

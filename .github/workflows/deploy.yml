@@ -1,7 +1,7 @@
 name: Deploy to Cloudflare
 
-# Only code changes deploy. The Worker reads the database from R2 on each
-# request, so the site and the MCP server have new data as soon as a source
+# Only code changes deploy. The Worker reads the database and the site cache
+# from R2 on each request, so the site and the MCP server have new data as soon as a source
 # workflow publishes it.
 on:
   push:
@@ -135,6 +135,42 @@ jobs:
 
       - name: Build the site
         run: pnpm --filter @anchorage-housing/ui build
+
+      # The site reads only a cache built by its own code, so this one must be
+      # there before the site is. One newer than the database is current; building
+      # it again could replace the cache of a source workflow running now.
+      - name: Check for a current site cache
+        id: cache
+        env:
+          AWS_ENDPOINT_URL: https://${{ secrets.CLOUDFLARE_ACCOUNT_ID }}.r2.cloudflarestorage.com
+        run: |
+          set -o pipefail
+          source ../../.github/actions/r2-credentials.sh
+          # Prints nothing for a missing object.
+          modified() {
+            aws s3api list-objects-v2 --bucket anchorage-housing --prefix "$1" --query 'Contents[0].LastModified' --output text | sed 's/^None$//'
+          }
+          key=$(node -p "require('../ui/siteCache/key.ts').siteCacheKey()")
+          cache=$(modified "site-cache/$key/latest.json")
+          database=$(modified anchorage_housing.duckdb)
+          echo "site cache $key: ${cache:-none}; database: $database"
+          if [[ "$cache" > "$database" ]]; then echo "current=true" >> "$GITHUB_OUTPUT"; fi
+
+      - name: Restore the database
+        if: steps.cache.outputs.current != 'true'
+        uses: ./.github/actions/restore-db
+        with:
+          db-path: data/anchorage_housing.duckdb
+          account-id: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          api-token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+
+      - name: Publish the site cache
+        if: steps.cache.outputs.current != 'true'
+        uses: ./.github/actions/publish-site-cache
+        with:
+          db-path: data/anchorage_housing.duckdb
+          account-id: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          api-token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
 
       # Builds the DuckDB container image with the runner's Docker and pushes
       # it to Cloudflare's registry along with the Worker and assets.

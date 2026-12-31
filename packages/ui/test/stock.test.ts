@@ -134,14 +134,15 @@ describe('the figures of the housing reports', () => {
     expect(owners.filter((o) => o.kind === 'large').map((o) => o.held)).toEqual([20]);
   });
   it('group owners by how many dwellings they have besides their home', async () => {
-    expect(await site.read(holdingsSql(OAK))).toEqual([
-      { size: 1, owners: 1, dwellings: 1 },
+    expect(await site.read(holdingsSql("council = 'Downtown'"))).toEqual([
+      // Hal's and Acme's.
+      { size: 1, owners: 2, dwellings: 2 },
       { size: 2, owners: 1, dwellings: 2 },
       { size: 10, owners: 1, dwellings: 12 },
     ]);
   });
-  it('count the houses with a voter', async () => {
-    expect(await site.read(VOTER_CELLS_SQL)).toEqual(expect.arrayContaining([{ council: 'Downtown', place: 'outside', houses: 1, voted: 1 }, { council: 'Downtown', place: 'here', houses: 2, voted: 1 }]));
+  it('count the houses with a voter, and name no council with only a few', async () => {
+    expect(await site.read(VOTER_CELLS_SQL)).toEqual(expect.arrayContaining([{ council: null, place: 'outside', houses: 1, voted: 1 }, { council: null, place: 'here', houses: 2, voted: 1 }]));
   });
   it('value a building by the dwelling, and measure only house lots', async () => {
     const types = new Map((await site.read(typeValuesSql(OAK))).map((t) => [t.type, t]));

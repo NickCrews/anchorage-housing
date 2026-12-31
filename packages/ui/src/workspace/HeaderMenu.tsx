@@ -135,7 +135,6 @@ const ValuesFilter: FC<{ view: View; column: Column }> = ({ view, column }) => {
   const from = `${view.source.table} WHERE ${view.predicateWithout({ column: column.key })}`;
   const { previous: rows, error } = useQuery(
     valueCountsSql(column, from),
-    view.source.needs,
   );
   const picked = view.picked(column.key);
   const name = (v: unknown) => valueName(column, v as string | null);

@@ -28,7 +28,6 @@ const BARS = 12;
 function useValueCounts(view: View, column: Column) {
   const { previous, loading, error } = useQuery(
     topValuesSql(column, { table: view.source.table, predicate: view.predicateWithout({ column: column.key }) }, BARS),
-    view.source.needs,
   );
   return { rows: previous.map((r) => ({ value: r.v as string | null, n: Number(r.n), kinds: Number(r.kinds), total: Number(r.total) })), loading, error };
 }
@@ -159,7 +158,6 @@ const ValueRibbon: FC<{ view: View; column: Column }> = ({ view, column }) => {
 const FilledRibbon: FC<{ view: View; column: Column }> = ({ view, column }) => {
   const { previous } = useQuery(
     filledSql(column, { table: view.source.table, predicate: view.predicateWithout({ column: column.key }) }),
-    view.source.needs,
   );
   const total = Number(previous[0]?.total ?? 0);
   const n = Number(previous[0]?.n ?? 0);
@@ -198,17 +196,16 @@ interface HistogramProps {
  * column's bars are how many records each row links to, one bar per count.
  */
 export const Histogram: FC<HistogramProps> = ({ view, column, cap, bins = 30, label, mini = false, className = 'h-full' }) => {
-  const { table, needs } = view.source;
+  const { table } = view.source;
   const isDate = column.kind === 'date';
   const counts = isLinked(column);
-  const { rows: extent, error: extentError } = useQuery(extentSql(column, table), needs);
+  const { rows: extent, error: extentError } = useQuery(extentSql(column, table));
   const e = extent[0] as unknown as Extent | undefined;
   const { lo, step, count, capped } = binsOf(column, e, bins, cap);
   const kept = view.predicateWithout({ column: column.key });
   const own = view.predicate;
   const { previous: rows, error } = useQuery(
     e && e.lo !== null ? histogramSql(column, table, { lo, step, count }, { kept, own }) : null,
-    needs,
   );
 
   const box = useRef<HTMLDivElement>(null);

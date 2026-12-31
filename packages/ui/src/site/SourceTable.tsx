@@ -15,7 +15,7 @@ const isBehind = (ms: number, every: number | undefined) => every !== undefined 
  */
 export const SourceTable: FC = () => {
   const ready = useRoomStore((s) => s.dataInit.status === 'ready');
-  const { rows } = useQuery(ready ? `SELECT source, epoch_ms(last_success_date::TIMESTAMP)::DOUBLE AS ms FROM source_freshness` : null, 'database');
+  const { rows } = useQuery(ready ? `SELECT source, epoch_ms(last_success_date::TIMESTAMP)::DOUBLE AS ms FROM source_freshness` : null);
   const latest = new Map(rows.map((r) => [r.source as string, r.ms as number | null]));
   return (
     <>

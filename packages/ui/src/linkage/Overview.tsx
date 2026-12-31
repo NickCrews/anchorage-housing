@@ -35,7 +35,7 @@ const PARTS = [
 const total = (r: Coverage) => PARTS.reduce((sum, p) => sum + r[p.key], 0);
 const linkedShare = (r: Coverage) => (total(r) ? (r.reviewed + r.by_rule) / total(r) : NaN);
 
-/** How the linking is doing, from what each run records: it needs none of the name views, so it shows at once. */
+/** How the linking is doing, from what each run records. */
 export const Overview: FC = () => {
   const [scope, setScope] = useState<Scope>('str');
   const { rows, isLoading, error } = useRows(coverageSql(scope));

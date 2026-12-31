@@ -466,7 +466,7 @@ const TABLES: [name: string, sql: string][] = [
 
 /** Builds the `who_*` tables. The record tables must be ready. */
 export async function prepareOwners(db: SiteDatabase): Promise<void> {
-  for (const [name, sql] of TABLES) await db.createTable(name, `CREATE OR REPLACE TABLE ${name} AS ${sql}`);
+  for (const [name, sql] of TABLES) await db.run(`CREATE OR REPLACE TABLE ${name} AS ${sql}`);
 }
 
 export const OWNED_DWELLINGS_SQL = 'SELECT * FROM who_dwellings ORDER BY dwelling_id';

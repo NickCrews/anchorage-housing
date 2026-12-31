@@ -9,7 +9,6 @@ import { DEFAULT_SETTINGS } from '@anchorage-housing/price-model/settings';
 import { useRows } from '../lib/query';
 import { useOwners } from '../owners/useOwners';
 import { councilMonthsSql, DWELLING_FACTS_SQL, listedParcelsSql, type CouncilMonth, type Facts } from '../queries/dwellings';
-import { presentSql } from '../queries/offers';
 import { useQuery } from '../records/sql';
 import { useRoomStore } from '../store';
 import { inMonth, monthsOf, rentsOf, type Listed, type Listings, type Month } from './dwellings';
@@ -17,7 +16,7 @@ import { inMonth, monthsOf, rentsOf, type Listed, type Listings, type Month } fr
 /** Every listed dwelling, once the tables are built. */
 export function useDwellings(): { data: Listings | null; error: string | null } {
   const { data: owners, error } = useOwners();
-  const facts = useQuery(DWELLING_FACTS_SQL, 'owners');
+  const facts = useQuery(DWELLING_FACTS_SQL);
   const data = useMemo(() => {
     if (!owners || facts.previous.length === 0) return null;
     const factsOf = new Map(facts.previous.map((f) => [String(f.id), f as unknown as Facts]));
@@ -35,15 +34,14 @@ export function useDwellings(): { data: Listings | null; error: string | null } 
 /** Every month with a calendar, over the councils `has` keeps. */
 export function useMonths(has: (council: string | null) => boolean): Month[] {
   const model = useRoomStore((s) => s.estimates.assumptions.model);
-  const { previous } = useQuery(councilMonthsSql(model), 'owners');
+  const { previous } = useQuery(councilMonthsSql(model));
   return useMemo(() => monthsOf((previous as unknown as CouncilMonth[]).filter((m) => has(m.council))), [previous, has]);
 }
 
 /** The long-term rent each dwelling listed whole could ask, from the price model. Null until it is fitted, or with no posts to fit it on. */
 export function useRents(dwellings: Listed[]): { rents: Map<string, number> | null; error: string | null } {
-  const { rows: present } = useRows(presentSql('facebook_offers_located'));
-  const { rows: offers, error } = useRows<OfferRow>(OFFER_ROWS_SQL, { enabled: (present[0]?.n ?? 0) > 0 });
-  const parcels = useQuery(listedParcelsSql(PARCEL_COLUMNS), 'owners');
+  const { rows: offers, error } = useRows<OfferRow>(OFFER_ROWS_SQL);
+  const parcels = useQuery(listedParcelsSql(PARCEL_COLUMNS));
   return useMemo(() => {
     const problem = error?.message ?? parcels.error;
     if (!offers.length || !parcels.previous.length) return { rents: null, error: problem };

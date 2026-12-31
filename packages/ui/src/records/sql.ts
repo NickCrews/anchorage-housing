@@ -1,19 +1,11 @@
-import type { DuckDbConnector } from '@sqlrooms/duckdb';
 import { Vector, type Table } from 'apache-arrow';
 import { useEffect, useState } from 'react';
 
-import { ensureOwners, ensureRecords, ensureStock } from '../lib/siteDatabase';
+import { query as runQuery } from '../lib/siteCache';
 import { stamped } from '../lib/stamp';
 import { roomStore, useRoomStore } from '../store';
 
 export type Row = Record<string, unknown>;
-
-/**
- * What a query reads: the attached database and the `est_*` tables, or the
- * `records_*` tables too, which take longer to build, or also the owners
- * report's `who_*` tables or the `stock_*` tables of all parcels, built from those.
- */
-export type Needs = 'database' | 'records' | 'owners' | 'stock';
 
 /** Arrow values as plain JS: lists as arrays, structs as objects, 64-bit integers as numbers. */
 function plain(value: unknown): unknown {
@@ -30,24 +22,16 @@ function plain(value: unknown): unknown {
   return value;
 }
 
-async function connectorWith(needs: Needs): Promise<DuckDbConnector> {
+/** Runs `sql` once the tables it reads are loaded; resolves to an Arrow table. */
+export async function queryTable(sql: string): Promise<Table> {
   const { dataInit, db } = roomStore.getState();
   await dataInit.load();
-  const connector = await db.getConnector();
-  if (needs !== 'database') await ensureRecords(connector, roomStore.getState().estimates.assumptions);
-  if (needs === 'owners') await ensureOwners(connector);
-  if (needs === 'stock') await ensureStock(connector);
-  return connector;
+  return (await runQuery(await db.getConnector(), sql)) as unknown as Table;
 }
 
-/** Run `sql` once what it needs is ready; resolves to an Arrow table. */
-export async function queryTable(sql: string, needs: Needs = 'records'): Promise<Table> {
-  return (await connectorWith(needs)).query(sql) as unknown as Promise<Table>;
-}
-
-/** Run `sql` once what it needs is ready; resolves to plain rows. */
-export async function queryRows(sql: string, needs: Needs = 'records'): Promise<Row[]> {
-  return (await queryTable(sql, needs)).toArray().map((row) => plain(row) as Row);
+/** Runs `sql` once the tables it reads are loaded; resolves to plain rows. */
+export async function queryRows(sql: string): Promise<Row[]> {
+  return (await queryTable(sql)).toArray().map((row) => plain(row) as Row);
 }
 
 /**
@@ -58,14 +42,17 @@ export async function queryRows(sql: string, needs: Needs = 'records'): Promise<
 const recent = new Map<string, Promise<Row[]>>();
 const RECENT_LIMIT = 400;
 
-function recentRows(sql: string, needs: Needs): Promise<Row[]> {
+/** One array for every render without rows, so effects that depend on them don't rerun. */
+const NONE: Row[] = [];
+
+function recentRows(sql: string): Promise<Row[]> {
   const found = recent.get(sql);
   if (found) {
     recent.delete(sql);
     recent.set(sql, found);
     return found;
   }
-  const rows = queryRows(sql, needs);
+  const rows = queryRows(sql);
   recent.set(sql, rows);
   rows.catch(() => recent.delete(sql));
   if (recent.size > RECENT_LIMIT) recent.delete(recent.keys().next().value!);
@@ -79,22 +66,21 @@ function recentRows(sql: string, needs: Needs): Promise<Row[]> {
  */
 export function useQuery(
   query: string | null,
-  needs: Needs = 'records',
 ): { rows: Row[]; previous: Row[]; loading: boolean; error: string | null } {
   const version = useRoomStore((s) => s.estimates.version);
   const sql = query === null ? null : stamped(query, version);
-  const [state, setState] = useState<{ sql: string | null; rows: Row[]; error: string | null }>({ sql: null, rows: [], error: null });
+  const [state, setState] = useState<{ sql: string | null; rows: Row[]; error: string | null }>({ sql: null, rows: NONE, error: null });
   useEffect(() => {
     if (sql === null) return;
     let live = true;
-    recentRows(sql, needs).then(
+    recentRows(sql).then(
       (rows) => live && setState({ sql, rows, error: null }),
-      (err: unknown) => live && setState({ sql, rows: [], error: err instanceof Error ? err.message : String(err) }),
+      (err: unknown) => live && setState({ sql, rows: NONE, error: err instanceof Error ? err.message : String(err) }),
     );
     return () => {
       live = false;
     };
-  }, [sql, needs]);
+  }, [sql]);
   const current = state.sql === sql;
-  return { rows: current ? state.rows : [], previous: state.rows, loading: sql !== null && !current, error: current ? state.error : null };
+  return { rows: current ? state.rows : NONE, previous: state.rows, loading: sql !== null && !current, error: current ? state.error : null };
 }

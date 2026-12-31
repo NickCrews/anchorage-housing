@@ -81,7 +81,7 @@ export const Grid: FC<{ view: View; /** The columns to show, by key, in order; e
     for (let page = firstPage; page <= lastPage; page++) {
       if (requested.current.pages.has(page)) continue;
       requested.current.pages.add(page);
-      queryRows(`${query} LIMIT ${PAGE} OFFSET ${page * PAGE}`, source.needs).then(
+      queryRows(`${query} LIMIT ${PAGE} OFFSET ${page * PAGE}`).then(
         (rows) => {
           if (requested.current.query !== query) return;
           setError(null);
@@ -90,7 +90,7 @@ export const Grid: FC<{ view: View; /** The columns to show, by key, in order; e
         (err: unknown) => requested.current.query === query && setError(err instanceof Error ? err.message : String(err)),
       );
     }
-  }, [query, firstPage, lastPage, source.needs]);
+  }, [query, firstPage, lastPage]);
 
   const { drag, handlers } = useColumnDrag(scroller, layout, NUMBER_WIDTH);
 
@@ -118,7 +118,6 @@ export const Grid: FC<{ view: View; /** The columns to show, by key, in order; e
   const marked = visible.some(({ index, row }) => isHovered(row) && index * ROW_HEIGHT >= port.top && (index + 1) * ROW_HEIGHT + HEADER_HEIGHT <= port.top + port.height);
   const { rows: found } = useQuery(
     onMap && onMap.type === type && !marked ? `SELECT * FROM ${source.table} WHERE ${ident(source.idKey)} = ${sqlLiteral(onMap.id)}` : null,
-    source.needs,
   );
   useEffect(() => () => clearHovered('table'), []);
 

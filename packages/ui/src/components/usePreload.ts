@@ -1,31 +1,27 @@
 import { useEffect } from 'react';
-import { keepTables } from '../lib/keptTables';
-import { ensureRecords } from '../lib/siteDatabase';
 import { roomStore } from '../store';
 
+/** Whether the reader's connection makes an unasked download unwelcome. Not every browser says. */
+const metered = () => {
+  const connection = (navigator as Navigator & { connection?: { saveData?: boolean; type?: string } }).connection;
+  return connection?.saveData === true || connection?.type === 'cellular';
+};
+
 /**
- * Readies the database behind whatever page is open, so the explorer
- * and reports have it when a reader gets there. It waits until the
+ * Starts DuckDB behind whatever page is open, so the explorer and reports have
+ * only their tables to load when a reader gets there. It waits until the
  * browser is idle, so it never delays the page itself.
  */
 export function usePreload(): void {
   useEffect(() => {
-    const start = async () => {
-      const { dataInit, db } = roomStore.getState();
-      await dataInit.preload();
-      if (roomStore.getState().dataInit.status !== 'ready') return;
-      const connector = await db.getConnector();
-      await ensureRecords(connector, roomStore.getState().estimates.assumptions);
-      // After the page has drawn with them.
-      setTimeout(() => void keepTables(connector).catch(() => {}), 3000);
-    };
+    if (metered()) return;
     // A failure shows on the page that needs the data.
-    const run = () => void start().catch(() => {});
+    const start = () => void roomStore.getState().dataInit.load().catch(() => {});
     if (!('requestIdleCallback' in window)) {
-      const timer = setTimeout(run, 1000);
+      const timer = setTimeout(start, 1000);
       return () => clearTimeout(timer);
     }
-    const idle = window.requestIdleCallback(run, { timeout: 3000 });
+    const idle = window.requestIdleCallback(start, { timeout: 3000 });
     return () => window.cancelIdleCallback(idle);
   }, []);
 }

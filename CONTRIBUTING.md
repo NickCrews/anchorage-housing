@@ -507,17 +507,18 @@ keeps one pending run and cancels the rest; a new workflow that writes the
 database must use the same three settings. The schedules are spread to keep a
 run from waiting behind another.
 
-The site and the MCP server read that same file, so a source's data is live
-once its run succeeds. The table of sources on the site's homepage reads the `source_freshness` view, which has each
+The MCP server reads that same file, and the site reads tables built from it in the
+same run (the [site cache](packages/ui/README.md#site-cache)), so a source's data is live
+once its run succeeds. If a deploy changes the code that builds those tables during a
+run, the site shows that run's data from the next publish on. The table of sources on the site's homepage reads the `source_freshness` view, which has each
 source's latest successful run. Two more workflows use the file:
 
 - [`deploy.yml`](.github/workflows/deploy.yml) deploys the code to
   <https://anchoragehousing.info> on every push to `main`. If the commit has
   migrations the production database lacks, it first applies them, in
-  the `db-write` group, so that deploy waits for any running scrape. The live
-  site runs its old code between the two steps, so removing or renaming a
-  column or view it queries breaks it for the few minutes until the deploy
-  finishes.
+  the `db-write` group, so that deploy waits for any running scrape. It publishes
+  the site cache for the new code before the site, and the live site keeps reading
+  its own until then.
 - [`backup.yml`](.github/workflows/backup.yml) runs daily at 06:00 UTC and
   copies the database to a `backup-YYYY-MM-DD` GitHub release when the newest
   backup is 7 or more days old; a manual run always makes one. The rule keys
@@ -537,7 +538,8 @@ apart. If R2 has no database, each source workflow fails unless
 dispatched with `start_fresh=true`.
 
 The steps the workflows share are composite actions in `.github/actions/`:
-`restore-db` (download from R2), `publish-db` (compact, then upload to R2) and
+`restore-db` (download from R2), `publish-db` (compact, upload to R2, then publish the site cache),
+`publish-site-cache` (build the site's tables, then upload them) and
 `outage-issue` (open or close the workflow's outage issue).
 
 `publish-db` compacts because DuckDB files do not shrink: a table a scraper
@@ -570,8 +572,8 @@ Every run fails with `LegacySchemaError` until someone:
   geocode's community council), its README says so and why.
 - **Estimates live outside the database.** Revenue, occupancy and
   booked-or-blocked are interpretations of the calendar and quotes, with
-  tunable rules (`DEFAULT_ASSUMPTIONS`). The site builds them in
-  the browser with `packages/booking-model`, from the published tables, so changing a rule
+  tunable rules (`DEFAULT_ASSUMPTIONS`). The site cache builds them
+  with `packages/booking-model`, from the published tables, so changing a rule
   needs no migration and the database keeps only what the sources said.
 
 ## Tests

@@ -1,9 +1,7 @@
 import { Link } from '@tanstack/react-router';
-import { useEffect, useState, type FC, type ReactNode } from 'react';
+import { useState, type FC, type ReactNode } from 'react';
 import { Loading } from '../components/Loading';
-import { useRoomStore } from '../store';
 import { Overview } from './Overview';
-import { ensureLinkage } from '../lib/siteDatabase';
 import { Section } from './Section';
 import { int, isoDate, pct1 } from '../format';
 import { useRows } from '../lib/query';
@@ -27,8 +25,8 @@ import { Select } from '../components/ui';
 
 /**
  * The admin page for how the records are linked, at `/admin/linkage` and in no
- * menu. `Overview` shows how much is linked and whether the runs work. Below it,
- * once the name views are ready, is the review of names: what each source has
+ * menu. `Overview` shows how much is linked and whether the runs work. Below it
+ * is the review of names: what each source has
  * left, the backlog, and the links most likely to be wrong. Links are made
  * with `pnpm names`; the page prints the command for each proposal.
  */
@@ -43,34 +41,10 @@ export const Linkage: FC = () => (
         </p>
       </header>
       <Overview />
-      <PreparedGate>
-        <Review />
-      </PreparedGate>
+      <Review />
     </div>
   </main>
 );
-
-const PreparedGate: FC<{ children: ReactNode }> = ({ children }) => {
-  const load = useRoomStore((s) => s.dataInit.load);
-  const getConnector = useRoomStore((s) => s.db.getConnector);
-  const [state, setState] = useState<{ ready: boolean; error: string | null }>({
-    ready: false,
-    error: null,
-  });
-  useEffect(() => {
-    load().then(getConnector).then(ensureLinkage).then(
-      () => setState({ ready: true, error: null }),
-      (err: unknown) =>
-        setState({
-          ready: false,
-          error: err instanceof Error ? err.message : String(err),
-        }),
-    );
-  }, [load, getConnector]);
-  if (state.error) return <pre className="text-destructive text-xs whitespace-pre-wrap">{state.error}</pre>;
-  if (!state.ready) return <Loading message="Linking the names" />;
-  return <>{children}</>;
-};
 
 const Review: FC = () => {
   const [council, setCouncil] = useState(ALL);
@@ -166,12 +140,7 @@ function Table<Row extends Record<string, unknown>>({
   );
 }
 
-function asArray(value: unknown): unknown[] {
-  if (Array.isArray(value)) return value;
-  if (value && typeof value === 'object' && 'toArray' in value)
-    return [...(value as { toArray: () => unknown[] }).toArray()];
-  return [];
-}
+const asArray = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
 
 function firstFew(value: unknown, n = 3): string {
   const items = asArray(value);

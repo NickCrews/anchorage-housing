@@ -1,9 +1,9 @@
 import { claimsHomeSql } from '@anchorage-housing/booking-model/listings';
 import { COMPANY_WORDS, TRUST_WORDS } from '@anchorage-housing/booking-model/nameKind';
 
-import type { Query, SiteDatabase } from './database';
-import { address, MUNI, words } from './owners';
-import { DWELLING_TYPE } from './records';
+import type { Query, SiteDatabase } from './database.ts';
+import { address, MUNI, words } from './owners.ts';
+import { DWELLING_TYPE } from './records.ts';
 
 /**
  * Every parcel in the Muni, with what is on it, who owns it and where they
@@ -13,8 +13,9 @@ import { DWELLING_TYPE } from './records';
  * explains these rules to readers; keep the two in step.
  *
  * Who lives where is inferred for a whole neighborhood and can be wrong for one
- * dwelling, and a list of dwellings that look empty would help a burglar. The
- * reports only count `kind`, `place` and `has_voter`: never show them for a parcel.
+ * dwelling, and a list of dwellings that look empty would help a burglar. So the
+ * site publishes only `PUBLISHED_STOCK`: what the Muni says of each parcel, and
+ * counts of `kind`, `place` and `has_voter` that name no parcel.
  */
 
 /** An address in a form that two sources spell the same: `111|W6THAVE5` for `111 W 6th Avenue Unit 05`. The house number stays apart, so that 11 16th is not 111 6th. */
@@ -53,6 +54,9 @@ const TAX_CLASS = `CASE
 /** The most dwellings, besides their own home, that a small landlord owns. */
 export const SMALL_LANDLORD = 9;
 
+/** The fewest houses `stock_voter_cells` counts in a council of its own. */
+const FEWEST_HOUSES = 10;
+
 const TABLES: [name: string, sql: string][] = [
   // A company with the mailing address of a public or nonprofit landlord is one it set up to own a building.
   [
@@ -64,7 +68,7 @@ const TABLES: [name: string, sql: string][] = [
             p.appraised_total_value AS value, p.appraised_land_value AS land, p.appraised_building_value AS building, p.lot_size, p.tax_district, p.appraisal_year,
             greatest(p.taxable_value, 0) AS taxable, coalesce(p.homeowner_exemption, 0) AS homeowner, coalesce(p.personal_exemption, 0) AS personal,
             p.total_value_previous AS value_1, p.total_value_previous_2 AS value_2, p.land_value_previous_2 AS land_2, p.building_value_previous_2 AS building_2, p.deed_date,
-            p.owner_name, p.owner_name IS NULL OR p.owner_name ILIKE '%OWNER OF RECORD%' AS is_unnamed,
+            p.parcel_address AS address, p.condo_unit_number AS unit, p.owner_name, p.owner_name IS NULL OR p.owner_name ILIKE '%OWNER OF RECORD%' AS is_unnamed,
             regexp_matches(upper(p.owner_name), '${COMPANY_WORDS}|${BUILDING_WORDS}') AS is_company, regexp_matches(upper(p.owner_name), '${TRUST_WORDS}') AS is_trust,
             ${INSTITUTION} OR ${PUBLIC_NAME} AS is_public, ${INSTITUTION} AS is_institution,
             ${claimsHomeSql('p.exemption_types_all')} AS is_exempt,
@@ -150,11 +154,48 @@ const TABLES: [name: string, sql: string][] = [
                  WHEN others > ${SMALL_LANDLORD} THEN 'large' WHEN others > 1 THEN 'small' ELSE 'one' END AS kind
      FROM placed`,
   ],
+  [
+    'stock_values',
+    `SELECT parcel_id, address, unit, council, land_use, type, class, dwellings, year_built, value, land, building, lot_size, tax_district AS district, appraisal_year, taxable, value_1, value_2, land_2, building_2, is_institution
+     FROM stock_parcels`,
+  ],
+  [
+    'stock_owner_cells',
+    `SELECT council, type, sort, place, kind, CASE WHEN y < 2 THEN 0 WHEN y < 5 THEN 2 WHEN y < 10 THEN 5 WHEN y < 20 THEN 10 WHEN y >= 20 THEN 20 END::INTEGER AS held,
+            sum(dwellings)::INTEGER AS dwellings, sum(lives_here::INTEGER)::INTEGER AS own, sum(least(listed_whole, dwellings - lives_here::INTEGER))::INTEGER AS listed
+     FROM (SELECT *, date_diff('month', deed_date, current_date) / 12 AS y FROM stock_parcels WHERE dwellings > 0) GROUP BY ALL`,
+  ],
+  // A cell of a few houses would come close to naming the ones without a voter, so it counts only in the whole Muni.
+  [
+    'stock_voter_cells',
+    `WITH cells AS (
+        SELECT council, place, count(*) AS houses, count(*) FILTER (WHERE has_voter) AS voted
+        FROM stock_parcels WHERE land_use = 'Residential 1 Family' AND dwellings = 1 AND listed_whole = 0 AND sort <> 'public' GROUP BY ALL
+     )
+     SELECT CASE WHEN houses >= ${FEWEST_HOUSES} THEN council END AS council, place, sum(houses)::INTEGER AS houses, sum(voted)::INTEGER AS voted FROM cells GROUP BY ALL`,
+  ],
+  // The number stands for an owner across councils, and is not tied to a name.
+  [
+    'stock_holdings',
+    `SELECT dense_rank() OVER (ORDER BY md5(owner_id))::INTEGER AS owner, council, others, sum(dwellings - lives_here::INTEGER)::INTEGER AS dwellings
+     FROM stock_parcels WHERE dwellings > lives_here::INTEGER AND owner_id IS NOT NULL AND sort <> 'public' GROUP BY owner_id, council, others`,
+  ],
+  [
+    'stock_tax_cells',
+    `SELECT council, class, place, sort, tax_district AS district, count(*)::INTEGER AS parcels, sum(dwellings)::INTEGER AS dwellings,
+            sum(value)::DOUBLE AS value, sum(homeowner)::DOUBLE AS homeowner, sum(personal)::DOUBLE AS personal, sum(greatest(0, value - homeowner - personal - taxable))::DOUBLE AS institution, sum(taxable)::DOUBLE AS taxable,
+            coalesce(sum(value) FILTER (WHERE NOT is_institution), 0)::DOUBLE AS now, coalesce(sum(value_1) FILTER (WHERE NOT is_institution), 0)::DOUBLE AS before_1, coalesce(sum(value_2) FILTER (WHERE NOT is_institution), 0)::DOUBLE AS before_2,
+            coalesce(sum(CASE WHEN value_2 = 0 THEN value WHEN building_2 = 0 THEN building END) FILTER (WHERE NOT is_institution), 0)::DOUBLE AS built
+     FROM stock_parcels WHERE value > 0 GROUP BY ALL`,
+  ],
 ];
+
+/** The tables the pages read. The others say who lives where, parcel by parcel, so the site does not publish them. */
+export const PUBLISHED_STOCK = ['stock_values', 'stock_owner_cells', 'stock_voter_cells', 'stock_holdings', 'stock_tax_cells'];
 
 /** Builds the `stock_*` tables. The record tables must be ready. */
 export async function prepareStock(db: SiteDatabase): Promise<void> {
-  for (const [name, sql] of TABLES) await db.createTable(name, `CREATE OR REPLACE TABLE ${name} AS ${sql}`);
+  for (const [name, sql] of TABLES) await db.run(`CREATE OR REPLACE TABLE ${name} AS ${sql}`);
 }
 
 /** Counts of dwellings that are alike. Each count is of whole dwellings, and they add up over any set of rows. */
@@ -172,10 +213,7 @@ export interface OwnerCell {
   /** Those listed whole on Airbnb that are not. */
   listed: number;
 }
-export const OWNER_CELLS_SQL: Query<OwnerCell> = `
-  SELECT council, type, sort, place, kind, CASE WHEN y < 2 THEN 0 WHEN y < 5 THEN 2 WHEN y < 10 THEN 5 WHEN y < 20 THEN 10 WHEN y >= 20 THEN 20 END::INTEGER AS held,
-         sum(dwellings)::INTEGER AS dwellings, sum(lives_here::INTEGER)::INTEGER AS own, sum(least(listed_whole, dwellings - lives_here::INTEGER))::INTEGER AS listed
-  FROM (SELECT *, date_diff('month', deed_date, current_date) / 12 AS y FROM stock_parcels WHERE dwellings > 0) GROUP BY ALL`;
+export const OWNER_CELLS_SQL: Query<OwnerCell> = 'SELECT * FROM stock_owner_cells';
 
 /** Detached houses that are not on Airbnb, by where the owner lives, and how many have anyone registered to vote at them. Condos are left out: their unit numbers rarely match. */
 export interface VoterCell {
@@ -184,9 +222,7 @@ export interface VoterCell {
   houses: number;
   voted: number;
 }
-export const VOTER_CELLS_SQL: Query<VoterCell> = `
-  SELECT council, place, count(*)::INTEGER AS houses, count(*) FILTER (WHERE has_voter)::INTEGER AS voted
-  FROM stock_parcels WHERE land_use = 'Residential 1 Family' AND dwellings = 1 AND listed_whole = 0 AND sort <> 'public' GROUP BY ALL`;
+export const VOTER_CELLS_SQL: Query<VoterCell> = 'SELECT * FROM stock_voter_cells';
 
 /** Owners by how many dwellings in the Muni they own besides their home, and how many of those are in the area. */
 export interface Holding {
@@ -195,8 +231,8 @@ export interface Holding {
   dwellings: number;
 }
 export const holdingsSql = (where: string): Query<Holding> => `
-  SELECT CASE WHEN others >= 50 THEN 50 WHEN others > ${SMALL_LANDLORD} THEN 10 WHEN others > 1 THEN 2 ELSE 1 END::INTEGER AS size, count(DISTINCT owner_id)::INTEGER AS owners, sum(dwellings - lives_here::INTEGER)::INTEGER AS dwellings
-  FROM stock_parcels WHERE dwellings > lives_here::INTEGER AND owner_id IS NOT NULL AND sort <> 'public' AND (${where}) GROUP BY 1 ORDER BY 1`;
+  SELECT CASE WHEN others >= 50 THEN 50 WHEN others > ${SMALL_LANDLORD} THEN 10 WHEN others > 1 THEN 2 ELSE 1 END::INTEGER AS size, count(DISTINCT owner)::INTEGER AS owners, sum(dwellings)::INTEGER AS dwellings
+  FROM stock_holdings WHERE ${where} GROUP BY 1 ORDER BY 1`;
 
 /** Counts of parcels and dwellings that are alike. */
 export interface StockCell {
@@ -212,7 +248,7 @@ export interface StockCell {
 export const STOCK_CELLS_SQL: Query<StockCell> = `
   SELECT council, type, greatest(1940, year_built // 10 * 10)::INTEGER AS decade, CASE WHEN dwellings >= 20 THEN 20 WHEN dwellings >= 5 THEN 5 WHEN dwellings >= 2 THEN 2 ELSE 1 END::INTEGER AS together,
          count(*)::INTEGER AS parcels, sum(dwellings)::INTEGER AS dwellings
-  FROM stock_parcels WHERE dwellings > 0 GROUP BY ALL`;
+  FROM stock_values WHERE dwellings > 0 GROUP BY ALL`;
 
 const quarters = (value: string, as: string) => `quantile_cont(${value}, 0.25) AS ${as}_low, median(${value}) AS ${as}, quantile_cont(${value}, 0.75) AS ${as}_high`;
 
@@ -230,7 +266,7 @@ export interface TypeValue {
 /** A parcel with several dwellings counts once, at its value for each of them. */
 export const typeValuesSql = (where: string): Query<TypeValue> => `
   SELECT type, count(*)::INTEGER AS parcels, ${quarters('value / dwellings', 'value')}, ${quarters("CASE WHEN type LIKE '%ouse%' THEN lot_size END", 'lot')}
-  FROM stock_parcels WHERE dwellings > 0 AND value > 0 AND type IS NOT NULL AND (${where}) GROUP BY 1`;
+  FROM stock_values WHERE dwellings > 0 AND value > 0 AND type IS NOT NULL AND (${where}) GROUP BY 1`;
 
 /** Each neighborhood in a few figures. */
 export interface CouncilStock {
@@ -248,7 +284,7 @@ export const COUNCIL_STOCK_SQL: Query<CouncilStock> = `
   SELECT council, sum(dwellings)::INTEGER AS dwellings, coalesce(sum(dwellings) FILTER (WHERE type = 'Single-family house'), 0)::INTEGER AS detached, coalesce(sum(dwellings) FILTER (WHERE dwellings >= 5), 0)::INTEGER AS many,
          coalesce(sum(dwellings) FILTER (WHERE year_built >= appraisal_year - 10), 0)::INTEGER AS recent,
          median(year_built) AS year, median(value) FILTER (WHERE type = 'Single-family house' AND dwellings = 1) AS house, count(*) FILTER (WHERE type = 'Single-family house' AND dwellings = 1)::INTEGER AS houses
-  FROM stock_parcels WHERE dwellings > 0 AND council IS NOT NULL GROUP BY 1 ORDER BY 1`;
+  FROM stock_values WHERE dwellings > 0 AND council IS NOT NULL GROUP BY 1 ORDER BY 1`;
 
 /** Land the Muni records as vacant and residential, that no institution holds exempt from tax. */
 export interface Vacant {
@@ -261,4 +297,4 @@ export interface Vacant {
 }
 export const VACANT_SQL: Query<Vacant> = `
   SELECT council, count(*)::INTEGER AS parcels, coalesce(sum(lot_size), 0) / 43560 AS acres, count(*) FILTER (WHERE lot_size <= 43560)::INTEGER AS small, sum(value)::DOUBLE AS value
-  FROM stock_parcels WHERE land_use = 'Residential Vacant Land' AND NOT is_institution AND value > 0 GROUP BY 1`;
+  FROM stock_values WHERE land_use = 'Residential Vacant Land' AND NOT is_institution AND value > 0 GROUP BY 1`;

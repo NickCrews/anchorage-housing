@@ -109,9 +109,9 @@ export interface Coverage {
   not_applicable: number;
 }
 
-export const coverageSql = (scope: string): Query<Coverage> => `SELECT * EXCLUDE (scope) FROM str.linkage_history WHERE scope = ${sqlLiteral(scope)} ORDER BY day`;
+export const coverageSql = (scope: string): Query<Coverage> => `SELECT * EXCLUDE (scope) FROM linkage_history WHERE scope = ${sqlLiteral(scope)} ORDER BY day`;
 
-const decidedOn = (tables: string[]) => tables.map((t) => `SELECT decided_on FROM str.${t}`).join(' UNION ALL ');
+const decidedOn = (tables: string[]) => tables.map((t) => `SELECT decided_on FROM ${t}`).join(' UNION ALL ');
 
 /** What reviewers have recorded, by the day they last changed it. */
 export const REVIEWED_SQL: Query<{ day: number; names: number; dwellings: number }> = `
@@ -133,18 +133,18 @@ export const HEALTH_SQL: Query<{
   missing: number;
   unresolved: number;
 }> = `
-  WITH known AS (SELECT person_id AS id FROM str.curated_people UNION SELECT org_id FROM str.curated_orgs
-    UNION SELECT linked_id FROM str.curated_name_links WHERE verdict <> 'is_not' UNION SELECT linked_id FROM str.curated_host_links WHERE verdict <> 'is_not'
-    UNION SELECT linked_id FROM str.curated_cohost_links WHERE verdict <> 'is_not')
+  WITH known AS (SELECT person_id AS id FROM curated_people UNION SELECT org_id FROM curated_orgs
+    UNION SELECT linked_id FROM curated_name_links WHERE verdict <> 'is_not' UNION SELECT linked_id FROM curated_host_links WHERE verdict <> 'is_not'
+    UNION SELECT linked_id FROM curated_cohost_links WHERE verdict <> 'is_not')
   SELECT
-    (SELECT date_diff('hour', max(loaded_at), now()::TIMESTAMP) / 24 FROM str.curated_name_load_runs) AS names_days,
-    (SELECT arg_max(facts, loaded_at) FROM str.curated_name_load_runs) AS names_facts,
-    (SELECT date_diff('hour', max(run_finished_at) FILTER (error_summary IS NULL), now()::TIMESTAMP) / 24 FROM str.dwelling_resolve_runs) AS dwellings_days,
-    (SELECT arg_max(coalesce(error_summary, ''), run_finished_at) FROM str.dwelling_resolve_runs) AS dwellings_error,
-    (SELECT count(DISTINCT dwelling_id) FROM str.dwelling_links)::INT AS dwellings,
-    (SELECT coalesce(sum(conflict), 0) FROM str.linkage_history WHERE scope = 'all' AND day = (SELECT max(day) FROM str.linkage_history))::INT AS conflicts,
+    (SELECT date_diff('hour', max(loaded_at), now()::TIMESTAMP) / 24 FROM curated_name_load_runs) AS names_days,
+    (SELECT arg_max(facts, loaded_at) FROM curated_name_load_runs) AS names_facts,
+    (SELECT date_diff('hour', max(run_finished_at) FILTER (error_summary IS NULL), now()::TIMESTAMP) / 24 FROM dwelling_resolve_runs) AS dwellings_days,
+    (SELECT arg_max(coalesce(error_summary, ''), run_finished_at) FROM dwelling_resolve_runs) AS dwellings_error,
+    (SELECT count(DISTINCT dwelling_id) FROM dwelling_links)::INT AS dwellings,
+    (SELECT coalesce(sum(conflict), 0) FROM linkage_history WHERE scope = 'all' AND day = (SELECT max(day) FROM linkage_history))::INT AS conflicts,
     (SELECT count(*) FROM known WHERE (starts_with(id, 'psnvoter')
-        AND id[9:] NOT IN (SELECT voter_id FROM str.state_voters UNION ALL SELECT voter_id FROM str.former_state_voters))
+        AND id[9:] NOT IN (SELECT voter_id FROM state_voters UNION ALL SELECT voter_id FROM former_state_voters))
       OR (starts_with(id, 'orgstate')
-        AND id[9:] NOT IN (SELECT entity_number FROM str.state_entities UNION ALL SELECT entity_number FROM str.former_state_entities)))::INT AS missing,
-    (SELECT count(*) FROM str.curated_former_ids f WHERE f.linked_id NOT IN (SELECT linked_id FROM str.linked_names))::INT AS unresolved`;
+        AND id[9:] NOT IN (SELECT entity_number FROM state_entities UNION ALL SELECT entity_number FROM former_state_entities)))::INT AS missing,
+    (SELECT count(*) FROM curated_former_ids f WHERE f.linked_id NOT IN (SELECT linked_id FROM linked_names))::INT AS unresolved`;

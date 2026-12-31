@@ -1,8 +1,8 @@
 /**
  * Which listings are probably used mainly as short-term rentals, and so are
  * housing stock that could be converted to long-term housing: whether each
- * listing is FREH or FREHM, as an estimate table the site builds after the
- * database loads. `docs/TERMINOLOGY.md` defines both terms.
+ * listing is FREH or FREHM, as an estimate table the site builds from the
+ * database. `docs/TERMINOLOGY.md` defines both terms.
  */
 
 import type { ListingType } from '@anchorage-housing/utils/airbnbValues';

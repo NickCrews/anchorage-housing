@@ -5,7 +5,6 @@ import type { Source } from '../workspace/view';
 /** The offers the model learns from: one row per place advertised in a post, with its asking price. */
 export const OFFERS: Source = {
   table: offersSql(['for_rent', 'for_sale']),
-  needs: 'database',
   noun: 'offers',
   idKey: 'id',
   labelKey: 'label',
