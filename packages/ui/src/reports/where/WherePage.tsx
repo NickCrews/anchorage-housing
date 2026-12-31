@@ -4,6 +4,7 @@ import { boundsOf } from '@anchorage-housing/registration-problems/places';
 import { Segmented } from '../../components/ui';
 import { Estimated } from '../../estimates/Estimated';
 import { int, pct1 } from '../../format';
+import { MethodLink } from '../../methods/MethodLink';
 import { FEWEST } from '../../owners/figures';
 import { DwellingTip } from '../../owners/Tips';
 import { REGISTRATIONS_SQL, TYPE_DWELLINGS_SQL, weekdaysSql } from '../../queries/dwellings';
@@ -71,7 +72,7 @@ const Figures: FC<{ data: Listings }> = ({ data }) => {
         {registered && (
           <>
             {' '}
-            Of the Muni's {int(Number(registered.active))} active short-term rental registrations, {int(Number(registered.elsewhere))} are on no Airbnb listing. Those may be rented on another site, listed without their number, or not rented now.
+            Of the Muni's {int(Number(registered.active))} active short-term rental registrations, {int(Number(registered.elsewhere))} are on no Airbnb listing. Those may be rented on another site, listed without their number, or not rented now. <MethodLink method="coverage">How many we see</MethodLink>.
           </>
         )}
       </p>

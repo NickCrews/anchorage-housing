@@ -255,7 +255,7 @@ const Unknown: FC = () => (
       <Item name="Other spending">What guests spend on food, tours, shops and transport.</Item>
       <Item name="Jobs">How many people clean, repair and manage these dwellings, and what they are paid.</Item>
       <Item name="Tax collected">The room tax that Airbnb pays the Muni, and property tax on what the dwellings would be worth otherwise.</Item>
-      <Item name="Other sites">Dwellings on Vrbo, or that take bookings directly.</Item>
+      <Item name="Other sites">Dwellings only on Vrbo, or that take bookings only directly. <MethodLink method="coverage">How many we see</MethodLink>.</Item>
       <Item name="Rents and prices">What happens to them where short-term rentals open or close.</Item>
     </ul>
   </Part>
