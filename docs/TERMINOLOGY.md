@@ -26,8 +26,8 @@ field.
 
 **Dwelling**:
 Short for dwelling unit: a house, apartment, cabin or accessory unit that
-could be rented long-term — Title 21's "separate residence for one household"
-with its own sleeping, eating, cooking and sanitation. What it is used for is
+someone could live in long term, with its own place to sleep, eat, cook and
+wash. A room in a lodging and a campsite are not dwellings. What it is used for is
 a separate question: a dwelling may be a short-term rental, a long-term
 rental, owner-occupied or empty, and only its STR use is recorded
 (`str_status`).
@@ -39,8 +39,8 @@ _Avoid_: unit, property, rental, home, STR
 **Room**:
 A room inside a dwelling, rented on its own. Always part of exactly one
 dwelling, and never rentable long-term by itself, so it takes no housing off
-the long-term market unless its whole dwelling goes with it. Dwellings and
-rooms are the only two kinds of thing a listing covers.
+the long-term market unless its whole dwelling goes with it. A listing covers
+dwellings, rooms in them, or something that is neither: a lodging or a campsite.
 _Avoid_: unit, bedroom (except quoting a source), space
 
 **STR**:
@@ -50,7 +50,8 @@ days, which is what the Muni requires a registration for — the ordinance's
 database cannot count these exactly; estimate from listings and
 registrations, which are what it holds. An adjective, not a
 countable thing: an "STR registration", never "2,600 STRs". The one exception
-is the title of a report, such as "Where are STRs?", whose text then says what it counts.
+is the title of a report, which spells it out, such as "Where are short-term
+rentals?", and whose text then says what it counts.
 _Avoid_: using it to mean a listing, a dwelling or a room
 
 **Listing**:
@@ -257,7 +258,7 @@ _Avoid_: applicant, registrant, business, license holder
 The listed dwellings in the Muni that one owner owns, or that one operator runs.
 Say which: an owner's fleet and an operator's fleet are different numbers for the
 same person. It counts dwellings, not listings, and only those with an active
-Airbnb listing. The owners and operators report uses it.
+Airbnb listing. A word for code: UI copy asks how many dwellings someone owns or runs.
 _Avoid_: portfolio (which counts everything the party holds)
 
 **Portfolio**:
@@ -296,6 +297,12 @@ names in a source. A column that can hold either is a `linked_id`.
 The site shows them in the tabs **People** and **Companies and trusts**, and
 writes "person, company or trust" where a field can be any.
 _Avoid_: entity, party, owner (for one who owns nothing); organization (in UI copy)
+
+**Reviewer**:
+Whoever records a fact in `curated/`, a person or an AI agent; `decided_by`
+says which. UI copy says "AI reviewer" for an agent, so that nobody takes its
+work for a person's.
+_Avoid_: by hand, checked (for an agent's work)
 
 **Mention**:
 One appearance of a name in a source, in a role: a parcel's owner of record,
@@ -405,7 +412,7 @@ _Avoid_: permit, certificate, license, registration number, STR number
 its key. The registrant decides what to file, and both directions occur:
 
 - One registration, many rooms: STR20261701, the Ski Inn (189 Hightower
-  Rd, Girdwood), covers 8 private-room listings.
+  Rd, Girdwood), covers every private-room listing of that lodging.
 - One registration, many dwellings: STR20261828 (700 M St) covers a
   triplex and the combo listings over it.
 - Many registrations, one dwelling and one registrant: 7901 Highlander Dr holds
@@ -585,10 +592,18 @@ A hotel, motel, inn, hostel, extended-stay lodging, roominghouse or vacation
 camp: a business that rents to visitors, on one parcel, and is not a dwelling.
 A reviewer records one with its parcel and evidence (`lodging_id`,
 `lodging_kind`) and decides which listings or hosts are in it;
-`listing_lodgings` holds the result, plus listings Airbnb itself types as a
-hotel or hostel that show no registration id. Naming a lodging says what the
+`listing_lodgings` holds the result, plus listings whose registration is at the
+lodging's parcel and those Airbnb itself types as a hotel or hostel that show no
+registration id. A bed and breakfast in a house is not one: the house is a dwelling. Naming a lodging says what the
 business is, not that the Muni has ruled it exempt; see Exempt lodging.
 _Avoid_: hotel (for all kinds), accommodation, property
+
+**Campsite**:
+An RV, camper, converted bus, tent, yurt, dome, boat or bare site rented to
+visitors. Not a dwelling: nobody could live there long term. Told by Airbnb's
+`building_type`, or by a reviewer where that is missing or wrong. A cabin or a
+tiny house is a dwelling.
+_Avoid_: glamping, camping
 
 **Exemption claim**:
 A listing whose "Registration Details" reads `Exempt` in place of a number,
@@ -617,7 +632,7 @@ short-term rental:
   as available "for fewer than 30 consecutive days".
 
 Bed and breakfasts are not exempt: the ordinance folded them into short-term
-rental and their permits ended on 2026-05-01. Owner-occupied, seasonal and
+rental. Owner-occupied, seasonal and
 single-bedroom rentals are not exempt either. Airbnb's `building_type`
 (`HOTEL`, `BOUTIQUE_HOTEL`, `HOSTEL`) is the host's choice, not Title 21's
 classification: a listing typed `HOTEL` in a building of three rooms is a

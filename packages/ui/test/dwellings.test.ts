@@ -9,7 +9,7 @@ import { councilMonthsSql, DWELLING_FACTS_SQL, dwellingEarningsSql, guestNightsS
 import { prepareNames } from '../src/queries/names';
 import { prepareOwners } from '../src/queries/owners';
 import { prepareRecords } from '../src/queries/records';
-import { binned, hasSummer, isCovered, kindsOf, moneyBy, monthsOf, quantile, rentsOf, sizeOf, topShare, type Listed } from '../src/reports/dwellings';
+import { binned, hasSummer, kindsOf, moneyBy, monthsOf, quantile, rentsOf, sizeOf, topShare, type Listed } from '../src/reports/dwellings';
 import { scaleTo } from '../src/reports/scale';
 import { HOME_1, HOME_2, seedCity } from './city';
 import { day, openSite, type Site } from './site';
@@ -130,10 +130,8 @@ describe('sorting dwellings', () => {
     expect(binned([0, 499, 500, 9000], (n) => n, { from: 0, step: 500, bins: 3 }).map((b) => b.items)).toEqual([[0, 499], [500], [9000]]);
   });
 
-  it('knows a month with few nights on record, and the summer', () => {
+  it('knows the summer', () => {
     const month = { month: day('2026-09-01'), finished: true, dwellings: 10, revenue: 0, low: 0, high: 0, nights: 60, booked: 0, offered: 0 };
-    expect(isCovered(month)).toBe(false);
-    expect(isCovered({ ...month, nights: 300 })).toBe(true);
     expect(hasSummer([month])).toBe(false);
     expect(hasSummer([month, { ...month, month: day('2027-06-01') }])).toBe(true);
   });

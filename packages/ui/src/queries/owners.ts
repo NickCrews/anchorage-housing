@@ -56,8 +56,8 @@ const nearest = (place: string) => `min_by(${place}, list_position(['muni', 'ala
 /** The tax exemption an owner claims for their primary residence. */
 const EXEMPT = claimsHomeSql('p.exemption_types_all');
 
-/** Voted in an election from 2024 on. The voter list names one by its year: `24GENR P`. */
-const VOTED_LATELY = `len(list_filter(s.vote_history, lambda x: TRY_CAST(left(x, 2) AS INTEGER) BETWEEN 24 AND 50)) > 0`;
+/** Registered, or changed their registration, from 2024 on. */
+const REGISTERED_LATELY = `coalesce(s.registration_date >= DATE '2024-01-01', false)`;
 
 /** The most people a State filing can name for a company to count as those people. */
 export const SMALL_COMPANY = 4;
@@ -83,8 +83,7 @@ const TABLES: [name: string, sql: string][] = [
             l.listing_type = 'entire_home' AS is_whole
      FROM listings_active_with_host l
      JOIN dwelling_listings m USING (listing_id)
-     JOIN dwelling_records d ON d.id = m.dwelling_id
-     WHERE l.listing_id NOT IN (SELECT listing_id FROM listing_lodgings)`,
+     JOIN dwelling_records d ON d.id = m.dwelling_id`,
   ],
   // Whom each Airbnb profile is linked to. A profile is known by the id of its host record.
   [
@@ -193,7 +192,7 @@ const TABLES: [name: string, sql: string][] = [
      voters AS (
         SELECT s.voter_id, ${words('s.last_name')} AS last_words, ${words('s.first_name')} AS first_words,
                ${addressKey('s.residence_address')} AS residence_key, ${addressKey('s.mailing_address1')} AS mail_key,
-               s.residence_city, ${VOTED_LATELY} AS voted_lately
+               s.residence_city, ${REGISTERED_LATELY} AS registered_lately
         FROM state_voters s
         WHERE s.residence_address NOT ILIKE 'PRIVATE%' AND split_part(regexp_replace(upper(s.last_name), '[^A-Z0-9]+', ' ', 'g'), ' ', 1) IN (SELECT word FROM name_word)
      ),
@@ -203,18 +202,18 @@ const TABLES: [name: string, sql: string][] = [
           AND list_has_all(list_filter(n.name_words, lambda x: NOT list_contains(v.first_words, x)), v.last_words)
      ),
      matched AS (
-        SELECT n.owner_id, n.voter_id, n.residence_key, n.residence_city, n.voted_lately, false AS by_reviewer
+        SELECT n.owner_id, n.voter_id, n.residence_key, n.residence_city, n.registered_lately, false AS by_reviewer
         FROM named n
         WHERE EXISTS (
            SELECT 1 FROM who_owner_parcels o WHERE o.owner_id = n.owner_id
              AND (n.residence_key IN (o.parcel_key, o.mail_key) OR n.mail_key = o.mail_key OR starts_with(n.residence_key, o.parcel_key || ' ')))
         UNION ALL
-        SELECT e.owner_id, v.voter_id, ${addressKey('v.residence_address')}, v.residence_city, ${VOTED_LATELY}, e.by_reviewer
+        SELECT e.owner_id, v.voter_id, ${addressKey('v.residence_address')}, v.residence_city, ${REGISTERED_LATELY}, e.by_reviewer
         FROM who_owner_names e JOIN person_voters v ON v.person_id = e.linked_id JOIN state_voters s USING (voter_id)
         WHERE v.residence_address IS NOT NULL
      )
      SELECT owner_id, voter_id, any_value(residence_key) AS residence_key, any_value(residence_city) AS residence_city,
-            bool_or(voted_lately) AS voted_lately, bool_or(by_reviewer) AS by_reviewer
+            bool_or(registered_lately) AS registered_lately, bool_or(by_reviewer) AS by_reviewer
      FROM matched GROUP BY 1, 2`,
   ],
   // Owners matched to a voter whose address is private on the list, by a reviewer's or a rule's link or by the same first name, surname
@@ -234,7 +233,7 @@ const TABLES: [name: string, sql: string][] = [
      ),
      voters AS (
         SELECT s.voter_id, ${words('s.last_name')} AS last_words, ${words('s.first_name')} AS first_words, ${addressKey('s.mailing_address1')} AS mail_key,
-               p.place, ${VOTED_LATELY} AS voted_lately
+               p.place, ${REGISTERED_LATELY} AS registered_lately
         FROM state_voters s LEFT JOIN precincts p USING (district_precinct)
         WHERE s.residence_address ILIKE 'PRIVATE%'
      ),
@@ -247,7 +246,7 @@ const TABLES: [name: string, sql: string][] = [
         SELECT e.owner_id, p.voter_id, e.by_reviewer, true FROM who_owner_names e JOIN person_voters p ON p.person_id = e.linked_id WHERE p.residence_private
      ),
      each AS (SELECT owner_id, voter_id, bool_or(by_reviewer) AS by_reviewer, bool_or(is_linked) AS is_linked FROM matched GROUP BY 1, 2)
-     SELECT owner_id, arg_min(place, (NOT voted_lately)::INTEGER * 10 + (place <> 'muni')::INTEGER) AS place, bool_or(voted_lately) AS voted_lately, bool_and(by_reviewer) AS by_reviewer, bool_or(is_linked) AS is_linked
+     SELECT owner_id, arg_min(place, (NOT registered_lately)::INTEGER * 10 + (place <> 'muni')::INTEGER) AS place, bool_or(registered_lately) AS registered_lately, bool_and(by_reviewer) AS by_reviewer, bool_or(is_linked) AS is_linked
      FROM each JOIN voters USING (voter_id) GROUP BY 1`,
   ],
   // Where the owner of each listed dwelling lives, by the first of the rules in \`Method.tsx\` that applies.
@@ -255,7 +254,7 @@ const TABLES: [name: string, sql: string][] = [
     'who_homes',
     `WITH parcels AS (
         SELECT o.*, bool_or(v.residence_key = o.parcel_key OR starts_with(v.residence_key, o.parcel_key || ' ')) AS voter_here,
-               bool_or((v.residence_key = o.parcel_key OR starts_with(v.residence_key, o.parcel_key || ' ')) AND v.voted_lately) AS voted_here,
+               bool_or((v.residence_key = o.parcel_key OR starts_with(v.residence_key, o.parcel_key || ' ')) AND v.registered_lately) AS registered_here,
                count(v.voter_id) > 0 AS has_voter
         FROM who_owner_parcels o LEFT JOIN who_voters v USING (owner_id)
         WHERE o.parcel_id IN (SELECT parcel_id FROM who_listings)
@@ -263,8 +262,8 @@ const TABLES: [name: string, sql: string][] = [
      ),
      exempt AS (SELECT DISTINCT owner_id, 'muni' AS place FROM who_owner_parcels WHERE is_exempt),
      votes AS (
-        -- The voter who voted lately first, then the place nearest the Muni.
-        SELECT owner_id, arg_min(place, (NOT voted_lately)::INTEGER * 10 + (place <> 'muni')::INTEGER) AS place
+        -- The voter who registered lately first, then the place nearest the Muni.
+        SELECT owner_id, arg_min(place, (NOT registered_lately)::INTEGER * 10 + (place <> 'muni')::INTEGER) AS place
         FROM (SELECT *, ${cityPlace('residence_city')} AS place FROM who_voters) GROUP BY 1
      ),
      -- A company counts as people if it is small, or if any parcel of the owner's, listed or not, is in a person's name.
@@ -278,15 +277,15 @@ const TABLES: [name: string, sql: string][] = [
      ruled AS (
         SELECT p.*, e.place AS exempt_place, v.place AS voter_place, r.place AS precinct_place, r.by_reviewer AS precinct_reviewed,
                -- The site never says that someone it links to a voter whose address is private lives at a dwelling, or claims one as their home.
-               CASE WHEN r.is_linked AND r.place IS NOT NULL AND (p.owner_state = 'AK' OR p.owner_state IS NULL OR r.voted_lately) THEN 'precinct'
+               CASE WHEN r.is_linked AND r.place IS NOT NULL AND (p.owner_state = 'AK' OR p.owner_state IS NULL OR r.registered_lately) THEN 'precinct'
                     WHEN r.is_linked THEN CASE WHEN p.owner_state IS NOT NULL OR p.owner_city IS NOT NULL THEN 'bill_elsewhere' ELSE 'none' END
                     WHEN p.is_exempt THEN 'exemption_here'
-                    WHEN p.voter_here AND (p.owner_state = 'AK' OR p.owner_state IS NULL OR p.voted_here) THEN 'voter_here'
+                    WHEN p.voter_here AND (p.owner_state = 'AK' OR p.owner_state IS NULL OR p.registered_here) THEN 'voter_here'
                     WHEN e.place IS NOT NULL THEN 'exemption_elsewhere'
-                    -- A voter registered here whose tax bill leaves Alaska and who has not voted lately has probably moved.
+                    -- A voter registered here whose tax bill leaves Alaska and who has not registered lately has probably moved.
                     WHEN v.place IS NOT NULL AND NOT coalesce(p.voter_here, false) THEN 'voter_elsewhere'
                     WHEN p.mail_key = p.parcel_key AND NOT p.is_company AND b.homes = 1 AND r.place IS DISTINCT FROM 'alaska' THEN 'bill_here'
-                    WHEN r.place IS NOT NULL AND (p.owner_state = 'AK' OR p.owner_state IS NULL OR r.voted_lately) THEN 'precinct'
+                    WHEN r.place IS NOT NULL AND (p.owner_state = 'AK' OR p.owner_state IS NULL OR r.registered_lately) THEN 'precinct'
                     WHEN p.owner_state IS NOT NULL OR p.owner_city IS NOT NULL THEN 'bill_elsewhere'
                     ELSE 'none' END AS basis
         FROM parcels p LEFT JOIN exempt e USING (owner_id) LEFT JOIN votes v USING (owner_id) LEFT JOIN billed b USING (owner_id) LEFT JOIN who_precincts r USING (owner_id)
@@ -467,7 +466,7 @@ const TABLES: [name: string, sql: string][] = [
 
 /** Builds the `who_*` tables. The record tables must be ready. */
 export async function prepareOwners(db: SiteDatabase): Promise<void> {
-  for (const [name, sql] of TABLES) await db.createTable(name, `CREATE OR REPLACE TABLE ${name} AS ${sql}`);
+  for (const [name, sql] of TABLES) await db.run(`CREATE OR REPLACE TABLE ${name} AS ${sql}`);
 }
 
 export const OWNED_DWELLINGS_SQL = 'SELECT * FROM who_dwellings ORDER BY dwelling_id';

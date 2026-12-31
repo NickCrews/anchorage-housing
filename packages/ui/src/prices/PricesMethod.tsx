@@ -7,8 +7,7 @@ import { DEFAULT_SETTINGS, type ModelSettings } from '@anchorage-housing/price-m
 import { B, Figure, Part } from '../components/Explainer';
 import { Loading } from '../components/Loading';
 import { int, pct1 } from '../format';
-import { useRow, useRows } from '../lib/query';
-import { presentSql } from '../queries/offers';
+import { useRows } from '../lib/query';
 import { REPO_URL } from '../site/links';
 import { N } from '../components/ui';
 import { BuildRent } from './BuildRent';
@@ -25,11 +24,8 @@ import { Settings } from './Settings';
  * the reader's settings.
  */
 export const PricesMethod: FC = () => {
-  const { row: offersPresent } = useRow(presentSql('facebook_offers_located'));
-  const { row: fmrPresent } = useRow(presentSql('hud_fair_market_rents'));
-  const haveOffers = (offersPresent?.n ?? 0) > 0;
-  const { rows: offers, isLoading, error } = useRows<OfferRow>(OFFER_ROWS_SQL, { enabled: haveOffers });
-  const { rows: fmr } = useRows<FmrRow>(FMR_ROWS_SQL, { enabled: (fmrPresent?.n ?? 0) > 0 });
+  const { rows: offers, isLoading, error } = useRows<OfferRow>(OFFER_ROWS_SQL);
+  const { rows: fmr } = useRows<FmrRow>(FMR_ROWS_SQL);
   const tryIt = useRef<HTMLDivElement>(null);
   const [settings, setSettings] = useState<ModelSettings>(DEFAULT_SETTINGS);
 
@@ -41,7 +37,7 @@ export const PricesMethod: FC = () => {
       return { fitted: null, problem: err instanceof Error ? err.message : String(err) };
     }
   }, [offers, fmr, settings]);
-  const empty = offersPresent && (!haveOffers || (!isLoading && !offers.length));
+  const empty = !isLoading && !offers.length;
   const failed = error?.message ?? problem ?? (empty ? 'The database holds no housing posts, so there is nothing to show here.' : null);
 
   /** A figure of the fitted model, once there is one. */

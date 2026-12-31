@@ -83,7 +83,7 @@ const Because: FC<{ link: Link; brief: boolean }> = ({ link, brief }) => {
       case 'addressed_parcel':
         return <>{badge('registration', (detail.registration_ids as string[])[0])} is registered at the address of {b}, and is for {a}.</>;
       case 'reviewed_parcel':
-        return <>A reviewer recorded {a} as one of the dwellings on {b}. {sentence(note)}</>;
+        return <>An AI reviewer recorded {a} as one of the dwellings on {b}. {sentence(note)}</>;
       case 'license':
         return <>The Muni&rsquo;s license for {a} names {b}.</>;
       case 'named_on':

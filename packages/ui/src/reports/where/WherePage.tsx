@@ -37,7 +37,7 @@ export const WherePage: FC = () => {
   const { data, error } = useDwellings();
   return (
     <Report
-      title="Where are STRs?"
+      title="Where are short-term rentals?"
       intro={
         <>
           The <DwellingTip /> on Airbnb in the Municipality of Anchorage: which neighborhoods and buildings they are in, how much of the year they are rented to visitors, on which nights guests come, and when they started.
@@ -57,7 +57,7 @@ const Figures: FC<{ data: Listings }> = ({ data }) => {
   const councils = useMemo(() => kindsOf(dwellings, (d) => d.council), [dwellings]);
   const listings = useMemo(() => new Set(dwellings.flatMap((d) => d.listings)).size, [dwellings]);
   const half = councils.findIndex((_, i) => total(councils.slice(0, i + 1), (c) => c.dwellings.length) >= dwellings.length / 2) + 1;
-  const [registered] = useQuery(REGISTRATIONS_SQL, 'database').previous;
+  const [registered] = useQuery(REGISTRATIONS_SQL).previous;
   return (
     <>
       <Stats>
@@ -67,7 +67,7 @@ const Figures: FC<{ data: Listings }> = ({ data }) => {
         <Stat value={pct1(dwellings.filter((d) => d.isWhole).length / dwellings.length)} label="are listed whole" note="The rest only by the room" />
       </Stats>
       <p className="text-muted-foreground mt-6 max-w-3xl text-sm leading-relaxed">
-        This covers Airbnb alone, without hotels and similar lodgings.
+        This covers Airbnb alone. Hotels, inns, RVs, tents and the like are not dwellings, so they are left out.
         {registered && (
           <>
             {' '}
@@ -86,7 +86,7 @@ const Figures: FC<{ data: Listings }> = ({ data }) => {
 };
 
 const LAYER: MapLayer = {
-  view: fixedView({ ...RECORD_SOURCES.dwelling, table: '(SELECT * FROM records_dwellings WHERE id IN (SELECT dwelling_id FROM who_listings))', needs: 'owners' }, 'true'),
+  view: fixedView({ ...RECORD_SOURCES.dwelling, table: '(SELECT * FROM records_dwellings WHERE id IN (SELECT dwelling_id FROM who_listings))' }, 'true'),
   style: { shape: 'points', color: [28, 98, 179], colorBy: null, size: 3.5, opacity: 0.75 },
 };
 const LAYERS = [LAYER];
@@ -325,7 +325,7 @@ const PLACES: { name: string; has: (council: string | null) => boolean }[] = [
 
 const Nights: FC = () => {
   const model = useRoomStore((s) => s.estimates.assumptions.model);
-  const { previous } = useQuery(weekdaysSql(model), 'owners');
+  const { previous } = useQuery(weekdaysSql(model));
   if (!previous.length) return null;
   const shares = PLACES.map(({ has }) =>
     DAYS.map((_, weekday) => {

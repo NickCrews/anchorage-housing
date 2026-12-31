@@ -66,7 +66,7 @@ export const counted = (n: number, unit: Unit) => `${int(n)} ${unitName(n, unit)
 const unitName = (n: number, unit: Unit) => (n === 1 ? (unit === 'person' ? 'person or company' : unit) : unit === 'person' ? 'people and companies' : `${unit}s`);
 
 /** The records behind a figure. */
-type Listed = Omit<List, 'title' | 'text'>;
+type Listed = Omit<List, 'title' | 'text' | 'of'> & { of: Unit & List['of'] };
 export const dwellingList = (dwellings: Dwelling[]): Listed => ({ of: 'dwelling', ids: dwellings.map((d) => d.id) });
 export const personList = (ids: string[]): Listed => ({ of: 'person', ids });
 

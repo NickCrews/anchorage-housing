@@ -5,12 +5,10 @@ import { tabClass } from '../components/tabs';
 import { YourAssumptions } from '../estimates/Estimated';
 import { useRoute } from '../records/route';
 import { REPORTS } from '../reports/reports';
-import { useRoomStore } from '../store';
 
 /** The bar at the top of every page: the site's name, and its sections. */
 export const SiteHeader: FC = () => {
   const { page } = useRoute();
-  const newer = useRoomStore((s) => s.dataInit.newer);
   const link = (section: string) => tabClass(page.startsWith(section));
   return (
     <header className="bg-background flex h-12 w-full shrink-0 items-center gap-4 border-b px-4 text-sm sm:gap-6 lg:px-8">
@@ -28,11 +26,6 @@ export const SiteHeader: FC = () => {
         </Link>
       </nav>
       <YourAssumptions />
-      {newer && (
-        <button type="button" onClick={() => window.location.reload()} className="text-primary text-xs whitespace-nowrap underline">
-          Newer data is ready. Reload
-        </button>
-      )}
     </header>
   );
 };

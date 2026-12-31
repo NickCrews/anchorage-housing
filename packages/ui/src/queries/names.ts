@@ -1,4 +1,4 @@
-import { ATTACHED_SCHEMA, rebind, type SiteDatabase } from './database';
+import { ATTACHED_SCHEMA, rebind, type SiteDatabase } from './database.ts';
 
 /** Computed once from the attached database and kept as a table. */
 const BASE = 'name_mentions';
@@ -29,9 +29,8 @@ const REVIEW_VIEWS = [
 const MATERIALIZED = new Set(['linked_names', 'name_mentions_resolved', 'people_and_orgs', 'state_company_names', 'org_filings', 'parcel_owner_officials', 'person_voters', 'linked_places', 'parcel_owner_voters', 'unlinked_names', 'name_link_proposals']);
 
 /**
- * Readies the views of names and who they are in the main schema. DuckDB-WASM runs out of
- * memory when every query recomputes them from the raw sources,
- * so this computes `name_mentions` once, rebinds the views that read it,
+ * Readies the views of names and who they are in the main schema. Recomputing them from
+ * the raw sources for every query is slow, so this computes `name_mentions` once, rebinds the views that read it,
  * and materializes the costly ones. Every other table and view of the
  * attached database gets a main-schema view of the same name, so the rebound
  * views' unqualified names resolve; a view that no longer binds is skipped.
@@ -54,7 +53,7 @@ export async function prepareNames(db: SiteDatabase): Promise<void> {
       // A view left from an older schema that no longer binds; nothing here reads it.
     }
   }
-  await db.createTable(BASE, `CREATE OR REPLACE TABLE ${BASE} AS SELECT * FROM ${ATTACHED_SCHEMA}.${BASE}`);
+  await db.run(`CREATE OR REPLACE TABLE ${BASE} AS SELECT * FROM ${ATTACHED_SCHEMA}.${BASE}`);
   await rebind(db, NAME_VIEWS, MATERIALIZED);
 }
 

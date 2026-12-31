@@ -12,7 +12,11 @@
  *   dwllisting<listing_id>            its listing, with _<parcel_id> when that
  *                                     is on several parcels
  *
- * A reviewed fact outranks every rule. Without one, in order:
+ * What is not a dwelling is in none, whatever a fact or rule says: a listing
+ * in a lodging or of an RV, a tent or the like (`listing_non_dwellings`), and a
+ * registration for one (`registration_non_dwellings`).
+ *
+ * For the rest, a reviewed fact outranks every rule. Without one, in order:
  *
  * - address: a registration is for the dwelling of the parcel its license
  *   names, when the Muni counts one living unit there. On any other parcel it
@@ -27,8 +31,7 @@
  *   that no reviewer matched to a registration, is in
  *   each of their dwellings when they are in two or more. When they are all in
  *   one, it is in the one its registration gives it, else theirs.
- * - alone: any other active listing is a dwelling of its own, unless it is in
- *   a lodging (`listing_lodgings`).
+ * - alone: any other active listing is a dwelling of its own.
  * - parcel: a parcel with one living unit is a dwelling by itself, unless
  *   everything known there is another, labelled one.
  *
@@ -83,7 +86,8 @@ LEFT JOIN registration_addresses a USING (registration_id)
 LEFT JOIN curated_registration_dwellings f USING (registration_id)
 LEFT JOIN resolve_parcels p ON p.parcel_id = r.parcel_id
 LEFT JOIN addressed k ON k.one_unit AND k.street = a.street AND k.unit IS NOT DISTINCT FROM a.unit
-LEFT JOIN addressed b ON NOT b.one_unit AND b.street = a.street AND b.unit IS NULL;
+LEFT JOIN addressed b ON NOT b.one_unit AND b.street = a.street AND b.unit IS NULL
+WHERE r.registration_id NOT IN (SELECT registration_id FROM registration_non_dwellings);
 
 CREATE OR REPLACE TEMP TABLE resolve_registrations AS
 WITH judged AS (
@@ -115,6 +119,9 @@ LEFT JOIN curated_listing_registrations n
     ON n.listing_id = l.listing_id AND n.registration_id = l.registration_id AND n.verdict = 'is_not'
 WHERE l.valid_to IS NULL AND (m.registration_id IS NOT NULL OR n.listing_id IS NULL);
 
+CREATE OR REPLACE TEMP TABLE resolve_non_dwellings AS
+SELECT listing_id FROM listing_non_dwellings;
+
 CREATE OR REPLACE TEMP TABLE resolve_listings AS
 SELECT f.listing_id, f.parcel_id,
        CASE WHEN f.unit IS NULL AND r.parcel_id = f.parcel_id THEN r.dwelling_id
@@ -130,7 +137,8 @@ SELECT f.listing_id, f.parcel_id,
 FROM curated_listing_dwellings f
 LEFT JOIN resolve_parcels p ON p.parcel_id = f.parcel_id
 LEFT JOIN resolve_covering c ON c.listing_id = f.listing_id
-LEFT JOIN resolve_registrations r ON r.registration_id = c.registration_id;
+LEFT JOIN resolve_registrations r ON r.registration_id = c.registration_id
+WHERE f.listing_id NOT IN (SELECT listing_id FROM resolve_non_dwellings);
 
 INSERT INTO resolve_listings
 SELECT c.listing_id, r.parcel_id, r.dwelling_id, r.street, r.unit, r.room,
@@ -138,16 +146,18 @@ SELECT c.listing_id, r.parcel_id, r.dwelling_id, r.street, r.unit, r.room,
        json_object('registration_id', c.registration_id)::VARCHAR, NULL, NULL, NULL
 FROM resolve_covering c
 JOIN resolve_registrations r USING (registration_id)
-WHERE c.listing_id NOT IN (SELECT listing_id FROM resolve_listings);
+WHERE c.listing_id NOT IN (SELECT listing_id FROM resolve_listings)
+  AND c.listing_id NOT IN (SELECT listing_id FROM resolve_non_dwellings);
 
 CREATE OR REPLACE TEMP TABLE resolve_components AS
-SELECT combo_listing_id, component_listing_id FROM listing_components;
+SELECT combo_listing_id, component_listing_id FROM listing_components
+WHERE combo_listing_id NOT IN (SELECT listing_id FROM resolve_non_dwellings);
 
 INSERT INTO resolve_listings
 SELECT listing_id, NULL, 'dwllisting' || listing_id, NULL, NULL, NULL, 'alone', NULL, NULL, NULL, NULL
 FROM listings_active
 WHERE listing_id NOT IN (SELECT listing_id FROM resolve_listings)
-  AND listing_id NOT IN (SELECT listing_id FROM listing_lodgings)
+  AND listing_id NOT IN (SELECT listing_id FROM resolve_non_dwellings)
   AND listing_id NOT IN (SELECT combo_listing_id FROM resolve_components);
 
 CREATE OR REPLACE TEMP TABLE resolve_combos AS

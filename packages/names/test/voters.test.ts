@@ -66,7 +66,6 @@ function voter(v: VoterParts) {
   return {
     voterId: v.voterId,
     un: null,
-    party: 'N',
     districtPrecinct: '09-600',
     lastName: v.last,
     firstName: v.first,
@@ -85,8 +84,6 @@ function voter(v: VoterParts) {
     mailingState: 'AK',
     mailingZip: v.mailingZip ?? '99587',
     mailingCountry: null,
-    gender: null,
-    voteHistory: null,
     listDate: '2026-04-08',
   };
 }

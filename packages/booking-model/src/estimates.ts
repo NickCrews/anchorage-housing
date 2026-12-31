@@ -9,8 +9,8 @@ import { NIGHT_STATEMENTS } from './nights.ts';
 import { LISTING_USE_STATEMENT } from './use.ts';
 
 /**
- * The estimates the story is told with, as SQL run in the browser once the
- * database is attached. They are the site's interpretation, not facts the
+ * The estimates the story is told with, as SQL run on the
+ * published database. They are the site's interpretation, not facts the
  * database records, so they live here and not in `packages/db`.
  *
  * Airbnb publishes one bit per night, available or not, and prices only
@@ -55,6 +55,9 @@ const COUNCIL_AREA = `CASE
     OR location_subtitle ILIKE '%eagle river%' OR location_subtitle ILIKE '%chugiak%' THEN 'Eagle River–Chugiak'
   ELSE 'Anchorage Bowl'
 END`;
+
+/** The first month whose calendars were read from its first day, as a scalar subquery. Bookings in the days before it closed before anyone looked. */
+export const FIRST_MONTH_SQL = `(SELECT date_trunc('month', first_run_date + INTERVAL 1 MONTH - INTERVAL 1 DAY)::DATE FROM est_run_dates)`;
 
 /** The last month that is over for every listing, as a scalar subquery. */
 export const LAST_MONTH_SQL = `(SELECT max(month) FROM (SELECT month FROM est_listing_months GROUP BY month HAVING bool_and(is_past)))`;

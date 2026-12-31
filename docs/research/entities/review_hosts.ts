@@ -20,7 +20,7 @@
  * - licensee    the people holding the only state business license under
  *               its registrant's trade name, or the officials of the company
  *               holding it;
- * - household   a voter who has an owner's surname and that owner's mailing
+ * - shared surname and mail   a voter who has an owner's surname and that owner's mailing
  *               address as their residence or mailing address;
  * - resident    a voter of another surname at that address, unless it is one
  *               of more than MAX_RESIDENTS.
@@ -88,7 +88,7 @@ const NICKNAMES: Record<string, string[]> = {
 };
 
 interface Person { surname: string; given: string[] }
-type Source = 'owner' | 'registrant' | 'official' | 'licensee' | 'household' | 'resident';
+type Source = 'owner' | 'registrant' | 'official' | 'licensee' | 'shared surname and mail' | 'resident';
 interface Found { person: Person; sources: Set<Source>; listings: Set<string>; anchors: Set<string>; ownerKeys: Set<string>; companies: Set<string>; registrantKeys: Set<string> }
 
 const plain = (s: string | null) =>
@@ -346,7 +346,7 @@ for (const [hostId, own] of [...byHost].sort((a, b) => b[1].length - a[1].length
       for (const surname of new Set(owners.map((p) => p.surname)))
         for (const [p, v] of bySurname.get(surname) ?? [])
           if (v.address_key === l.owner_address_key || v.mailing_key === l.owner_address_key)
-            add(p, 'household', l, { anchor: `addr:${l.owner_address_key}` });
+            add(p, 'shared surname and mail', l, { anchor: `addr:${l.owner_address_key}` });
     const there = residents.get(l.owner_address_key ?? '') ?? [];
     if (there.length <= MAX_RESIDENTS) for (const p of there)
       if (!owners.some((o) => o.surname === p.surname)) add(p, 'resident', l, { anchor: `addr:${l.owner_address_key}` });
@@ -366,9 +366,9 @@ for (const [hostId, own] of [...byHost].sort((a, b) => b[1].length - a[1].length
   const people = matches.map((m) => m[0]!);
   if (people.some((p) => p.listings.size < own.length * MIN_COVERAGE)) { tally.thin++; left.push(`thin      ${label} | ${people.map((p) => `${id(p.person)} ${p.listings.size}/${own.length}`).join(', ')}`); continue; }
 
-  // The voter each is: their name at the mailing address of a parcel their name or household is on.
+  // The voter each is: their name at the mailing address of a parcel their name or shared surname is on.
   const voterOf = people.map((p) => {
-    const at = new Set(own.filter((l) => p.listings.has(l.listing_id) && (p.sources.has('owner') || p.sources.has('household') || p.sources.has('resident')))
+    const at = new Set(own.filter((l) => p.listings.has(l.listing_id) && (p.sources.has('owner') || p.sources.has('shared surname and mail') || p.sources.has('resident')))
       .map((l) => l.owner_address_key).filter((a) => a && !drops.has(a)));
     const namesakes = voters.get(id(p.person)) ?? [];
     const same = namesakes.filter((v) => at.has(v.address_key) || at.has(v.mailing_key));

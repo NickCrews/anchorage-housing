@@ -3,7 +3,7 @@
 The site at <https://anchoragehousing.info>: a map explorer and
 reports on `anchorage_housing.duckdb`, one database of housing in the Muni
 combined from many sources and updated daily. Queries
-run in the browser with
+run in the browser, on tables [built from it ahead of time](#site-cache), with
 [DuckDB-WASM](https://duckdb.org/docs/api/wasm/overview), through
 [SQLRooms](https://sqlrooms.org)' DuckDB connector; there is no server.
 
@@ -13,11 +13,13 @@ run in the browser with
 | --- | --- |
 | the site's root | the homepage: what the project is, and a card for the explorer and each report |
 | `/explore/<type>` | the explorer, with that record type's table open: `listings`, `dwellings`, `registrations`, `parcels`, `hosts`, `people`, `companies`, `filings` or `voters` |
-| `/reports/where` | "Where are STRs?": neighborhoods, buildings, sizes, use, nights and starting years, [below](#the-reports-on-dwellings) |
-| `/reports/owners-and-operators` | "Who owns STRs?", [below](#the-owners-and-operators-report) |
-| `/reports/earnings` | "How much do STRs earn?": prices, occupancy, earnings, long-term rent, and which earn most, [below](#the-reports-on-dwellings) |
-| `/reports/economy` | "How do STRs affect the economy?": visitors, what they pay, room tax and housing, [below](#the-reports-on-dwellings) |
+| `/reports/where` | "Where are short-term rentals?": neighborhoods, buildings, sizes, use, nights and starting years, [below](#the-reports-on-dwellings) |
+| `/reports/owners-and-operators` | "Who owns short-term rentals?", [below](#the-owners-and-operators-report) |
+| `/reports/earnings` | "How much do short-term rentals earn?": prices, occupancy, earnings, long-term rent, and how earnings vary, [below](#the-reports-on-dwellings) |
+| `/reports/economy` | "How do short-term rentals affect the economy?": visitors, what they pay, room tax and housing, [below](#the-reports-on-dwellings) |
 | `/reports/policy` | how many dwellings example rules would affect, [below](#the-example-rules-page) |
+| `/reports/tax-incentive` | what a tax incentive to rent long-term would do, [below](#the-tax-incentive-page) |
+| `/reports/rent` | "How much is rent?": asking rents by size, neighborhood and kind of building, and HUD's Fair Market Rents by year, [below](#the-rent-report) |
 | `/reports/registrations` | the listings with a registration problem, [below](#the-registrations-report). `#case-53815925` after it opens that listing's case, and `#about` explains the page |
 | `/about` | the sources, how to use the database with an AI agent (`/about#ai`), what is estimated, privacy and contact |
 | `/about/booking` | how bookings and earnings are estimated and tested, with interactive figures |
@@ -168,8 +170,8 @@ Other maps put a listing at its registered address.
 
 ## The reports on dwellings
 
-"Where are STRs?", "How much do STRs earn?" and "How do STRs affect the
-economy?" are written for the general public, including the people who own and run
+"Where are short-term rentals?", "How much do short-term rentals earn?" and "How do short-term rentals
+affect the economy?" are written for the general public, including the people who own and run
 short-term rentals. They describe what the records show and take no side: no
 conclusions about effects the data doesn't measure, and no individual named.
 "What can't we say?" in the economy report lists what is missing.
@@ -180,7 +182,7 @@ figures behind it, and keeps how they are counted behind its "i". Never write a
 number into the text: the data changes daily.
 
 They count **dwellings**, not listings, so one with two listings counts once, and
-leave out hotels and similar lodgings. A dwelling's earnings in a month are those
+leave out hotels, campsites and other places that are not dwellings. A dwelling's earnings in a month are those
 of the listing of the whole dwelling that earned most, or of its rooms together
 if they earned more. A listing of several dwellings gives each an equal part
 (`src/queries/dwellings.ts`). The owners and operators report uses the same
@@ -211,9 +213,8 @@ them in `groups`. A group
 with fewer than `FEWEST` known owners' dwellings is not shown.
 
 Right under the groups' controls, with no title of its own, the page counts **dwellings** with an active listing, as a share of every
-dwelling in the area, and the **people and companies** who own or run them. Those
-who live in the Muni, without companies, are set against the Census count of
-households. Then come three chapters, one for each grain of the data:
+dwelling in the area, and the **people and companies** who own or run them. It says how
+many of those people live in the Muni. Then come three chapters, one for each grain of the data:
 dwellings, owners and operators. A chapter asks the same kinds of question of its
 grain: what sort they are, where the owner or operator lives, how big a fleet is,
 and who runs the dwellings. `questions.tsx` holds every question, with its rows,
@@ -258,7 +259,7 @@ run is. Fleets, large and small operators and the limits per owner look at every
 they have in the Muni, so each is the same in every column.
 
 [`src/queries/owners.ts`](src/queries/owners.ts) builds the `who_*` tables from
-the record tables when the report opens, and `src/owners/figures.ts` counts
+the record tables, and `src/owners/figures.ts` counts
 them.
 
 Where an owner lives is the first of seven rules that applies. They run from a homeowner
@@ -267,8 +268,8 @@ exemption on the dwelling's parcel down to the city on the tax bill. The methodo
 how often two kinds of evidence agree, so change it along with the SQL.
 
 Owners are matched to the voter list by name and address, without a reviewer.
-The report's lists show the resulting place with its `evidence`, which says when
-a match was not checked, so keep the two together. Do not use these matches in a
+The report's lists show the resulting place with its `evidence`, which says whether
+a rule or an AI reviewer made the match, so keep the two together. Do not use these matches in a
 profile, which shows only the voters in `person_voters`. A voter whose
 address is private on the list is matched by name and mailing address
 (`who_precincts`), and only their precinct is used, to say whether they live in
@@ -293,10 +294,45 @@ what exists. `rules` in `src/owners/figures.ts` holds the rules, and
 which has the columns, their controls, the rows and the lists, and the same
 `groups` in the URL.
 
+## The tax incentive page
+
+What a property tax exemption, a credit or a cash payment for turning a short-term
+rental into a long-term one would do: whom it reaches, what it changes in an owner's
+year, how many homes it adds, and who pays. It is in `src/reports/incentive/`.
+
+- `src/queries/incentive.ts` has one row for each dwelling listed whole, with a
+  year's earnings projected from the nights and reviews on record.
+- `model.ts` holds the reckoning as plain functions of those rows and
+  the settings. How owners respond (`REACH`, `SPREAD`) is assumed, not measured.
+- `levies.ts` has the tax rates and each area's taxable value.
+  Update them together when the Assembly sets a new year's levies.
+- `settings.ts` has the controls' defaults and ranges. The URL's
+  `policy` holds those that differ from the defaults, such as
+  `policy=scope:muni,years:5`.
+
+Groups of fewer than ten dwellings are not counted out, as in the owners report.
+
+## The rent report
+
+"How much is rent?" describes long-term asking rents, in `src/reports/rent/`. It
+counts **advertisements** in Facebook posts, not dwellings, after the same choices of
+which to believe as the price model (`prepare` in
+[`packages/price-model`](../price-model/README.md)), so a repost counts once. It shows
+what was asked and models nothing. What asking rents leave out is behind the "i" under
+the opening figures.
+
+Neighborhoods and kinds of dwelling differ in how large their homes are, so they
+are compared by each rent over the middle rent for its number of bedrooms
+(`figures.ts`). The map has the ads with an address, colored the same way. Picking a
+neighborhood in the list beside it moves the map and picks it for the table at the
+end, which has every ad as a dot by bedrooms and kind of building (`AdGrid.tsx`).
+A cell opens its ads in `RecordList`. The posts are not charted by month, because which were read, and how
+many, differs by month. The change over the years is HUD's.
+
 ## Estimates
 
-Revenue and occupancy are not in the database. The site builds them as `est_*`
-tables after the database loads, with the SQL in
+Revenue and occupancy are not in the database. They are `est_*`
+tables of the [site cache](#site-cache), built with the SQL in
 [`packages/booking-model`](../booking-model/README.md), which says what each
 table holds and how the rules are tested. `src/estimates/evidence.ts` has the test
 results `/about/booking` shows; update it when they change.
@@ -309,7 +345,7 @@ with `estimated` set links to it from its tooltip, so a new estimate needs one
 or the other.
 
 The choices are in `src/estimates/slice.ts` and last until the page is
-reloaded. A change rebuilds only the tables that follow from it
+reloaded. A change rebuilds, in the browser, only the tables that follow from it
 (`assumedStatements`, and `buildRecordEstimates` in `src/queries/` for
 the listing and dwelling records) and raises `version`, which reruns the
 queries that read them (`src/lib/stamp.ts`). The header says while they are in
@@ -330,15 +366,14 @@ an owner lives there or whether a listing-month had no guests are SQL in
 records, such as which registrations are active, is a view in `packages/db`.
 A query builds on those instead of repeating their conditions.
 
-The setup of the page's database is there too, written against `SiteDatabase`
-(`database.ts`). The page runs it on DuckDB-WASM (`src/lib/siteDatabase.ts`)
-and the tests run it in Node.
+The setup of the tables is there too, written against `SiteDatabase`
+(`database.ts`), which the site cache's build and the tests run in Node.
 
 ## Tests
 
 `pnpm --filter @anchorage-housing/ui test` checks what the queries return. No
 browser or network is needed. `openSite` (`test/site.ts`) fills a database made by the
-real migrations, attaches it and sets it up as the page does. The data
+real migrations, attaches it and builds its tables as the site cache does. The data
 is small enough to work out by hand: `test/city.ts` has parcels, licenses, listings and a calendar as the scrapers
 write them, linked by the real linking runs. The tests of the owners report and of
 the reports on dwellings add more owners.
@@ -368,11 +403,12 @@ A new query gets a test of its values against it.
 <https://anchoragehousing.info>, and
 [`.github/workflows/deploy.yml`](../../.github/workflows/deploy.yml) rebuilds
 and deploys it on every push to `main`. The build does not contain the
-database: the Worker serves it from R2, where the source workflows publish it.
+data: the Worker serves the site cache from R2, where the deploy and the source
+workflows publish it.
 
 ## Running locally
 
-The site reads the repo's `data/anchorage_housing.duckdb`. From the repo root:
+The site cache is built from the repo's `data/anchorage_housing.duckdb`. From the repo root:
 
 ```sh
 # Only without a local database: download the latest published one.
@@ -382,37 +418,37 @@ curl -fL -o data/anchorage_housing.duckdb https://anchoragehousing.info/anchorag
 pnpm --filter @anchorage-housing/ui dev
 ```
 
-Open the printed `localhost` URL. After a scrape, reload the page to see the
-new data.
+Open the printed `localhost` URL. `dev` first builds the site cache if the
+database or the code that builds it changed, so restart it after a scrape or after
+changing SQL in `src/queries/` that builds a table.
 
-## Data loading
+## Site cache
 
-The `serveDatabase` plugin in [`vite.config.ts`](vite.config.ts) serves
-`data/anchorage_housing.duckdb` at `/anchorage_housing.duckdb` in dev and preview;
-in production the Worker serves that path from R2.
+`anchorage_housing.duckdb` is the only database. The pages do not download it:
+they read the site cache, which holds the tables they query, one Parquet file each,
+built from that database. It is a cache, not a second database: it holds nothing
+that can't be rebuilt, its tables change with the site's code, and only
+the site should read it. Anyone else should use the database.
 
-[`src/dataInitSlice.ts`](src/dataInitSlice.ts) opens the file, attaches it
-read-only, creates a view in the main schema for each table the site reads,
-and builds the estimate tables. The name views and `records_*` tables follow
-when something needs them. The SQL for all of it is in `src/queries/`. A component that
-needs data starts the load by calling `useDatabase` or running a query, and
-shows the progress in its own space with
-[`Loading`](src/components/Loading.tsx).
+[`siteCache/build.ts`](siteCache/build.ts) builds it, with the SQL in
+`src/queries/`, whenever a database is published and on every deploy. The files are at
+`/site-cache/<key>/<version>/<table>.parquet`:
 
-[`usePreload`](src/components/usePreload.ts) starts the same load once any page
-is idle, so the explorer is ready when the reader gets there. The file is
-hundreds of megabytes, so a browser set to save data, or on a cellular connection, waits until
-a page needs it.
+- The **key** is a hash of the code that builds them
+  ([`siteCache/key.ts`](siteCache/key.ts)). A site reads only the files its own
+  code built, so a deploy never meets tables of another shape.
+- The **version** is one build. `/site-cache/<key>/latest.json` names the newest and
+  its tables. A page reads it once per load, so it never mixes two builds.
 
-Two things are kept in the browser's Cache Storage, so a repeat visit opens in
-seconds:
+[`src/lib/siteCache.ts`](src/lib/siteCache.ts) loads a table into DuckDB-WASM
+when a query first names it. A component just runs its query with `useQuery` or
+`useRows`, and shows [`Loading`](src/components/Loading.tsx) meanwhile. The
+browser's HTTP cache keeps the files between visits. DuckDB-WASM fetches its Parquet
+reader from `extensions.duckdb.org`, so the site needs that host too.
 
-- **The database file** ([`src/lib/databaseFile.ts`](src/lib/databaseFile.ts)).
-  A kept copy opens at once. If the server's ETag differs, the new file
-  downloads in the background and the header offers a reload; a copy over three
-  days old is replaced before opening, as is one kept by a site built for other
-  migrations, which may lack a view this one reads.
-- **The computed tables** ([`src/lib/keptTables.ts`](src/lib/keptTables.ts)):
-  the estimates, names and `records_*`, as Arrow files. Each is keyed by the
-  file's ETag and the SQL that made it and every table before it, so new data
-  or changed SQL computes it again. Create such tables with `createTable`.
+A query can read any table that the build makes, and the views in `VIEWS` in
+[`src/queries/build.ts`](src/queries/build.ts); add a view there before querying it.
+`test/siteCache.test.ts` runs the pages' queries on the published files alone.
+The tables that say which voter an owner was matched to are not published; the
+ones that are say only where the owner likely lives and on what evidence, as the
+owners and operators report does.

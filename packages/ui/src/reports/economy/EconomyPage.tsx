@@ -11,7 +11,7 @@ import { useQuery } from '../../records/sql';
 import { useRoomStore } from '../../store';
 import { Bars, BLUE, Columns, GREY, ORANGE, Split } from '../charts';
 import { Covered } from '../Covered';
-import { isCovered, moneyBy, total, type Listed, type Listings } from '../dwellings';
+import { moneyBy, total, type Listed, type Listings } from '../dwellings';
 import { useDwellings, useMonths } from '../useDwellings';
 import { dwellingCount } from '../lists';
 import { MoneyMonths } from '../Months';
@@ -37,7 +37,7 @@ export const EconomyPage: FC = () => {
   const { data, error } = useDwellings();
   return (
     <Report
-      title="How do STRs affect the economy?"
+      title="How do short-term rentals affect the economy?"
       intro={
         <>
           What we can measure of the part that <DwellingTip /> on Airbnb play in the economy of the Municipality of Anchorage: the visitors they house, what those visitors pay and to whom, the room tax, and the homes they use. Bookings are{' '}
@@ -59,8 +59,8 @@ export const EconomyPage: FC = () => {
 
 const Figures: FC<{ data: Listings }> = ({ data }) => {
   const model = useRoomStore((s) => s.estimates.assumptions.model);
-  const nights = useQuery(guestNightsSql(model), 'owners').previous.map((r) => ({ night: Number(r.night), past: r.past === true, dwellings: Number(r.dwellings), capacity: Number(r.capacity) }));
-  const months = useMonths(everywhere).filter(isCovered);
+  const nights = useQuery(guestNightsSql(model)).previous.map((r) => ({ night: Number(r.night), past: r.past === true, dwellings: Number(r.dwellings), capacity: Number(r.capacity) }));
+  const months = useMonths(everywhere);
   const done = months.filter((m) => m.finished);
   const past = nights.filter((n) => n.past);
   if (!done.length || !past.length) return null;
@@ -94,7 +94,7 @@ const Figures: FC<{ data: Listings }> = ({ data }) => {
         }
         answer={
           <p>
-            On an average night about {int(housed)} dwellings have guests. The busiest so far was {longDate(busiest.night)}, with {int(busiest.dwellings)}. If every one had been full, that would be {int(busiest.capacity)} people. The real number is lower.
+            On an average night about {int(housed)} dwellings have guests. The busiest since the start of {monthName(past[0]!.night)} was {longDate(busiest.night)}, with about {int(busiest.dwellings)}. If every one had been full, that would be {int(busiest.capacity)} people. The real number is lower.
           </p>
         }
       >
@@ -177,13 +177,13 @@ const Money: FC<{ dwellings: Listed[]; months: Parameters<typeof MoneyMonths>[0]
         <>
           <p>This is what guests pay for the nights themselves. It leaves out cleaning fees, Airbnb's fees and room tax, and whatever they spend elsewhere while they are here.</p>
           <p>
-            Where an owner lives is our best estimate from public records, as the report on <Link className="underline" to={OWNERS_REPORT_PAGE}>who owns STRs</Link> explains. The owner does not keep it all. Airbnb, cleaners and managers take a part, and we don't know how much, or where they are.
+            Where an owner lives is our best estimate from public records, as the report on <Link className="underline" to={OWNERS_REPORT_PAGE}>who owns short-term rentals</Link> explains. The owner does not keep it all. Airbnb, cleaners and managers take a part, and we don't know how much, or where they are.
           </p>
         </>
       }
       answer={
         <p>
-          Owners who live or are based in the Muni own the dwellings that bring in {pct1(local)} of the money. How the earnings differ between dwellings is in <Link className="text-foreground underline" to={EARNINGS_REPORT_PAGE}>How much do STRs earn?</Link>
+          Owners who live or are based in the Muni own the dwellings that bring in {pct1(local)} of the money. How the earnings differ between dwellings is in <Link className="text-foreground underline" to={EARNINGS_REPORT_PAGE}>How much do short-term rentals earn?</Link>
         </p>
       }
     >

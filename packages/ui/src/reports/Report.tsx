@@ -15,10 +15,12 @@ export const Report: FC<{
   sections: { id: string; name: string }[];
   /** What changes the whole report, kept at the top. */
   controls?: ReactNode;
+  /** What the reader waits for. */
+  loading?: string;
   error: string | null;
   /** The sections, or null while their data loads. */
   children: ReactNode;
-}> = ({ title, intro, sections, controls, error, children }) => {
+}> = ({ title, intro, sections, controls, loading = 'Matching listings, dwellings and owners', error, children }) => {
   const [list, setList] = useState<List | null>(null);
   const closeList = useCallback(() => setList(null), []);
   return (
@@ -39,7 +41,7 @@ export const Report: FC<{
           </OpenList>
         ) : (
           <div className="mt-8 h-48">
-            <Loading message="Matching listings, dwellings and owners" />
+            <Loading message={loading} />
           </div>
         )}
       </div>

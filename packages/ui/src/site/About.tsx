@@ -113,12 +113,30 @@ export const About: FC = () => (
         makers, journalists and anyone who lives here.
       </p>
 
+      <Section title="Who makes this">
+        <p>
+          I'm Nick Crews, a software engineer and a member of the Girdwood Board of Supervisors. As I learned about Girdwood's
+          housing crisis, I was frustrated by the lack of public, reliable, comprehensive, recent and detailed data on the
+          housing market in Anchorage, so I built this.
+        </p>
+        <p>
+          This is a personal project, not the Board's, and all views on the site are my own. I have no financial ties to
+          short-term rentals.
+        </p>
+      </Section>
+
       <Section title="Where the data comes from">
         <SourceTable />
         <p>
           Records are linked through what they share. A listing that shows a registration id leads to the
           registration, which gives an address, which gives a parcel and its owner. A record that lacks the shared fact stays
           unlinked rather than guessed at.
+        </p>
+        <p>
+          Matching a name to a person or company is harder, since one name can be spelled several ways or shared by many
+          people. A rule makes the match where only one fits, and an AI agent reviews the rest. These matches can be wrong, and
+          each says how it was made. If one about you is wrong, please{' '}
+          <A href={`mailto:${CONTACT_EMAIL}`}>tell us</A>.
         </p>
       </Section>
 

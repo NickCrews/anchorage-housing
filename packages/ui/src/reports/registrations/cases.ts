@@ -1,9 +1,7 @@
-import type { DuckDbConnector } from '@sqlrooms/duckdb';
 import { classifyAll, type Case } from '@anchorage-housing/registration-problems/problems';
 import {
   CASES_SQL,
   LEFT_OUT_SQL,
-  SETUP_SQL,
   SUMMARY_SQL,
   type CaseRow,
   type LeftOutRow,
@@ -11,7 +9,6 @@ import {
 } from '@anchorage-housing/registration-problems/sql';
 import { useEffect, useState } from 'react';
 import { queryRows } from '../../records/sql';
-import { roomStore } from '../../store';
 
 /** Every case, what was left out, and the dates of the data. */
 export interface Checked {
@@ -20,15 +17,8 @@ export interface Checked {
   leftOut: LeftOutRow[];
 }
 
-async function setUp(connector: DuckDbConnector): Promise<void> {
-  for (const statement of SETUP_SQL) await connector.execute(statement).result;
-}
-
 async function check(): Promise<Checked> {
-  const { dataInit, db } = roomStore.getState();
-  await dataInit.load();
-  await setUp(await db.getConnector());
-  const rows = async <T>(sql: string) => (await queryRows(sql, 'database')) as T[];
+  const rows = async <T>(sql: string) => (await queryRows(sql)) as T[];
   const cases = await rows<CaseRow>(CASES_SQL);
   const [summary] = await rows<SummaryRow>(SUMMARY_SQL);
   return {

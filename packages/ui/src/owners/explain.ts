@@ -1,5 +1,5 @@
 import { int, pct1 } from '../format';
-import { ALL, type Group, HOUSEHOLDS, KINDS, LARGE_AREAS, type Rule } from './figures';
+import { ALL, type Group, KINDS, LARGE_AREAS, type Rule } from './figures';
 
 /** What one figure says, in a sentence with its numbers, and a made-up case that would be counted in it. */
 export interface Explained {
@@ -34,8 +34,8 @@ export const listingCount = (g: Group, listings: number): Explained => ({
   text: `The ${int(g.dwellings.length)} ${those(g)} have ${int(listings)} listings on Airbnb between them.`,
   example: 'A house listed both whole and by the room has two listings.',
 });
-export const peopleCount = (g: Group, inMuni: number, perHouseholds: string): Explained => ({
-  text: `${int(g.people.length)} people and companies own or run at least one of the ${int(g.dwellings.length)} ${those(g)}. ${int(inMuni)} of them are people who live in the Muni, ${perHouseholds} out of ${int(HOUSEHOLDS)}.`,
+export const peopleCount = (g: Group, inMuni: number): Explained => ({
+  text: `${int(g.people.length)} people and companies own or run at least one of the ${int(g.dwellings.length)} ${those(g)}. ${int(inMuni)} of them are people who live in the Muni.`,
   example: 'An owner who hosts their own condo is one person. If they hire a company to co-host it, they and the company are two.',
 });
 

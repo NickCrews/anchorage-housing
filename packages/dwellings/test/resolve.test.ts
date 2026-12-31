@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import type { Database } from '@anchorage-housing/db/database';
 import {
   curatedDwellings,
+  curatedListingCampsites,
   curatedListingDwellings,
   curatedListingRegistrations,
   curatedLodgingDecisions,
@@ -243,16 +244,81 @@ describe('listings', () => {
     expect((await links(db)).filter((l) => l.record === '11')).toEqual([link('11', `dwlparcel${DUPLEX}_1`, 'reviewed')]);
   });
 
-  it('in a lodging have no dwelling', async () => {
-    const db = await town();
-    await list(db, TODAY, [{ listingId: 11n, registrationId: null }]);
+  describe('of something that is not a dwelling', () => {
     const lodgingId = 'lodAAAAAAAAAAAAAAAAAAAAAA';
-    await db.appendRows(curatedLodgings, [
-      { lodgingId, name: 'Moose Hotel', lodgingKind: 'hotel', parcelId: HOUSE, decidedOn: TODAY, decidedBy: 'nick', evidence: 'land use' },
+    const hotel = (db: Database, parcelId: string) =>
+      db.appendRows(curatedLodgings, [{ lodgingId, name: 'Moose Hotel', lodgingKind: 'hotel', parcelId, decidedOn: TODAY, decidedBy: 'nick', evidence: 'land use' }]);
+    const kinds = (db: Database, of: 'listing' | 'registration') =>
+      db.rows(`SELECT ${of}_id::VARCHAR AS id, kind FROM ${of}_non_dwellings ORDER BY 1`);
+
+    it('have none in a lodging a reviewer named, and nor does its parcel', async () => {
+      const db = await town();
+      await hotel(db, HOUSE);
+      await list(db, TODAY, [{ listingId: 11n, registrationId: null }]);
+      await db.appendRows(curatedLodgingDecisions, [{ ...by, seq: 1, source: 'listing', sourceId: '11', verdict: 'is', lodgingId }]);
+      await resolveDwellings(db);
+      expect(await links(db)).toEqual([]);
+    });
+
+    it('have none when registered at a lodging, by its parcel or its address', async () => {
+      const db = await town();
+      await hotel(db, HOUSE);
+      const [{ parcel_address: address } = { parcel_address: '' }] = await db.rows<{ parcel_address: string }>(`SELECT parcel_address FROM property_parcels WHERE parcel_id = '${HOUSE}'`);
+      await register(db, 1, 'STR20260001', address, HOUSE);
+      await register(db, 2, 'STR20260002', `${address}, ANCHORAGE, AK 99501`, null);
+      await list(db, TODAY, [{ listingId: 11n, registrationId: 'STR20260001' }, { listingId: 12n, registrationId: 'STR20260002' }]);
+      await resolveDwellings(db);
+      expect(await links(db)).toEqual([]);
+      expect(await kinds(db, 'listing')).toEqual([{ id: '11', kind: 'lodging' }, { id: '12', kind: 'lodging' }]);
+      expect(await kinds(db, 'registration')).toEqual([{ id: 'STR20260001', kind: 'lodging' }, { id: 'STR20260002', kind: 'lodging' }]);
+    });
+
+    it('have the dwelling a reviewer gave a registration at a lodging’s parcel', async () => {
+      const db = await town();
+      await hotel(db, HOUSE);
+      await register(db, 1, 'STR20260001', '1 ELM ST', HOUSE);
+      await list(db, TODAY, [{ listingId: 11n, registrationId: 'STR20260001' }]);
+      await db.appendRows(curatedRegistrationDwellings, [{ ...by, registrationId: 'STR20260001', parcelId: HOUSE, unit: 'CABIN' }]);
+      await resolveDwellings(db);
+      expect((await links(db)).map((l) => l.record)).toEqual(['11', 'STR20260001']);
+    });
+
+    it('have none in an RV or tent, unless a reviewer says it is not one', async () => {
+      const db = await town();
+      await register(db, 1, 'STR20260001', '1 ELM ST', null);
+      await list(db, TODAY, [
+        { listingId: 11n, registrationId: 'STR20260001', buildingType: 'RV' },
+        { listingId: 12n, registrationId: null, buildingType: 'TENT' },
+        { listingId: 13n, registrationId: null, buildingType: 'HOUSE' },
+      ]);
+      await db.appendRows(curatedListingCampsites, [
+        { ...by, listingId: 12n, verdict: 'is_not' },
+        { ...by, listingId: 13n, verdict: 'is' },
+      ]);
+      await resolveDwellings(db);
+      expect((await links(db)).map((l) => l.record)).toEqual(['12', 'parcel']);
+      expect(await kinds(db, 'registration')).toEqual([{ id: 'STR20260001', kind: 'campsite' }]);
+    });
+  });
+});
+
+describe('the living units of a parcel', () => {
+  it('are none on bare land, and at a lodging only its owner’s home', async () => {
+    const db = await freshDb();
+    await parcel(db, '00300300000', '3 ELM ST', 1, { landUse: 'Vacant Land', buildingValue: 0 });
+    await parcel(db, '00300400000', '4 ELM ST', 1, { landUse: 'Vacant Land' });
+    await parcel(db, '00300500000', '5 ELM ST', 4);
+    await parcel(db, '00300600000', '6 ELM ST', 4, { exemptions: 'PRIMARY RES' });
+    for (const [n, parcelId] of ['00300500000', '00300600000'].entries())
+      await db.appendRows(curatedLodgings, [
+        { lodgingId: `lod${String(n).repeat(22)}`, name: 'Inn', lodgingKind: 'inn', parcelId, decidedOn: TODAY, decidedBy: 'nick', evidence: 'land use' },
+      ]);
+    expect(await db.rows('SELECT parcel_id, living_units::INTEGER AS units FROM parcel_dwellings ORDER BY 1')).toEqual([
+      { parcel_id: '00300300000', units: 0 },
+      { parcel_id: '00300400000', units: 1 },
+      { parcel_id: '00300500000', units: 0 },
+      { parcel_id: '00300600000', units: 1 },
     ]);
-    await db.appendRows(curatedLodgingDecisions, [{ ...by, seq: 1, source: 'listing', sourceId: '11', verdict: 'is', lodgingId }]);
-    await resolveDwellings(db);
-    expect((await links(db)).map((l) => l.record)).toEqual(['parcel']);
   });
 });
 

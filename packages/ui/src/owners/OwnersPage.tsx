@@ -5,7 +5,7 @@ import { Estimated } from '../estimates/Estimated';
 import { int } from '../format';
 import { EARNINGS_REPORT_PAGE, OWNERS_REPORT_PAGE } from '../reports/paths';
 import * as explain from './explain';
-import { ALL, type Data, type Dwelling, type Group, groupFor, HOUSEHOLDS, HOUSEHOLDS_URL, isDocumented, sum } from './figures';
+import { ALL, type Data, type Dwelling, type Group, groupFor, isDocumented, sum } from './figures';
 import { Big, Count, dwellingList, Groups, GroupsReport, type GroupsSearch, type How, Name, personList, pick, Row, Rows, Section, Share, share, SmallGroups, WHOLE } from './GroupsReport';
 import { InfoDialog } from '../components/InfoDialog';
 import { type Chapter, chapters, meaningOf, type Question } from './questions';
@@ -92,7 +92,7 @@ export const OwnersPage: FC<{ search: GroupsSearch }> = ({ search }) => (
     page={OWNERS_REPORT_PAGE}
     search={search}
     sections={SECTIONS}
-    title="Who owns STRs?"
+    title="Who owns short-term rentals?"
     info={
       <InfoDialog title="What the counts include">
         <Counted />
@@ -100,11 +100,11 @@ export const OwnersPage: FC<{ search: GroupsSearch }> = ({ search }) => (
     }
     intro={(how) => (
       <>
-        This report describes who owns the <DwellingTip /> listed on Airbnb in the Municipality of Anchorage, and the <OperatorTip word="operators" /> who run them. It covers every active listing except hotels and similar lodgings, and
+        This report describes who owns the <DwellingTip /> listed on Airbnb in the Municipality of Anchorage, and the <OperatorTip word="operators" /> who run them. It covers every active listing of a dwelling or a room in one, which leaves out hotels, inns, RVs and tents, and
         you can compare neighborhoods or kinds of dwellings side by side. The {how('methodology')} explains how we match owners and operators and work out where they live.
         What the dwellings earn is in{' '}
         <Link to={EARNINGS_REPORT_PAGE} className="text-foreground underline">
-          How much do STRs earn?
+          How much do short-term rentals earn?
         </Link>
       </>
     )}
@@ -134,11 +134,7 @@ const Counted: FC = () => (
       share that depends on knowing the owner.
     </p>
     <p>
-      To give a sense of scale, we compare the people who live in the Muni, not counting companies, with its{' '}
-      <a className="underline" href={HOUSEHOLDS_URL} target="_blank" rel="noreferrer">
-        {int(HOUSEHOLDS)} households
-      </a>
-      . The number of people is probably higher than shown, because we don't know where many operators live.
+      The number who live in the Muni leaves out companies. It is probably higher than shown, because we don't know where many operators live.
     </p>
   </>
 );
@@ -169,8 +165,8 @@ const Figures: FC<{ data: Data; how: How }> = ({ data, how }) => {
         <Row
           name={<b className="font-semibold"><PeopleTip word="People" /> and companies who own or run them</b>}
           cell={(g, i) => (
-            <Big column={i} unit="person" n={g.people.length} says={explain.peopleCount(g, inMuni(g), perHouseholds(inMuni(g)))} list={personList(g.people)}>
-              {int(inMuni(g))} people live in the Muni, {perHouseholds(inMuni(g))}
+            <Big column={i} unit="person" n={g.people.length} says={explain.peopleCount(g, inMuni(g))} list={personList(g.people)}>
+              {int(inMuni(g))} people live in the Muni
             </Big>
           )}
         />
@@ -183,6 +179,3 @@ const Figures: FC<{ data: Data; how: How }> = ({ data, how }) => {
     </>
   );
 };
-
-/** So many people, as a share of the Muni's households. */
-const perHouseholds = (n: number) => (n ? `about 1 for every ${int(Number((HOUSEHOLDS / n).toPrecision(2)))} households` : 'none');

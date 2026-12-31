@@ -40,7 +40,7 @@ export const Out: FC<{ href: string; children: ReactNode }> = ({ href, children 
 /** A layer over `places` themselves: a case puts a listing at its Airbnb pin, and the records table may have it at its registered address. */
 export const layerOf = (noun: string, places: Place[], style: Pick<LayerStyle, 'color' | 'size'> & Partial<LayerStyle>, type?: LayerType): MapLayer => ({
   view: fixedView(
-    { table: placesSql(places), needs: 'database', noun, type, idKey: 'id', labelKey: 'label', columns: [], mapped: true, defaultSort: { key: 'id', desc: false } },
+    { table: placesSql(places), noun, type, idKey: 'id', labelKey: 'label', columns: [], mapped: true, defaultSort: { key: 'id', desc: false } },
     'true',
   ),
   style: { shape: 'points', colorBy: null, opacity: 0.9, ...style },

@@ -30,6 +30,7 @@ import {
   type Query,
 } from './query.ts';
 import {
+  curatedLodgings,
   dwellingLinks,
   muniStrRegistrationObservations,
   propertyParcels,
@@ -190,6 +191,15 @@ function bedroomsNumber(bedrooms: SQLWrapper): SQL {
 /** Whether a parcel's exemptions include the homeowner exemption. */
 function hasHomeownerExemption(exemptionTypes: SQLWrapper): SQL {
   return sql`coalesce(${exemptionTypes} ILIKE ${`%${HOMEOWNER_EXEMPTION}%`}, false)`;
+}
+
+/**
+ * A parcel's living units, less those of a lodging on it, which are not
+ * dwellings. Where the owner of a lodging lives on the parcel, their home is.
+ */
+function dwellingUnits(p: Parameters<typeof livingUnits>[0] & { parcelId: SQLWrapper; exemptionTypesAll: SQLWrapper }): SQL {
+  return sql`CASE WHEN ${p.parcelId} IN (SELECT ${curatedLodgings.parcelId} FROM ${curatedLodgings}) THEN ${hasHomeownerExemption(p.exemptionTypesAll)}::INTEGER
+    ELSE ${livingUnits(p)} END`;
 }
 
 const orZero = (count: SQLWrapper): SQL => sql`coalesce(${count}, 0)`;
@@ -832,7 +842,7 @@ export const dwellings = defineView(
             ELSE 'none'
           END`,
           parcelType: p.parcelType,
-          parcelLivingUnits: livingUnits(p),
+          parcelLivingUnits: dwellingUnits(p),
           landUse: p.landUse,
           zoningDistrict: p.zoningDistrict,
           appraisedTotalValue: p.appraisedTotalValue,
@@ -907,7 +917,7 @@ export const parcelDwellings = defineView(
       ),
     );
     const p = aliased(propertyParcels, 'p');
-    const units = livingUnits(p);
+    const units = dwellingUnits(p);
     return withCtes(
       [d],
       select(
@@ -933,7 +943,7 @@ export const parcelDwellings = defineView(
   },
   {
     comment:
-"One row per parcel: living units, homeowner exemption, how many dwellings it has (dwellings: living_units, or how many are identified when that is more), how many are identified (dwellings_identified, with their dwelling_ids and counts by STR status) and how many are not (dwellings_unidentified). dwellings_over: how many more are identified than living_units.",
+"One row per parcel: living units (not those of a lodging in curated_lodgings), homeowner exemption, how many dwellings it has (dwellings: living_units, or how many are identified when that is more), how many are identified (dwellings_identified, with their dwelling_ids and counts by STR status) and how many are not (dwellings_unidentified). dwellings_over: how many more are identified than living_units.",
   },
 );
 

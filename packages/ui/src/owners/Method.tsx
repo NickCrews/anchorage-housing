@@ -31,7 +31,7 @@ const RULES: { basis: Basis; title: ReactNode; place: string; strength: string; 
     title: <>The owner is registered to vote at the <DwellingTip word="dwelling" /></>,
     place: 'On the property',
     strength: 'Document',
-    text: 'A voter with the owner\'s first name and surname gives the dwelling as their residence. If the tax bill goes outside Alaska, we also require that they voted in 2024 or later, because otherwise they have probably moved away and stayed on the list.',
+    text: 'A voter with the owner\'s first name and surname gives the dwelling as their residence. If the tax bill goes outside Alaska, we also require that they registered, or updated their registration, in 2024 or later, because otherwise they may have moved away and stayed on the list.',
   },
   {
     basis: 'exemption_elsewhere',
@@ -59,7 +59,7 @@ const RULES: { basis: Basis; title: ReactNode; place: string; strength: string; 
     title: 'The owner votes, and keeps their address private',
     place: 'In the Muni, or elsewhere in Alaska',
     strength: 'Document, for the area only',
-    text: 'The voter list gives a precinct even for a voter who keeps their address private. When such a voter is matched to the owner, the precinct tells us whether the owner lives in the Muni, but not where, because each precinct has thousands of voters. We count these owners as living somewhere other than the dwelling. If our records link the owner to such a voter, this rule comes before all the others, so that a tax record doesn\'t show where they live. Some of them do claim the dwelling as their home, so the number of owners who live on the property is a little higher than we show. If the tax bill goes outside Alaska, we also require that they voted in 2024 or later.',
+    text: 'The voter list gives a precinct even for a voter who keeps their address private. When such a voter is matched to the owner, the precinct tells us whether the owner lives in the Muni, but not where, because each precinct has thousands of voters. We count these owners as living somewhere other than the dwelling. If our records link the owner to such a voter, this rule comes before all the others, so that a tax record doesn\'t show where they live. Some of them do claim the dwelling as their home, so the number of owners who live on the property is a little higher than we show. If the tax bill goes outside Alaska, we also require that they registered, or updated their registration, in 2024 or later.',
   },
   {
     basis: 'bill_elsewhere',
@@ -100,7 +100,7 @@ export const MethodDialog: FC<{ data: Data | null; open: boolean; onClose: () =>
             </p>
             <p>
               One owner can hold several parcels under different names, so we look for names that belong together. We treat parcels as having the same owner when the names on them have the same words, or when the names are linked to the same person, or to a person
-              and their company or trust. Some of those links were made by a reviewer. The rest were made by a rule, which applies only where a name can belong to just one company at the State, or to just one voter at the owner's mailing address.
+              and their company or trust. Some of those links were made by an AI reviewer. The rest were made by a rule, which applies only where a name can belong to just one company at the State, or to just one voter at the owner's mailing address.
             </p>
             <p>
               We also join parcels that share a mailing address in two other cases. One is when a small company owns one parcel and a person named in its State filing owns the other, and the other is when the two names are clearly
@@ -116,7 +116,7 @@ export const MethodDialog: FC<{ data: Data | null; open: boolean; onClose: () =>
             <p>The State's voter list gives each voter's residence. We take a voter to be the owner in one of two ways:</p>
             <ul className="list-disc space-y-1 pl-5">
               <li>
-                <B>By hand.</B> A reviewer compared the records and linked them.
+                <B>By AI review.</B> An AI agent compared the records and linked them, with a note of why. It can be wrong.
               </li>
               <li>
                 <B>By name and address.</B> The voter's first name and surname are both in the owner's name, and the voter lives at the dwelling or another parcel of the owner's, or lives or gets mail
@@ -124,7 +124,7 @@ export const MethodDialog: FC<{ data: Data | null; open: boolean; onClose: () =>
               </li>
             </ul>
             <p>
-              We never rely on a matching name alone, since many Alaskans share one. When we checked in December 2026, the second way found 355 of the 366 voters that reviewers had linked by hand. Many voters keep their address private on the list, and we
+              We never rely on a matching name alone, since many Alaskans share one. When we checked in December 2026, the second way found 355 of the 366 voters that AI reviewers had linked. Many voters keep their address private on the list, and we
               match those by name and mailing address. For them we use only the precinct they vote in, as rule 6 describes.
             </p>
           </Section>
@@ -178,7 +178,7 @@ export const MethodDialog: FC<{ data: Data | null; open: boolean; onClose: () =>
               profiles are linked to the same person or company, we count them as one operator.
             </p>
             <p>
-              We take an operator to be the owner, or someone close to them, if a reviewer linked the two, if their names match, if the owning company's
+              We take an operator to be the owner, or someone close to them, if an AI reviewer linked the two, if their names match, if the owning company's
               State filing names the operator, or if the operator votes where the owner gets mail. When all that matches is a first name, a surname or one word of a company's name, we use it only for an operator with one or two owners, because an operator with many is likely to share a name with one of them by chance.
             </p>
             <p>
@@ -204,7 +204,7 @@ export const MethodDialog: FC<{ data: Data | null; open: boolean; onClose: () =>
           <Section title="Privacy">
             <p>
               Clicking a number opens the records it counts, with each owner's name, where we think they live, and the evidence for it. We say only whether they live at the dwelling, elsewhere in the Muni, elsewhere in Alaska or outside it. These
-              places come from public records, and some are wrong, because many of our matches to the voter list have not been checked by a person. Each record says whether its match was checked. The voter list has no address for a voter who keeps it private, and we never say that an owner our records link to such a voter lives at a dwelling. The rules are in{' '}
+              places come from public records, and some are wrong, because our matches to the voter list were made by a rule or by an AI rather than by a person. Each record says which. The voter list has no address for a voter who keeps it private, and we never say that an owner our records link to such a voter lives at a dwelling. The rules are in{' '}
               <a className="text-foreground underline" href={`${REPO_URL}/blob/main/packages/ui/src/queries/owners.ts`} target="_blank" rel="noreferrer">
                 the code
               </a>

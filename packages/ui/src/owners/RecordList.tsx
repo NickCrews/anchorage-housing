@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, type FC } from 'react';
 
+import { RENT_ADS } from '../prices/offerSources';
 import { useRoute } from '../records/route';
 import { sqlLiteral } from '@anchorage-housing/utils/sql';
 import type { Column, RecordType } from '../records/types';
@@ -13,7 +14,7 @@ export interface List {
   title: string;
   /** What the figure says, in a sentence. */
   text: string;
-  of: 'dwelling' | 'listing' | 'person';
+  of: 'dwelling' | 'listing' | 'person' | 'ad';
   ids: string[];
 }
 
@@ -21,11 +22,11 @@ export interface List {
 const SORT = { person: 'Person', trust: 'Trust', small_company: 'Person, through a company', company: 'Company', not_owner: 'Owns none of them' };
 
 const PLACE = { property: 'At a listed dwelling of theirs', muni: 'In the Muni', alaska: 'Elsewhere in Alaska', outside: 'Outside Alaska', unknown: 'Not known' };
-const EVIDENCE = { exemption: 'Tax exemption', voter_reviewed: 'Voter record, checked', voter_unchecked: 'Voter record, not checked', license: 'Business license only', bill: 'Tax bill only' };
+const EVIDENCE = { exemption: 'Tax exemption', voter_reviewed: 'Voter record, matched by AI review', voter_unchecked: 'Voter record, matched by rule', license: 'Business license only', bill: 'Tax bill only' };
 const OPERATED_BY = { owner: 'The owner', owner_small: 'The owner and a small operator', owner_large: 'The owner and a large operator', small: 'A small operator', large: 'A large operator', unknown: 'Owner not known' };
 const evidence: Column = {
   key: 'evidence', label: 'How we know', kind: 'tag', width: 190, values: Object.keys(EVIDENCE), names: EVIDENCE, ordered: true,
-  help: "What the place rests on, best first. A tax exemption is the owner's own claim to live there. A voter record that is not checked was matched by name and address, and could be someone else's. A business license or tax bill only shows an office or where mail goes.",
+  help: "What the place rests on, best first. A tax exemption is the owner's own claim to live there. A voter record was matched to them by an AI that compared the records, or by a rule that compares name and address. Either could be someone else's. A business license or tax bill only shows an office or where mail goes.",
   empty: 'We have no place for them.',
 };
 
@@ -45,13 +46,12 @@ const PEOPLE_COLUMNS: Column[] = [
   { key: 'dwelling_ids', label: 'Which dwellings', kind: 'links', to: 'dwelling', width: 320, help: 'All they own or run in the Muni, in this group or not.' },
   { key: 'host_ids', label: 'Hosts on Airbnb', kind: 'links', to: 'host', width: 220, help: 'The Airbnb accounts that host or co-host the dwellings they own, or an operator’s own accounts.', empty: 'No listed dwelling of theirs names a host.' },
   { key: 'company_people', label: 'People in the State filing', kind: 'text', width: 240, help: 'For a small company, everyone its filing with the State names.', empty: 'Only small companies have these here.' },
-  { key: 'linked_ids', label: 'Matched to', kind: 'links', to: 'person_or_org', width: 300, help: 'The people, companies and trusts this name is matched to, by a reviewer or because it can be only one.', empty: 'Not matched to anyone yet.' },
+  { key: 'linked_ids', label: 'Matched to', kind: 'links', to: 'person_or_org', width: 300, help: 'The people, companies and trusts this name is matched to, by an AI reviewer or because it can be only one.', empty: 'Not matched to anyone yet.' },
   { key: 'owner_names', label: 'All names on property records', kind: 'text', width: 320, help: 'Where one owner has several names on the records, such as their own and their company’s.', empty: 'The name shown first is the only one.' },
 ];
 
 const PEOPLE: Source = {
   table: 'who_people',
-  needs: 'owners',
   noun: 'people and companies',
   opens: (row) => ({ type: row.opens_type as RecordType, id: String(row.opens_id) }),
   idKey: 'id',
@@ -66,7 +66,6 @@ const SOURCES: Record<List['of'], { source: Source; columns?: string[]; hint: st
     source: {
       ...RECORD_SOURCES.dwelling,
       table: '(SELECT r.*, w.place, w.evidence, w.operated_by, w.cohost_ids FROM records_dwellings r JOIN who_dwellings w ON w.dwelling_id = r.id)',
-      needs: 'owners',
       mapped: false,
       columns: [
         ...RECORD_SOURCES.dwelling.columns,
@@ -91,6 +90,7 @@ const SOURCES: Record<List['of'], { source: Source; columns?: string[]; hint: st
     hint: 'Click a row to open the listing.',
   },
   person: { source: PEOPLE, hint: "Click a row to open an owner's property record or a host's profile, or a badge to open what it names." },
+  ad: { source: RENT_ADS, columns: ['label', 'rent', 'offer', 'building_kind', 'bedrooms', 'bathrooms', 'sqft', 'community_council', 'parcel_id', 'posted_on', 'url'], hint: 'The last column opens the post on Facebook.' },
 };
 
 /** The records behind a figure, in a dialog under any record opened from it. Esc, the close button or a click outside closes it. */

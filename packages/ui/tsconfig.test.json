@@ -4,5 +4,5 @@
     "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.test.tsbuildinfo",
     "types": ["node"]
   },
-  "include": ["test", "src/**/*.d.ts"]
+  "include": ["test", "siteCache", "src/**/*.d.ts"]
 }
