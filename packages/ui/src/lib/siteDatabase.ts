@@ -6,6 +6,7 @@ import type { SiteDatabase } from '../queries/database';
 import { prepareNames, prepareReview } from '../queries/names';
 import { prepareOwners } from '../queries/owners';
 import { buildRecordEstimates, prepareRecords } from '../queries/records';
+import { prepareStock } from '../queries/stock';
 import { createTable, materialize } from './keptTables';
 
 export const siteDatabase = (connector: DuckDbConnector): SiteDatabase => ({
@@ -19,6 +20,7 @@ let names: Promise<void> | null = null;
 let review: Promise<void> | null = null;
 let records: Promise<void> | null = null;
 let owners: Promise<void> | null = null;
+let stock: Promise<void> | null = null;
 
 /** The views of names and who they are. */
 const ensureNames = (connector: DuckDbConnector): Promise<void> => (names ??= prepareNames(siteDatabase(connector)));
@@ -32,6 +34,9 @@ export const ensureRecords = (connector: DuckDbConnector, assumptions: Assumptio
 
 /** The owners report's `who_*` tables. The record tables must be ready. */
 export const ensureOwners = (connector: DuckDbConnector): Promise<void> => (owners ??= prepareOwners(siteDatabase(connector)));
+
+/** The `stock_*` tables of the reports on all housing. The record tables must be ready. */
+export const ensureStock = (connector: DuckDbConnector): Promise<void> => (stock ??= prepareStock(siteDatabase(connector)));
 
 /** Brings the records' estimates up to date with `est_listing_months`, if the records have been built. */
 export async function rebuildRecordEstimates(connector: DuckDbConnector, assumptions: Assumptions): Promise<void> {

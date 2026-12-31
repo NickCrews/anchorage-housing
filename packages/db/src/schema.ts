@@ -633,6 +633,28 @@ export const propertyParcels = pgTable('property_parcels', {
   appraisedBuildingValue: doublePrecision('appraised_building_value'),
   // When the parcel's oldest building was built; NULL without a building.
   yearBuilt: integer('year_built'),
+  // The year of the appraisal, and so of the tax bill, that the values are for.
+  appraisalYear: integer('appraisal_year'),
+  // Square feet. NULL for a condo unit, whose lot is the whole building's.
+  lotSize: doublePrecision('lot_size'),
+  // The Muni's tax district, which sets the levies the parcel pays: '4' is Girdwood.
+  taxDistrict: varchar('tax_district'),
+  // appraised_total_value less every exemption. Can be below 0. NULL for a parcel with no appraisal.
+  taxableValue: doublePrecision('taxable_value'),
+  // The dollars taken off for the owner's primary residence, and for a senior,
+  // a veteran with a disability, or the widow(er) of one or of a service member.
+  homeownerExemption: doublePrecision('homeowner_exemption'),
+  personalExemption: doublePrecision('personal_exemption'),
+  // The date of the newest deed: when it last changed hands, or was moved into a trust or company.
+  deedDate: day('deed_date'),
+  // Appraised values one and two years before appraisal_year. 0 where the
+  // parcel was new, or belonged to an institution that was exempt.
+  landValuePrevious: doublePrecision('land_value_previous'),
+  buildingValuePrevious: doublePrecision('building_value_previous'),
+  totalValuePrevious: doublePrecision('total_value_previous'),
+  landValuePrevious2: doublePrecision('land_value_previous_2'),
+  buildingValuePrevious2: doublePrecision('building_value_previous_2'),
+  totalValuePrevious2: doublePrecision('total_value_previous_2'),
 });
 
 /** Counts are NULL on a failed scrape, which left property_parcels as it was. */

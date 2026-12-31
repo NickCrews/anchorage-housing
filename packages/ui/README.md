@@ -13,6 +13,9 @@ run in the browser with
 | --- | --- |
 | the site's root | the homepage: what the project is, and a card for the explorer and each report |
 | `/explore/<type>` | the explorer, with that record type's table open: `listings`, `dwellings`, `registrations`, `parcels`, `hosts`, `people`, `companies`, `filings` or `voters` |
+| `/reports/housing` | "What housing is there?": kinds, ages, values, rents and vacant land, [below](#the-reports-on-all-housing) |
+| `/reports/housing-owners` | "Who owns the housing?", listed on Airbnb or not, [below](#the-reports-on-all-housing) |
+| `/reports/tax-base` | "What is property worth, and who pays the taxes?": the tax base, how it changed, why neighborhoods differ, tax bills, and any parcel beside similar ones, [below](#the-reports-on-all-housing) |
 | `/reports/where` | "Where are short-term rentals?": neighborhoods, buildings, sizes, use, nights and starting years, [below](#the-reports-on-dwellings) |
 | `/reports/owners-and-operators` | "Who owns short-term rentals?", [below](#the-owners-and-operators-report) |
 | `/reports/earnings` | "How much do short-term rentals earn?": prices, occupancy, earnings, long-term rent, and how earnings vary, [below](#the-reports-on-dwellings) |
@@ -194,7 +197,7 @@ is, from the owners report's tables, what it is, and what it earns. The reports
 count and sort those rows with the functions beside it. Groups with fewer than `FEWEST`
 dwellings are not shown.
 
-`src/reports/charts.tsx` has the charts: `Bars`, `Spreads` for the middle
+`src/reports/charts.tsx` has the charts: `Bars`, `Spans` for amounts that can go up or down, `Spreads` for the middle
 half of a group, `Columns` for months, nights and bins, and `Split` for parts of a whole.
 Each figure explains itself in a tip, and a click opens the dwellings it counts.
 `Covered` says which months the figures are over, and warns while none is in the summer.
@@ -202,6 +205,37 @@ Each figure explains itself in a tip, and a click opens the dwellings it counts.
 Long-term rents come from the [price model](../price-model/README.md), fitted in
 the browser, one for each dwelling listed whole. What it costs to run a short-term
 rental is not in any record, so the reader sets it.
+
+## The reports on all housing
+
+Three reports cover every parcel in the Muni and not only the ones with a listing:
+the housing (`src/reports/housing/`), its owners (`src/reports/ownership/`) and the
+tax base (`src/reports/taxes/`). A reader picks an area at the top and another to
+compare it with, the rest of the Muni at first. The URL keeps both, as in
+`/reports/tax-base?area=Girdwood&vs=Spenard`, and links between the three carry them
+(`areas.ts`, `AreaPicker.tsx`).
+
+They read the `stock_*` tables (`src/queries/stock.ts`), which the browser builds when
+one of them opens. `stock_parcels` has a row for each parcel: what is on it, whom it
+belongs to, where the owner lives and what they have besides. Most queries return
+counts of parcels that are alike, which `cells.ts` adds up for any area.
+
+- **An owner lives there** if they claim the homeowner exemption on it, vote there, or
+  get its tax bill there, the best of these over all their parcels.
+- **One owner** is everyone linked as one or with one name, and companies whose tax
+  bills go to one address that is not a mail drop.
+- **No record says which dwellings are second homes, rented or empty.** The owners
+  report shows the share of houses with a registered voter as a sign of it.
+- **Never list or map** the dwellings that look empty, or say of one parcel what
+  `stock_parcels` infers about who lives there. It would help burglars.
+
+The tax report compares this year's appraised values with those two years before that
+each parcel's record holds. "Why values differ" sets each house beside the Muni's
+average for its size of lot and its decade, and splits the gap between two areas into
+lot size, price of land, age, and the rest of the building. The records have no floor
+area, so that last part mixes larger houses with places the Muni values higher.
+Tax rates are in `districts.ts`, by tax district, for `LEVY_YEAR` in
+`src/reports/incentive/levies.ts`. Update them when the Muni sets new ones each spring.
 
 ## The owners and operators report
 

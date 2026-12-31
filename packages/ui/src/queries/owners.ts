@@ -16,7 +16,7 @@ import type { Query, SiteDatabase } from './database';
  */
 
 /** An address without punctuation, unit words and long street types. */
-const address = (line: string) =>
+export const address = (line: string) =>
   [
     ['[.,#]', ' '],
     ['\\bP\\s*O\\s*BOX\\b', 'PO BOX'],
@@ -30,7 +30,7 @@ const address = (line: string) =>
 const addressKey = (line: string) => `nullif(trim(${address(line)}), '')`;
 
 /** A name's words in capitals. */
-const words = (name: string) =>
+export const words = (name: string) =>
   `list_filter(string_split_regex(regexp_replace(upper(coalesce(${name}, '')), '[''’]', '', 'g'), '[^A-Z0-9]+'), lambda x: x <> '')`;
 
 /** Words that many names share, so that sharing one says nothing. */
@@ -46,7 +46,7 @@ const NICKNAMES =
     .join(', ');
 
 /** Mailing and voting cities inside the Muni. */
-const MUNI = sqlList(MUNI_CITIES);
+export const MUNI = sqlList(MUNI_CITIES);
 const cityPlace = (city: string) =>
   `CASE WHEN upper(trim(${city})) IN ${MUNI} THEN 'muni' ELSE 'alaska' END`;
 

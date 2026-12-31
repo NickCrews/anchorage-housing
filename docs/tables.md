@@ -264,7 +264,14 @@ The tables are empty until a permit scrape gets past muni.org's
   `appraised_total_value` and its two parts, `appraised_land_value` and
   `appraised_building_value`, `year_built` (of the oldest building),
   `condo_unit_number` (the Muni's label for a condo's unit, `A-01`; NULL off
-  condos), `community_council`, the council whose polygon
+  condos), `lot_size` (square feet), `deed_date` (of the newest deed), and what the parcel is
+  taxed on: `appraisal_year`, `tax_district`, `taxable_value`, what is left of the
+  appraised value after exemptions, `homeowner_exemption` and `personal_exemption`
+  (seniors and disabled veterans), the dollars each takes off, and the appraised
+  land, building and total value of the two years before (`total_value_previous`,
+  `total_value_previous_2`, ...). An earlier value is 0 for a parcel that did not
+  exist, and leaves out what an institution's exemption took off, so don't compare
+  the years of an exempt institution's parcel. Also `community_council`, the council whose polygon
   holds the centroid (NULL for the few parcels outside every council), and
   `geom_wkb`, the parcel's outline as WKB in EPSG:4326 (read it with the
   spatial extension's `ST_GeomFromWKB`; every condo unit in a building has

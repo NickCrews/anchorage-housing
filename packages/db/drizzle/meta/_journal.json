@@ -365,6 +365,13 @@
       "when": 1798489793141,
       "tag": "0051_non_dwelling_views",
       "breakpoints": true
+    },
+    {
+      "idx": 52,
+      "version": "7",
+      "when": 1798754421507,
+      "tag": "0052_parcel_taxes",
+      "breakpoints": true
     }
   ]
 }

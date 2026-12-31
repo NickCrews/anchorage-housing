@@ -43,6 +43,19 @@ const SOURCE_COLUMNS: readonly (readonly [source: string, type: string, column?:
   ['appraised_land_value', 'DOUBLE'],
   ['appraised_building_value', 'DOUBLE'],
   ['year_built_min', 'INTEGER', 'year_built'],
+  ['appraisal_year', 'INTEGER'],
+  ['lot_size', 'DOUBLE'],
+  ['tax_district', 'VARCHAR'],
+  ['taxable_value', 'DOUBLE'],
+  ['exemption_6_amount', 'DOUBLE', 'homeowner_exemption'],
+  ['exemption_5_amount', 'DOUBLE', 'personal_exemption'],
+  ['deed_date', 'DATE'],
+  ['land_value_previous', 'DOUBLE'],
+  ['building_value_previous', 'DOUBLE'],
+  ['total_value_previous', 'DOUBLE'],
+  ['land_value_previous_2', 'DOUBLE'],
+  ['building_value_previous_2', 'DOUBLE'],
+  ['total_value_previous_2', 'DOUBLE'],
 ];
 
 /** The temporary table a read stages the source's parcels in. */

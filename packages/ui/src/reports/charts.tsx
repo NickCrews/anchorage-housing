@@ -18,17 +18,19 @@ interface RowBase {
   name: string;
   tip: string;
   dwellings?: Dwelling[];
+  /** The row the reader asked about. It is named in bold, and shown however far down it is. */
+  isPicked?: boolean;
 }
 
 /** The most rows a chart shows before the reader asks for the rest. */
 const ROWS = 12;
 
 /** The first rows of a long chart, and a button that shows the others. */
-function useFirst<R>(rows: R[]): { shown: R[]; more: ReactNode } {
+function useFirst<R extends RowBase>(rows: R[]): { shown: R[]; more: ReactNode } {
   const [all, setAll] = useState(false);
   const long = rows.length > ROWS + 3;
   return {
-    shown: long && !all ? rows.slice(0, ROWS) : rows,
+    shown: long && !all ? rows.filter((r, i) => i < ROWS || r.isPicked) : rows,
     more: long && (
       <button type="button" onClick={() => setAll(!all)} className="mt-2 text-sm underline underline-offset-2">
         {all ? `Show only the first ${ROWS}` : `Show all ${rows.length}`}
@@ -37,6 +39,7 @@ function useFirst<R>(rows: R[]): { shown: R[]; more: ReactNode } {
   };
 }
 
+const nameClass = (row: RowBase) => `text-sm ${row.isPicked ? 'font-semibold' : ''}`;
 const rowClass = 'grid grid-cols-1 items-center gap-x-4 border-b py-1.5 sm:grid-cols-[11rem_minmax(0,1fr)]';
 
 /** A figure that explains itself when pointed at, and opens the dwellings it counts. */
@@ -50,22 +53,25 @@ export interface BarRow extends RowBase {
   /** What the value says, at the end of its bar. */
   text: string;
   note?: string;
+  /** Another amount to compare it with, such as the same share somewhere else. */
+  other?: number;
 }
 
-/** Amounts as bars from zero, one row for each. `mark` draws a line across them all, such as the share of the whole Muni. */
-export const Bars: FC<{ rows: BarRow[]; max?: number; mark?: { value: number; name: string }; color?: string }> = ({ rows, max, mark, color = BLUE }) => {
-  const top = max ?? Math.max(...rows.map((r) => r.value), mark?.value ?? 0, 1e-9);
+/** Amounts as bars from zero, one row for each. `mark` draws a line across them all, such as the share of the whole Muni. `other` names what each row's own `other` is. */
+export const Bars: FC<{ rows: BarRow[]; max?: number; mark?: { value: number; name: string }; other?: string; color?: string }> = ({ rows, max, mark, other, color = BLUE }) => {
+  const top = max ?? Math.max(...rows.map((r) => Math.max(r.value, r.other ?? 0)), mark?.value ?? 0, 1e-9);
   const { shown, more } = useFirst(rows);
   return (
     <div>
       {shown.map((row) => (
         <div key={row.key} className={rowClass}>
-          <span className="text-sm">{row.name}</span>
+          <span className={nameClass(row)}>{row.name}</span>
           <Told row={row}>
             <span className="grid grid-cols-[minmax(0,1fr)_7.5rem] items-center gap-3">
               <span className="relative block h-3.5">
                 <span className="block h-full min-w-px rounded-r" style={{ width: `${(100 * row.value) / top}%`, background: color }} />
                 {mark && <span className="bg-foreground absolute -inset-y-1 w-0.5" style={{ left: `${(100 * mark.value) / top}%` }} />}
+                {row.other !== undefined && <OtherMark left={`${(100 * row.other) / top}%`} />}
               </span>
               <span className="text-sm leading-tight tabular-nums">
                 <b className="font-semibold">{row.text}</b>
@@ -81,6 +87,57 @@ export const Bars: FC<{ rows: BarRow[]; max?: number; mark?: { value: number; na
           <span className="bg-foreground h-3.5 w-0.5" /> {mark.name}
         </p>
       )}
+      {other && <OtherKey>{other}</OtherKey>}
+    </div>
+  );
+};
+
+/** Where an amount to compare with falls on a row. */
+const OtherMark: FC<{ left: string }> = ({ left }) => <span className="ring-background absolute -inset-y-1 w-1 -translate-x-1/2 rounded-full ring-1" style={{ left, background: ORANGE }} />;
+const OtherKey: FC<{ children: ReactNode }> = ({ children }) => (
+  <p className="text-muted-foreground mt-2 text-xs">
+    <Key mark={<span className="h-4 w-1 rounded-full" style={{ background: ORANGE }} />}>{children}</Key>
+  </p>
+);
+
+export interface SpanRow extends RowBase {
+  /** Where the bar starts and ends. A change starts at 0, and a step where the last one ended. */
+  from: number;
+  to: number;
+  text: string;
+  note?: string;
+  other?: number;
+  color?: string;
+}
+
+/** Amounts that can go up or down, as bars to the right or left of where they start. */
+export const Spans: FC<{ rows: SpanRow[]; other?: string }> = ({ rows, other }) => {
+  const ends = rows.flatMap((r) => [r.from, r.to, r.other ?? 0]);
+  const [low, high] = [Math.min(0, ...ends), Math.max(0, ...ends)];
+  const at = (n: number) => `${(100 * (n - low)) / (high - low || 1)}%`;
+  const { shown, more } = useFirst(rows);
+  return (
+    <div>
+      {shown.map((row) => (
+        <div key={row.key} className={rowClass}>
+          <span className={nameClass(row)}>{row.name}</span>
+          <Told row={row}>
+            <span className="grid grid-cols-[minmax(0,1fr)_7.5rem] items-center gap-3">
+              <span className="relative block h-3.5">
+                <span className="bg-foreground/40 absolute -inset-y-2 w-px" style={{ left: at(0) }} />
+                <span className="absolute inset-y-0 min-w-px rounded-sm" style={{ left: at(Math.min(row.from, row.to)), right: `calc(100% - ${at(Math.max(row.from, row.to))})`, background: row.color ?? BLUE }} />
+                {row.other !== undefined && <OtherMark left={at(row.other)} />}
+              </span>
+              <span className="text-sm leading-tight tabular-nums">
+                <b className="font-semibold">{row.text}</b>
+                {row.note && <span className="text-muted-foreground block text-xs">{row.note}</span>}
+              </span>
+            </span>
+          </Told>
+        </div>
+      ))}
+      {more}
+      {other && <OtherKey>{other}</OtherKey>}
     </div>
   );
 };
@@ -110,7 +167,7 @@ export const Spreads: FC<{ rows: SpreadRow[]; format: (n: number) => string; oth
     <div>
       {shown.map((row) => (
         <div key={row.key} className={rowClass}>
-          <span className="text-sm">
+          <span className={nameClass(row)}>
             {row.name}
             {(row.dwellings || row.count !== undefined) && <span className="text-muted-foreground ml-1.5 text-xs tabular-nums">{int(row.dwellings?.length ?? row.count)}</span>}
           </span>
