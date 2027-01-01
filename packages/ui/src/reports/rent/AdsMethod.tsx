@@ -108,9 +108,26 @@ const Explained: FC<{ groups: GroupRead[]; steps: Steps }> = ({ groups, steps })
     {
       title: 'What could be missing',
       text: (
-        <p>
-          I can't be sure that Facebook showed the scraper every post in a group, and Marketplace shows only the ads that are up when it is searched, mostly without the date they were posted. So these are many of the ads, not all of them.
-        </p>
+        <ul className="list-disc space-y-2 pl-5">
+          <li>
+            <B>Posts we never saw.</B> I can't be sure that Facebook showed the scraper every post in a group, and Marketplace shows only the ads that are up when it is searched.
+          </li>
+          <li>
+            <B>Signed rents.</B> A tenant may agree to less than was asked, or more.
+          </li>
+          <li>
+            <B>Current tenants.</B> People who have not moved lately often pay less than a new tenant is asked.
+          </li>
+          <li>
+            <B>Other advertisements.</B> Large landlords and property managers advertise on their own sites or elsewhere, and some homes are rented by word of mouth.
+          </li>
+          <li>
+            <B>Condition.</B> The posts rarely say whether a home is new or worn in a way we can count.
+          </li>
+          <li>
+            <B>Mistakes in reading.</B> The AI model misreads a few posts. Some ads may be scams, with rents too low to be true.
+          </li>
+        </ul>
       ),
     },
     {

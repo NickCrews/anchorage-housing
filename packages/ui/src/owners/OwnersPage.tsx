@@ -3,13 +3,14 @@ import { useContext, useMemo, type FC } from 'react';
 
 import { Estimated } from '../estimates/Estimated';
 import { int } from '../format';
+import { MethodLink } from '../methods/MethodLink';
 import { EARNINGS_REPORT_PAGE, OWNERS_REPORT_PAGE } from '../reports/paths';
 import * as explain from './explain';
 import { ALL, type Data, type Dwelling, type Group, groupFor, isDocumented, sum } from './figures';
-import { Big, Count, dwellingList, Groups, GroupsReport, type GroupsSearch, type How, Name, personList, pick, Row, Rows, Section, Share, share, SmallGroups, WHOLE } from './GroupsReport';
+import { Big, Count, dwellingList, Groups, GroupsReport, type GroupsSearch, Name, personList, pick, Row, Rows, Section, Share, share, SmallGroups, WHOLE } from './GroupsReport';
 import { InfoDialog } from '../components/InfoDialog';
 import { type Chapter, chapters, meaningOf, type Question } from './questions';
-import { DwellingTip, Example, OperatorTip, PeopleTip } from './Tips';
+import { DwellingTip, OperatorTip, PeopleTip } from './Tips';
 
 /**
  * The report on who owns and runs short-term rentals. The first counts sit right
@@ -93,53 +94,22 @@ export const OwnersPage: FC<{ search: GroupsSearch }> = ({ search }) => (
     search={search}
     sections={SECTIONS}
     title="Who owns short-term rentals?"
-    info={
-      <InfoDialog title="What the counts include">
-        <Counted />
-      </InfoDialog>
-    }
-    intro={(how) => (
+    intro={
       <>
         This report describes who owns the <DwellingTip /> listed on Airbnb in the Municipality of Anchorage, and the <OperatorTip word="operators" /> who run them. It covers every active listing of a dwelling or a room in one, which leaves out hotels, inns, RVs and tents, and
-        you can compare neighborhoods or kinds of dwellings side by side. The {how('methodology')} explains how we match owners and operators and work out where they live.
+        you can compare neighborhoods or kinds of dwellings side by side. See <MethodLink method="owners">how we match owners and operators, and work out where they live</MethodLink>.
         What the dwellings earn is in{' '}
         <Link to={EARNINGS_REPORT_PAGE} className="text-foreground underline">
           How much do short-term rentals earn?
         </Link>
       </>
-    )}
+    }
   >
-    {(data, how) => <Figures data={data} how={how} />}
+    {(data) => <Figures data={data} />}
   </GroupsReport>
 );
 
-/** Who and what a group counts. */
-const Counted: FC = () => (
-  <>
-    <p>
-      <b className="font-semibold">Dwellings.</b> A group holds every listed <DwellingTip word="dwelling" /> of its kind in its area. A dwelling counts as listed if any part of it is on Airbnb, even a single room.
-    </p>
-    <p>
-      <b className="font-semibold">Owners and operators.</b> A person or company belongs to a group if they own or run <b className="font-semibold">any</b> dwelling in it, even if they live somewhere else or have other
-      dwellings outside it. Each one is counted once per group, however many dwellings they have there.
-    </p>
-    <Example>
-      Ana owns one dwelling in Girdwood and two in Spenard, so she counts as one owner under Girdwood, one under Spenard, and one under the whole Muni. For that reason, adding up the columns would count some people more than once.
-    </Example>
-    <p>
-      Someone who both owns and runs dwellings is still counted once. The exception is an operator who is really an owner, but whose name on Airbnb we could not match, since we would count that person twice.
-    </p>
-    <p>
-      <b className="font-semibold">Unknown owners.</b> Some dwellings can't be matched to a property record, often because the license behind their registration names no parcel. We include them in the number of dwellings, but leave them out of every
-      share that depends on knowing the owner.
-    </p>
-    <p>
-      The number who live in the Muni leaves out companies. It is probably higher than shown, because we don't know where many operators live.
-    </p>
-  </>
-);
-
-const Figures: FC<{ data: Data; how: How }> = ({ data, how }) => {
+const Figures: FC<{ data: Data }> = ({ data }) => {
   const muni = useMemo(() => groupFor(data, pick(ALL)), [data]);
   const companies = muni.owners.filter((o) => o.sort === 'company');
   /** Those that no exemption or voter record places. */
@@ -173,7 +143,7 @@ const Figures: FC<{ data: Data; how: How }> = ({ data, how }) => {
       </Rows>
       <SmallGroups />
 
-      {chapters(how, { companies: billed, of: companies.length }).map((chapter) => (
+      {chapters({ companies: billed, of: companies.length }).map((chapter) => (
         <ChapterSection key={chapter.id} chapter={chapter} muni={muni} />
       ))}
     </>

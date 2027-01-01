@@ -41,12 +41,6 @@ export const STATUSES_SQL: Query<{ status: string; n: number; ahead: number }> =
   FROM est_listing_use u JOIN est_listings l USING (listing_id)
   WHERE l.is_active AND u.status <> ${sqlLiteral('Too new to say')} GROUP BY 1`;
 
-/** How the average dwelling listed whole spends its nights, over those with four weeks on record. */
-export const DWELLING_USE_SQL: Query<{ n: number; guests: number; unsold: number; closed: number; frehm: number }> = `
-  SELECT count(*) AS n, avg(guest_share) / 100 AS guests, avg(unsold_share) / 100 AS unsold, avg(closed_share) / 100 AS closed,
-    count(*) FILTER (WHERE dwelling_frehm = 'Yes') AS frehm
-  FROM records_dwellings WHERE use_nights >= 28`;
-
 /** Nights each side of the latest run that a timeline shows. */
 const BEFORE = 45;
 const AFTER = 15;

@@ -1,11 +1,13 @@
 import { Link } from '@tanstack/react-router';
-import { useEffect, useRef, useState, type FC, type ReactNode } from 'react';
+import { useState, type FC, type ReactNode } from 'react';
 
 import { int, money, pct1 } from '../format';
+import { FREH_BOOKED_NIGHTS, FREH_OFFERED_NIGHTS, FREH_WINDOW_NIGHTS, FREHM_MIN_NIGHTS } from '@anchorage-housing/booking-model/freh';
 import { LONG_STAY_PRICES } from '@anchorage-housing/booking-model/nights';
 import { LISTING_STATUS } from '@anchorage-housing/booking-model/use';
-import { DWELLING_USE_SQL, STATUSES_SQL } from '../queries/estimates';
+import { STATUSES_SQL } from '../queries/estimates';
 import { useQuery } from '../records/sql';
+import { EARNINGS_REPORT_PAGE } from '../reports/paths';
 import { REPO_URL } from '../site/links';
 import { useRoomStore } from '../store';
 import { COLOR, Segmented, Swatch } from '../components/ui';
@@ -139,17 +141,20 @@ export const BookingMethod: FC = () => {
         </p>
         <p>
           Whether anyone sleeps there is a question about the <em>dwelling</em>, not the listing. So each dwelling has all of its
-          nights split three ways, with its listings put together:
+          nights split three ways, with its listings put together: guests, open but unsold, and closed by the host.{' '}
+          <Link to={EARNINGS_REPORT_PAGE} className="text-foreground underline">
+            How much do short-term rentals earn?
+          </Link>{' '}
+          shows the split.
         </p>
-        <Figure>
-          <WhenSeen>
-            <Dwellings />
-          </WhenSeen>
-        </Figure>
         <p>
           Unsold nights were probably empty. On closed nights it could be the owner, a long-term tenant or nobody, and Airbnb can't
-          tell us which. The same split answers whether a dwelling is <em>mainly</em> a short-term rental (FREHM): guests on about a
-          quarter of its nights, and guests or open on at least half.
+          tell us which.
+        </p>
+        <p>
+          The same split says whether a dwelling is <B>mainly a short-term rental</B>. Researchers call a listing of an entire home a <em>frequently rented entire home</em> (FREH) if, over {FREH_WINDOW_NIGHTS} nights, it was booked on at least{' '}
+          {FREH_BOOKED_NIGHTS} and open or booked on at least {FREH_OFFERED_NIGHTS}. We have less than a year of nights, so we use a modified test (FREHM): the same shares, about a quarter and a half, of the nights on record, with at least{' '}
+          {FREHM_MIN_NIGHTS} of them. Dwellings that are busy only in a season we don't have yet do not pass.
         </p>
       </Part>
 
@@ -340,52 +345,5 @@ const Statuses: FC = () => {
         return row && <ShareBar key={status} label={status} share={Number(row.n) / total} value={`${int(Number(row.n))} listings`} color={STATUS_COLOR[status]!} note={`${pct1(Number(row.ahead))} have a booking ahead`} />;
       })}
     </ul>
-  );
-};
-
-/** Mounts its children once the reader nears them: the tables they read take long to build. */
-const WhenSeen: FC<{ children: ReactNode }> = ({ children }) => {
-  const [seen, setSeen] = useState(false);
-  const place = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!place.current) return;
-    const observer = new IntersectionObserver((entries) => entries.some((e) => e.isIntersecting) && setSeen(true), { rootMargin: '300px' });
-    observer.observe(place.current);
-    return () => observer.disconnect();
-  }, []);
-  return (
-    <div ref={place} className="min-h-40">
-      {seen && children}
-    </div>
-  );
-};
-
-const Dwellings: FC = () => {
-  const { previous, error } = useQuery(DWELLING_USE_SQL);
-  if (error) return <p className="text-destructive text-sm">{error}</p>;
-  const r = previous[0];
-  if (!r) return <p className="text-muted-foreground min-h-40 text-sm">Putting each dwelling's listings together…</p>;
-  const parts = [
-    { share: Number(r.guests), color: COLOR.booked, label: 'Guests' },
-    { share: Number(r.unsold), color: COLOR.available, label: 'Offered, unsold' },
-    { share: Number(r.closed), color: COLOR.blocked, label: 'Closed by host' },
-  ];
-  return (
-    <div className="min-h-40">
-      <p className="text-muted-foreground mb-2 text-xs">All past nights on record, averaged over {int(Number(r.n))} dwellings listed whole</p>
-      <div className="flex h-10 gap-0.5" aria-hidden>
-        {parts.map((p) => (
-          <span key={p.label} className="rounded-sm" style={{ background: p.color, flexGrow: p.share, flexBasis: 0 }} />
-        ))}
-      </div>
-      <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-sm">
-        {parts.map((p) => (
-          <Swatch key={p.label} color={p.color} label={`${p.label} ${pct1(p.share)}`} />
-        ))}
-      </div>
-      <p className="mt-3 text-sm">
-        <b className="font-semibold tabular-nums">{int(Number(r.frehm))}</b> of them are mainly short-term rentals (FREHM).
-      </p>
-    </div>
   );
 };

@@ -12,7 +12,7 @@ import * as explain from './explain';
 import { ALL, type Data, type Dwelling, FEWEST, formatPick, type Group, groupFor, KINDS, LARGE_AREAS, neighborhoods, parsePick, type Pick } from './figures';
 import { useOwners } from './useOwners';
 import { InfoDialog } from '../components/InfoDialog';
-import { MethodDialog } from './Method';
+import { Covered } from '../reports/Covered';
 import { type List, RecordList } from './RecordList';
 import { SectionBar } from '../components/SectionBar';
 import { DwellingTip, PeopleTip } from './Tips';
@@ -271,12 +271,15 @@ const ColumnControls: FC<{ column: number; value: Pick; places: string[]; onPick
 const GroupsMade: FC = () => (
   <ul className="list-disc space-y-1.5 pl-5">
     <li>
-      A group is a set of dwellings, together with the <PeopleTip word="people" /> who own or run them. Anyone who owns or runs at least one dwelling in the group is counted in it.
+      A group is every listed <DwellingTip word="dwelling" /> of one kind in one area, even if only a room in it is listed, together with the <PeopleTip word="people" /> who own or run them.
     </li>
-    <li>The neighborhoods are the Muni's community councils. A council with fewer than {FEWEST} listed dwellings with a known owner can't be chosen by itself, but its dwellings still count in the larger areas.</li>
     <li>
-      <Estimated>Nights booked and earnings are estimates</Estimated> for the finished months since we started collecting data in September 2026. They don't yet cover a summer, when a dwelling may be booked and earn very
-      differently.
+      Some dwellings can't be matched to a property record, often because the license behind their registration names no parcel. They count as dwellings, but not in any share that depends on knowing the owner.
+    </li>
+    <li>The number of people who live in the Muni leaves out companies. It is probably higher than shown, because we don't know where many operators live.</li>
+    <li>A neighborhood with fewer than {FEWEST} listed dwellings with a known owner can't be chosen by itself, but its dwellings still count in the larger areas.</li>
+    <li>
+      <Estimated>Nights booked and earnings are estimates</Estimated>. <Covered />
     </li>
     <li>The top and bottom halves rank <DwellingTip />, not people, across the whole Muni, so in one neighborhood the two halves can differ in size. Someone with a dwelling in each half is in both groups.</li>
     <li>When a group is chosen by how many dwellings an owner has, we count all of their listed dwellings in the Muni, wherever they are.</li>
@@ -339,29 +342,20 @@ const Columns: FC<{ page: GroupsPage; data: Data; picks: Pick[]; sections?: Sect
 type GroupsPage = typeof OWNERS_REPORT_PAGE | typeof RULES_REPORT_PAGE;
 type SectionName = { id: string; name: string };
 
-/** Makes words that open the Methodology dialog. */
-export type How = (words: string) => ReactNode;
-
 /** A page that compares groups of dwellings. `sections` are the parts its bar at the top jumps to, in order. */
 export const GroupsReport: FC<{
   page: GroupsPage;
   search: GroupsSearch;
   title: string;
-  /** What the whole page's figures count, behind an "i" by the title. */
+  /** What only this page needs to explain, behind an "i" by the title. */
   info?: ReactNode;
-  intro: (how: How) => ReactNode;
+  intro: ReactNode;
   sections?: SectionName[];
-  children: (data: Data, how: How) => ReactNode;
+  children: (data: Data) => ReactNode;
 }> = ({ page, search, title, info, intro, sections, children }) => {
   const { data, error } = useOwners();
-  const [method, setMethod] = useState(false);
   const [list, setList] = useState<List | null>(null);
   const closeList = useCallback(() => setList(null), []);
-  const how: How = (words) => (
-    <button type="button" onClick={() => setMethod(true)} className="text-foreground underline decoration-dotted underline-offset-2">
-      {words}
-    </button>
-  );
   const picks = (search.groups ?? '').split(',').flatMap((text) => parsePick(text) ?? []).slice(0, COLORS.length);
   return (
     // `relative` keeps the `sr-only` table headers inside this scroll area, where they cannot stretch the document.
@@ -372,11 +366,11 @@ export const GroupsReport: FC<{
         <div className="max-w-3xl text-4xl font-semibold tracking-tight text-balance">
           <h1 className="inline">{title}</h1> {info}
         </div>
-        <p className="text-muted-foreground mt-5 max-w-3xl text-lg leading-relaxed">{intro(how)}</p>
+        <p className="text-muted-foreground mt-5 max-w-3xl text-lg leading-relaxed">{intro}</p>
         {data ? (
           <OpenList value={setList}>
             <Columns page={page} data={data} picks={picks.length ? picks : START} sections={sections}>
-              {children(data, how)}
+              {children(data)}
             </Columns>
           </OpenList>
         ) : error ? (
@@ -388,7 +382,6 @@ export const GroupsReport: FC<{
         )}
       </div>
       {list && <RecordList list={list} onClose={closeList} />}
-      <MethodDialog data={data} open={method} onClose={() => setMethod(false)} />
     </main>
   );
 };

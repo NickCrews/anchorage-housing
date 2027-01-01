@@ -46,7 +46,7 @@ Two things are built on top of the sources:
   sources, as rules and AI reviewers have linked them.
 
 Sources update on their own schedules, most of them daily, and any one can
-fall behind. The homepage and the `source_freshness` view say when each was
+fall behind. The site's About page and the `source_freshness` view say when each was
 last read. The license and permit sources cannot update, and `muni_permits` is
 empty, while muni.org blocks the scrapes
 ([#126](https://github.com/NickCrews/anchorage-housing/issues/126)).

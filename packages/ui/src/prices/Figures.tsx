@@ -74,31 +74,6 @@ export const ReadPost: FC = () => {
   );
 };
 
-const DROPPED: Record<string, string> = {
-  'no price': 'No monthly rent given',
-  'other market': 'Outside the Muni',
-  repost: 'The same place posted again',
-  'price out of range': 'Too cheap or dear to be a monthly rent',
-  'posted too early': 'Posted too long ago',
-};
-
-/** How many rent posts are used, and why the others are not. */
-export const Kept: FC<{ fitted: Fitted }> = ({ fitted: { evaluation, misses } }) => {
-  const dropped = Object.entries(evaluation.rent.dropped).sort((a, b) => b[1] - a[1]);
-  return (
-    <div>
-      <p className="text-muted-foreground mb-3 text-xs">Places offered for rent in the posts we have collected</p>
-      <Bars
-        rows={[
-          ...dropped.map(([reason, n]) => ({ label: DROPPED[reason] ?? reason, value: n, shown: int(n) })),
-          { label: 'Used', value: evaluation.rent.model.n, shown: int(evaluation.rent.model.n), ours: true },
-          { label: '…of those, matched to a parcel', value: misses.parcel.length, shown: int(misses.parcel.length), ours: true },
-        ]}
-      />
-    </div>
-  );
-};
-
 const STEPS: Record<LadderStep, string> = {
   nothing: 'Nothing: guess the typical rent',
   area: '+ the community council',

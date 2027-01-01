@@ -13,20 +13,21 @@ run in the browser, on tables [built from it ahead of time](#site-cache), with
 | --- | --- |
 | the site's root | the homepage: what the project is, and a card for the explorer and each report |
 | `/explore/<type>` | the explorer, with that record type's table open: `listings`, `dwellings`, `registrations`, `parcels`, `hosts`, `people`, `companies`, `filings` or `voters` |
-| `/reports/housing` | "What housing is there?": kinds, ages, values, rents and vacant land, [below](#the-reports-on-all-housing) |
+| `/reports/housing` | "What housing is there?": kinds, ages, values and vacant land, [below](#the-reports-on-all-housing) |
 | `/reports/housing-owners` | "Who owns the housing?", listed on Airbnb or not, [below](#the-reports-on-all-housing) |
 | `/reports/tax-base` | "What is property worth, and who pays the taxes?": the tax base, how it changed, why neighborhoods differ, tax bills, and any parcel beside similar ones, [below](#the-reports-on-all-housing) |
 | `/reports/where` | "Where are short-term rentals?": neighborhoods, buildings, sizes, use, nights and starting years, [below](#the-reports-on-dwellings) |
 | `/reports/owners-and-operators` | "Who owns short-term rentals?", [below](#the-owners-and-operators-report) |
 | `/reports/earnings` | "How much do short-term rentals earn?": prices, occupancy, earnings, long-term rent, and how earnings vary, [below](#the-reports-on-dwellings) |
-| `/reports/economy` | "How do short-term rentals affect the economy?": visitors, what they pay, room tax and housing, [below](#the-reports-on-dwellings) |
+| `/reports/economy` | "How do short-term rentals affect the economy?": visitors, what they pay and room tax, [below](#the-reports-on-dwellings) |
 | `/reports/policy` | how many dwellings example rules would affect, [below](#the-example-rules-page) |
 | `/reports/tax-incentive` | what a tax incentive to rent long-term would do, [below](#the-tax-incentive-page) |
 | `/reports/rent` | "How much is rent?": asking rents by size, neighborhood and kind of building, and HUD's Fair Market Rents by year, [below](#the-rent-report) |
 | `/reports/registrations` | the listings with a registration problem, [below](#the-registrations-report). `#case-53815925` after it opens that listing's case, and `#about` explains the page |
 | `/about` | the sources, how to use the database with an AI agent (`/about#ai`), what is estimated, privacy and contact |
 | `/about/booking` | how bookings and earnings are estimated and tested, with interactive figures |
-| `/about/rent-ads` | how the rent report's ads are collected from Facebook, and which posts count |
+| `/about/owners` | how owners and operators are matched, and where they live |
+| `/about/rent-ads` | how the rent report's ads are collected from Facebook, which posts count, and what they leave out |
 | `/about/prices` | how rents and sale prices are estimated: [`packages/price-model`](../price-model/README.md) explained step by step, an estimate for any parcel, and the offers behind it |
 | `/about/coverage` | how much of the short-term rental market Airbnb shows, and what it can stand in for |
 | `/admin/linkage` | how much of each kind of link is made, whether the runs that make them work, and what is left to review; nothing on the site links to it |
@@ -52,6 +53,10 @@ were. `METHODS` in `src/methods/methods.ts` lists them. `<MethodLink method="boo
 makes any words a link that opens one: a click opens the dialog, and opening it
 in a new tab gives the page. Link to a method this way from reports, records and
 other dialogs.
+
+Explain each thing, and chart each figure, in one place, and link to it from the
+others. A method goes on its method page, a word in its tip (`Terms.tsx`,
+`Tips.tsx`), and what one chart counts behind that part's "i".
 
 ## The workspace
 
@@ -306,7 +311,7 @@ the record tables, and `src/owners/figures.ts` counts
 them.
 
 Where an owner lives is the first of seven rules that applies. They run from a homeowner
-exemption on the dwelling's parcel down to the city on the tax bill. The methodology dialog
+exemption on the dwelling's parcel down to the city on the tax bill. The [method page](#the-method-pages)
 (`src/owners/Method.tsx`) explains each rule to readers with its live count and
 how often two kinds of evidence agree, so change it along with the SQL.
 
@@ -361,8 +366,7 @@ Groups of fewer than ten dwellings are not counted out, as in the owners report.
 counts **advertisements** in Facebook posts, not dwellings, after the same choices of
 which to believe as the price model (`prepare` in
 [`packages/price-model`](../price-model/README.md)), so a repost counts once. It shows
-what was asked and models nothing. What asking rents leave out is behind the "i" under
-the opening figures.
+what was asked and models nothing.
 
 Neighborhoods and kinds of dwelling differ in how large their homes are, so they
 are compared by each rent over the middle rent for its number of bedrooms
@@ -373,7 +377,7 @@ A cell opens its ads in `RecordList`. The posts are not charted by month, becaus
 many, differs by month. The change over the years is HUD's.
 
 `AdsMethod.tsx` is the [method page](#the-method-pages) on how the posts
-are collected and which count. Its counts and dates come from
+are collected, which count, and what asking rents leave out. Its counts and dates come from
 `facebook_groups_read`, built with the site cache, and from `stepsOf`, so a new
 import changes them.
 
@@ -387,8 +391,8 @@ results `/about/booking` shows; update it when they change.
 
 A reader can change what they assume: which closed nights count as booked, and
 what guests pay compared with the asking price (`DEFAULT_ASSUMPTIONS`).
-One dialog, `src/estimates/EstimatesDialog.tsx`, explains the estimates, works
-them through for a listing and holds those choices, for every page. `Estimated` makes any words a button that opens it, and a column
+One dialog, `src/estimates/EstimatesDialog.tsx`, works the
+estimates through for a listing and holds those choices, for every page. `Estimated` makes any words a button that opens it, and a column
 with `estimated` set links to it from its tooltip, so a new estimate needs one
 or the other.
 

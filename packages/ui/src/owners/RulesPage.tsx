@@ -1,6 +1,7 @@
 import { Link } from '@tanstack/react-router';
 import { useMemo, type FC } from 'react';
 
+import { MethodLink } from '../methods/MethodLink';
 import { OWNERS_REPORT_PAGE, RULES_REPORT_PAGE } from '../reports/paths';
 import * as explain from './explain';
 import { type Data, peopleOf, rules } from './figures';
@@ -19,16 +20,16 @@ export const RulesPage: FC<{ search: GroupsSearch }> = ({ search }) => (
         <RulesMade />
       </InfoDialog>
     }
-    intro={(how) => (
+    intro={
       <>
         This page takes some example rules and shows what share of the <DwellingTip /> now listed on Airbnb each one would not allow as they are rented today. The rules are examples, not proposals. The figures
         come from the same records as the report on{' '}
         <Link to={OWNERS_REPORT_PAGE} search={search} className="text-foreground underline">
           who owns short-term rentals
         </Link>
-        , and the {how('methodology')} explains how those records are matched.
+        , and we explain <MethodLink method="owners">how those records are matched</MethodLink>.
       </>
-    )}
+    }
   >
     {(data) => <Figures data={data} />}
   </GroupsReport>

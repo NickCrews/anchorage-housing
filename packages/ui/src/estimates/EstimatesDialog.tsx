@@ -1,14 +1,10 @@
 import { Dialog, DialogContent, DialogDescription, DialogTitle, Spinner } from '@sqlrooms/ui';
 import { useEffect, useId, useState, type FC, type ReactNode } from 'react';
 
-import { int, longDate, money, monthName, pct1 } from '../format';
-import { DEFAULT_ASSUMPTIONS, isDefault, modelLabel, MODELS, type Assumptions } from '@anchorage-housing/booking-model/assumptions';
-import { ROOM_TAX_RATE } from '@anchorage-housing/booking-model/estimates';
-import { FREH_BOOKED_NIGHTS, FREH_OFFERED_NIGHTS, FREH_WINDOW_NIGHTS, FREHM_MIN_NIGHTS } from '@anchorage-housing/booking-model/freh';
+import { int, money, monthName, pct1 } from '../format';
+import { DEFAULT_ASSUMPTIONS, isDefault, MODELS, type Assumptions } from '@anchorage-housing/booking-model/assumptions';
 import { lastMonthOfSql, typicalSql, type Typical } from '../queries/estimates';
-import { RUN_DATES_SQL } from '../queries/months';
 import { useQuery } from '../records/sql';
-import { REPO_URL } from '../site/links';
 import { MethodLink } from '../methods/MethodLink';
 import { useRoomStore } from '../store';
 
@@ -25,14 +21,13 @@ export const EstimatesDialog: FC = () => {
       <DialogContent className="flex max-h-[calc(100dvh-3rem)] w-[min(44rem,calc(100vw-1.5rem))] max-w-none flex-col gap-0 rounded-lg p-0">
         <header className="border-b px-5 py-3.5 pr-12">
           <DialogTitle>How bookings and earnings are estimated</DialogTitle>
-          <DialogDescription className="mt-1.5">Change what the estimates assume, and every page of the site follows.{' '}
-            <MethodLink method="booking">See it explained in pictures, and tested</MethodLink>.</DialogDescription>
+          <DialogDescription className="mt-1.5">
+            Airbnb does not say whether a closed night was booked, or what a guest paid. <MethodLink method="booking">How we estimate it</MethodLink> explains the choices below. Change one, and every page of the site follows until you reload it.
+          </DialogDescription>
         </header>
         <div className="text-muted-foreground min-h-0 flex-1 space-y-6 overflow-y-auto px-5 py-4 text-[13px] leading-relaxed">
-          <Known />
           <Sums listing={dialog?.listing ?? null} />
           <Choices />
-          <More />
         </div>
         <Effect />
       </DialogContent>
@@ -45,25 +40,6 @@ const Section: FC<{ title: string; children: ReactNode }> = ({ title, children }
     <h3 className="text-foreground text-sm font-semibold">{title}</h3>
     {children}
   </section>
-);
-
-const Known: FC = () => (
-  <Section title="What is recorded, and what is estimated">
-    <dl className="grid gap-x-4 gap-y-2 sm:grid-cols-[8.5rem_minmax(0,1fr)]">
-      <dt className="text-foreground font-medium">Recorded</dt>
-      <dd>
-        Every day we save which nights each listing's Airbnb calendar shows as open or closed, and the price Airbnb asks for its
-        next open stay. The <b className="text-foreground font-medium">price per night</b> is the middle one of those prices for
-        stays that month, before cleaning fees and taxes.
-      </dd>
-      <dt className="text-foreground font-medium">Estimated</dt>
-      <dd>
-        Airbnb does not say whether a closed night was booked by a guest or closed by the host, or what a guest paid. So the{' '}
-        <b className="text-foreground font-medium">nights booked</b>, <b className="text-foreground font-medium">occupancy</b> and{' '}
-        <b className="text-foreground font-medium">earnings</b> depend on the assumptions below.
-      </dd>
-    </dl>
-  </Section>
 );
 
 const useAssumptions = () => useRoomStore((s) => s.estimates.assumptions);
@@ -253,94 +229,5 @@ const Effect: FC = () => {
         ))}
       </dl>
     </footer>
-  );
-};
-
-const Fold: FC<{ title: string; children: ReactNode }> = ({ title, children }) => (
-  <details className="border-t py-2">
-    <summary className="text-foreground cursor-pointer font-medium">{title}</summary>
-    <div className="mt-2 space-y-2">{children}</div>
-  </details>
-);
-
-const More: FC = () => {
-  const { rows } = useQuery(RUN_DATES_SQL);
-  const { model } = useAssumptions();
-  const date = (key: string) => (rows[0] ? longDate(Number(rows[0][key])) : '…');
-  return (
-    <div className="border-b">
-      <Fold title="Where the numbers come from">
-        <p>
-          Every day we look up every Airbnb listing in the Municipality of Anchorage and save its calendar and asking price. We
-          match listings to the Muni's short-term rental registrations, and through those to the Muni's parcel records, which
-          name each parcel's owner. We started on {date('firstRunDate')}. The latest look was on {date('latestRunDate')}.
-        </p>
-        <p>
-          A night counts by what its calendar showed the last time we looked before it, because Airbnb closes most nights on their
-          own date whether or not anyone booked them. When that was days before, we add the last-minute bookings such nights usually get.
-        </p>
-      </Fold>
-      <Fold title="Low, middle and high in charts and text">
-        <p>
-          Charts, maps, tables and cards show the {modelLabel(model).toLowerCase()}, as chosen above. Where one shows a range, it
-          runs from the low estimate to the high one. The text of the short-term rentals report always quotes the middle estimate.
-          Everything uses the price chosen above. Your choices last until you reload the page.
-        </p>
-      </Fold>
-      <Fold title="Frequently rented entire homes (FREHM)">
-        <p>
-          How many entire homes are mainly short-term rentals? An entire home rented to visitors most of the
-          year is probably being used mainly as a short-term rental, not as someone's home or long-term rental that is only rented
-          out now and then. Airbnb doesn't say which listings these are, so housing researchers pick them out by how often they are
-          rented.
-        </p>
-        <p>
-          They call a listing FREH, a frequently rented entire home, if over {FREH_WINDOW_NIGHTS} nights it is an entire home, open
-          or booked at least {FREH_OFFERED_NIGHTS} of them, and booked at least {FREH_BOOKED_NIGHTS}.
-        </p>
-        <p>
-          Until we have a full year, we use FREHM, FREH modified: the same test over the nights we have recorded, up to the last{' '}
-          {FREH_WINDOW_NIGHTS}, with both thresholds scaled to that many nights. Over 60 nights, an entire home needs to be open or
-          booked at least {Math.ceil((FREH_OFFERED_NIGHTS * 60) / FREH_WINDOW_NIGHTS)} and booked at least{' '}
-          {Math.ceil((FREH_BOOKED_NIGHTS * 60) / FREH_WINDOW_NIGHTS)}. A listing with fewer than {FREHM_MIN_NIGHTS} nights recorded
-          is unknown. Once a listing has a full year recorded, FREHM is FREH.
-        </p>
-        <p>
-          Which nights count as booked follows the choice above. Our nights so far leave out the summer, so FREHM leans toward
-          listings that are busy the rest of the year. A listing's answer counts listings: a dwelling listed twice counts twice. A
-          dwelling's own answer puts all its listings together, so it counts once.
-        </p>
-      </Fold>
-      <Fold title="Other assumptions">
-        <ul className="list-disc space-y-1 pl-5">
-          <li>Asking prices leave out cleaning fees, and so do earnings.</li>
-          <li>Room tax is {pct1(ROOM_TAX_RATE)} of what guests pay, the Muni's rate for stays under 30 days.</li>
-          <li>
-            A dwelling with several listings of the whole of it takes the figures of the one that earned most, since they share its
-            nights. Listings of its rooms are added up.
-          </li>
-          <li>
-            A listing's neighborhood and owner come from the Muni registration it displays, or one we matched it to.
-            Other listings, including most that say they are exempt, have neither.
-          </li>
-          <li>"Owner lives there" means the owner claims the Muni's property-tax exemption for their primary residence on that parcel.</li>
-        </ul>
-      </Fold>
-      <Fold title="What this can't tell you">
-        <ul className="list-disc space-y-1 pl-5">
-          <li>Anything about Vrbo, direct bookings, or other sites. This is Airbnb only. <MethodLink method="coverage">What we miss</MethodLink>.</li>
-          <li>Anything before we started. With only a few months recorded, we can't yet show a full year, and the busy summer season is still to come.</li>
-          <li>Exactly how many dwellings are rented. One can have several listings, and one listing can cover several dwellings.</li>
-          <li>Exact locations for every listing. Airbnb shifts some map pins by up to a few hundred meters.</li>
-        </ul>
-        <p>
-          The code and the full database are public on{' '}
-          <a className="text-foreground underline" href={REPO_URL} target="_blank" rel="noreferrer">
-            GitHub
-          </a>
-          .
-        </p>
-      </Fold>
-    </div>
   );
 };

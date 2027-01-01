@@ -84,11 +84,3 @@ export function rentsOf(model: Pick<RentModel, 'predict'>, dwellings: Listed[], 
 
 /** Whether any of June to August, the busiest season, is among these months. */
 export const hasSummer = (months: Month[]) => months.some((m) => [5, 6, 7].includes(new Date(m.month).getUTCMonth()));
-
-/** Each share of what guests pay that dwellings in a kind bring in, largest first. Every kind is kept. */
-export function moneyBy<K extends string>(dwellings: Listed[], kind: (d: Listed) => K): { key: K; dwellings: Listed[]; share: number }[] {
-  const all = total(dwellings, (d) => d.revenue);
-  return [...groupBy(dwellings, (d) => [kind(d)])]
-    .map(([key, dwellings]) => ({ key: key as K, dwellings, share: all ? total(dwellings, (d) => d.revenue) / all : 0 }))
-    .sort((a, b) => b.share - a.share);
-}

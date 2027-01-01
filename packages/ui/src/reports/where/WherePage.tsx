@@ -1,3 +1,4 @@
+import { Link } from '@tanstack/react-router';
 import { useMemo, useState, type FC } from 'react';
 
 import { boundsOf } from '@anchorage-housing/registration-problems/places';
@@ -15,12 +16,14 @@ import { LayerMap } from '../../workspace/LayerMap';
 import type { MapLayer } from '../../workspace/layerStyle';
 import { RECORD_SOURCES } from '../../workspace/sources';
 import { fixedView } from '../../workspace/view';
-import { Bars, BLUE, Columns, GREY, ORANGE, Split, type BarRow } from '../charts';
+import { Bars, BLUE, Columns, ORANGE, type BarRow } from '../charts';
 import { binned, kindsOf, sizeOf, SIZES, total, type Listed, type Listings } from '../dwellings';
 import { useDwellings } from '../useDwellings';
 import { dwellingCount } from '../lists';
 import { Covered } from '../Covered';
+import { EARNINGS_REPORT_PAGE } from '../paths';
 import { Chart, Part, Report, Stat, Stats } from '../Report';
+import { NeighborhoodTip, ParcelTip } from '../Terms';
 
 const SECTIONS = [
   { id: 'neighborhoods', name: 'Neighborhoods' },
@@ -42,7 +45,7 @@ export const WherePage: FC = () => {
       title="Where are short-term rentals?"
       intro={
         <>
-          The <DwellingTip /> on Airbnb in the Municipality of Anchorage: which neighborhoods and buildings they are in, how much of the year they are rented to visitors, on which nights guests come, and when they started.
+          The <DwellingTip /> on Airbnb in the Municipality of Anchorage: which <NeighborhoodTip /> and buildings they are in, how much of the year they are rented to visitors, on which nights guests come, and when they started.
         </>
       }
       sections={SECTIONS}
@@ -120,7 +123,7 @@ const Neighborhoods: FC<{ data: Listings; councils: Kinds; stock: number }> = ({
       title="Which neighborhoods are they in?"
       info={
         <>
-          <p>The neighborhoods are the Muni's community councils. We count each dwelling once, however many listings it has, and compare it with every dwelling the Muni counts on the parcels there.</p>
+          <p>We compare the listed dwellings with every dwelling the Muni counts on the parcels there.</p>
           <p>Neighborhoods with fewer than {FEWEST} listed dwellings are not shown. A few listings can't be placed at an address or a neighborhood, and are only in the totals.</p>
           <p>Several dwellings in one building are drawn side by side on the map.</p>
         </>
@@ -209,7 +212,7 @@ const Buildings: FC<{ dwellings: Listed[]; stock: number }> = ({ dwellings, stoc
           />
         </Chart>
       )}
-      <Chart title="Listed dwellings, by how many are listed on the same parcel" note="A parcel is one piece of land in the Muni's records. Condos in one building are each a parcel of their own, so they count as alone.">
+      <Chart title="Listed dwellings, by how many are listed on the same parcel" note={<>Each condo is a <ParcelTip /> of its own, so condos in one building count as alone.</>}>
         <Bars
           rows={together.map((t) => ({
             key: t.key,
@@ -259,12 +262,10 @@ const Sizes: FC<{ dwellings: Listed[] }> = ({ dwellings }) => {
 };
 
 const Use: FC<{ dwellings: Listed[]; councils: Kinds }> = ({ dwellings, councils }) => {
-  const judged = dwellings.filter((d) => d.isWhole && d.booked !== null && d.offered !== null);
   const mainly = dwellings.filter((d) => d.mainly === 'Yes');
   const known = dwellings.filter((d) => d.mainly === 'Yes' || d.mainly === 'No');
-  if (!judged.length || !known.length) return null;
-  const guests = total(judged, (d) => d.booked!) / judged.length;
-  const offered = total(judged, (d) => d.offered!) / judged.length;
+  if (!known.length) return null;
+  const lived = mainly.filter((d) => d.place === 'property');
   const rows = councils
     .map((c) => ({ ...c, known: c.dwellings.filter((d) => d.mainly === 'Yes' || d.mainly === 'No'), mainly: c.dwellings.filter((d) => d.mainly === 'Yes') }))
     .filter((c) => c.known.length >= FEWEST)
@@ -279,27 +280,17 @@ const Use: FC<{ dwellings: Listed[]; councils: Kinds }> = ({ dwellings, councils
             Airbnb shows whether a night is open or closed, not why. <Estimated>We estimate</Estimated> which closed nights had guests. On the rest, the owner or a tenant may have been there, or nobody.
           </p>
           <p>
-            We call a dwelling mainly a short-term rental if it had guests on at least a quarter of its nights and was booked or open on at least half. Researchers use this test for listings, over a year. We apply it to dwellings, over the nights we
-            have on record, so one rented only in a season we don't have does not pass.
+            We call a dwelling mainly a short-term rental if it had guests on at least a quarter of its nights and was booked or open on at least half. See <MethodLink method="booking">where this test comes from</MethodLink>.
           </p>
         </>
       }
       answer={
         <p>
-          Some are rented all year and some only while their owner is away. Of the dwellings listed whole that we can judge, {int(mainly.length)}, or {pct1(mainly.length / known.length)}, are <b className="text-foreground font-medium">mainly short-term rentals</b>: often open to visitors, and often booked.
+          Some are rented all year and some only while their owner is away. Of the dwellings listed whole that we can judge, {int(mainly.length)}, or {pct1(mainly.length / known.length)}, are <b className="text-foreground font-medium">mainly short-term rentals</b>: often open to visitors, and often booked. The owner lives on the property of {int(lived.length)} of them, in that dwelling or beside it. <Link className="text-foreground underline" to={EARNINGS_REPORT_PAGE}>How much do short-term rentals earn?</Link> shows how often they are booked.
         </p>
       }
     >
-      <Chart title={`How the average dwelling listed whole spends its nights (${int(judged.length)} dwellings)`} note={<Covered />}>
-        <Split
-          parts={[
-            { name: 'Guests', share: guests, color: ORANGE },
-            { name: 'Open, but not booked', share: offered - guests, color: BLUE },
-            { name: 'Closed by the host', share: 1 - offered, color: GREY, note: 'Lived in, let some other way, or empty' },
-          ]}
-        />
-      </Chart>
-      <Chart title="Mainly short-term rentals, as a share of the dwellings listed whole in each neighborhood">
+      <Chart title="Mainly short-term rentals, as a share of the dwellings listed whole in each neighborhood" note={<Covered />}>
         <Bars
           max={1}
           mark={{ value: mainly.length / known.length, name: `The whole Muni, ${pct1(mainly.length / known.length)}` }}
@@ -393,7 +384,7 @@ const Started: FC<{ dwellings: Listed[] }> = ({ dwellings }) => {
         </p>
       }
     >
-      <Chart title="Dwellings listed today, by the year of their first guest review" note="It leaves out those listed earlier and since gone, so it can't show how the total has changed.">
+      <Chart title="Dwellings listed today, by the year of their first guest review">
         <Columns
           name="Dwellings by the year of their first review"
           format={int}

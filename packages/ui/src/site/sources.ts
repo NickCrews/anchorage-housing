@@ -9,7 +9,7 @@ export interface DataSource {
   key: string;
 }
 
-/** Every source in the database, as the homepage and About page list them. */
+/** Every source in the database, as the About page lists them. */
 export const SOURCES: DataSource[] = [
   { key: 'property_parcels', name: "The Muni's parcel records", what: 'Every parcel: its outline, type, living units, appraised value, exemptions and owner of record', updated: 'Daily', every: 1 },
   { key: 'muni_licenses', name: "The Muni's license portal", what: 'Short-term rental registrations and other business licenses', updated: 'Daily', every: 1 },

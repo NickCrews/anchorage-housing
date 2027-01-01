@@ -20,6 +20,7 @@ import {
   type Sort,
 } from './figures';
 import { LARGE_OPERATOR, SMALL_COMPANY } from '../queries/owners';
+import { MethodLink } from '../methods/MethodLink';
 import { DwellingTip, Example } from './Tips';
 
 /**
@@ -156,9 +157,7 @@ const sortRows = (grain: 'dwelling' | 'owner'): Answer[] => SORT_ORDER.map((key)
 const CompanyInfo = () => (
   <>
     <p>
-      <b className="font-semibold">Small companies.</b> Many people own a dwelling through a company they set up for it. We call a company small if its filing with the State names 1 to {SMALL_COMPANY} people and no other organization, and says that at least one of those
-      people owns it. A company also counts as small if our records link it to a person who owns property here. All the rest are "other companies", either because another organization owns or runs them, or because their filing
-      names no owner or can’t be found.
+      <b className="font-semibold">Small companies.</b> We call a company small if its State filing names 1 to {SMALL_COMPANY} people, at least one of them an owner, and no other organization, or if our records link it to a person who owns property here. All the rest are "other companies", such as those whose filing names no owner or can’t be found. <MethodLink method="owners">How we trace companies</MethodLink>
     </p>
     <p>
       <b className="font-semibold">Trusts and others.</b> We recognize a trust by the words in its name. Because property records cut long names short, a few trusts are counted as people, along with the occasional church or agency.
@@ -242,8 +241,7 @@ const CLIENTS: Record<Clients, Omit<Answer, 'key'>> = {
   unknown: { label: 'Not known', says: 'run only dwellings whose owner we don’t know', meaning: 'We don’t know who owns any of the dwellings they run.' },
 };
 
-/** `how` opens the dialog on how we work out who someone is and where they live. */
-export const chapters = (how: (words: string) => ReactNode, billed: { companies: number; of: number }): Chapter[] => [
+export const chapters = (billed: { companies: number; of: number }): Chapter[] => [
   {
     id: 'dwellings',
     name: '1. Dwellings',
@@ -257,7 +255,7 @@ export const chapters = (how: (words: string) => ReactNode, billed: { companies:
           <>
             <p>"On the property" means that the owner lives on the same parcel, which is the piece of land the Muni taxes as one. A company doesn’t live anywhere, so we go by where it is based.</p>
             <p>
-              No public record says where each owner lives, so we work it out from homeowner tax exemptions, voter records and the address where the tax bill is mailed, and rely on the strongest evidence we have for each owner. {how('How we work it out')}
+              Where an owner lives is our best estimate, from the strongest evidence we have. <MethodLink method="owners">How we work it out</MethodLink>
             </p>
           </>
         ),
@@ -297,8 +295,7 @@ export const chapters = (how: (words: string) => ReactNode, billed: { companies:
         info: (
           <>
             <p>
-              An operator is a person or company that runs a listing. Airbnb names a host on each listing, and sometimes co-hosts, and we count all of them. We take an operator to be the owner, or someone close to them, if their
-              names match, if the owning company’s State filing names them, if they vote where the owner gets mail, or if an AI reviewer linked the two. {how('How we match them')}
+              An operator is a person or company that runs a listing. Airbnb names a host on each listing, and sometimes co-hosts, and we count all of them. <MethodLink method="owners">How we match them</MethodLink>
             </p>
             <p>
               We call an operator large if they run {LARGE_OPERATOR} or more dwellings in the Muni, counting their own, other people’s, and any outside the group. When a dwelling has several operators besides the owner, we go by the largest.
@@ -346,7 +343,7 @@ export const chapters = (how: (words: string) => ReactNode, billed: { companies:
             </Example>
             <p>
               We place a company where it is based, so it is never in the first row. Across the whole Muni, {billed.companies} of the {billed.of} companies are placed only by the city on their tax bill, which may be the address of
-              an office or an accountant. {how('How we work it out')}
+              an office or an accountant. <MethodLink method="owners">How we work it out</MethodLink>
             </p>
           </>
         ),
@@ -358,11 +355,7 @@ export const chapters = (how: (words: string) => ReactNode, billed: { companies:
       {
         id: 'owner-fleet',
         title: 'How many do they own?',
-        info: (
-          <>
-            <FleetInfo verb="own" />
-          </>
-        ),
+        info: <FleetInfo verb="own" />,
         answers: fleetRows((f) => `${FLEET_LABEL[f]} ${f === '1' ? 'dwelling' : 'dwellings'}`, (n) => `own ${n} in the Muni`),
         weighed: true,
         sorted: ofOwners((o) => fleetOf(o.owns.length)),
@@ -373,7 +366,7 @@ export const chapters = (how: (words: string) => ReactNode, billed: { companies:
         info: (
           <>
             <p>
-              Each owner is in one row, based on all the dwellings they have in the group. "They" includes anyone close to the owner, such as a relative or someone at their company. {how('How we match owners and operators')}
+              Each owner is in one row, based on all the dwellings they have in the group. "They" includes anyone close to the owner, such as a relative or someone at their company. <MethodLink method="owners">How we match owners and operators</MethodLink>
             </p>
             <p>A large operator runs {LARGE_OPERATOR} or more dwellings in the Muni, and a small one runs fewer.</p>
             <Example>Cara owns two condos, and hosts one of them while a company hosts the other, so she is in the row "They do, with others".</Example>
@@ -397,9 +390,7 @@ export const chapters = (how: (words: string) => ReactNode, billed: { companies:
           <>
             <p>We look at every dwelling an operator runs in the Muni, whether or not it is in the group, but leave out those whose owner we don’t know.</p>
             <p>
-              If several Airbnb profiles are linked to the same person or company, we count them as one operator. A co-host who works for two or more owners, always alongside the same larger operator, is counted as part of that
-              operator.{' '}
-              {how('How we match owners and operators')}
+              <MethodLink method="owners">How we match owners and operators</MethodLink>
             </p>
           </>
         ),
@@ -412,7 +403,7 @@ export const chapters = (how: (words: string) => ReactNode, billed: { companies:
         title: 'Where do they live?',
         info: (
           <p>
-            When an operator is also an owner, we use the same place as in the chapter on owners. For anyone else, we use where they vote or have their office, if we know who they are. {how('How we work it out')}
+            When an operator is also an owner, we use the same place as in the chapter on owners. For anyone else, we use where they vote or have their office, if we know who they are. <MethodLink method="owners">How we work it out</MethodLink>
           </p>
         ),
         answers: rows(OPERATOR_PLACE, ['muni', 'alaska', 'outside', 'unknown']),

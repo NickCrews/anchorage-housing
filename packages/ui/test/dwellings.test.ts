@@ -9,7 +9,7 @@ import { councilMonthsSql, DWELLING_FACTS_SQL, dwellingEarningsSql, guestNightsS
 import { prepareNames } from '../src/queries/names';
 import { prepareOwners } from '../src/queries/owners';
 import { prepareRecords } from '../src/queries/records';
-import { binned, hasSummer, kindsOf, moneyBy, monthsOf, quantile, rentsOf, sizeOf, topShare, type Listed } from '../src/reports/dwellings';
+import { binned, hasSummer, kindsOf, monthsOf, quantile, rentsOf, sizeOf, topShare, type Listed } from '../src/reports/dwellings';
 import { scaleTo } from '../src/reports/scale';
 import { HOME_1, HOME_2, seedCity } from './city';
 import { day, openSite, type Site } from './site';
@@ -123,7 +123,6 @@ describe('sorting dwellings', () => {
     expect(quantile([], 0.5)).toBe(0);
     expect(topShare([10, 60, 20, 10], 0.25)).toBe(0.6);
     expect(topShare([0, 0], 0.5)).toBe(0);
-    expect(moneyBy([dwelling('a', { revenue: 30 }), dwelling('b', { revenue: 10, isWhole: false })], (d) => String(d.isWhole)).map((m) => [m.key, m.share])).toEqual([['true', 0.75], ['false', 0.25]]);
   });
 
   it('puts what is past the last bin in it', () => {
