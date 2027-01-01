@@ -1,9 +1,11 @@
 import { useMemo, useState, type FC } from 'react';
 
 import { boundsOf } from '@anchorage-housing/registration-problems/places';
+import { ABOUT_SHARE } from '../../coverage/evidence';
 import { Segmented } from '../../components/ui';
 import { Estimated } from '../../estimates/Estimated';
 import { int, pct1 } from '../../format';
+import { MethodLink } from '../../methods/MethodLink';
 import { FEWEST } from '../../owners/figures';
 import { DwellingTip } from '../../owners/Tips';
 import { REGISTRATIONS_SQL, TYPE_DWELLINGS_SQL, weekdaysSql } from '../../queries/dwellings';
@@ -67,7 +69,7 @@ const Figures: FC<{ data: Listings }> = ({ data }) => {
         <Stat value={pct1(dwellings.filter((d) => d.isWhole).length / dwellings.length)} label="are listed whole" note="The rest only by the room" />
       </Stats>
       <p className="text-muted-foreground mt-6 max-w-3xl text-sm leading-relaxed">
-        This covers Airbnb alone. Hotels, inns, RVs, tents and the like are not dwellings, so they are left out.
+        This covers Airbnb alone. By a rough estimate, Airbnb has {ABOUT_SHARE} of the listings on Airbnb or Vrbo, so there are more short-term rentals than these: see <MethodLink method="coverage">what we miss</MethodLink>. Hotels, inns, RVs, tents and the like are not dwellings, so they are left out.
         {registered && (
           <>
             {' '}

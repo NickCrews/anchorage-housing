@@ -76,7 +76,7 @@ const Figures: FC<{ data: Listings; area: string }> = ({ data, area }) => {
         <Stat value={pct1(total(earners, (d) => d.booked!) / earners.length)} label="of nights booked, on average" />
       </Stats>
       <p className="text-muted-foreground mt-6 max-w-3xl text-sm leading-relaxed">
-        <Covered /> Earnings are what guests pay for the nights, before Airbnb's cut and the owner's costs. They leave out cleaning fees. A month is 30 nights.
+        <Covered /> Earnings are what guests pay for the nights, before Airbnb's cut and the owner's costs. They leave out cleaning fees. A month is 30 nights. This covers Airbnb alone, and we could not compare its prices or bookings with other sites: see <MethodLink method="coverage">what we miss</MethodLink>.
       </p>
       <Prices dwellings={all} />
       <Occupancy earners={earners} months={months} />

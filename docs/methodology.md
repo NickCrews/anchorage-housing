@@ -382,7 +382,11 @@ browser, from the published tables:
   the registry.
 - **Airbnb is the only rental platform.** Vrbo and direct bookings
   are not scraped. A registration
-  with no Airbnb listing is not evidence it is not operating.
+  with no Airbnb listing is not evidence it is not operating. Airbnb has most, not
+  all, of the listings ([coverage](https://anchoragehousing.info/about/coverage)).
+  Most of its listings without a registration id left after September 30, 2026,
+  and some stayed on Vrbo, so a drop in listings then is not a drop in short-term
+  rentals.
 - **Not available is not booked.** See above. Any occupancy figure is an
   estimate with a range.
 - **Prices are quotes for available stays.** Airbnb prices a stay only while

@@ -24,6 +24,7 @@ run in the browser, on tables [built from it ahead of time](#site-cache), with
 | `/about` | the sources, how to use the database with an AI agent (`/about#ai`), what is estimated, privacy and contact |
 | `/about/booking` | how bookings and earnings are estimated and tested, with interactive figures |
 | `/about/prices` | how rents and sale prices are estimated: [`packages/price-model`](../price-model/README.md) explained step by step, an estimate for any parcel, and the offers behind it |
+| `/about/coverage` | how much of the short-term rental market Airbnb shows, and what it can stand in for |
 | `/admin/linkage` | how much of each kind of link is made, whether the runs that make them work, and what is left to review; nothing on the site links to it |
 
 `src/router.tsx` maps these paths to pages with TanStack Router. The site is

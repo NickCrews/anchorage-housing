@@ -229,7 +229,7 @@ const Report: FC<{ dwellings: Dwelling[]; results: Results; onTry: (change: Part
           <YearBars dwellings={elsewhere} settings={everyoneSettings(settings)} />
         </Figure>
         <Caveat>
-          Each figure is the middle of its group, so one owner’s own numbers can be far from it. Earnings are for a year, projected from the nights and reviews on record so far. They count Airbnb only, so an owner who also takes direct bookings
+          Each figure is the middle of its group, so one owner’s own numbers can be far from it. Earnings are for a year, projected from the nights and reviews on record so far. They count <MethodLink method="coverage">Airbnb only</MethodLink>, so an owner who also takes direct bookings
           makes more. Income tax is left out. See <MethodLink method="booking">how we estimate earnings</MethodLink> and <MethodLink method="prices">rents</MethodLink>.
         </Caveat>
       </Section>
