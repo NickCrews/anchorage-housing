@@ -28,7 +28,7 @@ export interface GroupRead {
   url: string | null;
   /** The place the group is for, as the scraper writes it: `mat_su`. */
   area: string | null;
-  /** The earliest posts asked for. */
+  /** The earliest date asked for. */
   since: number | null;
   /** Of the posts with a date, and null for Marketplace, where few have one. The few from before the earliest that any group was asked for are left out of `first`. */
   first: number | null;
@@ -52,13 +52,12 @@ export async function prepareGroupsRead(db: SiteDatabase): Promise<void> {
     ), offered AS (
       SELECT post_occurrence_id, count(*) AS n FROM facebook_offers_located WHERE offer_kind IN ('for_rent', 'room_for_rent') GROUP BY post_occurrence_id
     ), posts AS (
-      SELECT p.group_id, count(*)::INT AS posts, (count(*) FILTER (coalesce(p.text_length, 0) = 0))::INT AS wordless, coalesce(sum(o.n), 0)::INT AS offered,
-        (min(p.posted_at) FILTER (p.posted_at >= (SELECT min(since) FROM asked)))::DATE AS first, max(p.posted_at)::DATE AS latest, max(p.fetched_at)::DATE AS until
+      SELECT p.group_id, count(*)::INTEGER AS posts, count(*) FILTER (WHERE coalesce(p.text_length, 0) = 0)::INTEGER AS wordless, coalesce(sum(o.n), 0)::INTEGER AS offered,
+        min(p.posted_at) FILTER (WHERE p.group_id IS NOT NULL AND p.posted_at >= (SELECT min(since) FROM asked))::DATE AS first,
+        max(p.posted_at) FILTER (WHERE p.group_id IS NOT NULL)::DATE AS latest, max(p.fetched_at)::DATE AS until
       FROM ${ATTACHED_SCHEMA}.facebook_post_occurrences p LEFT JOIN offered o USING (post_occurrence_id)
       GROUP BY p.group_id
     )
-    SELECT g.name, g.url, g.place_hint AS area, a.since::DATE AS since,
-      CASE WHEN p.group_id IS NOT NULL THEN p.first END AS first, CASE WHEN p.group_id IS NOT NULL THEN p.latest END AS latest,
-      p.until, p.posts, p.wordless, p.offered
+    SELECT g.name, g.url, g.place_hint AS area, a.since::DATE AS since, p.first, p.latest, p.until, p.posts, p.wordless, p.offered
     FROM posts p LEFT JOIN ${ATTACHED_SCHEMA}.facebook_groups g USING (group_id) LEFT JOIN asked a USING (group_id)`);
 }

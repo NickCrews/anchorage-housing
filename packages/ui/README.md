@@ -330,8 +330,10 @@ end, which has every ad as a dot by bedrooms and kind of building (`AdGrid.tsx`)
 A cell opens its ads in `RecordList`. The posts are not charted by month, because which were read, and how
 many, differs by month. The change over the years is HUD's.
 
-`AdsMethod.tsx` is the [method page](#the-method-pages) on how the posts are collected and which count. Its counts
-and dates come from the `facebook_` tables (`facebook_groups_read`, built with the site cache) and `stepsOf`, so a new import changes them.
+`AdsMethod.tsx` is the [method page](#the-method-pages) on how the posts
+are collected and which count. Its counts and dates come from
+`facebook_groups_read`, built with the site cache, and from `stepsOf`, so a new
+import changes them.
 
 ## Estimates
 
@@ -399,7 +401,7 @@ A new query gets a test of its values against it.
 - `src/prices/`: the explanation of the price model. The model is fitted and tested in the
   browser, so its figures follow the data and the reader's settings
 - `src/components/Explainer.tsx`: the numbered sections of the pages that
-  explain a model
+  explain a method
 
 ## Published site
 

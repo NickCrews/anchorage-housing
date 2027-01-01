@@ -1,6 +1,6 @@
 import { useMemo, useState, type FC, type ReactNode } from 'react';
 
-import { FMR_ROWS_SQL, offerRowsSql, type FmrRow, type OfferRow } from '@anchorage-housing/price-model/rows';
+import { FMR_ROWS_SQL, type FmrRow, type OfferRow } from '@anchorage-housing/price-model/rows';
 
 import { InfoDialog } from '../../components/InfoDialog';
 import { Select } from '../../components/ui';
@@ -12,7 +12,7 @@ import { AD_POSTS_SQL, type AdPost } from '../../queries/offers';
 import { Bars, Columns, Spreads } from '../charts';
 import { quantile, SIZES, spread } from '../dwellings';
 import { Chart, Part, Report, Stat, Stats } from '../Report';
-import { adsOf, bySize, fairRents, relativeBy, ROOM, type Ad, type Kind } from './figures';
+import { adsOf, bySize, fairRents, relativeBy, RENT_ROWS_SQL, ROOM, type Ad, type Kind } from './figures';
 import { adCount, difference } from './words';
 import { AdGrid } from './AdGrid';
 import { PlaceList, RentMap } from './Places';
@@ -24,8 +24,6 @@ const SECTIONS = [
   { id: 'years', name: 'Over the years' },
   { id: 'ads', name: 'Every ad' },
 ];
-
-const RENT_ROWS_SQL = offerRowsSql(['for_rent', 'room_for_rent']);
 
 const rentsIn = (ads: Ad[]) => ads.map((a) => a.rent);
 const middleRent = (ads: Ad[]) => quantile(rentsIn(ads), 0.5);

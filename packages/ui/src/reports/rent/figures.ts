@@ -1,10 +1,13 @@
 import { prepare, type Example } from '@anchorage-housing/price-model/prepare';
-import type { FmrRow, OfferRow } from '@anchorage-housing/price-model/rows';
+import { offerRowsSql, type FmrRow, type OfferRow } from '@anchorage-housing/price-model/rows';
 import { DEFAULT_SETTINGS } from '@anchorage-housing/price-model/settings';
 
 import type { GroupRead } from '../../queries/offers';
 import { FEWEST, groupBy } from '../../owners/figures';
 import { quantile, SIZES } from '../dwellings';
+
+/** The rows `adsOf` and `stepsOf` take. */
+export const RENT_ROWS_SQL = offerRowsSql(['for_rent', 'room_for_rent']);
 
 /** One advertisement of a dwelling or a room to rent, with reposts counted once. */
 export interface Ad {

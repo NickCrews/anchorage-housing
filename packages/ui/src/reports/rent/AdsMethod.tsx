@@ -1,6 +1,6 @@
 import { useMemo, type FC, type ReactNode } from 'react';
 
-import { offerRowsSql, type OfferRow } from '@anchorage-housing/price-model/rows';
+import type { OfferRow } from '@anchorage-housing/price-model/rows';
 import { DEFAULT_SETTINGS } from '@anchorage-housing/price-model/settings';
 
 import { B, Figure, Part } from '../../components/Explainer';
@@ -11,10 +11,9 @@ import { MethodLink } from '../../methods/MethodLink';
 import { GROUPS_READ_SQL, type GroupRead } from '../../queries/offers';
 import { Bars } from '../charts';
 import { Chart } from '../Report';
-import { stepsOf, totalsOf, type Steps } from './figures';
+import { RENT_ROWS_SQL, stepsOf, totalsOf, type Steps } from './figures';
 import { GroupTable } from './GroupTable';
 
-const RENT_ROWS_SQL = offerRowsSql(['for_rent', 'room_for_rent']);
 const [LOWEST, HIGHEST] = DEFAULT_SETTINGS.rentRange;
 
 /** Where the rent report's ads come from, and which posts count as one. */
@@ -45,12 +44,12 @@ const Explained: FC<{ groups: GroupRead[]; steps: Steps }> = ({ groups, steps })
             {read.until !== null && ` The latest were collected on ${longDate(read.until)}.`}
           </p>
           <p>
-            That came to {int(read.posts)} posts, {int(read.marketplace)} of them from Marketplace. A post shared to several groups is counted in each.
+            That came to {int(read.posts)} posts, {int(read.marketplace)} of them from Marketplace. The scraper skips many posts that aren't about housing, and those aren't counted. A post shared to several groups is counted in each.
           </p>
           <Figure>
             <Chart
               title="What we read of each group"
-              note="“Read back to” is the earliest date the scraper asked for, and the posts it found can start later. A few older posts turned up too, and the first post leaves them out. Some posts have no date, so a group can go back further than its first post says. Groups where we found no posts aren't listed. Marketplace has no dates here because most of its ads don't show one. Places for rent are counted before leaving any out."
+              note="“Read back to” is the earliest date the scraper asked for, and the posts it found can start later. A few posts from before the earliest of those dates turned up too, and the first post leaves them out. Some posts have no date, so a group can go back further than its first post says. Groups where we found no posts aren't listed. Marketplace has no dates here because most of its ads don't show one. Places for rent are counted before leaving any out."
             >
               <GroupTable groups={groups} />
             </Chart>
@@ -65,7 +64,7 @@ const Explained: FC<{ groups: GroupRead[]; steps: Steps }> = ({ groups, steps })
           <p>
             Everyone writes an ad their own way, so an AI model reads each post and notes what is offered, the rent, the bedrooms, the kind of building and the place. It is told to leave out what the post doesn't say, not to guess.
           </p>
-          <p>{int(read.wordless)} posts have no words we could read, such as a photo of a flyer, and are left out.</p>
+          <p>{int(read.wordless)} posts came without any words to read, as a shared post or a photo of a flyer can, and are left out.</p>
         </>
       ),
     },
@@ -84,7 +83,7 @@ const Explained: FC<{ groups: GroupRead[]; steps: Steps }> = ({ groups, steps })
               <B>The Municipality of Anchorage.</B> An ad belongs to the town it names, or else to the town its group is for. The groups elsewhere matter because people post Anchorage homes in them too.
             </li>
             <li>
-              <B>Each home once.</B> The same ad is often posted in several groups, week after week. Ads with the same words, or the same place, rent and size, count once, at the latest rent. Some repeats still get through.
+              <B>Each home once.</B> The same ad is often posted in several groups, week after week. Ads with the same words, or the same place, rent, size and kind of building, count once, at the latest rent. Some repeats still get through.
             </li>
           </ul>
           <Figure>

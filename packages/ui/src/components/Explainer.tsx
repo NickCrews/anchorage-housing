@@ -1,6 +1,6 @@
 import type { FC, ReactNode } from 'react';
 
-/** A numbered section of a page that explains a model. */
+/** A numbered section of a page that explains a method. */
 export const Part: FC<{ n: number; title: string; children: ReactNode }> = ({ n, title, children }) => (
   <section className="mt-14">
     <h2 className="flex items-baseline gap-3 text-xl font-semibold tracking-tight">
