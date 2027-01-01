@@ -106,7 +106,7 @@ it('reads the offers from the site’s database', async () => {
   expect(await site.one(POSTS_READ_SQL)).toEqual({ group_count: 0, posts: 0, marketplace: 0, wordless: 0, since: null, until: null });
 });
 
-it('says what was read of each group, with Marketplace last', async () => {
+it('says what was read of each group, with Marketplace last and without those that had no posts', async () => {
   const site = await openSite(async (db) => {
     await db.run(`INSERT INTO facebook_groups BY NAME SELECT unnest(['1', '2']) AS group_id, unnest(['Rentals', 'Quiet']) AS name, unnest(['u1', 'u2']) AS url, 'juneau' AS place_hint`);
     await db.run(`INSERT INTO facebook_fetch_windows BY NAME SELECT unnest(['a', 'b']) AS fetch_window_id, unnest(['1', '2']) AS group_id, TIMESTAMP '2026-01-01' AS window_start,
@@ -119,7 +119,7 @@ it('says what was read of each group, with Marketplace last', async () => {
   const since = day('2026-01-01');
   expect(await site.read(GROUPS_READ_SQL)).toEqual([
     { name: 'Rentals', url: 'u1', area: 'juneau', since, first: day('2026-01-05'), latest: day('2026-02-05'), posts: 3, offered: 2 },
-    { name: 'Quiet', url: 'u2', area: 'juneau', since, first: null, latest: null, posts: 0, offered: 0 },
     { name: null, url: null, area: null, since: null, first: null, latest: null, posts: 1, offered: 0 },
   ]);
+  expect(await site.one(POSTS_READ_SQL)).toMatchObject({ group_count: 1, posts: 4, marketplace: 1 });
 });

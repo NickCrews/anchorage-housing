@@ -17,7 +17,7 @@ const HEADS = [
   { name: 'Places for rent', number: true },
 ];
 
-/** Every Facebook group read, and how much of it, with Marketplace at the end. */
+/** Every Facebook group with a post we read, and how much of it, with Marketplace at the end. */
 export const GroupTable: FC<{ groups: GroupRead[] }> = ({ groups }) => (
   <div role="region" aria-label="The Facebook groups we read" tabIndex={0} className="max-h-[28rem] overflow-auto rounded-lg border">
     <table className="w-full min-w-[46rem] text-left text-sm">

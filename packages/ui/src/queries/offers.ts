@@ -29,6 +29,7 @@ export const AD_POSTS_SQL: Query<AdPost> = `SELECT id, lng, lat, url FROM ${offe
 
 /** What was read on Facebook. */
 export interface PostsRead {
+  /** Groups with at least one post. */
   group_count: number;
   /** A post shared to several groups counts in each. */
   posts: number;
@@ -39,7 +40,7 @@ export interface PostsRead {
   since: number | null;
   until: number | null;
 }
-export const POSTS_READ_SQL: Query<PostsRead> = `SELECT (SELECT count(*) FROM facebook_groups)::INT AS group_count,
+export const POSTS_READ_SQL: Query<PostsRead> = `SELECT count(DISTINCT group_id)::INT AS group_count,
     count(*)::INT AS posts,
     (count(*) FILTER (surface = 'marketplace'))::INT AS marketplace,
     (count(*) FILTER (coalesce(text_length, 0) = 0))::INT AS wordless,
@@ -47,7 +48,7 @@ export const POSTS_READ_SQL: Query<PostsRead> = `SELECT (SELECT count(*) FROM fa
     max(fetched_at)::DATE AS until
   FROM facebook_post_occurrences`;
 
-/** What was read of one Facebook group, or of Marketplace, whose `name` is null. */
+/** What was read of one Facebook group with at least one post, or of Marketplace, whose `name` is null. */
 export interface GroupRead {
   name: string | null;
   url: string | null;
@@ -74,6 +75,6 @@ export const GROUPS_READ_SQL: Query<GroupRead> = `WITH asked AS (
   )
   SELECT g.name, g.url, g.place_hint AS area, a.since::DATE AS since,
     CASE WHEN g.group_id IS NOT NULL THEN r.first END AS first, CASE WHEN g.group_id IS NOT NULL THEN r.latest END AS latest,
-    coalesce(r.posts, 0) AS posts, coalesce(r.offered, 0) AS offered
-  FROM facebook_groups g LEFT JOIN asked a USING (group_id) FULL JOIN read r ON r.group_id = g.group_id
-  ORDER BY g.name IS NULL, posts DESC, g.name`;
+    r.posts, r.offered
+  FROM read r LEFT JOIN facebook_groups g USING (group_id) LEFT JOIN asked a USING (group_id)
+  ORDER BY g.name IS NULL, r.posts DESC, g.name`;

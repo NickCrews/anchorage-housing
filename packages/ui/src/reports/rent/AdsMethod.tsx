@@ -50,7 +50,7 @@ const Explained: FC<{ read: PostsRead; groups: GroupRead[]; steps: Steps }> = ({
           <Figure>
             <Chart
               title="What we read of each group"
-              note="“Read back to” is the earliest date the scraper asked for, and the posts it found can start later. A few older posts turned up too, and the first post leaves them out. Marketplace has no dates here because most of its ads don't show one. Places for rent are counted before leaving any out."
+              note="“Read back to” is the earliest date the scraper asked for, and the posts it found can start later. A few older posts turned up too, and the first post leaves them out. Some posts have no date, so a group can go back further than its first post says. Groups where we found no posts aren't listed. Marketplace has no dates here because most of its ads don't show one. Places for rent are counted before leaving any out."
             >
               <GroupTable groups={groups} />
             </Chart>
