@@ -19,7 +19,7 @@ import { RECORD_SOURCES } from '../../workspace/sources';
 import { fixedView } from '../../workspace/view';
 import { AreaPicker, useAreas, useStock } from '../AreaPicker';
 import type { Area, Areas, AreaSearch } from '../areas';
-import { cellsIn, compared, councilsOf, sameIn, share, shareRows } from '../cells';
+import { cellsIn, compared, councilsOf, rankOf, sameIn, share, shareRows } from '../cells';
 import { Bars, Key, Spreads, type SpreadRow } from '../charts';
 import { quantile, SIZES, spread, total } from '../dwellings';
 import { HOUSING_REPORT_PAGE, RENT_REPORT_PAGE, TAX_REPORT_PAGE } from '../paths';
@@ -49,7 +49,7 @@ export const HousingPage: FC<{ search: AreaSearch }> = ({ search }) => {
       title="What housing is there?"
       intro={
         <>
-          All the <DwellingTip /> in the Municipality of Anchorage, whether rented, owned or empty: what kinds there are, how old they are, what they are worth, what they rent for, and how much land is left to build on. Pick one of the <NeighborhoodTip /> to see only that, next to the rest of the Muni or any other.
+          All the <DwellingTip /> in the Municipality of Anchorage, whether rented, owned or empty: what kinds there are, how old they are, what they are worth, what they rent for, and how much land is still empty. Pick one of the <NeighborhoodTip /> to see only that, next to the rest of the Muni or any other.
         </>
       }
       sections={SECTIONS}
@@ -201,7 +201,7 @@ const Age: FC<{ cells: StockCell[]; areas: Areas }> = ({ cells, areas }) => {
       answer={
         most && (
           <p>
-            In {here.name}, {most.text} of dwellings were built {most.key === '1940' ? 'before 1950' : `in the ${most.name}, more than in any other decade`}. Only {share(total(recent, (r) => r.value))} were built in 2010 or later.
+            In {here.name}, {most.text} of dwellings were built {most.key === '1940' ? 'before 1950' : `in the ${most.name}, more than in any other decade`}. Another {share(total(recent, (r) => r.value))} were built in 2010 or later.
             {there && compared(there, share(total(recent, (r) => r.other ?? 0)))}
           </p>
         )
@@ -311,7 +311,7 @@ const Rent: FC<{ areas: Areas }> = ({ areas: { here, there } }) => {
       answer={
         <p>
           {mine.length >= FEWEST
-            ? `The middle one of ${int(mine.length)} ads in ${here.name} asks ${money(quantile(mine.map(rent), 0.5))} a month, over all sizes of home.${compared(there, theirs.length >= FEWEST ? money(quantile(theirs.map(rent), 0.5)) : null)}`
+            ? `The middle one of ${int(mine.length)} ads in ${here.name} asks ${money(quantile(mine.map(rent), 0.5))} a month for a whole home, over all sizes.${compared(there, theirs.length >= FEWEST ? money(quantile(theirs.map(rent), 0.5)) : null)}`
             : `We have read only ${mine.length === 0 ? 'no' : int(mine.length)} ads for homes in ${here.name}, too few to say.`}{' '}
           <Link to={RENT_REPORT_PAGE} className="text-foreground underline underline-offset-2">
             How much is rent?
@@ -340,8 +340,8 @@ const Land: FC<{ areas: Areas; dwellings: number }> = ({ areas, dwellings }) => 
   return (
     <Part
       id="land"
-      title="How much land is left to build on?"
-      lead="If someone wanted to build a new home, are there still empty lots to build on, or is the neighborhood full?"
+      title="How much land is still empty?"
+      lead="If someone wanted to build a new home, are there still empty lots, or is the neighborhood full?"
       info={
         <>
           <p>These are parcels the Muni records as vacant residential land and taxes. Land that belongs to governments, Native corporations and other exempt institutions is left out, and so is vacant land zoned for other uses, though some of it could hold housing.</p>
@@ -350,8 +350,8 @@ const Land: FC<{ areas: Areas; dwellings: number }> = ({ areas, dwellings }) => 
       }
       answer={
         <p>
-          The Muni records {int(sum(mine, 'parcels'))} parcels in {here.name} as vacant residential land. That is {per(sum(mine, 'parcels'), dwellings)} empty lots for every 100 dwellings there now.
-          {theirs && compared(there, per(sum(theirs, 'parcels'), theirDwellings))}
+          The Muni records {int(sum(mine, 'parcels'))} parcels in {here.name} as vacant residential land. That is {per(sum(mine, 'parcels'), dwellings)} of them for every 100 dwellings there now.
+          {theirs && compared(there, per(sum(theirs, 'parcels'), theirDwellings))} Not all of it can be built on: some is too steep or wet, or has no road, water or sewer.
         </p>
       }
     >
@@ -407,8 +407,8 @@ const Neighborhoods: FC<{ areas: Areas }> = ({ areas: { here } }) => {
         <p>
           {by === 'house'
             ? `The middle single-family house is appraised at ${top.text} in ${top.name}, the most of any neighborhood, and at ${last.text} in ${last.name}, the least.`
-            : `In ${top.name}, ${top.text} of dwellings ${measure.says}, the most of any neighborhood. In ${last.name}, ${last.text} do, the least.`}
-          {place >= 0 && ` ${here.label}, at ${bars[place]!.text}, is number ${place + 1} of ${bars.length} from the top.`}
+            : `In ${top.name}, ${top.text} of dwellings ${measure.says}, the most of any neighborhood. ${last.name} has the fewest, ${last.text}.`}
+          {place >= 0 && ` ${here.label}, at ${bars[place]!.text}, is ${rankOf(place, bars.length)}.`}
         </p>
       }
     >

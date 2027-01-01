@@ -2,11 +2,11 @@ import { describe, expect, it } from 'vitest';
 
 import type { AverageHouse } from '../src/queries/taxes';
 import { areasOf, NONE, REST, searchOf } from '../src/reports/areas';
-import { councilsOf, share, shareRows } from '../src/reports/cells';
+import { councilsOf, rankOf, share, shareRows } from '../src/reports/cells';
 import { total } from '../src/reports/dwellings';
 import { GIRDWOOD_MAX_MILLS, PLACES, totalMills } from '../src/reports/incentive/levies';
 import { DISTRICTS, districtMills } from '../src/reports/taxes/districts';
-import { changeOf, gapOf, homeBill, levied } from '../src/reports/taxes/figures';
+import { changeOf, gapOf, homeBill, levied, mainDistrict } from '../src/reports/taxes/figures';
 
 const COUNCILS = ['Girdwood', 'Eagle River', 'Spenard'];
 
@@ -92,4 +92,13 @@ describe('what makes values differ', () => {
     expect(built).toBeCloseTo(0.1);
     expect(reappraised).toBeCloseTo(0.2);
   });
+});
+
+it('says the place of a row in words', () => {
+  expect([0, 1, 2, 10, 20, 27].map((i) => rankOf(i, 35))).toEqual(['highest of 35', '2nd highest of 35', '3rd highest of 35', '11th highest of 35', '21st highest of 35', '28th highest of 35']);
+});
+
+it("gives a neighborhood its own district's rates only when nearly all of it is there", () => {
+  expect(mainDistrict([{ district: '4', taxable: 95 }, { district: '15', taxable: 5 }])?.girdwood).toBeGreaterThan(0);
+  expect(mainDistrict([{ district: '1', taxable: 60 }, { district: '2', taxable: 40 }])).toBeNull();
 });

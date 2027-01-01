@@ -40,7 +40,9 @@ const PUBLIC_NAME = `regexp_matches(upper(p.owner_name), '\\b(MUNICIPALITY OF AN
 const BUILDING_WORDS = '\\b(APARTME\\w*|APPARTME\\w*|APTS|ASSOC\\w*|VILLAGE|PLAZA|LIMITED|PRTNRSHP|INVESTMENT|REALTY|RENTALS|DEVELOPMENT|MANAGEMENT)\\b';
 
 /** What the Muni says a parcel is used for, in a few kinds. */
-export const TAX_CLASSES = ['Houses', 'Condos', 'Duplexes to fourplexes', 'Apartments', 'Mobile homes', 'Vacant land', 'Commercial and industrial', 'Other'] as const;
+/** The kinds of property that are housing. */
+export const HOME_CLASSES = ['Houses', 'Condos', 'Duplexes to fourplexes', 'Apartments', 'Mobile homes'] as const;
+export const TAX_CLASSES = [...HOME_CLASSES, 'Vacant land', 'Commercial and industrial', 'Other'] as const;
 const TAX_CLASS = `CASE
   WHEN p.land_use IN ('Residential 1 Family', 'Single Family Resid. with ADU') THEN 'Houses'
   WHEN p.land_use = 'Condo (Fee simple)' THEN 'Condos'

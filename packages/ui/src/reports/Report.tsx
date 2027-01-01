@@ -52,7 +52,7 @@ export const Report: FC<{
 
 /** One part of a report: its question, the answer in a sentence or two, then the figures that show it. `lead` opens it for someone new to the subject, with what there is to wonder about. */
 export const Part: FC<{ id: string; title: string; info?: ReactNode; lead?: ReactNode; answer: ReactNode; children: ReactNode }> = ({ id, title, info, lead, answer, children }) => (
-  <section id={id} className="mt-14">
+  <section id={id} className="mt-14 scroll-mt-32">
     <div className="flex items-center gap-1">
       <h2 className="text-2xl font-semibold tracking-tight">{title}</h2>
       {info && <InfoDialog title={title}>{info}</InfoDialog>}

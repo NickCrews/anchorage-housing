@@ -8,7 +8,7 @@ import { DwellingTip } from '../../owners/Tips';
 import { holdingsSql, OWNER_CELLS_SQL, VOTER_CELLS_SQL, type Holding, type OwnerCell } from '../../queries/stock';
 import { AreaPicker, useAreas, useStock } from '../AreaPicker';
 import { areaOf, type Areas, type AreaSearch } from '../areas';
-import { cellsIn, compared, councilsOf, sameIn, share, shareRows, sumBy } from '../cells';
+import { cellsIn, compared, councilsOf, rankOf, sameIn, share, shareRows, sumBy } from '../cells';
 import { Bars, type BarRow } from '../charts';
 import { total } from '../dwellings';
 import { dwellingCount } from '../lists';
@@ -60,16 +60,16 @@ const USES: { key: Use; name: string; about?: string }[] = [
   { key: 'own', name: 'Lived in by the owner', about: 'The owner claims the tax exemption for living there, votes there, or gets the tax bill there.' },
   { key: 'onsite', name: "Beside the owner's home", about: "On a parcel where the owner lives in another dwelling: the other half of a duplex, or an accessory dwelling. Some are rented and some are used by family." },
   { key: 'airbnb', name: 'Rented whole on Airbnb', about: 'Listed whole on Airbnb now, whoever owns them, unless the owner lives there.' },
-  { key: 'one', name: 'The owner has just one', about: 'The owner has no other dwelling in the Muni besides their own home. It can be a second home, a rental, a relative’s home, or empty.' },
-  { key: 'small', name: 'The owner has 2 to 9', about: 'The owner has 2 to 9 dwellings in the Muni besides their own home. Most of these are probably rented.' },
-  { key: 'large', name: 'The owner has 10 or more', about: 'The owner has 10 or more dwellings in the Muni besides their own home. Nearly all of these are rented.' },
+  { key: 'one', name: 'Owner has one extra home', about: 'The owner lives somewhere else, and has no other dwelling in the Muni besides their own home. It can be a second home, a rental, a relative’s home, or empty.' },
+  { key: 'small', name: 'Owner has 2 to 9 extra', about: 'The owner has 2 to 9 dwellings in the Muni besides their own home. Most of these are probably rented.' },
+  { key: 'large', name: 'Owner has 10 or more extra', about: 'The owner has 10 or more dwellings in the Muni besides their own home. Nearly all of these are rented.' },
   { key: 'public', name: 'Public or nonprofit owner', about: 'Such as Cook Inlet Housing, the Alaska Housing Finance Corporation, NeighborWorks or a church.' },
   { key: 'unknown', name: 'Owner not named' },
 ];
 const usesOf = (c: OwnerCell): Partial<Record<Use, number>> => ({ own: c.own, airbnb: c.listed, [c.kind]: c.dwellings - c.own - c.listed });
 
 const PLACES: { key: OwnerCell['place']; name: string; about?: string }[] = [
-  { key: 'here', name: 'On the parcel' },
+  { key: 'here', name: 'On the same property', about: 'In the dwelling itself, or in another one on the same parcel, such as the other half of a duplex. So this is more than the share that owners live in.' },
   { key: 'neighborhood', name: 'In the same neighborhood' },
   { key: 'muni', name: 'Elsewhere in the Muni' },
   { key: 'alaska', name: 'Elsewhere in Alaska' },
@@ -89,6 +89,7 @@ const Figures: FC<{ cells: OwnerCell[]; areas: Areas }> = ({ cells, areas }) => 
   const large = (c: OwnerCell) => usesOf(c).large ?? 0;
   const uses = shareRows(cells, areas, USES, usesOf, { of: 'dwellings' });
   const only = uses.find((u) => u.key === 'one');
+  const airbnb = uses.find((u) => u.key === 'airbnb');
   const rented = total(uses.filter((u) => u.key === 'small' || u.key === 'large'), (u) => u.value);
   return (
     <>
@@ -99,7 +100,7 @@ const Figures: FC<{ cells: OwnerCell[]; areas: Areas }> = ({ cells, areas }) => 
         <Stat value={share(shareOf(mine, large))} label="of dwellings belong to a landlord with 10 or more" note={beside(large)} />
       </Stats>
       <p className="text-muted-foreground mt-6 max-w-3xl text-sm leading-relaxed">
-        The Muni records who owns each property, but not who lives there or what the owner does with it. We work that out by comparing its records with voter registrations and Airbnb listings.{' '}
+        The Muni records who owns each property, but not who lives there or what the owner does with it. We work that out by comparing its records with voter registrations and Airbnb listings. This report shows only totals, not individual homes or people.{' '}
         <InfoDialog title="How do we know who the owners are?" className="-my-2 align-middle">
           <HowWeKnow />
         </InfoDialog>
@@ -107,22 +108,22 @@ const Figures: FC<{ cells: OwnerCell[]; areas: Areas }> = ({ cells, areas }) => 
       <Part
         id="who"
         title="Who are the owners?"
-        lead="Who does your neighborhood belong to: the people who live in it, a landlord with one rental, a company with hundreds, or someone who comes up for the weekend?"
+        lead="Who does your neighborhood belong to: the people who live in it, a landlord with one rental, a company with hundreds, or someone who comes for the weekend?"
         info={<HowWeKnow />}
         answer={
           <>
             <p>
-              In {here.name}, {share(shareOf(mine, own))} of dwellings have their owner living in them.{there && theirs && compared(there, share(shareOf(theirs, own)))} Another {share(rented)} of the dwellings in {here.name} belong to owners who have two or more besides their own home, and are probably rented out.
+              In {here.name}, {share(shareOf(mine, own))} of dwellings have their owner living in them.{there && theirs && compared(there, share(shareOf(theirs, own)))} Another {share(rented)} of the dwellings in {here.name} belong to owners who have two or more besides the home they live in, and are probably rented out.{airbnb && ` And ${airbnb.text} are rented whole on Airbnb, whoever owns them.`}
             </p>
             {only && (
               <p>
-                For {only.text} of dwellings, the owner lives somewhere else and has no other in the Muni besides their own home.{there && compared(there, share(only.other ?? 0))} No public record says how each of those is used. Some are second homes, some are rented by the month or by the season, and some stand empty.
+                Then there are the {only.text} of dwellings that belong to someone who lives somewhere else and owns just this one extra home in the Muni.{there && compared(there, share(only.other ?? 0))} No public record says how each of those is used. They may be second homes, be rented by the month or by the season, or stand empty.
               </p>
             )}
           </>
         }
       >
-        <Chart title={`Share of the dwellings in ${here.name}, by what kind of owner they have`} note="How many an owner has counts every dwelling of theirs in the Muni besides their own home.">
+        <Chart title={`Share of the dwellings in ${here.name}, by what kind of owner they have`} note="Extra homes are everything an owner has in the Muni, except the home they live in.">
           <Bars rows={uses} other={sameIn(there)} />
         </Chart>
       </Part>
@@ -160,14 +161,14 @@ const Where: FC<{ cells: OwnerCell[]; areas: Areas }> = ({ cells, areas }) => {
       answer={
         <p>
           For {share(near)} of the dwellings in {here.name}, the owner lives on the same <ParcelTip /> or in the same neighborhood.{there && compared(there, share(theirNear))}
-          {muni && outside && ` Leaving out those whose owner lives on the parcel, ${muni.text} belong to someone who lives elsewhere in the Muni, and ${outside.text} to someone outside Alaska.`}
+          {muni && outside && ` Look only at those without the owner on the property: ${muni.text} belong to someone who lives elsewhere in the Muni, and ${outside.text} to someone outside Alaska.`}
         </p>
       }
     >
       <Chart title={`Share of the dwellings in ${here.name}, by where the owner lives`}>
         <Bars rows={all} other={sameIn(there)} />
       </Chart>
-      <Chart title="The same, leaving out dwellings whose owner lives on the parcel">
+      <Chart title="Only dwellings without the owner on the property, by where the owner lives">
         <Bars rows={away} other={sameIn(there)} />
       </Chart>
     </Part>
@@ -178,7 +179,7 @@ const Where: FC<{ cells: OwnerCell[]; areas: Areas }> = ({ cells, areas }) => {
 const WAYS = [
   { key: 'airbnb', name: 'Rented to visitors', about: 'The whole house is listed on Airbnb now. Houses only on other sites are not counted here.' },
   { key: 'voted', name: 'Probably lived in', about: 'Someone is registered to vote there, so it is probably someone’s main home, such as a tenant or a relative of the owner.' },
-  { key: 'unclear', name: 'No one votes there', about: 'It may be a second home, stand empty, or be rented to tenants who are not registered at that address. The records don’t say which.' },
+  { key: 'unclear', name: 'No voter: use unknown', about: 'No one is registered to vote there. It may be a second home, stand empty, or be rented to tenants who are not registered at that address. The records don’t say which.' },
 ] as const;
 
 /** What owners' places say about which houses are lived in. */
@@ -202,7 +203,7 @@ const Second: FC<{ cells: OwnerCell[]; areas: Areas }> = ({ cells, areas }) => {
         name: label,
         value: a.voted / a.houses,
         text: share(a.voted / a.houses),
-        note: `${int(a.houses)} houses`,
+        note: `${int(a.voted)} of ${int(a.houses)} houses`,
         other,
         tip: `Someone is registered to vote at ${int(a.voted)} of these ${int(a.houses)} houses in ${here.name}, or ${share(a.voted / a.houses)}.${compared(there, other === undefined ? null : share(other))}`,
       },
@@ -254,16 +255,16 @@ const Second: FC<{ cells: OwnerCell[]; areas: Areas }> = ({ cells, areas }) => {
       }
       answer={
         <p>
-          Of the {int(sum(a))} houses in {here.name} whose owner lives somewhere else, {airbnb.text} are rented whole on Airbnb. Another {voted.text} have someone registered to vote there, so they are probably someone's main home, such as a tenant's. At the other {unclear.text}, no one is registered: some are second homes, some
-          stand empty, and some have tenants who don't vote there.{there && compared(there, unclear.other === undefined ? null : share(unclear.other), 'that last share is')}
-          {muni && muni.other !== undefined && muni.value < muni.other / 2 && ` So many without a voter suggests that second homes are common in ${here.name}, and year-round rentals of houses are not.`}
+          Of the {int(sum(a))} houses in {here.name} whose owner lives somewhere else, {airbnb.text} are rented whole on Airbnb. Another {voted.text} have someone registered to vote there, so they are probably someone's main home, such as a tenant's. At the other {unclear.text}, no one is registered. Those may be second homes, stand empty, or have people living there
+          who are registered somewhere else or not at all.{there && compared(there, unclear.other === undefined ? null : share(unclear.other), 'that last share is')}
+          {muni && muni.other !== undefined && muni.value < muni.other / 2 && ` Second homes are probably part of the reason, but voter records miss many people: even among the houses in ${here.name} that the owner lives in, ${share(1 - lived.value)} have no one registered. So we can't say how many are second homes.`}
         </p>
       }
     >
-      <Chart title={`What becomes of the houses in ${here.name} whose owner lives somewhere else`}>
+      <Chart title={`How houses in ${here.name} are used when the owner lives somewhere else`}>
         <Bars rows={ways} other={sameIn(there)} />
       </Chart>
-      <Chart title={`Share of houses in ${here.name} where someone is registered to vote, by where the owner lives`}>
+      <Chart title={`Share of houses in ${here.name} where someone is registered to vote, by where the owner lives`} note="Houses on Airbnb are left out, even if the owner lives there, so there are fewer here than in other charts.">
         <Bars rows={bars} max={1} other={sameIn(there)} />
       </Chart>
     </Part>
@@ -272,10 +273,10 @@ const Second: FC<{ cells: OwnerCell[]; areas: Areas }> = ({ cells, areas }) => {
 const lowerPlace: Record<string, string> = { neighborhood: 'in the neighborhood', muni: 'elsewhere in the Muni', alaska: 'elsewhere in Alaska', outside: 'outside Alaska' };
 
 const HOLDINGS: { size: Holding['size']; name: string }[] = [
-  { size: 1, name: 'One dwelling' },
-  { size: 2, name: '2 to 9 dwellings' },
-  { size: 10, name: '10 to 49 dwellings' },
-  { size: 50, name: '50 or more dwellings' },
+  { size: 1, name: 'One extra home' },
+  { size: 2, name: '2 to 9' },
+  { size: 10, name: '10 to 49' },
+  { size: 50, name: '50 or more' },
 ];
 
 const Large: FC<{ areas: Areas }> = ({ areas: { here, there } }) => {
@@ -322,7 +323,7 @@ const Large: FC<{ areas: Areas }> = ({ areas: { here, there } }) => {
           {owners > 0
             ? `Leave out the homes owners live in, and ${int(all)} privately owned dwellings remain in ${here.name}. Of those, ${share(total(big, (h) => h.dwellings) / all)} belong to just ${int(owners)} ${owners === 1 ? 'owner who has' : 'owners who each have'} 10 or more in the Muni.`
             : `No private owner of a dwelling in ${here.name} has 10 or more in the Muni.`}{' '}
-          {share((rows.find((h) => h.size === 1)?.dwellings ?? 0) / all)} belong to someone who has only that one.{theirAll > 0 && compared(there, `${share(total(others.filter((h) => h.size >= 10), (h) => h.dwellings) / theirAll)} belong to owners with 10 or more, and ${share((others.find((h) => h.size === 1)?.dwellings ?? 0) / theirAll)} to someone who has only that one`, '')}
+          {share((rows.find((h) => h.size === 1)?.dwellings ?? 0) / all)} belong to someone who has just that one extra home, on Airbnb or not.{theirAll > 0 && compared(there, `${share(total(others.filter((h) => h.size >= 10), (h) => h.dwellings) / theirAll)} belong to owners with 10 or more, and ${share((others.find((h) => h.size === 1)?.dwellings ?? 0) / theirAll)} to someone with just one`, '')}
         </p>
       }
     >
@@ -390,7 +391,7 @@ const Years: FC<{ cells: OwnerCell[]; areas: Areas }> = ({ cells, areas }) => {
       info={<p>This counts from the date of the newest deed the Muni has. A deed is also recorded when an owner moves a home into a trust or a company, or adds a spouse, so some have owned longer than this shows.</p>}
       answer={
         <p>
-          In {here.name}, {share(total(recent, (r) => r.value))} of dwellings have a <DeedTip /> less than five years old, so they probably changed hands in that time.{there && compared(there, share(total(recent, (r) => r.other ?? 0)))}{longest && ` Another ${longest.text} have had none for 20 years or more.`}
+          In {here.name}, {share(total(recent, (r) => r.value))} of dwellings have a <DeedTip /> less than five years old, so in that time they were probably sold, given away or put in a trust.{there && compared(there, share(total(recent, (r) => r.other ?? 0)))}{longest && ` Another ${longest.text} have had no new deed for 20 years or more.`}
         </p>
       }
     >
@@ -419,7 +420,7 @@ const Buildings: FC<{ cells: OwnerCell[]; areas: Areas }> = ({ cells, areas }) =
           name: type,
           value: own / n,
           text: share(own / n),
-          note: dwellingCount(n),
+          note: `${int(own)} of ${int(n)}`,
           other,
           tip: `An owner lives in ${int(own)} of the ${int(n)} dwellings of this kind in ${here.name}, or ${share(own / n)}.${compared(there, other === undefined ? null : share(other))}`,
         },
@@ -434,11 +435,11 @@ const Buildings: FC<{ cells: OwnerCell[]; areas: Areas }> = ({ cells, areas }) =
     <Part
       id="buildings"
       title="Which kinds do owners live in?"
-      lead="Are houses mostly lived in by their owners, and condos mostly rented out?"
+      lead="Are owners more likely to live in a house or in a condo?"
       answer={
         <p>
           {house && condo
-            ? `Owners live in ${house.text} of the single-family houses in ${here.name} and ${condo.text} of the condos.`
+            ? `Owners live in ${house.text} of the single-family houses in ${here.name} and ${condo.text} of the condos. The rest may be rented, second homes or empty.`
             : `Owners most often live in this kind in ${here.name}: ${top.name} (${top.text}).`}{' '}
           In a duplex or an apartment building, an owner can live in only one of the dwellings.
         </p>
@@ -454,7 +455,7 @@ const Buildings: FC<{ cells: OwnerCell[]; areas: Areas }> = ({ cells, areas }) =
 const MEASURES = [
   { value: 'own', label: 'Lived in by owner', of: (c: OwnerCell) => c.own, says: 'have their owner living in them' },
   { value: 'outside', label: 'Outside Alaska', of: (c: OwnerCell) => (c.place === 'outside' ? c.dwellings : 0), says: 'belong to an owner outside Alaska' },
-  { value: 'one', label: 'Just one', of: (c: OwnerCell) => usesOf(c).one ?? 0, says: 'belong to an owner who has just that one in the Muni besides their own home' },
+  { value: 'one', label: 'One extra home', of: (c: OwnerCell) => usesOf(c).one ?? 0, says: 'belong to an owner who has just that one in the Muni besides their own home' },
   { value: 'large', label: '10 or more', of: (c: OwnerCell) => usesOf(c).large ?? 0, says: 'belong to an owner with 10 or more' },
   { value: 'airbnb', label: 'Airbnb', of: (c: OwnerCell) => c.listed, says: 'are rented whole on Airbnb' },
 ] as const;
@@ -486,7 +487,7 @@ const Neighborhoods: FC<{ cells: OwnerCell[]; areas: Areas }> = ({ cells, areas:
       info={<p>The neighborhoods are the Muni's community councils. Those with fewer than {FEWEST} dwellings are not shown.</p>}
       answer={
         <p>
-          In {areaOf(ALL).name}, {share(all)} of dwellings {measure.says}. {rows[0].name} has the highest share, {rows[0].text}.{place >= 0 && ` ${here.label}, at ${rows[place]!.text}, is number ${place + 1} of ${rows.length} from the top.`} For the dwellings on Airbnb,{' '}
+          In {areaOf(ALL).name}, {share(all)} of dwellings {measure.says}. {rows[0].name} has the highest share, {rows[0].text}.{place >= 0 && ` ${here.label}, at ${rows[place]!.text}, is ${rankOf(place, rows.length)}.`} For the dwellings on Airbnb,{' '}
           <Link to={OWNERS_REPORT_PAGE} className="text-foreground underline underline-offset-2">
             who owns short-term rentals?
           </Link>{' '}

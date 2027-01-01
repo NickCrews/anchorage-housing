@@ -29,6 +29,13 @@ export const councilsOf = <C extends Cell>(cells: C[], amount: (c: C) => number)
 /** A share as a percent, with a decimal where a whole one would hide the difference. */
 export const share = (n: number) => (Number.isNaN(n) ? '—' : n !== 0 && Math.abs(n) < 0.095 ? `${(100 * n).toFixed(1)}%` : pct1(n));
 
+/** `28th highest of 35`, for the place of a row in a list sorted from the highest. */
+export function rankOf(index: number, of: number): string {
+  const n = index + 1;
+  const end = n % 100 >= 11 && n % 100 <= 13 ? 'th' : ({ 1: 'st', 2: 'nd', 3: 'rd' }[n % 10] ?? 'th');
+  return n === 1 ? `highest of ${of}` : `${n}${end} highest of ${of}`;
+}
+
 /** `Condos`, `condos`: a name inside a sentence. */
 export const lower = (name: string) => name.charAt(0).toLowerCase() + name.slice(1);
 

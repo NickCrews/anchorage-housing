@@ -14,8 +14,22 @@ export const LEVIES: { key: string; name: string; mills: (d: District) => number
   { key: 'areawide', name: 'Everything the whole Muni shares', mills: () => AREAWIDE_MILLS },
 ];
 
+export interface Levied {
+  key: string;
+  name: string;
+  dollars: number;
+  mills: number;
+}
+
+/** The tax district that holds nearly all of some property's taxable value, if one does. */
+export function mainDistrict(cells: Pick<TaxCell, 'district' | 'taxable'>[]): District | null {
+  const all = total(cells, (c) => c.taxable);
+  const id = cells.toSorted((a, b) => b.taxable - a.taxable)[0]?.district;
+  return id != null && DISTRICTS[id] && total(cells.filter((c) => c.district === id), (c) => c.taxable) > 0.9 * all ? DISTRICTS[id] : null;
+}
+
 /** What some property pays for each levy in a year, and the rate that comes to over all of it. Property in a district we have no rates for is left out. */
-export function levied(cells: Pick<TaxCell, 'district' | 'taxable'>[]): { key: string; name: string; dollars: number; mills: number }[] {
+export function levied(cells: Pick<TaxCell, 'district' | 'taxable'>[]): Levied[] {
   const known = cells.flatMap((c) => (c.district !== null && DISTRICTS[c.district] ? [{ taxable: c.taxable, district: DISTRICTS[c.district]! }] : []));
   const base = total(known, (c) => c.taxable);
   return LEVIES.map(({ key, name, mills }) => {

@@ -71,6 +71,7 @@ export const Bars: FC<{ rows: BarRow[]; max?: number; mark?: { value: number; na
   const { shown, more } = useFirst(rows);
   return (
     <div>
+      {other && <OtherKey>{other}</OtherKey>}
       {shown.map((row) => (
         <div key={row.key} className={rowClass}>
           <Name row={row} />
@@ -95,7 +96,6 @@ export const Bars: FC<{ rows: BarRow[]; max?: number; mark?: { value: number; na
           <span className="bg-foreground h-3.5 w-0.5" /> {mark.name}
         </p>
       )}
-      {other && <OtherKey>{other}</OtherKey>}
     </div>
   );
 };
@@ -103,7 +103,7 @@ export const Bars: FC<{ rows: BarRow[]; max?: number; mark?: { value: number; na
 /** Where an amount to compare with falls on a row. */
 const OtherMark: FC<{ left: string }> = ({ left }) => <span className="ring-background absolute -inset-y-1 w-1 -translate-x-1/2 rounded-full ring-1" style={{ left, background: ORANGE }} />;
 const OtherKey: FC<{ children: ReactNode }> = ({ children }) => (
-  <p className="text-muted-foreground mt-2 text-xs">
+  <p className="text-muted-foreground mb-2 text-xs">
     <Key mark={<span className="h-4 w-1 rounded-full" style={{ background: ORANGE }} />}>{children}</Key>
   </p>
 );
@@ -126,6 +126,7 @@ export const Spans: FC<{ rows: SpanRow[]; other?: string }> = ({ rows, other }) 
   const { shown, more } = useFirst(rows);
   return (
     <div>
+      {other && <OtherKey>{other}</OtherKey>}
       {shown.map((row) => (
         <div key={row.key} className={rowClass}>
           <Name row={row} />
@@ -145,7 +146,6 @@ export const Spans: FC<{ rows: SpanRow[]; other?: string }> = ({ rows, other }) 
         </div>
       ))}
       {more}
-      {other && <OtherKey>{other}</OtherKey>}
     </div>
   );
 };

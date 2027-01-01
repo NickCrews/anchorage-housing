@@ -182,8 +182,8 @@ describe('the figures of the tax report', () => {
   });
   it('list what is taxed the most, other than homes', async () => {
     const top = await site.read(topParcelsSql(OAK));
-    expect(top.map((t) => t.parcel_id)).toEqual([id(13), id(14), id(15)]);
-    expect(top[0]!.share).toBeCloseTo(600_000 / 2_815_000);
+    expect(top.map((t) => t.parcel_id)).toEqual([id(15)]);
+    expect(top[0]!.share).toBeCloseTo(90_000 / 2_815_000);
   });
   it('find a parcel by address or id, and others like it', async () => {
     expect((await site.read(findParcelsSql('oak'))).length).toBe(0);

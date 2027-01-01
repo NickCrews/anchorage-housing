@@ -1,7 +1,7 @@
-import { sqlLiteral } from '@anchorage-housing/utils/sql';
+import { sqlList, sqlLiteral } from '@anchorage-housing/utils/sql';
 
 import type { Query } from './database';
-import type { OwnerCell } from './stock';
+import { HOME_CLASSES, type OwnerCell } from './stock';
 
 /** What property in the Muni is worth to the tax collector, from the `stock_*` tables (`stock.ts`). */
 
@@ -90,7 +90,7 @@ export const COUNCIL_AVERAGES_SQL: Query<Pick<AverageHouse, 'houses' | 'land' | 
 export const topParcelsSql = (where: string): Query<{ parcel_id: string; address: string | null; land_use: string | null; taxable: number; share: number }> => `
   WITH taxed AS (SELECT parcel_id, address, class, land_use, taxable, taxable / (sum(taxable) OVER ())::DOUBLE AS share FROM stock_values WHERE taxable > 0 AND (${where}))
   SELECT parcel_id, CASE WHEN address NOT LIKE '%UNKNOWN%' THEN address END AS address, land_use, taxable, share
-  FROM taxed WHERE class NOT IN ('Houses', 'Condos', 'Duplexes to fourplexes') ORDER BY taxable DESC, parcel_id LIMIT 10`;
+  FROM taxed WHERE class NOT IN ${sqlList([...HOME_CLASSES])} ORDER BY taxable DESC, parcel_id LIMIT 10`;
 
 /** One parcel, with what it is compared by. */
 export interface Taxed {
