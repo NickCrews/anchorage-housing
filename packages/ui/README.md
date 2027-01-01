@@ -46,10 +46,11 @@ there.
 
 ## The logo
 
-`public/favicon.svg` is the logo, in the browser tab and the header: a house
-holding an A whose crossbar is the arms of an anchor. Its blue is the site's
-primary color. `public/apple-touch-icon.png` is the same on white, 180 pixels
-square, for phones' home screens; render it again when the logo changes.
+`public/logo.svg` is the logo, in the header: a navy house with eaves, holding a
+ship's anchor. `public/favicon.svg` is the same with a heavier anchor, to stay
+clear at the size of a browser tab. `public/apple-touch-icon.png` is the logo on
+white, 180 pixels square, for phones' home screens; render it again when the
+logo changes.
 
 ## The method pages
 

@@ -13,7 +13,7 @@ export const SiteHeader: FC = () => {
   return (
     <header className="bg-background flex h-12 w-full shrink-0 items-center gap-4 border-b px-4 text-sm sm:gap-6 lg:px-8">
       <Link to="/" className="flex items-center gap-2 font-semibold whitespace-nowrap">
-        <img src="/favicon.svg" alt="" className="size-6" />
+        <img src="/logo.svg" alt="" className="size-6" />
         <span className="sm:hidden">Home</span>
         <span className="hidden sm:inline">Anchorage Housing</span>
       </Link>
