@@ -5,30 +5,20 @@ import { median } from '@anchorage-housing/price-model/prepare';
 
 import { int, money, pct1 } from '../format';
 import { COLOR, Segmented } from '../components/ui';
+import { Bars, type BarRow } from '../reports/charts';
+import { BLUE, GREY } from '../reports/colors';
 import type { Fitted } from './model';
 
 const GRAY = 'hsl(215 16% 47%)';
 
-/** Labeled bars of one measure. */
-const Bars: FC<{ rows: { label: string; value: number; shown: string; ours?: boolean; note?: string }[]; most?: number }> = ({ rows, most }) => {
-  const top = most ?? Math.max(...rows.map((r) => r.value));
-  return (
-    <ul className="space-y-3 text-sm">
-      {rows.map((r) => (
-        <li key={r.label} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] items-center gap-3">
-          <span className={r.ours ? 'font-medium' : undefined}>
-            {r.label}
-            {r.note && <span className="text-muted-foreground block text-xs font-normal">{r.note}</span>}
-          </span>
-          <span className="flex items-center gap-2 text-xs tabular-nums">
-            <span className="h-4 rounded-r transition-all duration-300 motion-reduce:transition-none" style={{ width: `${(84 * r.value) / top}%`, minWidth: 2, background: r.ours ? COLOR.primary : COLOR.blocked }} aria-hidden />
-            {r.shown}
-          </span>
-        </li>
-      ))}
-    </ul>
-  );
-};
+/** A bar named by what it measures, in gray unless it is ours. */
+const bar = (name: string, value: number, text: string, { isOurs = false, note, tip }: { isOurs?: boolean; note?: string; tip?: string } = {}): BarRow => ({
+  key: name,
+  name,
+  isPicked: isOurs,
+  color: isOurs ? BLUE : GREY,
+  marks: [{ value, text, note, tip: tip ?? (note && `From ${note}.`) }],
+});
 
 /** A made-up post, what is read from it, and what the Muni's record of the address adds. */
 export const ReadPost: FC = () => {
@@ -90,9 +80,9 @@ export const Kept: FC<{ fitted: Fitted }> = ({ fitted: { evaluation, misses } })
       <p className="text-muted-foreground mb-3 text-xs">Places offered for rent in the posts we have collected</p>
       <Bars
         rows={[
-          ...dropped.map(([reason, n]) => ({ label: DROPPED[reason] ?? reason, value: n, shown: int(n) })),
-          { label: 'Used', value: evaluation.rent.model.n, shown: int(evaluation.rent.model.n), ours: true },
-          { label: '…of those, matched to a parcel', value: misses.parcel.length, shown: int(misses.parcel.length), ours: true },
+          ...dropped.map(([reason, n]) => bar(DROPPED[reason] ?? reason, n, int(n))),
+          bar('Used', evaluation.rent.model.n, int(evaluation.rent.model.n), { isOurs: true }),
+          bar('…of those, matched to a parcel', misses.parcel.length, int(misses.parcel.length), { isOurs: true }),
         ]}
       />
     </div>
@@ -114,14 +104,8 @@ export const Ladder: FC<{ fitted: Fitted }> = ({ fitted: { ladder, evaluation } 
     <p className="text-muted-foreground mb-3 text-xs">Typical miss on rents, for the {int(evaluation.rent.modelOnParcels.n)} posts matched to a parcel. Shorter is better.</p>
     <Bars
       rows={[
-        ...ladder.map((s) => ({ label: STEPS[s.step], value: s.error, shown: pct1(s.error) })),
-        {
-          label: 'The full model',
-          note: `all the post says, learned from all ${int(evaluation.rent.model.n)} posts`,
-          value: evaluation.rent.modelOnParcels.medianAbsPctError,
-          shown: pct1(evaluation.rent.modelOnParcels.medianAbsPctError),
-          ours: true,
-        },
+        ...ladder.map((s) => bar(STEPS[s.step], s.error, pct1(s.error))),
+        bar('The full model', evaluation.rent.modelOnParcels.medianAbsPctError, pct1(evaluation.rent.modelOnParcels.medianAbsPctError), { isOurs: true, tip: `It uses all the post says, and learned from all ${int(evaluation.rent.model.n)} posts.` }),
       ]}
     />
   </div>
@@ -206,12 +190,12 @@ export const Compared: FC<{ fitted: Fitted }> = ({ fitted: { evaluation: e } }) 
     <p className="text-muted-foreground mb-3 text-xs">Typical miss on prices the model had not seen. Shorter is better.</p>
     <Bars
       rows={[
-        ...(e.rent.hudFmr ? [{ label: "Rent: HUD's Fair Market Rent", value: e.rent.hudFmr.medianAbsPctError, shown: pct1(e.rent.hudFmr.medianAbsPctError) }] : []),
-        { label: 'Rent: the middle one with as many bedrooms', value: e.rent.bedroomMedian.medianAbsPctError, shown: pct1(e.rent.bedroomMedian.medianAbsPctError) },
-        { label: 'Rent: our model', note: `${int(e.rent.model.n)} posts`, value: e.rent.model.medianAbsPctError, shown: pct1(e.rent.model.medianAbsPctError), ours: true },
-        { label: '…when the post is matched to a parcel', note: `${int(e.rent.modelOnParcels.n)} posts`, value: e.rent.modelOnParcels.medianAbsPctError, shown: pct1(e.rent.modelOnParcels.medianAbsPctError), ours: true },
-        ...(e.rent.parcelOnly ? [{ label: "…knowing only the Muni's record", note: `${int(e.rent.parcelOnly.n)} posts`, value: e.rent.parcelOnly.medianAbsPctError, shown: pct1(e.rent.parcelOnly.medianAbsPctError), ours: true }] : []),
-        { label: 'Sale price: our model', note: `${int(e.sale.model.n)} posts`, value: e.sale.model.medianAbsPctError, shown: pct1(e.sale.model.medianAbsPctError), ours: true },
+        ...(e.rent.hudFmr ? [bar("Rent: HUD's Fair Market Rent", e.rent.hudFmr.medianAbsPctError, pct1(e.rent.hudFmr.medianAbsPctError))] : []),
+        bar('Rent: the middle one with as many bedrooms', e.rent.bedroomMedian.medianAbsPctError, pct1(e.rent.bedroomMedian.medianAbsPctError)),
+        bar('Rent: our model', e.rent.model.medianAbsPctError, pct1(e.rent.model.medianAbsPctError), { isOurs: true, note: `${int(e.rent.model.n)} posts` }),
+        bar('…when the post is matched to a parcel', e.rent.modelOnParcels.medianAbsPctError, pct1(e.rent.modelOnParcels.medianAbsPctError), { isOurs: true, note: `${int(e.rent.modelOnParcels.n)} posts` }),
+        ...(e.rent.parcelOnly ? [bar("…knowing only the Muni's record", e.rent.parcelOnly.medianAbsPctError, pct1(e.rent.parcelOnly.medianAbsPctError), { isOurs: true, note: `${int(e.rent.parcelOnly.n)} posts` })] : []),
+        bar('Sale price: our model', e.sale.model.medianAbsPctError, pct1(e.sale.model.medianAbsPctError), { isOurs: true, note: `${int(e.sale.model.n)} posts` }),
       ]}
     />
   </div>

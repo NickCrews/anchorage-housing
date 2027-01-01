@@ -2,8 +2,9 @@ import { EAGLE_RIVER_COUNCILS } from '@anchorage-housing/booking-model/estimates
 import { sqlList, sqlLiteral } from '@anchorage-housing/utils/sql';
 
 import { ALL, inArea, LARGE_AREAS } from '../owners/figures';
+import { SERIES_COLORS } from './colors';
 
-/** The part of the Muni a report is about, and the part it is compared with, as a link holds them. */
+/** The part of the Muni a report is about, and the parts it is compared with, as a link holds them: `vs` has commas between. */
 export interface AreaSearch {
   area?: string;
   vs?: string;
@@ -42,20 +43,33 @@ const restOf = (here: Area): Area => ({ id: REST, label: 'Rest of the Muni', nam
 
 export interface Areas {
   here: Area;
-  /** Null when nothing is compared. */
-  there: Area | null;
+  /** Those it is compared with, in the order charts show them. None when nothing is compared. */
+  others: Area[];
 }
+
+/** As many as a chart has colors for, beside `here`. */
+export const MOST_OTHERS = SERIES_COLORS.length - 1;
+
+/** What an area is compared with when a link doesn't say. */
+const usual = (area: string) => (area === ALL ? [] : [REST]);
 
 /** The areas a link asks for. What it names that is not one of `councils` or a larger area is ignored, since a link may be old or typed by hand. */
 export function areasOf({ area = ALL, vs }: AreaSearch, councils: string[]): Areas {
   const known = (id: string) => LARGE_AREAS.some((a) => a.id === id) || councils.includes(id);
   const here = areaOf(known(area) ? area : ALL);
-  const there = vs === NONE ? null : vs && vs !== here.id && known(vs) ? areaOf(vs) : here.id === ALL ? null : restOf(here);
-  return { here, there };
+  const asked = [...new Set(vs?.split(','))].filter((id) => id !== here.id && (known(id) || (id === REST && here.id !== ALL)));
+  const ids = vs === NONE ? [] : asked.length > 0 ? asked.slice(0, MOST_OTHERS) : usual(here.id);
+  return { here, others: ids.map((id) => (id === REST ? restOf(here) : areaOf(id))) };
 }
 
-/** The link to an area and what it is compared with, without what goes without saying. */
-export const searchOf = (area: string, vs: string | null): AreaSearch => ({
-  ...(area === ALL ? {} : { area }),
-  ...(vs === area || vs === REST || (vs === null && area === ALL) ? {} : { vs: vs ?? NONE }),
-});
+/** The link to an area and those it is compared with, without what goes without saying. */
+export function searchOf(area: string, vs: string[]): AreaSearch {
+  const others = vs.filter((id) => id !== area && !(id === REST && area === ALL)).join(',');
+  return {
+    ...(area === ALL ? {} : { area }),
+    ...(others === usual(area).join(',') ? {} : { vs: others || NONE }),
+  };
+}
+
+/** The areas' names as a chart's groups, for a chart with a mark for each. */
+export const namesOf = ({ here, others }: Areas): string[] => [here, ...others].map((a) => a.label);

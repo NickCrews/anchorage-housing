@@ -9,7 +9,8 @@ import { DwellingTip } from '../../owners/Tips';
 import { guestNightsSql } from '../../queries/dwellings';
 import { useQuery } from '../../records/sql';
 import { useRoomStore } from '../../store';
-import { Bars, BLUE, Columns, GREY, ORANGE, Split } from '../charts';
+import { Bars, Columns, Split } from '../charts';
+import { BLUE, GREY, ORANGE } from '../colors';
 import { Covered } from '../Covered';
 import { moneyBy, total, type Listed, type Listings } from '../dwellings';
 import { useDwellings, useMonths } from '../useDwellings';
@@ -195,10 +196,7 @@ const Money: FC<{ dwellings: Listed[]; months: Parameters<typeof MoneyMonths>[0]
           rows={places.map((p) => ({
             key: p.key,
             name: LIVES[p.key],
-            value: p.share,
-            text: pct1(p.share),
-            note: dwellingCount(p.dwellings.length),
-            tip: `${dwellingCount(p.dwellings.length)}, ${pct1(p.dwellings.length / dwellings.length)} of them, bring in ${pct1(p.share)} of the money.`,
+            marks: [{ value: p.share, text: pct1(p.share), note: dwellingCount(p.dwellings.length), tip: `${dwellingCount(p.dwellings.length)}, ${pct1(p.dwellings.length / dwellings.length)} of them, bring in ${pct1(p.share)} of the money.` }],
             dwellings: p.dwellings,
           }))}
         />
@@ -233,8 +231,8 @@ const Housing: FC<{ data: Listings }> = ({ data: { dwellings, owners } }) => {
       <Chart title="Share of all dwellings in the Muni">
         <Bars
           rows={[
-            { key: 'listed', name: 'Listed on Airbnb', value: dwellings.length / stock, text: share(dwellings.length), note: dwellingCount(dwellings.length), tip: `${int(dwellings.length)} of ${int(stock)} dwellings have an active listing, for the whole place or a room.`, dwellings },
-            { key: 'mainly', name: 'Mainly a short-term rental', value: mainly.length / stock, text: share(mainly.length), note: dwellingCount(mainly.length), tip: `${int(mainly.length)} of ${int(stock)} dwellings are often open to visitors, and often booked.`, dwellings: mainly },
+            { key: 'listed', name: 'Listed on Airbnb', marks: [{ value: dwellings.length / stock, text: share(dwellings.length), note: dwellingCount(dwellings.length), tip: `${int(dwellings.length)} of ${int(stock)} dwellings have an active listing, for the whole place or a room.` }], dwellings },
+            { key: 'mainly', name: 'Mainly a short-term rental', marks: [{ value: mainly.length / stock, text: share(mainly.length), note: dwellingCount(mainly.length), tip: `${int(mainly.length)} of ${int(stock)} dwellings are often open to visitors, and often booked.` }], dwellings: mainly },
           ]}
         />
       </Chart>

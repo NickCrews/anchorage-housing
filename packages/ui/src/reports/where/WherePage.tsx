@@ -6,7 +6,7 @@ import { Segmented } from '../../components/ui';
 import { Estimated } from '../../estimates/Estimated';
 import { int, pct1 } from '../../format';
 import { MethodLink } from '../../methods/MethodLink';
-import { FEWEST } from '../../owners/figures';
+import { ALL, FEWEST } from '../../owners/figures';
 import { DwellingTip } from '../../owners/Tips';
 import { REGISTRATIONS_SQL, TYPE_DWELLINGS_SQL, weekdaysSql } from '../../queries/dwellings';
 import { useQuery } from '../../records/sql';
@@ -15,7 +15,9 @@ import { LayerMap } from '../../workspace/LayerMap';
 import type { MapLayer } from '../../workspace/layerStyle';
 import { RECORD_SOURCES } from '../../workspace/sources';
 import { fixedView } from '../../workspace/view';
-import { Bars, BLUE, Columns, GREY, ORANGE, Split, type BarRow } from '../charts';
+import { ranked } from '../cells';
+import { Bars, Columns, Split, type BarRow } from '../charts';
+import { BLUE, GREY, ORANGE } from '../colors';
 import { binned, kindsOf, sizeOf, SIZES, total, type Listed, type Listings } from '../dwellings';
 import { useDwellings } from '../useDwellings';
 import { dwellingCount } from '../lists';
@@ -98,20 +100,23 @@ type Kinds = { key: string; dwellings: Listed[] }[];
 const Neighborhoods: FC<{ data: Listings; councils: Kinds; stock: number }> = ({ data: { dwellings, owners }, councils, stock }) => {
   const [by, setBy] = useState<'share' | 'count'>('share');
   const shareOf = (c: Kinds[number]) => c.dwellings.length / (owners.stock.get(c.key) ?? Infinity);
-  const rows = councils
-    .map((c): BarRow => {
-      const share = shareOf(c);
-      return {
-        key: c.key,
-        name: c.key,
-        value: by === 'share' ? share : c.dwellings.length,
-        text: by === 'share' ? pct(share) : int(c.dwellings.length),
-        note: by === 'share' ? dwellingCount(c.dwellings.length) : `${pct(share)} of dwellings there`,
-        tip: `${int(c.dwellings.length)} of the ${int(owners.stock.get(c.key))} dwellings in ${c.key} are listed on Airbnb.`,
-        dwellings: c.dwellings,
-      };
-    })
-    .sort((a, b) => b.value - a.value);
+  const whole: BarRow = { key: ALL, name: 'Whole Muni', color: GREY, marks: [{ value: dwellings.length / stock, text: pct(dwellings.length / stock), tip: `${int(dwellings.length)} of the Muni's ${int(stock)} dwellings are listed on Airbnb.` }] };
+  const rows = councils.map((c): BarRow => {
+    const share = shareOf(c);
+    return {
+      key: c.key,
+      name: c.key,
+      marks: [
+        {
+          value: by === 'share' ? share : c.dwellings.length,
+          text: by === 'share' ? pct(share) : int(c.dwellings.length),
+          note: by === 'share' ? dwellingCount(c.dwellings.length) : `${pct(share)} of dwellings there`,
+          tip: `${int(c.dwellings.length)} of the ${int(owners.stock.get(c.key))} dwellings in ${c.key}, or ${pct(share)}, are listed on Airbnb.`,
+        },
+      ],
+      dwellings: c.dwellings,
+    };
+  });
   const everything = useMemo(() => boundsOf(dwellings.flatMap(({ lng, lat }) => (lng === null || lat === null ? [] : [{ lng, lat }])), 1000), [dwellings]);
   const densest = councils.toSorted((a, b) => shareOf(b) - shareOf(a)).slice(0, 3);
   return (
@@ -152,7 +157,7 @@ const Neighborhoods: FC<{ data: Listings; councils: Kinds; stock: number }> = ({
             onChange={setBy}
           />
         </div>
-        <Bars rows={rows} mark={by === 'share' ? { value: dwellings.length / stock, name: `The whole Muni, ${pct(dwellings.length / stock)}` } : undefined} />
+        <Bars rows={ranked(by === 'share' ? [...rows, whole] : rows)} />
       </Chart>
     </Part>
   );
@@ -171,7 +176,7 @@ const Buildings: FC<{ dwellings: Listed[]; stock: number }> = ({ dwellings, stoc
   }, [dwellings]);
   const stockOf = new Map(all.map((r) => [String(r.type), Number(r.dwellings)]));
   const shareOf = (t: Kinds[number]) => t.dwellings.length / (stockOf.get(t.key) ?? Infinity);
-  const ranked = types.toSorted((a, b) => shareOf(b) - shareOf(a));
+  const byShare = types.toSorted((a, b) => shareOf(b) - shareOf(a));
   const known = total(together, (t) => t.dwellings.length);
   const most = types[0];
   return (
@@ -185,10 +190,10 @@ const Buildings: FC<{ dwellings: Listed[]; stock: number }> = ({ dwellings, stoc
       }
       answer={
         most &&
-        ranked[0] &&
+        byShare[0] &&
         all.length > 0 && (
           <p>
-            The largest number, {int(most.dwellings.length)}, are {PLURAL[most.key] ?? most.key}. But the type most often used this way is {PLURAL[ranked[0].key] ?? ranked[0].key}: {pct(shareOf(ranked[0]))} of them are listed.
+            The largest number, {int(most.dwellings.length)}, are {PLURAL[most.key] ?? most.key}. But the type most often used this way is {PLURAL[byShare[0].key] ?? byShare[0].key}: {pct(shareOf(byShare[0]))} of them are listed.
           </p>
         )
       }
@@ -196,16 +201,15 @@ const Buildings: FC<{ dwellings: Listed[]; stock: number }> = ({ dwellings, stoc
       {all.length > 0 && (
         <Chart title="Listed dwellings, as a share of all dwellings of the type">
           <Bars
-            mark={{ value: dwellings.length / stock, name: `All types, ${pct(dwellings.length / stock)}` }}
-            rows={ranked.map((t) => ({
-              key: t.key,
-              name: t.key,
-              value: shareOf(t),
-              text: pct(shareOf(t)),
-              note: dwellingCount(t.dwellings.length),
-              tip: `${int(t.dwellings.length)} of the Muni's ${int(stockOf.get(t.key))} dwellings of this type are listed on Airbnb.`,
-              dwellings: t.dwellings,
-            }))}
+            rows={ranked([
+              { key: ALL, name: 'All types', color: GREY, marks: [{ value: dwellings.length / stock, text: pct(dwellings.length / stock), tip: `${int(dwellings.length)} of the Muni's ${int(stock)} dwellings are listed on Airbnb.` }] },
+              ...types.map((t) => ({
+                key: t.key,
+                name: t.key,
+                marks: [{ value: shareOf(t), text: pct(shareOf(t)), note: dwellingCount(t.dwellings.length), tip: `${int(t.dwellings.length)} of the Muni's ${int(stockOf.get(t.key))} dwellings of this type are listed on Airbnb.` }],
+                dwellings: t.dwellings,
+              })),
+            ])}
           />
         </Chart>
       )}
@@ -214,10 +218,14 @@ const Buildings: FC<{ dwellings: Listed[]; stock: number }> = ({ dwellings, stoc
           rows={together.map((t) => ({
             key: t.key,
             name: t.key === TOGETHER[0] ? 'Only one on its parcel' : `${t.key} together`,
-            value: t.dwellings.length / known,
-            text: pct1(t.dwellings.length / known),
-            note: dwellingCount(t.dwellings.length),
-            tip: `Of the listed dwellings on a known parcel, ${pct1(t.dwellings.length / known)} are on one with ${t.key === TOGETHER[0] ? 'no other listed dwelling' : `${t.key} listed dwellings`}.`,
+            marks: [
+              {
+                value: t.dwellings.length / known,
+                text: pct1(t.dwellings.length / known),
+                note: dwellingCount(t.dwellings.length),
+                tip: `Of the listed dwellings on a known parcel, ${int(t.dwellings.length)}, or ${pct1(t.dwellings.length / known)}, are on one with ${t.key === TOGETHER[0] ? 'no other listed dwelling' : `${t.key} listed dwellings`}.`,
+              },
+            ],
             dwellings: t.dwellings,
           }))}
         />
@@ -246,10 +254,7 @@ const Sizes: FC<{ dwellings: Listed[] }> = ({ dwellings }) => {
           rows={sizes.map((s) => ({
             key: s.key,
             name: s.key,
-            value: s.dwellings.length,
-            text: int(s.dwellings.length),
-            note: pct1(s.dwellings.length / dwellings.length),
-            tip: `${int(s.dwellings.length)} of ${int(dwellings.length)} listed dwellings.`,
+            marks: [{ value: s.dwellings.length, text: int(s.dwellings.length), note: pct1(s.dwellings.length / dwellings.length), tip: `${int(s.dwellings.length)} of ${int(dwellings.length)} listed dwellings, or ${pct1(s.dwellings.length / dwellings.length)}.` }],
             dwellings: s.dwellings,
           }))}
         />
@@ -267,8 +272,7 @@ const Use: FC<{ dwellings: Listed[]; councils: Kinds }> = ({ dwellings, councils
   const offered = total(judged, (d) => d.offered!) / judged.length;
   const rows = councils
     .map((c) => ({ ...c, known: c.dwellings.filter((d) => d.mainly === 'Yes' || d.mainly === 'No'), mainly: c.dwellings.filter((d) => d.mainly === 'Yes') }))
-    .filter((c) => c.known.length >= FEWEST)
-    .sort((a, b) => b.mainly.length / b.known.length - a.mainly.length / a.known.length);
+    .filter((c) => c.known.length >= FEWEST);
   return (
     <Part
       id="use"
@@ -302,16 +306,22 @@ const Use: FC<{ dwellings: Listed[]; councils: Kinds }> = ({ dwellings, councils
       <Chart title="Mainly short-term rentals, as a share of the dwellings listed whole in each neighborhood">
         <Bars
           max={1}
-          mark={{ value: mainly.length / known.length, name: `The whole Muni, ${pct1(mainly.length / known.length)}` }}
-          rows={rows.map((c) => ({
-            key: c.key,
-            name: c.key,
-            value: c.mainly.length / c.known.length,
-            text: pct1(c.mainly.length / c.known.length),
-            note: `${int(c.mainly.length)} of ${int(c.known.length)}`,
-            tip: `In ${c.key}, ${int(c.mainly.length)} of ${int(c.known.length)} dwellings listed whole are mainly short-term rentals.`,
-            dwellings: c.mainly,
-          }))}
+          rows={ranked([
+            { key: ALL, name: 'Whole Muni', color: GREY, marks: [{ value: mainly.length / known.length, text: pct1(mainly.length / known.length), tip: `In the whole Muni, ${int(mainly.length)} of ${int(known.length)} dwellings listed whole are mainly short-term rentals.` }] },
+            ...rows.map((c) => ({
+              key: c.key,
+              name: c.key,
+              marks: [
+                {
+                  value: c.mainly.length / c.known.length,
+                  text: pct1(c.mainly.length / c.known.length),
+                  note: `${int(c.mainly.length)} of ${int(c.known.length)}`,
+                  tip: `In ${c.key}, ${int(c.mainly.length)} of ${int(c.known.length)} dwellings listed whole are mainly short-term rentals.`,
+                },
+              ],
+              dwellings: c.mainly,
+            })),
+          ])}
         />
       </Chart>
     </Part>
@@ -335,7 +345,6 @@ const Nights: FC = () => {
       return total(rows, (r) => Number(r.booked)) / total(rows, (r) => Number(r.nights));
     }),
   );
-  const top = Math.max(...shares.flat());
   /** How much likelier a guest is on a Friday or Saturday night than on another. */
   const weekend = (days: number[]) => (days[5]! + days[6]!) / 2 / (total(days.slice(0, 5), (n) => n) / 5) - 1;
   return (
@@ -349,20 +358,16 @@ const Nights: FC = () => {
         </p>
       }
     >
-      <div className="grid gap-8 md:grid-cols-3">
-        {PLACES.map(({ name }, i) => (
-          <Chart key={name} title={name}>
-            <Columns
-              name={`Share of listed nights booked, ${name}`}
-              max={top}
-              height={140}
-              format={pct1}
-              columns={DAYS.map((day, d) => ({ key: day, value: shares[i]![d]!, label: day.slice(0, 2), title: `${day}, ${name}`, lines: `${pct1(shares[i]![d])} of listed nights had guests.`, color: d >= 5 ? ORANGE : BLUE }))}
-            />
-          </Chart>
-        ))}
-      </div>
-      <p className="text-muted-foreground text-xs">Share of nights with guests, by day of the week, over all past nights on record. Friday and Saturday are orange.</p>
+      <Chart title="Share of nights with guests, by day of the week" note="Over all past nights on record.">
+        <Bars
+          series={PLACES.map((p) => p.name)}
+          rows={DAYS.map((day, d) => ({
+            key: day,
+            name: day,
+            marks: PLACES.map(({ name }, i) => ({ value: shares[i]![d]!, text: pct1(shares[i]![d]), tip: `${name}: ${pct1(shares[i]![d])} of listed nights had guests.` })),
+          }))}
+        />
+      </Chart>
     </Part>
   );
 };

@@ -90,10 +90,10 @@ const Explained: FC<{ groups: GroupRead[]; steps: Steps }> = ({ groups, steps })
             <Chart title="Places offered for rent, after each step">
               <Bars
                 rows={[
-                  { key: 'offered', name: 'Offered for rent', value: steps.offered, text: int(steps.offered), tip: 'Every home or room offered for rent in the posts, anywhere in Alaska.' },
-                  { key: 'priced', name: 'With a rent we can believe', value: steps.priced, text: int(steps.priced), tip: `Those that ask from ${money(LOWEST)} to ${money(HIGHEST)} a month.` },
-                  { key: 'muni', name: 'In the Municipality', value: steps.inMuni, text: int(steps.inMuni), tip: `Those in the Municipality of Anchorage. The few posted before ${DEFAULT_SETTINGS.postedSince?.slice(0, 4)} are left out here too.` },
-                  { key: 'counted', name: 'Each home once', value: steps.counted, text: int(steps.counted), tip: 'The ads the rent report shows, homes and rooms together.' },
+                  { key: 'offered', name: 'Offered for rent', marks: [{ value: steps.offered, text: int(steps.offered), tip: 'Every home or room offered for rent in the posts, anywhere in Alaska.' }] },
+                  { key: 'priced', name: 'With a rent we can believe', marks: [{ value: steps.priced, text: int(steps.priced), tip: `Those that ask from ${money(LOWEST)} to ${money(HIGHEST)} a month.` }] },
+                  { key: 'muni', name: 'In the Municipality', marks: [{ value: steps.inMuni, text: int(steps.inMuni), tip: `Those in the Municipality of Anchorage. The few posted before ${DEFAULT_SETTINGS.postedSince?.slice(0, 4)} are left out here too.` }] },
+                  { key: 'counted', name: 'Each home once', marks: [{ value: steps.counted, text: int(steps.counted), tip: 'The ads the rent report shows, homes and rooms together.' }] },
                 ]}
               />
             </Chart>

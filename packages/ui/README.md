@@ -155,6 +155,29 @@ a route in [`src/router.tsx`](src/router.tsx).
 The previews are screenshots of the page's map or charts, 2:1, cropped to leave
 out the tables, which name people. Take a new one when the page changes a lot.
 
+## Charts
+
+Reports and method pages share the charts in `src/reports/charts.tsx`:
+
+| Chart | For |
+| --- | --- |
+| `Bars` | an amount for each category. Amounts below zero run to the left, and `from` makes the steps of a waterfall |
+| `Spreads` | the middle and the middle half of the values in each category |
+| `Columns` | time and bins |
+| `Split` | the parts of one whole |
+
+`Bars` and `Spreads` follow one pattern:
+
+- A row is a category, and its `marks` are one for each of the chart's `series`, in the same order.
+  Every group is a mark in a lane of its own, close together, never a tick on another group's bar.
+- A group's color is its place in the series (`SERIES_COLORS` in `colors.ts`), the same in the
+  picker and every chart of the page. There are four, and a chart compares no more.
+- A null mark is a dash: too little to show. It is not zero.
+- A whole or an average among its parts, such as the Muni among the neighborhoods, is a gray row
+  in its place in the order. Only `line` in `Spreads` crosses the rows, for one amount to find
+  in every band.
+- The text of a mark is always shown. Its `note` has no room on a phone, so its `tip` says it too.
+
 ## The registrations report
 
 `/reports/registrations` lists the active listings whose registration does
@@ -199,8 +222,7 @@ is, from the owners report's tables, what it is, and what it earns. The reports
 count and sort those rows with the functions beside it. Groups with fewer than `FEWEST`
 dwellings are not shown.
 
-`src/reports/charts.tsx` has the charts: `Bars`, `Spans` for amounts that can go up or down, `Spreads` for the middle
-half of a group, `Columns` for months, nights and bins, and `Split` for parts of a whole.
+They draw their figures with the [charts](#charts) that all the reports share.
 Each figure explains itself in a tip, and a click opens the dwellings it counts.
 `Covered` says which months the figures are over, and warns while none is in the summer.
 
@@ -212,9 +234,9 @@ rental is not in any record, so the reader sets it.
 
 Three reports cover every parcel in the Muni and not only the ones with a listing:
 the housing (`src/reports/housing/`), its owners (`src/reports/ownership/`) and the
-tax base (`src/reports/taxes/`). A reader picks an area at the top and another to
-compare it with, the rest of the Muni at first. The URL keeps both, as in
-`/reports/tax-base?area=Girdwood&vs=Spenard`, and links between the three carry them
+tax base (`src/reports/taxes/`). A reader picks an area at the top and up to three to
+compare it with, the rest of the Muni at first. The URL keeps them, as in
+`/reports/tax-base?area=Hillside&vs=Girdwood,all`, and links between the three carry them
 (`areas.ts`, `AreaPicker.tsx`).
 
 They read the `stock_*` tables (`src/queries/stock.ts`). `stock_parcels` has a row for
@@ -240,7 +262,7 @@ Muni's own figures for each parcel, and counts of parcels that are alike, which
 
 The tax report compares this year's appraised values with those two years before that
 each parcel's record holds. "Why values differ" sets each house beside the Muni's
-average for its size of lot and its decade, and splits the gap between two areas into
+average for its size of lot and its decade, and splits the gap between an area and the first it is compared with into
 lot size, price of land, age, and the rest of the building. The records have no floor
 area, so that last part mixes larger houses with places the Muni values higher.
 Tax rates are in `districts.ts`, by tax district, for `LEVY_YEAR` in
