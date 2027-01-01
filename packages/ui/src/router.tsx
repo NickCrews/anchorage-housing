@@ -10,7 +10,13 @@ import { METHODS } from './methods/methods';
 import { history, parseSearch, stringifySearch, validateSearch } from './records/route';
 import { EarningsPage } from './reports/earnings/EarningsPage';
 import { EconomyPage } from './reports/economy/EconomyPage';
-import { EARNINGS_REPORT_PAGE, ECONOMY_REPORT_PAGE, INCENTIVE_REPORT_PAGE, OWNERS_REPORT_PAGE, REGISTRATIONS_REPORT_PAGE, RENT_REPORT_PAGE, RULES_REPORT_PAGE, WHERE_REPORT_PAGE } from './reports/paths';
+import { validateAreaSearch } from './reports/areas';
+import { HousingPage } from './reports/housing/HousingPage';
+import { OwnershipPage } from './reports/ownership/OwnershipPage';
+import {
+  EARNINGS_REPORT_PAGE, ECONOMY_REPORT_PAGE, HOUSING_REPORT_PAGE, INCENTIVE_REPORT_PAGE, OWNERS_REPORT_PAGE, OWNERSHIP_REPORT_PAGE, REGISTRATIONS_REPORT_PAGE, RENT_REPORT_PAGE, RULES_REPORT_PAGE, TAX_REPORT_PAGE, WHERE_REPORT_PAGE,
+} from './reports/paths';
+import { TaxPage } from './reports/taxes/TaxPage';
 import { IncentivePage } from './reports/incentive/IncentivePage';
 import { validateIncentiveSearch } from './reports/incentive/settings';
 import { RegistrationsPage } from './reports/registrations/RegistrationsPage';
@@ -79,6 +85,33 @@ const incentive = createRoute({
   },
 });
 
+const housing = createRoute({
+  getParentRoute: () => root,
+  path: HOUSING_REPORT_PAGE,
+  validateSearch: validateAreaSearch,
+  component: function Housing() {
+    return <HousingPage search={housing.useSearch()} />;
+  },
+});
+
+const ownership = createRoute({
+  getParentRoute: () => root,
+  path: OWNERSHIP_REPORT_PAGE,
+  validateSearch: validateAreaSearch,
+  component: function Ownership() {
+    return <OwnershipPage search={ownership.useSearch()} />;
+  },
+});
+
+const taxes = createRoute({
+  getParentRoute: () => root,
+  path: TAX_REPORT_PAGE,
+  validateSearch: validateAreaSearch,
+  component: function Taxes() {
+    return <TaxPage search={taxes.useSearch()} />;
+  },
+});
+
 const routeTree = root.addChildren([
   createRoute({ getParentRoute: () => root, path: '/', component: Home }),
   // One route with or without a type, so changing tables keeps the explorer's filters and map.
@@ -89,6 +122,9 @@ const routeTree = root.addChildren([
   createRoute({ getParentRoute: () => root, path: METHODS.prices.page, component: () => <MethodPage method="prices" /> }),
   createRoute({ getParentRoute: () => root, path: METHODS.coverage.page, component: () => <MethodPage method="coverage" /> }),
   createRoute({ getParentRoute: () => root, path: '/admin/linkage', component: Linkage }),
+  housing,
+  ownership,
+  taxes,
   createRoute({ getParentRoute: () => root, path: WHERE_REPORT_PAGE, component: WherePage }),
   owners,
   createRoute({ getParentRoute: () => root, path: EARNINGS_REPORT_PAGE, component: EarningsPage }),

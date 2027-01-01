@@ -8,6 +8,7 @@ import { prepareNames, prepareReview } from './names.ts';
 import { prepareGroupsRead } from './offers.ts';
 import { prepareOwners } from './owners.ts';
 import { prepareRecords } from './records.ts';
+import { prepareStock, PUBLISHED_STOCK } from './stock.ts';
 
 export async function buildSite(db: SiteDatabase, assumptions: Assumptions): Promise<void> {
   await exposeDatabase(db);
@@ -17,6 +18,7 @@ export async function buildSite(db: SiteDatabase, assumptions: Assumptions): Pro
   await prepareRecords(db, assumptions);
   await prepareOwners(db);
   await prepareGroupsRead(db);
+  await prepareStock(db);
   for (const statement of SETUP_SQL) await db.run(statement);
 }
 
@@ -85,6 +87,6 @@ const WHO = ['who_dwellings', 'who_listings', 'who_people'];
 export async function publishedNames(db: SiteDatabase): Promise<string[]> {
   const built = await db.rows<{ name: string }>('SELECT table_name AS name FROM duckdb_tables() WHERE database_name = current_database() ORDER BY 1');
   // `dwellings` is only read by the build, and as a common word in queries it would be loaded for nothing.
-  const read = built.map((t) => t.name).filter((name) => name !== 'dwellings' && (!name.startsWith('who_') || WHO.includes(name)));
+  const read = built.map((t) => t.name).filter((name) => name !== 'dwellings' && (!name.startsWith('who_') || WHO.includes(name)) && (!name.startsWith('stock_') || PUBLISHED_STOCK.includes(name)));
   return [...read, ...VIEWS];
 }

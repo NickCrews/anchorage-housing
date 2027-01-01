@@ -22,7 +22,10 @@ import { GROUPS_READ_SQL } from '../src/queries/offers';
 import { COUNCIL_DWELLINGS_SQL, OWNED_DWELLINGS_SQL, OWNERS_AND_OPERATORS_SQL } from '../src/queries/owners';
 import { evidenceSql, movedSql, recordSql } from '../src/queries/profile';
 import { buildRecordEstimates } from '../src/queries/records';
+import * as stock from '../src/queries/stock';
+import * as taxes from '../src/queries/taxes';
 import { RECORD_TYPES } from '../src/records/types';
+import { areaOf } from '../src/reports/areas';
 import { ANN, seedCity } from './city';
 import { Site } from './site';
 
@@ -54,6 +57,12 @@ it('leaves out which voter an owner was matched to', () => {
   expect(index.tables.filter((t) => t.startsWith('who_'))).toEqual(['who_dwellings', 'who_listings', 'who_people']);
 });
 
+it('says of no parcel who we think lives there', async () => {
+  expect(index.tables.filter((t) => t.startsWith('stock_'))).toEqual(['stock_holdings', 'stock_owner_cells', 'stock_tax_cells', 'stock_values', 'stock_voter_cells']);
+  const columns = await page.rows<{ name: string }>(`SELECT column_name AS name FROM duckdb_columns() WHERE table_name = 'stock_values'`);
+  expect(columns.map((c) => c.name).filter((name) => ['owner_id', 'lives_here', 'sign', 'has_voter', 'place', 'kind'].includes(name))).toEqual([]);
+});
+
 it("answers the pages' queries", async () => {
   const queries = [
     ...RECORD_TYPES.map((type) => recordSql(type, '10')),
@@ -63,6 +72,9 @@ it("answers the pages' queries", async () => {
     ...[REGISTRATION_MIX_SQL],
     ...[TIMELINE_RUNS_SQL, timelineNightsSql('10'), timelineOpenSql('10')],
     ...[OFFER_ROWS_SQL, GROUPS_READ_SQL, FMR_ROWS_SQL, CASES_SQL, SUMMARY_SQL, LEFT_OUT_SQL],
+    ...[stock, taxes].flatMap((queries) => Object.entries(queries).flatMap(([name, query]) => (name.endsWith('_SQL') && typeof query === 'string' ? [query] : []))),
+    ...[stock.holdingsSql, stock.typeValuesSql, taxes.homeValuesSql, taxes.averageHouseSql, taxes.topParcelsSql].map((sql) => sql(areaOf('Downtown').where)),
+    ...[taxes.findParcelsSql('1 main'), taxes.similarSql({ class: 'Houses', dwellings: 1, lot_size: 8000, year_built: null })],
     ...Object.values(linkage).filter((query) => typeof query === 'string'),
   ].filter((query) => query !== null);
   for (const query of queries) await page.rows(query);

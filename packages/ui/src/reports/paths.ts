@@ -1,5 +1,11 @@
 /** The reports' pages, and the pages that explain their methods. */
 
+export const HOUSING_REPORT_PAGE = '/reports/housing';
+
+export const OWNERSHIP_REPORT_PAGE = '/reports/housing-owners';
+
+export const TAX_REPORT_PAGE = '/reports/tax-base';
+
 export const WHERE_REPORT_PAGE = '/reports/where';
 
 export const OWNERS_REPORT_PAGE = '/reports/owners-and-operators';
@@ -17,6 +23,9 @@ export const RENT_REPORT_PAGE = '/reports/rent';
 export const REGISTRATIONS_REPORT_PAGE = '/reports/registrations';
 
 export type ReportPage =
+  | typeof HOUSING_REPORT_PAGE
+  | typeof OWNERSHIP_REPORT_PAGE
+  | typeof TAX_REPORT_PAGE
   | typeof WHERE_REPORT_PAGE
   | typeof OWNERS_REPORT_PAGE
   | typeof EARNINGS_REPORT_PAGE

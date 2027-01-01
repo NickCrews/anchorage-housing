@@ -1,11 +1,14 @@
 import {
   EARNINGS_REPORT_PAGE,
   ECONOMY_REPORT_PAGE,
+  HOUSING_REPORT_PAGE,
   INCENTIVE_REPORT_PAGE,
   OWNERS_REPORT_PAGE,
+  OWNERSHIP_REPORT_PAGE,
   REGISTRATIONS_REPORT_PAGE,
   RENT_REPORT_PAGE,
   RULES_REPORT_PAGE,
+  TAX_REPORT_PAGE,
   WHERE_REPORT_PAGE,
   type ReportPage,
 } from './paths';
@@ -21,6 +24,24 @@ export interface Report {
 
 /** Every report, in the order the homepage and the header's Reports menu list them. */
 export const REPORTS: Report[] = [
+  {
+    page: HOUSING_REPORT_PAGE,
+    title: 'What housing is there?',
+    summary: 'The kinds of dwellings in the Muni or in one neighborhood, how old they are, what they are worth and rent for, and how much land is left to build on.',
+    preview: 'report-housing.jpg',
+  },
+  {
+    page: OWNERSHIP_REPORT_PAGE,
+    title: 'Who owns the housing?',
+    summary: 'How many dwellings have their owner living in them, how many are rented or may be second homes, where owners live, and how much belongs to a few. For the Muni or one neighborhood.',
+    preview: 'report-housing-owners.jpg',
+  },
+  {
+    page: TAX_REPORT_PAGE,
+    title: 'What is property worth, and who pays the taxes?',
+    summary: 'What the tax base is made of, how values have changed, why some neighborhoods are worth more, and what it means for a budget or your own tax bill.',
+    preview: 'report-tax-base.jpg',
+  },
   {
     page: WHERE_REPORT_PAGE,
     title: 'Where are short-term rentals?',

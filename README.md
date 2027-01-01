@@ -21,7 +21,7 @@ number.
 | To | Go to |
 | --- | --- |
 | Look around | the [explorer](https://anchoragehousing.info/explore): parcels, dwellings, listings, registrations, people and companies on one map and in linked tables |
-| See one topic | the reports on the [homepage](https://anchoragehousing.info), such as [how much short-term rentals earn](https://anchoragehousing.info/reports/earnings) or [how much rent is](https://anchoragehousing.info/reports/rent) |
+| See one topic | the reports on the [homepage](https://anchoragehousing.info), such as [how much short-term rentals earn](https://anchoragehousing.info/reports/earnings), [who owns the housing](https://anchoragehousing.info/reports/housing-owners), [what property is worth and who pays the taxes](https://anchoragehousing.info/reports/tax-base) or [how much rent is](https://anchoragehousing.info/reports/rent) |
 | Find listings whose registration doesn't line up with the Muni's records | the [registrations report](https://anchoragehousing.info/reports/registrations) |
 | Ask in plain words | [an AI agent](#query-it-from-an-ai-agent) connected to the database |
 | Write SQL | [the database file](#query-it-with-sql) |
@@ -177,7 +177,8 @@ community council in the Muni or a city elsewhere, and for a confidential voter
 only the State House district the list gives, not where they get voter mail or claim a
 primary residence. Its table of voter records holds only the
 voters matched to a person on the site, with their name as listed, their
-ascension number (the Division's number for a voter) and registration date. The owners and operators report also
+ascension number (the Division's number for a voter) and registration date. The report on who owns all housing
+compares owners with the voters at each address and shows only totals, never which dwellings look empty. The owners and operators report also
 matches owners to voters by name and address, without a reviewer, and lists each
 owner by name with where they likely live: at the dwelling, in the Muni,
 elsewhere in Alaska or outside it, and whether an AI reviewer or a rule made the match. For an owner

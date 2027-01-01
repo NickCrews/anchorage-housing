@@ -50,13 +50,14 @@ export const Report: FC<{
   );
 };
 
-/** One part of a report: its question, the answer in a sentence or two, then the figures that show it. */
-export const Part: FC<{ id: string; title: string; info?: ReactNode; answer: ReactNode; children: ReactNode }> = ({ id, title, info, answer, children }) => (
-  <section id={id} className="mt-14">
+/** One part of a report: its question, the answer in a sentence or two, then the figures that show it. `lead` opens it for someone new to the subject, with what there is to wonder about. */
+export const Part: FC<{ id: string; title: string; info?: ReactNode; lead?: ReactNode; answer: ReactNode; children: ReactNode }> = ({ id, title, info, lead, answer, children }) => (
+  <section id={id} className="mt-14 scroll-mt-32">
     <div className="flex items-center gap-1">
       <h2 className="text-2xl font-semibold tracking-tight">{title}</h2>
       {info && <InfoDialog title={title}>{info}</InfoDialog>}
     </div>
+    {lead && <p className="mt-2 max-w-3xl text-lg leading-relaxed text-pretty">{lead}</p>}
     <div className="text-muted-foreground mt-2 max-w-3xl space-y-3 leading-relaxed">{answer}</div>
     <div className="mt-6 space-y-8">{children}</div>
   </section>

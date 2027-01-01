@@ -463,6 +463,23 @@ anchorage-property; a license names its parcel by `parcel_id` when its page
 lists exactly one.
 _Avoid_: lot, property, tax record
 
+**Appraised value**:
+What the Muni says a parcel would sell for on January 1, land and buildings
+together (`appraised_total_value`). It is an opinion: Alaska publishes no sale prices.
+_Avoid_: assessed value, price, market value
+
+**Taxable value**:
+The part of a parcel's appraised value that is taxed, after its exemptions
+(`taxable_value`). The **tax base** of an area is the taxable value of
+everything in it.
+_Avoid_: assessed value, net value
+
+**Tax district**:
+An area where every parcel pays the same **levies**, identified by the Muni's
+number for it (`tax_district`). It is not a community council. A levy is what one
+service costs, in **mills**: dollars a year for each $1,000 of taxable value.
+_Avoid_: tax zone, tax area; tax rate (in dollars or percent)
+
 **Parcel type**:
 A parcel's appraisal grouping, `parcel_type`, as anchorage-property publishes
 it: `RESIDENTIAL`, `CONDO`, `APARTMENT`, `VACANT LAND`, `COMMERCIAL`, ...
