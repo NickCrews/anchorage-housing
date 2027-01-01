@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 
 import { offerRowsSql, type OfferRow } from '@anchorage-housing/price-model/rows';
 
-import { AD_POSTS_SQL, GROUPS_READ_SQL, POSTS_READ_SQL } from '../src/queries/offers';
-import { adsOf, bandOf, bySize, fairRents, gridOf, NO_SIZE, OTHER_BUILDING, relativeBy, ROOM, sizeOfAd, stepsOf } from '../src/reports/rent/figures';
+import { AD_POSTS_SQL, GROUPS_READ_SQL, prepareGroupsRead } from '../src/queries/offers';
+import { adsOf, bandOf, bySize, fairRents, gridOf, NO_SIZE, OTHER_BUILDING, relativeBy, ROOM, sizeOfAd, stepsOf, totalsOf } from '../src/reports/rent/figures';
 import { day, openSite } from './site';
 
 let next = 0;
@@ -102,8 +102,8 @@ it('reads the offers from the site’s database', async () => {
   const site = await openSite();
   expect(await site.rows(offerRowsSql(['for_rent', 'room_for_rent']))).toEqual([]);
   expect(await site.read(AD_POSTS_SQL)).toEqual([]);
+  await prepareGroupsRead(site);
   expect(await site.read(GROUPS_READ_SQL)).toEqual([]);
-  expect(await site.one(POSTS_READ_SQL)).toEqual({ group_count: 0, posts: 0, marketplace: 0, wordless: 0, since: null, until: null });
 });
 
 it('says what was read of each group, with Marketplace last and without those that had no posts', async () => {
@@ -116,10 +116,12 @@ it('says what was read of each group, with Marketplace last and without those th
       unnest([TIMESTAMP '2020-01-01', TIMESTAMP '2026-01-05', TIMESTAMP '2026-02-05', TIMESTAMP '2026-02-06']) AS posted_at, TIMESTAMP '2026-03-01' AS fetched_at, 0 AS photo_count, 'b1' AS bundle_id`);
     await db.run(`INSERT INTO facebook_offers BY NAME SELECT unnest(['p2', 'p2', 'p3']) AS post_occurrence_id, unnest([0, 1, 0]) AS offer_index, unnest(['for_rent', 'room_for_rent', 'for_sale']) AS offer_kind`);
   });
-  const since = day('2026-01-01');
-  expect(await site.read(GROUPS_READ_SQL)).toEqual([
-    { name: 'Rentals', url: 'u1', area: 'juneau', since, first: day('2026-01-05'), latest: day('2026-02-05'), posts: 3, offered: 2 },
-    { name: null, url: null, area: null, since: null, first: null, latest: null, posts: 1, offered: 0 },
+  await prepareGroupsRead(site);
+  const [since, until] = [day('2026-01-01'), day('2026-03-01')];
+  const groups = await site.read(GROUPS_READ_SQL);
+  expect(groups).toEqual([
+    { name: 'Rentals', url: 'u1', area: 'juneau', since, first: day('2026-01-05'), latest: day('2026-02-05'), until, posts: 3, wordless: 3, offered: 2 },
+    { name: null, url: null, area: null, since: null, first: null, latest: null, until, posts: 1, wordless: 1, offered: 0 },
   ]);
-  expect(await site.one(POSTS_READ_SQL)).toMatchObject({ group_count: 1, posts: 4, marketplace: 1 });
+  expect(totalsOf(groups)).toEqual({ groups: 1, posts: 4, marketplace: 1, wordless: 4, since, until });
 });

@@ -10,7 +10,6 @@ export const RECORD_SOURCES = Object.fromEntries(
     info.type,
     {
       table: `records_${info.plural}`,
-      needs: 'records',
       noun: info.title.toLowerCase(),
       type: info.type,
       idKey: 'id',

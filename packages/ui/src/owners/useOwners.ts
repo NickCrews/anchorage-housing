@@ -12,10 +12,10 @@ const MIN_NIGHTS = 30;
 /** Every dwelling, owner and operator, once the tables are built. */
 export function useOwners(): { data: Data | null; error: string | null } {
   const model = useRoomStore((s) => s.estimates.assumptions.model);
-  const dwellings = useQuery(OWNED_DWELLINGS_SQL, 'owners');
-  const people = useQuery(OWNERS_AND_OPERATORS_SQL, 'owners');
-  const stock = useQuery(COUNCIL_DWELLINGS_SQL, 'owners');
-  const earned = useQuery(dwellingEarningsSql(model), 'owners');
+  const dwellings = useQuery(OWNED_DWELLINGS_SQL);
+  const people = useQuery(OWNERS_AND_OPERATORS_SQL);
+  const stock = useQuery(COUNCIL_DWELLINGS_SQL);
+  const earned = useQuery(dwellingEarningsSql(model));
   const data = useMemo(() => {
     if (dwellings.previous.length === 0 || people.previous.length === 0 || stock.previous.length === 0 || earned.previous.length === 0) return null;
     const earnedBy = new Map(earned.previous.map((r) => [String(r.id), r]));

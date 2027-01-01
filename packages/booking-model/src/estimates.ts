@@ -9,8 +9,8 @@ import { NIGHT_STATEMENTS } from './nights.ts';
 import { LISTING_USE_STATEMENT } from './use.ts';
 
 /**
- * The estimates the story is told with, as SQL run in the browser once the
- * database is attached. They are the site's interpretation, not facts the
+ * The estimates the story is told with, as SQL run on the
+ * published database. They are the site's interpretation, not facts the
  * database records, so they live here and not in `packages/db`.
  *
  * Airbnb publishes one bit per night, available or not, and prices only

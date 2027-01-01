@@ -4,7 +4,7 @@ import { claimsHomeSql, LIVES_THERE_SQL, REGISTRATION_SQL } from '@anchorage-hou
 import { COMPANY_WORDS } from '@anchorage-housing/booking-model/nameKind';
 import { dwellingUseStatement } from '@anchorage-housing/booking-model/use';
 import type { LinkTarget } from '../records/types';
-import { rebind, type SiteDatabase } from './database';
+import { rebind, type SiteDatabase } from './database.ts';
 
 /**
  * The dwelling views of the attached database, in dependency order. Each is
@@ -585,16 +585,14 @@ const LABELS: Record<Exclude<LinkTarget, 'person' | 'company'>, string> = {
  */
 export async function prepareRecords(db: SiteDatabase, assumptions: Assumptions): Promise<void> {
   await rebind(db, DWELLING_VIEWS, MATERIALIZED);
-  for (const [name, sql] of RECORD_TABLES) await db.createTable(name, `CREATE OR REPLACE TABLE ${name} AS ${sql}`);
-  await db.createTable(
-    'records_registrations',
+  for (const [name, sql] of RECORD_TABLES) await db.run(`CREATE OR REPLACE TABLE ${name} AS ${sql}`);
+  await db.run(
     `CREATE OR REPLACE TABLE records_registrations AS SELECT r.* REPLACE (s.lng AS lng, s.lat AS lat) FROM registration_records r LEFT JOIN records_spots s ON s.type = 'registration' AND s.id = r.id`,
   );
   // Condo units share their lot's outline, so the map draws it once. A lot is
   // named by the first of its parcels.
-  await db.createTable('parcel_lots', `CREATE OR REPLACE TABLE parcel_lots AS SELECT parcel_id, min(parcel_id) OVER (PARTITION BY geom) AS lot FROM parcel_shapes`);
-  await db.createTable(
-    'records_labels',
+  await db.run(`CREATE OR REPLACE TABLE parcel_lots AS SELECT parcel_id, min(parcel_id) OVER (PARTITION BY geom) AS lot FROM parcel_shapes`);
+  await db.run(
     `CREATE OR REPLACE TABLE records_labels AS ` +
       Object.entries(LABELS)
         .map(([type, rest]) => `SELECT '${type}' AS type, id, label, ${rest}`)
@@ -638,12 +636,12 @@ function estimateStatements({ model }: Assumptions): string[] {
      SELECT *, round(100 * nights_booked / nullif(nights_offered, 0)) AS occupancy
      FROM ways
      QUALIFY row_number() OVER (PARTITION BY dwelling_id ORDER BY revenue DESC NULLS LAST, nights_booked DESC, estimate_listing_id) = 1`,
-    `CREATE OR REPLACE VIEW records_listings AS SELECT r.* REPLACE (coalesce(s.lng, r.lng) AS lng, coalesce(s.lat, r.lat) AS lat), e.* EXCLUDE (id), CASE WHEN r.is_active THEN coalesce(u.status, 'Too new to say') END AS status FROM listing_records r LEFT JOIN records_spots s ON s.type = 'listing' AND s.id = r.id LEFT JOIN listing_estimates e ON e.id = r.id LEFT JOIN est_listing_use u ON u.listing_id::VARCHAR = r.id`,
-    `CREATE OR REPLACE VIEW records_dwellings AS SELECT r.* EXCLUDE (near_lng, near_lat), s.lng, s.lat, e.* EXCLUDE (dwelling_id), u.* EXCLUDE (dwelling_id) FROM dwelling_records r LEFT JOIN records_spots s ON s.type = 'dwelling' AND s.id = r.id LEFT JOIN dwelling_estimates e ON e.dwelling_id = r.id LEFT JOIN dwelling_use u ON u.dwelling_id = r.id`,
+    `CREATE OR REPLACE TABLE records_listings AS SELECT r.* REPLACE (coalesce(s.lng, r.lng) AS lng, coalesce(s.lat, r.lat) AS lat), e.* EXCLUDE (id), CASE WHEN r.is_active THEN coalesce(u.status, 'Too new to say') END AS status FROM listing_records r LEFT JOIN records_spots s ON s.type = 'listing' AND s.id = r.id LEFT JOIN listing_estimates e ON e.id = r.id LEFT JOIN est_listing_use u ON u.listing_id::VARCHAR = r.id`,
+    `CREATE OR REPLACE TABLE records_dwellings AS SELECT r.* EXCLUDE (near_lng, near_lat), s.lng, s.lat, e.* EXCLUDE (dwelling_id), u.* EXCLUDE (dwelling_id) FROM dwelling_records r LEFT JOIN records_spots s ON s.type = 'dwelling' AND s.id = r.id LEFT JOIN dwelling_estimates e ON e.dwelling_id = r.id LEFT JOIN dwelling_use u ON u.dwelling_id = r.id`,
   ];
 }
 
 /** Brings the records' estimates up to date with `est_listing_months`. */
-export async function buildRecordEstimates(db: SiteDatabase, assumptions: Assumptions): Promise<void> {
+export async function buildRecordEstimates(db: Pick<SiteDatabase, 'run'>, assumptions: Assumptions): Promise<void> {
   for (const sql of estimateStatements(assumptions)) await db.run(sql);
 }

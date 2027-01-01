@@ -11,7 +11,7 @@ import { columnOf, type View } from './view';
 
 /** How many rows the view keeps, null until counted. */
 export function useCount(view: View): number | null {
-  const { previous } = useQuery(countSql({ table: view.source.table, predicate: view.predicate }), view.source.needs);
+  const { previous } = useQuery(countSql({ table: view.source.table, predicate: view.predicate }));
   return previous[0] ? Number(previous[0].n) : null;
 }
 

@@ -3,7 +3,7 @@
 The site at <https://anchoragehousing.info>: a map explorer and
 reports on `anchorage_housing.duckdb`, one database of housing in the Muni
 combined from many sources and updated daily. Queries
-run in the browser with
+run in the browser, on tables [built from it ahead of time](#site-cache), with
 [DuckDB-WASM](https://duckdb.org/docs/api/wasm/overview), through
 [SQLRooms](https://sqlrooms.org)' DuckDB connector; there is no server.
 
@@ -260,7 +260,7 @@ run is. Fleets, large and small operators and the limits per owner look at every
 they have in the Muni, so each is the same in every column.
 
 [`src/queries/owners.ts`](src/queries/owners.ts) builds the `who_*` tables from
-the record tables when the report opens, and `src/owners/figures.ts` counts
+the record tables, and `src/owners/figures.ts` counts
 them.
 
 Where an owner lives is the first of seven rules that applies. They run from a homeowner
@@ -331,12 +331,12 @@ A cell opens its ads in `RecordList`. The posts are not charted by month, becaus
 many, differs by month. The change over the years is HUD's.
 
 `AdsMethod.tsx` is the [method page](#the-method-pages) on how the posts are collected and which count. Its counts
-and dates come from the `facebook_` tables (`POSTS_READ_SQL`, and `GROUPS_READ_SQL` for the table of groups) and `stepsOf`, so a new import changes them.
+and dates come from the `facebook_` tables (`facebook_groups_read`, built with the site cache) and `stepsOf`, so a new import changes them.
 
 ## Estimates
 
-Revenue and occupancy are not in the database. The site builds them as `est_*`
-tables after the database loads, with the SQL in
+Revenue and occupancy are not in the database. They are `est_*`
+tables of the [site cache](#site-cache), built with the SQL in
 [`packages/booking-model`](../booking-model/README.md), which says what each
 table holds and how the rules are tested. `src/estimates/evidence.ts` has the test
 results `/about/booking` shows; update it when they change.
@@ -349,7 +349,7 @@ with `estimated` set links to it from its tooltip, so a new estimate needs one
 or the other.
 
 The choices are in `src/estimates/slice.ts` and last until the page is
-reloaded. A change rebuilds only the tables that follow from it
+reloaded. A change rebuilds, in the browser, only the tables that follow from it
 (`assumedStatements`, and `buildRecordEstimates` in `src/queries/` for
 the listing and dwelling records) and raises `version`, which reruns the
 queries that read them (`src/lib/stamp.ts`). The header says while they are in
@@ -370,15 +370,14 @@ an owner lives there or whether a listing-month had no guests are SQL in
 records, such as which registrations are active, is a view in `packages/db`.
 A query builds on those instead of repeating their conditions.
 
-The setup of the page's database is there too, written against `SiteDatabase`
-(`database.ts`). The page runs it on DuckDB-WASM (`src/lib/siteDatabase.ts`)
-and the tests run it in Node.
+The setup of the tables is there too, written against `SiteDatabase`
+(`database.ts`), which the site cache's build and the tests run in Node.
 
 ## Tests
 
 `pnpm --filter @anchorage-housing/ui test` checks what the queries return. No
 browser or network is needed. `openSite` (`test/site.ts`) fills a database made by the
-real migrations, attaches it and sets it up as the page does. The data
+real migrations, attaches it and builds its tables as the site cache does. The data
 is small enough to work out by hand: `test/city.ts` has parcels, licenses, listings and a calendar as the scrapers
 write them, linked by the real linking runs. The tests of the owners report and of
 the reports on dwellings add more owners.
@@ -408,11 +407,12 @@ A new query gets a test of its values against it.
 <https://anchoragehousing.info>, and
 [`.github/workflows/deploy.yml`](../../.github/workflows/deploy.yml) rebuilds
 and deploys it on every push to `main`. The build does not contain the
-database: the Worker serves it from R2, where the source workflows publish it.
+data: the Worker serves the site cache from R2, where the deploy and the source
+workflows publish it.
 
 ## Running locally
 
-The site reads the repo's `data/anchorage_housing.duckdb`. From the repo root:
+The site cache is built from the repo's `data/anchorage_housing.duckdb`. From the repo root:
 
 ```sh
 # Only without a local database: download the latest published one.
@@ -422,37 +422,37 @@ curl -fL -o data/anchorage_housing.duckdb https://anchoragehousing.info/anchorag
 pnpm --filter @anchorage-housing/ui dev
 ```
 
-Open the printed `localhost` URL. After a scrape, reload the page to see the
-new data.
+Open the printed `localhost` URL. `dev` first builds the site cache if the
+database or the code that builds it changed, so restart it after a scrape or after
+changing SQL in `src/queries/` that builds a table.
 
-## Data loading
+## Site cache
 
-The `serveDatabase` plugin in [`vite.config.ts`](vite.config.ts) serves
-`data/anchorage_housing.duckdb` at `/anchorage_housing.duckdb` in dev and preview;
-in production the Worker serves that path from R2.
+`anchorage_housing.duckdb` is the only database. The pages do not download it:
+they read the site cache, which holds the tables they query, one Parquet file each,
+built from that database. It is a cache, not a second database: it holds nothing
+that can't be rebuilt, its tables change with the site's code, and only
+the site should read it. Anyone else should use the database.
 
-[`src/dataInitSlice.ts`](src/dataInitSlice.ts) opens the file, attaches it
-read-only, creates a view in the main schema for each table the site reads,
-and builds the estimate tables. The name views and `records_*` tables follow
-when something needs them. The SQL for all of it is in `src/queries/`. A component that
-needs data starts the load by calling `useDatabase` or running a query, and
-shows the progress in its own space with
-[`Loading`](src/components/Loading.tsx).
+[`siteCache/build.ts`](siteCache/build.ts) builds it, with the SQL in
+`src/queries/`, whenever a database is published and on every deploy. The files are at
+`/site-cache/<key>/<version>/<table>.parquet`:
 
-[`usePreload`](src/components/usePreload.ts) starts the same load once any page
-is idle, so the explorer is ready when the reader gets there. The file is
-hundreds of megabytes, so a browser set to save data, or on a cellular connection, waits until
-a page needs it.
+- The **key** is a hash of the code that builds them
+  ([`siteCache/key.ts`](siteCache/key.ts)). A site reads only the files its own
+  code built, so a deploy never meets tables of another shape.
+- The **version** is one build. `/site-cache/<key>/latest.json` names the newest and
+  its tables. A page reads it once per load, so it never mixes two builds.
 
-Two things are kept in the browser's Cache Storage, so a repeat visit opens in
-seconds:
+[`src/lib/siteCache.ts`](src/lib/siteCache.ts) loads a table into DuckDB-WASM
+when a query first names it. A component just runs its query with `useQuery` or
+`useRows`, and shows [`Loading`](src/components/Loading.tsx) meanwhile. The
+browser's HTTP cache keeps the files between visits. DuckDB-WASM fetches its Parquet
+reader from `extensions.duckdb.org`, so the site needs that host too.
 
-- **The database file** ([`src/lib/databaseFile.ts`](src/lib/databaseFile.ts)).
-  A kept copy opens at once. If the server's ETag differs, the new file
-  downloads in the background and the header offers a reload; a copy over three
-  days old is replaced before opening, as is one kept by a site built for other
-  migrations, which may lack a view this one reads.
-- **The computed tables** ([`src/lib/keptTables.ts`](src/lib/keptTables.ts)):
-  the estimates, names and `records_*`, as Arrow files. Each is keyed by the
-  file's ETag and the SQL that made it and every table before it, so new data
-  or changed SQL computes it again. Create such tables with `createTable`.
+A query can read any table that the build makes, and the views in `VIEWS` in
+[`src/queries/build.ts`](src/queries/build.ts); add a view there before querying it.
+`test/siteCache.test.ts` runs the pages' queries on the published files alone.
+The tables that say which voter an owner was matched to are not published; the
+ones that are say only where the owner likely lives and on what evidence, as the
+owners and operators report does.

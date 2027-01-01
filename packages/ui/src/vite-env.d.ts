@@ -1,4 +1,4 @@
 /// <reference types="vite/client" />
 
-/** The newest migration when the site was built; see `vite.config.ts`. */
-declare const __DATABASE_SCHEMA__: string;
+/** The code that built the site cache this site reads; see `siteCache/key.ts`. */
+declare const __SITE_CACHE_KEY__: string;

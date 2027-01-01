@@ -2,6 +2,7 @@ import { prepare, type Example } from '@anchorage-housing/price-model/prepare';
 import type { FmrRow, OfferRow } from '@anchorage-housing/price-model/rows';
 import { DEFAULT_SETTINGS } from '@anchorage-housing/price-model/settings';
 
+import type { GroupRead } from '../../queries/offers';
 import { FEWEST, groupBy } from '../../owners/figures';
 import { quantile, SIZES } from '../dwellings';
 
@@ -78,6 +79,21 @@ export function stepsOf(rows: OfferRow[]): Steps {
     steps.counted += examples.length;
   }
   return steps;
+}
+
+/** What was read of all the groups and Marketplace together. */
+export function totalsOf(reads: GroupRead[]) {
+  const sum = (rows: GroupRead[], of: (r: GroupRead) => number) => rows.reduce((total, r) => total + of(r), 0);
+  const marketplace = reads.filter((r) => r.name === null);
+  const since = reads.flatMap((r) => r.since ?? []);
+  return {
+    groups: reads.length - marketplace.length,
+    posts: sum(reads, (r) => r.posts),
+    marketplace: sum(marketplace, (r) => r.posts),
+    wordless: sum(reads, (r) => r.wordless),
+    since: since.length > 0 ? Math.min(...since) : null,
+    until: reads.length > 0 ? Math.max(...reads.map((r) => r.until)) : null,
+  };
 }
 
 export interface Kind {

@@ -6,12 +6,12 @@ import { DEFAULT_SETTINGS } from '@anchorage-housing/price-model/settings';
 import { B, Figure, Part } from '../../components/Explainer';
 import { Loading } from '../../components/Loading';
 import { int, longDate, money, monthName } from '../../format';
-import { useRow, useRows } from '../../lib/query';
+import { useRows } from '../../lib/query';
 import { MethodLink } from '../../methods/MethodLink';
-import { GROUPS_READ_SQL, POSTS_READ_SQL, type GroupRead, type PostsRead } from '../../queries/offers';
+import { GROUPS_READ_SQL, type GroupRead } from '../../queries/offers';
 import { Bars } from '../charts';
 import { Chart } from '../Report';
-import { stepsOf, type Steps } from './figures';
+import { stepsOf, totalsOf, type Steps } from './figures';
 import { GroupTable } from './GroupTable';
 
 const RENT_ROWS_SQL = offerRowsSql(['for_rent', 'room_for_rent']);
@@ -20,21 +20,21 @@ const [LOWEST, HIGHEST] = DEFAULT_SETTINGS.rentRange;
 /** Where the rent report's ads come from, and which posts count as one. */
 export const AdsMethod: FC = () => {
   const offers = useRows<OfferRow>(RENT_ROWS_SQL);
-  const { row: read, ...reading } = useRow<PostsRead>(POSTS_READ_SQL);
   const groups = useRows<GroupRead>(GROUPS_READ_SQL);
   const steps = useMemo(() => stepsOf(offers.rows), [offers.rows]);
-  const error = offers.error ?? reading.error ?? groups.error;
+  const error = offers.error ?? groups.error;
   if (error) return <p className="text-destructive mx-auto max-w-3xl text-sm">{error.message}</p>;
-  if (offers.isLoading || reading.isLoading || groups.isLoading || !read)
+  if (offers.isLoading || groups.isLoading)
     return (
       <div className="h-48">
         <Loading message="Reading the advertisements" />
       </div>
     );
-  return <Explained read={read} groups={groups.rows} steps={steps} />;
+  return <Explained groups={groups.rows} steps={steps} />;
 };
 
-const Explained: FC<{ read: PostsRead; groups: GroupRead[]; steps: Steps }> = ({ read, groups, steps }) => {
+const Explained: FC<{ groups: GroupRead[]; steps: Steps }> = ({ groups, steps }) => {
+  const read = totalsOf(groups);
   const parts: { title: string; text: ReactNode }[] = [
     {
       title: 'Collect the posts',
@@ -126,7 +126,7 @@ const Explained: FC<{ read: PostsRead; groups: GroupRead[]; steps: Steps }> = ({
   return (
     <article className="mx-auto max-w-3xl">
       <p className="text-muted-foreground text-lg leading-relaxed">
-        I'm Nick Crews, and I make this site. No public record shows what each home rents for, so I scraped {int(read.group_count)} Facebook groups across the state where people advertise housing, and Facebook Marketplace.
+        I'm Nick Crews, and I make this site. No public record shows what each home rents for, so I scraped {int(read.groups)} Facebook groups across the state where people advertise housing, and Facebook Marketplace.
       </p>
       {parts.map(({ title, text }, i) => (
         <Part key={title} n={i + 1} title={title}>

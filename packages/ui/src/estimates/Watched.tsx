@@ -9,7 +9,7 @@ import { Timeline } from './Timeline';
 /** The timeline of one real listing at a time. */
 export const Watched: FC = () => {
   const [at, setAt] = useState(0);
-  const { rows: ids, error } = useQuery(TIMELINE_EXAMPLES_SQL, 'database');
+  const { rows: ids, error } = useQuery(TIMELINE_EXAMPLES_SQL);
   if (error) return <p className="text-destructive text-sm">{error}</p>;
   if (ids.length === 0) return <div className="relative h-80"><Loading /></div>;
   const id = String(ids[at % ids.length]!.id);

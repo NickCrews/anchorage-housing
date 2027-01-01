@@ -41,14 +41,6 @@ export class Site implements SiteDatabase {
   async rows<T>(sql: string): Promise<T[]> {
     return (await this.connection.runAndReadAll(sql)).getRowObjectsJS().map((row) => plain(row as unknown as JS) as T);
   }
-  async createTable(_table: string, statement: string): Promise<void> {
-    await this.run(statement);
-  }
-  async materialize(view: string): Promise<void> {
-    await this.run(`CREATE TABLE ${view}_table AS SELECT * FROM ${view}`);
-    await this.run(`DROP VIEW ${view}`);
-    await this.run(`ALTER TABLE ${view}_table RENAME TO ${view}`);
-  }
 
   /** The rows of one of the site's queries. */
   read<Row>(query: Query<Row>): Promise<Row[]> {

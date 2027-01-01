@@ -4,13 +4,12 @@ import { int } from '../format';
 import { isCategory, valueCountsSql, valueName } from '../queries/filters';
 import { Tag } from './Badge';
 import { useRoomStore } from '../store';
-import { useQuery, type Needs } from './sql';
+import { useQuery } from './sql';
 import type { Column } from './types';
 
 /** Rows whose values a tooltip lists. */
 interface From {
   table: string;
-  needs?: Needs;
   /** What the rows are, plural: 'listings'. */
   noun: string;
 }
@@ -32,7 +31,7 @@ export const ColumnTip: FC<{ column: Column; from: From; /** The listing a field
 };
 
 const Values: FC<{ column: Column; from: From }> = ({ column, from }) => {
-  const { rows, loading, error } = useQuery(valueCountsSql(column, from.table), from.needs);
+  const { rows, loading, error } = useQuery(valueCountsSql(column, from.table));
   const counts = new Map(rows.map((r) => [r.value as string | null, Number(r.n)]));
   const known = column.kind === 'bool' ? ['true', 'false'] : [...(column.values ?? []), ...(column.neutral ?? [])];
   // Values outside the column's list follow it, most common first.
