@@ -2,6 +2,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@sqlrooms
 import { Link } from '@tanstack/react-router';
 import type { FC } from 'react';
 
+import { CoverageMethod } from '../coverage/CoverageMethod';
 import { BookingMethod } from '../estimates/BookingMethod';
 import { focusDialog } from '../components/InfoDialog';
 import { PricesMethod } from '../prices/PricesMethod';
@@ -10,7 +11,7 @@ import { SiteHeader } from '../site/SiteHeader';
 import { useRoomStore } from '../store';
 import { METHODS, type Method } from './methods';
 
-const CONTENT: Record<Method, FC> = { booking: BookingMethod, ads: AdsMethod, prices: PricesMethod };
+const CONTENT: Record<Method, FC> = { booking: BookingMethod, ads: AdsMethod, prices: PricesMethod, coverage: CoverageMethod };
 
 /** The method a reader opened, over whichever page they are on. */
 export const MethodDialog: FC = () => {

@@ -87,6 +87,7 @@ const routeTree = root.addChildren([
   createRoute({ getParentRoute: () => root, path: METHODS.booking.page, component: () => <MethodPage method="booking" /> }),
   createRoute({ getParentRoute: () => root, path: METHODS.ads.page, component: () => <MethodPage method="ads" /> }),
   createRoute({ getParentRoute: () => root, path: METHODS.prices.page, component: () => <MethodPage method="prices" /> }),
+  createRoute({ getParentRoute: () => root, path: METHODS.coverage.page, component: () => <MethodPage method="coverage" /> }),
   createRoute({ getParentRoute: () => root, path: '/admin/linkage', component: Linkage }),
   createRoute({ getParentRoute: () => root, path: WHERE_REPORT_PAGE, component: WherePage }),
   owners,

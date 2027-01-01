@@ -13,6 +13,7 @@ import { FMR_ROWS_SQL, OFFER_ROWS_SQL } from '@anchorage-housing/price-model/row
 import { CASES_SQL, LEFT_OUT_SQL, SUMMARY_SQL } from '@anchorage-housing/registration-problems/sql';
 
 import { buildSiteCache, type SiteCacheIndex } from '../siteCache/build';
+import { REGISTRATION_MIX_SQL } from '../src/queries/coverage';
 import { DWELLING_FACTS_SQL } from '../src/queries/dwellings';
 import { TIMELINE_RUNS_SQL, timelineNightsSql, timelineOpenSql } from '../src/queries/estimates';
 import { INCENTIVE_DWELLINGS_SQL } from '../src/queries/incentive';
@@ -59,6 +60,7 @@ it("answers the pages' queries", async () => {
     evidenceSql(ANN),
     movedSql('person', ANN),
     ...[DWELLING_FACTS_SQL, OWNED_DWELLINGS_SQL, OWNERS_AND_OPERATORS_SQL, COUNCIL_DWELLINGS_SQL, INCENTIVE_DWELLINGS_SQL],
+    ...[REGISTRATION_MIX_SQL],
     ...[TIMELINE_RUNS_SQL, timelineNightsSql('10'), timelineOpenSql('10')],
     ...[OFFER_ROWS_SQL, GROUPS_READ_SQL, FMR_ROWS_SQL, CASES_SQL, SUMMARY_SQL, LEFT_OUT_SQL],
     ...Object.values(linkage).filter((query) => typeof query === 'string'),

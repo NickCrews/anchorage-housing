@@ -3,6 +3,7 @@ import { SHORT_TERM_NIGHTS } from '@anchorage-housing/registration-problems/sql'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@sqlrooms/ui';
 import type { FC, ReactNode } from 'react';
 import { int, longDate } from '../../format';
+import { MethodLink } from '../../methods/MethodLink';
 import { CONTACT_EMAIL } from '../../site/links';
 import type { Checked } from './cases';
 import { ABOUT, focusDialog, kindsOf, Out, ProblemTag, returnFocus } from './parts';
@@ -54,7 +55,8 @@ export const AboutDialog: FC<{ checked: Checked | null; onClose: () => void }> =
           <p>
             Airbnb's map and the Muni's addresses can be wrong. So can our guesses at what happened, which a computer makes from public
             records. We read only Airbnb, so
-            rentals on other sites are not here.
+            rentals on other sites are not here, and this says little about whether those are registered: see{' '}
+            <MethodLink method="coverage">what we miss</MethodLink>.
           </p>
         </Section>
         <Section title="Is one of these yours?">
