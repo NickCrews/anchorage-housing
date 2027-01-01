@@ -24,7 +24,7 @@ the relationships do not.
 | **HUD** | Fair Market Rents by bedroom count, every fiscal year since FY2017, for every borough and census area in Alaska | `pnpm scrape hud`, monthly, with a HUD User API token | `hud_*` |
 | **Reviewers** | people and organizations, and which of them the names in the sources are; which dwelling a record belongs to, where the sources do not say or are wrong; lodgings; registrations matched to listings that do not show them | `curated/`, loaded by `pnpm names load` and `pnpm dwellings load` | `curated_*` |
 | **The Clerk's registration layer** (archive) | registrations as the Municipal Clerk's ArcGIS layer published them, until it went private | nothing reads it now | `muni_str_*` |
-| **Facebook** | posts offering or asking for housing in Anchorage-area groups and Marketplace: kind of offer, building, bedrooms, bathrooms, size, asking prices, and the address of an advertisement | `pnpm scrape facebook`, from private export bundles, whenever a new bundle arrives | `facebook_*` |
+| **Facebook** | posts offering or asking for housing in Alaska groups and Marketplace: kind of offer, building, bedrooms, bathrooms, size, asking prices, and the address of an advertisement | `pnpm scrape facebook`, from private export bundles, whenever a new bundle arrives | `facebook_*` |
 
 **Airbnb.** Each run searches the Muni's bounding box, split into price
 bands so no query paginates
@@ -382,7 +382,11 @@ browser, from the published tables:
   the registry.
 - **Airbnb is the only rental platform.** Vrbo and direct bookings
   are not scraped. A registration
-  with no Airbnb listing is not evidence it is not operating.
+  with no Airbnb listing is not evidence it is not operating. Airbnb has most, not
+  all, of the listings ([coverage](https://anchoragehousing.info/about/coverage)).
+  Most of its listings without a registration id left after September 30, 2026,
+  and some stayed on Vrbo, so a drop in listings then is not a drop in short-term
+  rentals.
 - **Not available is not booked.** See above. Any occupancy figure is an
   estimate with a range.
 - **Prices are quotes for available stays.** Airbnb prices a stay only while

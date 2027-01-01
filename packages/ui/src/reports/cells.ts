@@ -32,8 +32,11 @@ export const share = (n: number) => (Number.isNaN(n) ? '—' : n !== 0 && Math.a
 /** `Condos`, `condos`: a name inside a sentence. */
 export const lower = (name: string) => name.charAt(0).toLowerCase() + name.slice(1);
 
-/** `, against 45% in the rest of the Muni`, or nothing when no area is compared. */
-export const against = (there: Area | null, text: string | null) => (there && text !== null ? `, against ${text} in ${there.name}` : '');
+/** ` In the rest of the Muni, it is 45%.`, a sentence to follow the one about the area, or nothing when no area is compared. */
+export const compared = (there: Area | null, text: string | null, says = 'it is') => (there && text !== null ? ` In ${there.name}, ${says} ${text}.` : '');
+
+/** The key to a chart's marks for the other area. */
+export const sameIn = (there: Area | null, what = 'share') => (there ? `The same ${what} in ${there.name}` : undefined);
 
 /** Each kind's share of the whole in one area, beside its share in the other. Kinds that neither has are left out. */
 export function shareRows<C extends Cell, K extends string>(
@@ -64,7 +67,8 @@ export function shareRows<C extends Cell, K extends string>(
         text: share(mineShare),
         note: amount(n),
         other,
-        tip: `${about ? `${about} ` : ''}${amount(n)} of ${amount(a.all)} ${of} in ${areas.here.name}, or ${share(mineShare)}${against(areas.there, other === undefined ? null : share(other))}.`,
+        help: about,
+        tip: `In ${areas.here.name}, this is ${amount(n)} of ${amount(a.all)} ${of}, or ${share(mineShare)}.${compared(areas.there, other === undefined ? null : share(other))}`,
       },
     ];
   });

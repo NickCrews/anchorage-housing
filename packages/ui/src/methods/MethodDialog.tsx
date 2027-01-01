@@ -2,14 +2,16 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@sqlrooms
 import { Link } from '@tanstack/react-router';
 import type { FC } from 'react';
 
+import { CoverageMethod } from '../coverage/CoverageMethod';
 import { BookingMethod } from '../estimates/BookingMethod';
 import { focusDialog } from '../components/InfoDialog';
 import { PricesMethod } from '../prices/PricesMethod';
+import { AdsMethod } from '../reports/rent/AdsMethod';
 import { SiteHeader } from '../site/SiteHeader';
 import { useRoomStore } from '../store';
 import { METHODS, type Method } from './methods';
 
-const CONTENT: Record<Method, FC> = { booking: BookingMethod, prices: PricesMethod };
+const CONTENT: Record<Method, FC> = { booking: BookingMethod, ads: AdsMethod, prices: PricesMethod, coverage: CoverageMethod };
 
 /** The method a reader opened, over whichever page they are on. */
 export const MethodDialog: FC = () => {
@@ -31,7 +33,8 @@ export const MethodDialog: FC = () => {
             .
           </DialogDescription>
         </header>
-        <div className="min-h-0 flex-1 overflow-y-auto">
+        {/* The key starts a method opened from another at its top. */}
+        <div key={shown} className="min-h-0 flex-1 overflow-y-auto">
           <div className="px-4 py-6 sm:px-8">
             <Content />
           </div>

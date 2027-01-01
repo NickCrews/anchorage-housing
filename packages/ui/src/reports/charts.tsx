@@ -17,6 +17,8 @@ interface RowBase {
   key: string;
   name: string;
   tip: string;
+  /** What the name means, for a name that doesn't say it all. It opens from the name. */
+  help?: string;
   dwellings?: Dwelling[];
   /** The row the reader asked about. It is named in bold, and shown however far down it is. */
   isPicked?: boolean;
@@ -39,7 +41,13 @@ function useFirst<R extends RowBase>(rows: R[]): { shown: R[]; more: ReactNode }
   };
 }
 
-const nameClass = (row: RowBase) => `text-sm ${row.isPicked ? 'font-semibold' : ''}`;
+/** The name of a row, which explains itself if it has to. */
+const Name: FC<{ row: RowBase; children?: ReactNode }> = ({ row, children }) => (
+  <span className={`text-sm ${row.isPicked ? 'font-semibold' : ''}`}>
+    {row.help ? <InfoTip label={row.name} word={row.name} text={row.help} /> : row.name}
+    {children}
+  </span>
+);
 const rowClass = 'grid grid-cols-1 items-center gap-x-4 border-b py-1.5 sm:grid-cols-[11rem_minmax(0,1fr)]';
 
 /** A figure that explains itself when pointed at, and opens the dwellings it counts. */
@@ -65,7 +73,7 @@ export const Bars: FC<{ rows: BarRow[]; max?: number; mark?: { value: number; na
     <div>
       {shown.map((row) => (
         <div key={row.key} className={rowClass}>
-          <span className={nameClass(row)}>{row.name}</span>
+          <Name row={row} />
           <Told row={row}>
             <span className="grid grid-cols-[minmax(0,1fr)_7.5rem] items-center gap-3">
               <span className="relative block h-3.5">
@@ -120,7 +128,7 @@ export const Spans: FC<{ rows: SpanRow[]; other?: string }> = ({ rows, other }) 
     <div>
       {shown.map((row) => (
         <div key={row.key} className={rowClass}>
-          <span className={nameClass(row)}>{row.name}</span>
+          <Name row={row} />
           <Told row={row}>
             <span className="grid grid-cols-[minmax(0,1fr)_7.5rem] items-center gap-3">
               <span className="relative block h-3.5">
@@ -167,10 +175,7 @@ export const Spreads: FC<{ rows: SpreadRow[]; format: (n: number) => string; oth
     <div>
       {shown.map((row) => (
         <div key={row.key} className={rowClass}>
-          <span className={nameClass(row)}>
-            {row.name}
-            {(row.dwellings || row.count !== undefined) && <span className="text-muted-foreground ml-1.5 text-xs tabular-nums">{int(row.dwellings?.length ?? row.count)}</span>}
-          </span>
+          <Name row={row}>{(row.dwellings || row.count !== undefined) && <span className="text-muted-foreground ml-1.5 text-xs tabular-nums">{int(row.dwellings?.length ?? row.count)}</span>}</Name>
           <Told row={row}>
             <span className="grid grid-cols-[minmax(0,1fr)_5rem] items-center gap-3">
               <span className="relative mx-1.5 block h-5">

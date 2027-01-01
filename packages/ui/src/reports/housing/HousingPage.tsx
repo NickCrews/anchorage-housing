@@ -19,11 +19,12 @@ import { RECORD_SOURCES } from '../../workspace/sources';
 import { fixedView } from '../../workspace/view';
 import { AreaPicker, useAreas, useStock } from '../AreaPicker';
 import type { Area, Areas, AreaSearch } from '../areas';
-import { against, cellsIn, councilsOf, share, shareRows } from '../cells';
+import { cellsIn, compared, councilsOf, sameIn, share, shareRows } from '../cells';
 import { Bars, Key, Spreads, type SpreadRow } from '../charts';
 import { quantile, SIZES, spread, total } from '../dwellings';
 import { HOUSING_REPORT_PAGE, RENT_REPORT_PAGE, TAX_REPORT_PAGE } from '../paths';
 import { Chart, Part, Report, Stat, Stats } from '../Report';
+import { AppraisedTip, MiddleTip, NeighborhoodTip, ParcelTip } from '../Terms';
 import { adsOf, type Ad } from '../rent/figures';
 
 const SECTIONS = [
@@ -48,7 +49,7 @@ export const HousingPage: FC<{ search: AreaSearch }> = ({ search }) => {
       title="What housing is there?"
       intro={
         <>
-          Every <DwellingTip word="dwelling" /> in the Municipality of Anchorage, or in one neighborhood: what kind of building it is in, how old it is, what it is worth and what it rents for, and how much land is left to build on.
+          All the <DwellingTip /> in the Municipality of Anchorage, whether rented, owned or empty: what kinds there are, how old they are, what they are worth, what they rent for, and how much land is left to build on. Pick one of the <NeighborhoodTip /> to see only that, next to the rest of the Muni or any other.
         </>
       }
       sections={SECTIONS}
@@ -74,9 +75,9 @@ const Figures: FC<{ cells: StockCell[]; areas: Areas }> = ({ cells, areas }) => 
     <>
       <Stats>
         <Stat value={int(all)} label={`dwellings in ${here.name}`} note={here.id === ALL ? undefined : `${share(all / total(cells, count))} of the Muni's`} />
-        <Stat value={share(detached(mine))} label="are single-family houses" note={there && theirs ? `${share(detached(theirs))} in ${there.name}` : undefined} />
-        <Stat value={share(old(mine))} label="were built before 1990" note={there && theirs ? `${share(old(theirs))} in ${there.name}` : undefined} />
-        {house && house.parcels >= FEWEST && <Stat value={money(house.value, true)} label="is what the Muni says the middle single-family house is worth" />}
+        <Stat value={share(detached(mine))} label="of dwellings are single-family houses" note={there && theirs ? `${share(detached(theirs))} in ${there.name}` : undefined} />
+        <Stat value={share(old(mine))} label="of dwellings were built before 1990" note={there && theirs ? `${share(old(theirs))} in ${there.name}` : undefined} />
+        {house && house.parcels >= FEWEST && <Stat value={money(house.value, true)} label={<><AppraisedTip word="appraised value" /> of the <MiddleTip /> single-family house</>} />}
       </Stats>
       <Kinds cells={cells} areas={areas} />
       <Age cells={cells} areas={areas} />
@@ -90,7 +91,15 @@ const Figures: FC<{ cells: StockCell[]; areas: Areas }> = ({ cells, areas }) => 
 
 const HOUSE = 'Single-family house';
 const OTHER = 'Other';
-const TYPES = [...DWELLING_TYPE.values!.map((key) => ({ key, name: key })), { key: OTHER, name: 'On other land', about: 'The Muni records the land as something other than a type of dwelling, such as a shop with a flat above it.' }];
+const ABOUT: Record<string, string> = {
+  Condo: 'A dwelling owned on its own in a building or group that the owners share. It can be a flat, a townhouse or a detached house.',
+  Apartment: 'A dwelling in a building of five or more that has one owner.',
+  Duplex: 'A building with two dwellings and one owner.',
+  Triplex: 'A building with three dwellings and one owner.',
+  Fourplex: 'A building with four dwellings and one owner.',
+  'House with ADU': 'A house with a second, smaller dwelling on the same lot, such as a basement apartment or a cottage. ADU is short for accessory dwelling unit.',
+};
+const TYPES = [...DWELLING_TYPE.values!.map((key) => ({ key, name: key, about: ABOUT[key] })), { key: OTHER, name: 'On other land', about: 'The Muni records the land as something other than a type of dwelling, such as a shop with a flat above it.' }];
 
 const TOGETHER = [
   { key: '1', name: 'One, on its own parcel' },
@@ -116,15 +125,17 @@ const Kinds: FC<{ cells: StockCell[]; areas: Areas }> = ({ cells, areas }) => {
   const [fit] = useQuery(boundsSql(here)).previous as unknown as Bounds[];
   const types = shareRows(cells, areas, TYPES, (c) => ({ [c.type ?? OTHER]: c.dwellings }), { of: 'dwellings' });
   const together = shareRows(cells, areas, TOGETHER, (c) => ({ [c.together]: c.dwellings }), { of: 'dwellings' });
+  const many = total(together.filter((t) => Number(t.key) >= 5), (t) => t.value);
   const ranked = types.toSorted((a, b) => b.value - a.value);
   const gap = types.filter((t) => t.other !== undefined).toSorted((a, b) => Math.abs(b.value - b.other!) - Math.abs(a.value - a.other!))[0];
   return (
     <Part
       id="kinds"
       title="What kinds of dwellings are there?"
+      lead="When you picture a home here, is it a house with a yard, a condo, or one of many apartments in a building?"
       info={
         <>
-          <p>The kind comes from what the Muni says the parcel is used for. A condo is a way of owning, so it can be a flat, a townhouse or a detached house. Most dwellings in townhouses are condos.</p>
+          <p>The kind comes from what the Muni says the parcel is used for. Most dwellings in townhouses are condos.</p>
           <p>The Muni counts the dwellings on each parcel for property tax. One built or divided without a permit may be missing. The Muni publishes neither the floor area nor the bedrooms of a dwelling, so we can't say how big they are.</p>
           <p>The neighborhoods are the Muni's community councils. Those with fewer than {FEWEST} dwellings can't be chosen, but count in the larger areas.</p>
         </>
@@ -134,7 +145,8 @@ const Kinds: FC<{ cells: StockCell[]; areas: Areas }> = ({ cells, areas }) => {
           <p>
             In {here.name}, {ranked[0].text} of dwellings are {PLURAL[ranked[0].key]}
             {ranked[1] && ` and ${ranked[1].text} are ${PLURAL[ranked[1].key]}`}.
-            {there && gap && ` The largest difference from ${there.name} is in ${PLURAL[gap.key]}: ${gap.text} here${against(there, share(gap.other!))}.`}
+            {there && gap && ` It differs most from ${there.name} in the share that are ${PLURAL[gap.key]}: ${gap.text} of dwellings in ${here.name}, and ${share(gap.other!)} in ${there.name}.`}
+            {many > 0 && ` In all, ${share(many)} of the dwellings in ${here.name} share their parcel with at least four others, as in an apartment building.`}
           </p>
         )
       }
@@ -151,11 +163,11 @@ const Kinds: FC<{ cells: StockCell[]; areas: Areas }> = ({ cells, areas }) => {
           ))}
         </div>
       </div>
-      <Chart title="Dwellings of each kind, as a share of all">
-        <Bars rows={types} other={there?.label} />
+      <Chart title={`Share of the dwellings in ${here.name} that are of each kind`}>
+        <Bars rows={types} other={sameIn(there)} />
       </Chart>
-      <Chart title="Dwellings by how many are on the parcel" note="A parcel is one piece of land in the Muni's records. Each condo is a parcel of its own, so condos in one building count as one each.">
-        <Bars rows={together} other={there?.label} />
+      <Chart title={`Share of the dwellings in ${here.name}, by how many are on the same parcel`} note={<>Each condo is a <ParcelTip /> of its own, so condos in one building count as one each.</>}>
+        <Bars rows={together} other={sameIn(there)} />
       </Chart>
     </Part>
   );
@@ -184,18 +196,19 @@ const Age: FC<{ cells: StockCell[]; areas: Areas }> = ({ cells, areas }) => {
     <Part
       id="age"
       title="When were they built?"
+      lead="Did most of these homes go up in the boom years of the 1970s and 80s, or are people still building?"
       info={<p>The year is that of the oldest building on the parcel. A house rebuilt or much enlarged since keeps its first year. Dwellings whose year the Muni doesn't give are left out.</p>}
       answer={
         most && (
           <p>
-            More were built in {most.key === '1940' ? 'the years before 1950' : `the ${most.name}`} than in any other decade: {most.text}. Only {share(total(recent, (r) => r.value))} date from 2010 or later
-            {there && against(there, share(total(recent, (r) => r.other ?? 0)))}.
+            In {here.name}, {most.text} of dwellings were built {most.key === '1940' ? 'before 1950' : `in the ${most.name}, more than in any other decade`}. Only {share(total(recent, (r) => r.value))} were built in 2010 or later.
+            {there && compared(there, share(total(recent, (r) => r.other ?? 0)))}
           </p>
         )
       }
     >
-      <Chart title={`Dwellings in ${here.name}, by the decade they were built in`}>
-        <Bars rows={rows} other={there?.label} />
+      <Chart title={`Share of the dwellings in ${here.name} that were built in each decade`}>
+        <Bars rows={rows} other={sameIn(there)} />
       </Chart>
     </Part>
   );
@@ -226,6 +239,7 @@ const Value: FC<{ values: TypeValue[]; theirs: TypeValue[]; areas: Areas }> = ({
     <Part
       id="value"
       title="What are they worth?"
+      lead="If you lined up every home, what would the one in the middle be worth, and how far apart are the cheap end and the expensive end?"
       info={
         <>
           <p>This is what the Muni appraises each parcel at for property tax, land and buildings together. By law it is meant to be the full market value on January 1. No public record in Alaska shows what homes sell for, so an appraisal can be some way off.</p>
@@ -234,21 +248,25 @@ const Value: FC<{ values: TypeValue[]; theirs: TypeValue[]; areas: Areas }> = ({
       }
       answer={
         <p>
-          {house && `The Muni appraises the middle single-family house in ${here.name} at ${money(house.value, true)}${against(there, theirHouse ? money(theirHouse.value, true) : null)}.`}
-          {condo && ` The middle condo is at ${money(condo.value, true)}.`} The report on{' '}
+          {house && (
+            <>
+              The <MiddleTip /> single-family house in {here.name} is <AppraisedTip /> at {money(house.value, true)}.{compared(there, theirHouse ? money(theirHouse.value, true) : null)} Half of the houses in {here.name} are between {money(house.value_low, true)} and {money(house.value_high, true)}.
+            </>
+          )}
+          {condo && ` The middle condo is appraised at ${money(condo.value, true)}.`} The report on{' '}
           <Link to={TAX_REPORT_PAGE} search={{ area: here.id }} className="text-foreground underline underline-offset-2">
             the tax base
           </Link>{' '}
-          looks at why, and how values have changed.
+          explains why values differ, and how they have changed.
         </p>
       }
     >
-      <Chart title="Appraised value of each dwelling" note="The number beside each name is how many parcels there are.">
+      <Chart title={`Appraised value of a dwelling in ${here.name}, by kind`} note="The number beside each name is how many parcels there are.">
         <Spreads rows={rows} format={(n) => money(n, true)} other={there ? `The middle one in ${there.name}` : undefined} noun={{ one: 'parcel', many: 'parcels' }} />
       </Chart>
       {house?.lot != null && (
         <p className="text-muted-foreground max-w-3xl text-sm leading-relaxed">
-          The middle single-family house here stands on {int(house.lot)} square feet of land{against(there, theirHouse?.lot != null ? int(theirHouse.lot) : null)}.
+          The middle single-family house here stands on {int(house.lot)} square feet of land.{compared(there, theirHouse?.lot != null ? int(theirHouse.lot) : null)}
         </p>
       )}
     </Part>
@@ -288,11 +306,12 @@ const Rent: FC<{ areas: Areas }> = ({ areas: { here, there } }) => {
     <Part
       id="rent"
       title="What do they rent for?"
+      lead="If you were looking for a place to rent today, what would landlords ask you for?"
       info={<p>These are the rents asked in advertisements on Facebook. No public record shows what tenants pay. Ads that don't say which neighborhood they are in count only in the larger areas.</p>}
       answer={
         <p>
           {mine.length >= FEWEST
-            ? `The middle one of ${int(mine.length)} ads in ${here.name} asks ${money(quantile(mine.map(rent), 0.5))} a month${against(there, theirs.length >= FEWEST ? money(quantile(theirs.map(rent), 0.5)) : null)}, over all sizes.`
+            ? `The middle one of ${int(mine.length)} ads in ${here.name} asks ${money(quantile(mine.map(rent), 0.5))} a month, over all sizes of home.${compared(there, theirs.length >= FEWEST ? money(quantile(theirs.map(rent), 0.5)) : null)}`
             : `We have read only ${mine.length === 0 ? 'no' : int(mine.length)} ads for homes in ${here.name}, too few to say.`}{' '}
           <Link to={RENT_REPORT_PAGE} className="text-foreground underline underline-offset-2">
             How much is rent?
@@ -302,7 +321,7 @@ const Rent: FC<{ areas: Areas }> = ({ areas: { here, there } }) => {
       }
     >
       {sizes.length > 0 && (
-        <Chart title="Monthly rent asked, by size" note={`The number beside each name is how many ads it has. Sizes with fewer than ${FEWEST} are not shown.`}>
+        <Chart title={`Monthly rent asked in ${here.name}, by size`} note={`The number beside each name is how many ads it has. Sizes with fewer than ${FEWEST} are not shown.`}>
           <Spreads rows={sizes} format={(n) => money(n)} other={there ? `The middle ad in ${there.name}` : undefined} noun={{ one: 'ad', many: 'ads' }} />
         </Chart>
       )}
@@ -322,6 +341,7 @@ const Land: FC<{ areas: Areas; dwellings: number }> = ({ areas, dwellings }) => 
     <Part
       id="land"
       title="How much land is left to build on?"
+      lead="If someone wanted to build a new home, are there still empty lots to build on, or is the neighborhood full?"
       info={
         <>
           <p>These are parcels the Muni records as vacant residential land and taxes. Land that belongs to governments, Native corporations and other exempt institutions is left out, and so is vacant land zoned for other uses, though some of it could hold housing.</p>
@@ -330,8 +350,8 @@ const Land: FC<{ areas: Areas; dwellings: number }> = ({ areas, dwellings }) => 
       }
       answer={
         <p>
-          The Muni records {int(sum(mine, 'parcels'))} parcels in {here.name} as vacant residential land. That is {per(sum(mine, 'parcels'), dwellings)} for every 100 dwellings there now
-          {theirs && against(there, per(sum(theirs, 'parcels'), theirDwellings))}.
+          The Muni records {int(sum(mine, 'parcels'))} parcels in {here.name} as vacant residential land. That is {per(sum(mine, 'parcels'), dwellings)} empty lots for every 100 dwellings there now.
+          {theirs && compared(there, per(sum(theirs, 'parcels'), theirDwellings))}
         </p>
       }
     >
@@ -345,10 +365,10 @@ const Land: FC<{ areas: Areas; dwellings: number }> = ({ areas, dwellings }) => 
 };
 
 const MEASURES = [
-  { value: 'detached', label: 'Houses', title: 'Single-family houses, as a share of dwellings', of: (c: CouncilStock) => c.detached / c.dwellings, says: 'are single-family houses' },
-  { value: 'many', label: 'Large buildings', title: 'Dwellings on parcels with five or more, as a share of dwellings', of: (c: CouncilStock) => c.many / c.dwellings, says: 'are on parcels with five or more' },
-  { value: 'recent', label: 'New', title: 'Dwellings built in the last ten years, as a share of dwellings', of: (c: CouncilStock) => c.recent / c.dwellings, says: 'were built in the last ten years' },
-  { value: 'house', label: 'House value', title: 'Appraised value of the middle single-family house', of: (c: CouncilStock) => (c.houses >= FEWEST ? c.house : null), says: '' },
+  { value: 'detached', label: 'Houses', title: 'Share of each neighborhood’s dwellings that are single-family houses', of: (c: CouncilStock) => c.detached / c.dwellings, says: 'are single-family houses' },
+  { value: 'many', label: 'Large buildings', title: 'Share of each neighborhood’s dwellings that are on a parcel with five or more', of: (c: CouncilStock) => c.many / c.dwellings, says: 'are on parcels with five or more' },
+  { value: 'recent', label: 'New', title: 'Share of each neighborhood’s dwellings built in the last ten years', of: (c: CouncilStock) => c.recent / c.dwellings, says: 'were built in the last ten years' },
+  { value: 'house', label: 'House value', title: 'Appraised value of the middle single-family house in each neighborhood', of: (c: CouncilStock) => (c.houses >= FEWEST ? c.house : null), says: '' },
 ] as const;
 
 const Neighborhoods: FC<{ areas: Areas }> = ({ areas: { here } }) => {
@@ -382,9 +402,13 @@ const Neighborhoods: FC<{ areas: Areas }> = ({ areas: { here } }) => {
     <Part
       id="neighborhoods"
       title="How do the neighborhoods differ?"
+      lead="Which parts of town are mostly houses, which are mostly apartments, and where is the new construction?"
       answer={
         <p>
-          {measure.title}: from {last.text} in {last.name} to {top.text} in {top.name}.{place >= 0 && ` ${here.label} is number ${place + 1} of ${bars.length}.`}
+          {by === 'house'
+            ? `The middle single-family house is appraised at ${top.text} in ${top.name}, the most of any neighborhood, and at ${last.text} in ${last.name}, the least.`
+            : `In ${top.name}, ${top.text} of dwellings ${measure.says}, the most of any neighborhood. In ${last.name}, ${last.text} do, the least.`}
+          {place >= 0 && ` ${here.label}, at ${bars[place]!.text}, is number ${place + 1} of ${bars.length} from the top.`}
         </p>
       }
     >

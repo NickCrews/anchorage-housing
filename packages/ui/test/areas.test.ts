@@ -48,7 +48,7 @@ describe('shares of an area', () => {
   it('stand beside those of the other area', () => {
     const rows = shareRows(cells, areasOf({ area: 'Girdwood' }, COUNCILS), ['a', 'b', 'c', 'd'].map((key) => ({ key, name: key })), (c) => ({ [c.type]: c.n }), { of: 'things' });
     expect(rows.map((r) => [r.key, r.value, r.other])).toEqual([['a', 0.75, 0], ['b', 0.25, 0.9], ['c', 0, 0.1]]);
-    expect(rows[1]!.tip).toBe('10 of 40 things in Girdwood, or 25%, against 90% in the rest of the Muni.');
+    expect(rows[1]!.tip).toBe('In Girdwood, this is 10 of 40 things, or 25%. In the rest of the Muni, it is 90%.');
   });
   it('are offered only for councils with enough', () => {
     expect(councilsOf(cells, (c) => c.n)).toEqual(['Girdwood']);

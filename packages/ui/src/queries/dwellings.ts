@@ -2,6 +2,7 @@ import { bookedNightCol, MODEL_COLUMNS, type Model } from '@anchorage-housing/bo
 import { FIRST_MONTH_SQL, LAST_MONTH_SQL } from '@anchorage-housing/booking-model/estimates';
 
 import type { Query } from './database';
+import { NOT_ON_AIRBNB } from './coverage.ts';
 import { DWELLING_TYPE } from './records';
 
 /**
@@ -150,7 +151,7 @@ export const DAYS_READ_SQL: Query<{ days: number; looked: number }> = `
 /** Active registrations, and those that no active Airbnb listing shows or was matched to. */
 export const REGISTRATIONS_SQL: Query<{ active: number; elsewhere: number }> = `
   SELECT count(*)::INTEGER AS active,
-    count(*) FILTER (WHERE airbnb_listings_active = 0 AND registration_id NOT IN (SELECT m.registration_id FROM listing_registration_matches m JOIN listings_active USING (listing_id)))::INTEGER AS elsewhere
+    count(*) FILTER (WHERE ${NOT_ON_AIRBNB})::INTEGER AS elsewhere
   FROM registrations_active`;
 
 /** The parcels under the dwellings listed whole, as the rent model reads them. */

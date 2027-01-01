@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest';
 
 import { offerRowsSql, type OfferRow } from '@anchorage-housing/price-model/rows';
 
-import { AD_POSTS_SQL } from '../src/queries/offers';
-import { adsOf, bandOf, bySize, fairRents, gridOf, NO_SIZE, OTHER_BUILDING, relativeBy, ROOM, sizeOfAd } from '../src/reports/rent/figures';
-import { openSite } from './site';
+import { AD_POSTS_SQL, GROUPS_READ_SQL, prepareGroupsRead } from '../src/queries/offers';
+import { adsOf, bandOf, bySize, fairRents, gridOf, NO_SIZE, OTHER_BUILDING, relativeBy, ROOM, sizeOfAd, stepsOf, totalsOf } from '../src/reports/rent/figures';
+import { day, openSite } from './site';
 
 let next = 0;
 const offer = (changes: Partial<OfferRow> = {}): OfferRow => ({
@@ -27,6 +27,20 @@ describe('the advertisements', () => {
     ]);
     expect(homes.map((a) => a.rent)).toEqual([1500]);
     expect(rooms).toMatchObject([{ rent: 800, size: ROOM, relative: null }]);
+  });
+
+  it('counts what is left after each step, ending with the ads shown', () => {
+    const rows = [
+      offer({ normalized_text_key: 'same' }),
+      offer({ normalized_text_key: 'same' }),
+      offer({ place_hint: 'Wasilla' }),
+      offer({ monthly_rent: 5 }),
+      offer({ monthly_rent: null }),
+      offer({ offer_kind: 'room_for_rent', monthly_rent: 800 }),
+    ];
+    expect(stepsOf(rows)).toEqual({ offered: 6, priced: 4, inMuni: 3, counted: 2 });
+    const { homes, rooms } = adsOf(rows);
+    expect(homes.length + rooms.length).toBe(2);
   });
 
   it('places an ad by its address, or else by the part of town it names', () => {
@@ -88,4 +102,26 @@ it('reads the offers from the site’s database', async () => {
   const site = await openSite();
   expect(await site.rows(offerRowsSql(['for_rent', 'room_for_rent']))).toEqual([]);
   expect(await site.read(AD_POSTS_SQL)).toEqual([]);
+  await prepareGroupsRead(site);
+  expect(await site.read(GROUPS_READ_SQL)).toEqual([]);
+});
+
+it('says what was read of each group, with Marketplace last and without those that had no posts', async () => {
+  const site = await openSite(async (db) => {
+    await db.run(`INSERT INTO facebook_groups BY NAME SELECT unnest(['1', '2']) AS group_id, unnest(['Rentals', 'Quiet']) AS name, unnest(['u1', 'u2']) AS url, 'juneau' AS place_hint`);
+    await db.run(`INSERT INTO facebook_fetch_windows BY NAME SELECT unnest(['a', 'b']) AS fetch_window_id, unnest(['1', '2']) AS group_id, TIMESTAMP '2026-01-01' AS window_start,
+      TIMESTAMP '2026-03-01' AS window_end, 'unknown' AS stop_reason, 'b1' AS bundle_id`);
+    await db.run(`INSERT INTO facebook_post_occurrences BY NAME SELECT unnest(['p1', 'p2', 'p3', 'm1']) AS post_occurrence_id, unnest(['group', 'group', 'group', 'marketplace']) AS surface, 'a' AS fetch_window_id,
+      unnest(['1', '1', '1', NULL]) AS group_id, unnest(['1', '2', '3', '4']) AS facebook_id, 'u' AS url,
+      unnest([TIMESTAMP '2020-01-01', TIMESTAMP '2026-01-05', TIMESTAMP '2026-02-05', TIMESTAMP '2026-02-06']) AS posted_at, TIMESTAMP '2026-03-01' AS fetched_at, 0 AS photo_count, 'b1' AS bundle_id`);
+    await db.run(`INSERT INTO facebook_offers BY NAME SELECT unnest(['p2', 'p2', 'p3']) AS post_occurrence_id, unnest([0, 1, 0]) AS offer_index, unnest(['for_rent', 'room_for_rent', 'for_sale']) AS offer_kind`);
+  });
+  await prepareGroupsRead(site);
+  const [since, until] = [day('2026-01-01'), day('2026-03-01')];
+  const groups = await site.read(GROUPS_READ_SQL);
+  expect(groups).toEqual([
+    { name: 'Rentals', url: 'u1', area: 'juneau', since, first: day('2026-01-05'), latest: day('2026-02-05'), until, posts: 3, wordless: 3, offered: 2 },
+    { name: null, url: null, area: null, since: null, first: null, latest: null, until, posts: 1, wordless: 1, offered: 0 },
+  ]);
+  expect(totalsOf(groups)).toEqual({ groups: 1, posts: 4, marketplace: 1, wordless: 4, since, until });
 });

@@ -328,7 +328,7 @@ const More: FC = () => {
       </Fold>
       <Fold title="What this can't tell you">
         <ul className="list-disc space-y-1 pl-5">
-          <li>Anything about Vrbo, direct bookings, or other sites. This is Airbnb only.</li>
+          <li>Anything about Vrbo, direct bookings, or other sites. This is Airbnb only. <MethodLink method="coverage">What we miss</MethodLink>.</li>
           <li>Anything before we started. With only a few months recorded, we can't yet show a full year, and the busy summer season is still to come.</li>
           <li>Exactly how many dwellings are rented. One can have several listings, and one listing can cover several dwellings.</li>
           <li>Exact locations for every listing. Airbnb shifts some map pins by up to a few hundred meters.</li>

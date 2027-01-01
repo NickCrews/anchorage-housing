@@ -1,9 +1,13 @@
 import { prepare, type Example } from '@anchorage-housing/price-model/prepare';
-import type { FmrRow, OfferRow } from '@anchorage-housing/price-model/rows';
+import { offerRowsSql, type FmrRow, type OfferRow } from '@anchorage-housing/price-model/rows';
 import { DEFAULT_SETTINGS } from '@anchorage-housing/price-model/settings';
 
+import type { GroupRead } from '../../queries/offers';
 import { FEWEST, groupBy } from '../../owners/figures';
 import { quantile, SIZES } from '../dwellings';
+
+/** The rows `adsOf` and `stepsOf` take. */
+export const RENT_ROWS_SQL = offerRowsSql(['for_rent', 'room_for_rent']);
 
 /** One advertisement of a dwelling or a room to rent, with reposts counted once. */
 export interface Ad {
@@ -58,6 +62,40 @@ export function adsOf(rows: OfferRow[]): { homes: Ad[]; rooms: Ad[] } {
   return {
     homes: homes.map((a) => ({ ...a, relative: a.size !== null && usual.has(a.size) ? a.rent / usual.get(a.size)! : null })),
     rooms: prepare(rows, 'room_for_rent', DEFAULT_SETTINGS).examples.map((e) => ad(e, true)),
+  };
+}
+
+/** How many places offered for rent are left after each choice of which to count, the last being the ads the report shows. */
+export interface Steps {
+  offered: number;
+  priced: number;
+  inMuni: number;
+  counted: number;
+}
+
+export function stepsOf(rows: OfferRow[]): Steps {
+  const steps: Steps = { offered: rows.length, priced: rows.length, inMuni: 0, counted: 0 };
+  for (const kind of ['for_rent', 'room_for_rent'] as const) {
+    const { examples, dropped } = prepare(rows, kind, DEFAULT_SETTINGS);
+    steps.priced -= (dropped['no price'] ?? 0) + (dropped['price out of range'] ?? 0);
+    steps.inMuni += examples.length + (dropped.repost ?? 0);
+    steps.counted += examples.length;
+  }
+  return steps;
+}
+
+/** What was read of all the groups and Marketplace together. */
+export function totalsOf(reads: GroupRead[]) {
+  const sum = (rows: GroupRead[], of: (r: GroupRead) => number) => rows.reduce((total, r) => total + of(r), 0);
+  const marketplace = reads.filter((r) => r.name === null);
+  const since = reads.flatMap((r) => r.since ?? []);
+  return {
+    groups: reads.length - marketplace.length,
+    posts: sum(reads, (r) => r.posts),
+    marketplace: sum(marketplace, (r) => r.posts),
+    wordless: sum(reads, (r) => r.wordless),
+    since: since.length > 0 ? Math.min(...since) : null,
+    until: reads.length > 0 ? Math.max(...reads.map((r) => r.until)) : null,
   };
 }
 

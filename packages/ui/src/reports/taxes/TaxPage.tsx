@@ -9,7 +9,7 @@ import { averageHouseSql, COUNCIL_AVERAGES_SQL, COUNCIL_HOMES_SQL, homeValuesSql
 import { openRecord } from '../../records/route';
 import { AreaPicker, useAreas, useStock } from '../AreaPicker';
 import type { Areas, AreaSearch } from '../areas';
-import { against, cellsIn, councilsOf, lower, share, shareRows } from '../cells';
+import { cellsIn, compared, councilsOf, lower, sameIn, share, shareRows } from '../cells';
 import { Bars, BLUE, GREY, ORANGE, Spans, type BarRow, type SpanRow } from '../charts';
 import { total } from '../dwellings';
 import { GIRDWOOD_MAX_MILLS, LEVY_YEAR, MILL_LEVY_TABLE, SCHOOL_TAX_CALCULATION } from '../incentive/levies';
@@ -17,6 +17,7 @@ import { OWNERSHIP_REPORT_PAGE, TAX_REPORT_PAGE } from '../paths';
 import { Chart, Part, Report, Stat, Stats } from '../Report';
 import { DISTRICTS, districtMills } from './districts';
 import { changeOf, gapOf, homeBill, levied } from './figures';
+import { AppraisedTip, ExemptionTip, LevyTip, MiddleTip, MillTip, NeighborhoodTip, ServiceAreaTip, TaxableTip, TaxBaseTip } from '../Terms';
 import { YourParcel } from './YourParcel';
 
 const SECTIONS = [
@@ -37,6 +38,8 @@ const signed = (n: number) => `${n < 0 ? '−' : '+'}${share(Math.abs(n))}`;
 const signedMoney = (n: number) => `${n < 0 ? '−' : '+'}$${int(Math.abs(n) / 1000)}k`;
 /** `22% higher`. */
 const moreOrLess = (n: number) => `${share(Math.abs(n))} ${n < 0 ? 'lower' : 'higher'}`;
+/** `adds $58k`. */
+const adds = (n: number) => `${n < 0 ? 'takes off' : 'adds'} $${int(Math.abs(n) / 1000)}k`;
 const rose = (n: number) => `${n < 0 ? 'fell' : 'rose'} ${share(Math.abs(n))}`;
 
 /** What property in the Muni is worth to the tax collector, who pays, and why it differs from place to place. */
@@ -49,7 +52,11 @@ export const TaxPage: FC<{ search: AreaSearch }> = ({ search }) => {
   return (
     <Report
       title="What is property worth, and who pays the taxes?"
-      intro="Property tax pays for schools, police, fire departments, roads and parks. This is what the Municipality of Anchorage appraises property at, how that has changed, why one neighborhood is worth more than another, and what it means for a tax bill or a budget."
+      intro={
+        <>
+          Property tax pays for schools, police, fire departments, roads and parks in the Municipality of Anchorage. See what property is worth, how that has changed, why one place is worth more than another, and what it means for a tax bill. Pick one of the <NeighborhoodTip /> to see only that, next to the rest of the Muni or any other.
+        </>
+      }
       sections={SECTIONS}
       loading="Adding up every parcel"
       controls={<AreaPicker page={TAX_REPORT_PAGE} areas={areas} councils={councils} />}
@@ -72,11 +79,16 @@ const Figures: FC<{ cells: TaxCell[]; areas: Areas; year: number }> = ({ cells, 
   return (
     <>
       <Stats>
-        <Stat value={big(base)} label={`of taxable property in ${here.name}, in ${year}`} note={here.id === ALL ? undefined : `${share(base / all)} of the Muni's`} />
-        <Stat value={homes[0]?.text ?? '—'} label="of it is housing" note={there && homes[0]?.other !== undefined ? `${share(homes[0].other)} in ${there.name}` : undefined} />
-        <Stat value={money(each(mine), true)} label="of taxable value for each dwelling" note={there && theirs ? `${money(each(theirs), true)} in ${there.name}` : undefined} />
+        <Stat value={big(base)} label={<><TaxableTip /> of all property in {here.name}, in {year}</>} note={here.id === ALL ? undefined : `${share(base / all)} of the Muni's`} />
+        <Stat value={homes[0]?.text ?? '—'} label="of that is housing" note={there && homes[0]?.other !== undefined ? `${share(homes[0].other)} in ${there.name}` : undefined} />
+        <Stat value={money(each(mine), true)} label="of taxable value for each dwelling, on average" note={there && theirs ? `${money(each(theirs), true)} in ${there.name}` : undefined} />
         <Stat value={signed(change.all)} label={`in appraised value since ${year - 2}`} note={there && theirChange ? `${signed(theirChange.all)} in ${there.name}` : undefined} />
       </Stats>
+      <div className="text-muted-foreground mt-8 max-w-3xl space-y-3 leading-relaxed">
+        <p>
+          <b className="text-foreground font-medium">How property tax works.</b> Each year the Muni decides what every property is worth: its <AppraisedTip word="appraised value" />. It takes off any <ExemptionTip />, and what is left is the <TaxableTip />. That is multiplied by a tax rate, which is set in <MillTip />, to get the bill. For example, a home with a taxable value of $400,000 in a place that pays 15 mills owes $6,000 a year.
+        </p>
+      </div>
       <Base cells={cells} areas={areas} />
       <Payers cells={cells} areas={areas} />
       <Change cells={cells} areas={areas} year={year} />
@@ -106,6 +118,7 @@ const Base: FC<{ cells: TaxCell[]; areas: Areas }> = ({ cells, areas }) => {
     <Part
       id="base"
       title="What is the tax base made of?"
+      lead="When the Muni needs money for schools or roads, what is there to tax: mostly homes, or stores, offices and hotels too?"
       info={
         <>
           <p>The Muni appraises each parcel every year at what it thinks it would sell for. Taking off what the law exempts leaves the taxable value, and the taxable value of everything together is the tax base.</p>
@@ -115,23 +128,23 @@ const Base: FC<{ cells: TaxCell[]; areas: Areas }> = ({ cells, areas }) => {
       }
       answer={
         <p>
-          {top && `${top.name} are ${top.text} of the taxable value in ${here.name}${against(there, top.other === undefined ? null : share(top.other))}.`}
-          {taxed && ` Of all that the Muni appraises there, ${taxed.text} is taxed and the rest is exempt.`}
+          The <TaxBaseTip /> is everything that can be taxed.{top && ` In ${here.name}, ${lower(top.name)} make up ${top.text} of it.${compared(there, top.other === undefined ? null : share(top.other))}`}
+          {taxed && ` Not all property is taxed: of every $100 of property in ${here.name}, about $${Math.round(100 * taxed.value)} is taxed and the other $${100 - Math.round(100 * taxed.value)} is exempt.`}
         </p>
       }
     >
-      <Chart title="Taxable value by kind of property">
-        <Bars rows={classes} other={there?.label} />
+      <Chart title={`Share of the taxable value in ${here.name}, by kind of property`}>
+        <Bars rows={classes} other={sameIn(there)} />
       </Chart>
-      <Chart title="What happens to the appraised value">
-        <Bars rows={parts} other={there?.label} />
+      <Chart title={`Share of the appraised value in ${here.name} that is taxed, and that each exemption takes off`}>
+        <Bars rows={parts} other={sameIn(there)} />
       </Chart>
     </Part>
   );
 };
 
 const PLACES: { key: TaxCell['place']; name: string }[] = [
-  { key: 'here', name: 'They live there' },
+  { key: 'here', name: 'On the property' },
   { key: 'neighborhood', name: 'In the same neighborhood' },
   { key: 'muni', name: 'Elsewhere in the Muni' },
   { key: 'alaska', name: 'Elsewhere in Alaska' },
@@ -149,6 +162,7 @@ const Payers: FC<{ cells: TaxCell[]; areas: Areas }> = ({ cells, areas }) => {
     <Part
       id="payers"
       title="Who pays it?"
+      lead="Does the tax fall on people who live here, or on owners somewhere else?"
       info={
         <>
           <p>An owner lives there if they claim the homeowner exemption, are registered to vote there, or have the tax bill sent there. Otherwise this is where their own home in the Muni is, or else where the tax bill goes. A company based elsewhere can have its bill sent to an office here.</p>
@@ -157,8 +171,8 @@ const Payers: FC<{ cells: TaxCell[]; areas: Areas }> = ({ cells, areas }) => {
       }
       answer={
         <p>
-          {live && `Owners who live on the parcel hold ${live.text} of the taxable value in ${here.name}${against(there, live.other === undefined ? null : share(live.other))}.`}
-          {outside && ` Owners outside Alaska hold ${outside.text}${against(there, outside.other === undefined ? null : share(outside.other))}.`} The report on{' '}
+          {live && `In ${here.name}, ${live.text} of the taxable value belongs to owners who live on the property.${compared(there, live.other === undefined ? null : share(live.other))}`}
+          {outside && ` Owners who live outside Alaska have ${outside.text} of the taxable value in ${here.name}${there && outside.other !== undefined ? `, and ${share(outside.other)} in ${there.name}` : ''}.`} The report on{' '}
           <Link to={OWNERSHIP_REPORT_PAGE} search={{ area: here.id }} className="text-foreground underline underline-offset-2">
             who owns the housing
           </Link>{' '}
@@ -166,8 +180,8 @@ const Payers: FC<{ cells: TaxCell[]; areas: Areas }> = ({ cells, areas }) => {
         </p>
       }
     >
-      <Chart title="Taxable value, by where the owner lives">
-        <Bars rows={places} other={there?.label} />
+      <Chart title={`Share of the taxable value in ${here.name}, by where the owner lives`}>
+        <Bars rows={places} other={sameIn(there)} />
       </Chart>
       {top.length > 0 && (
         <Chart title={`The most valuable taxable parcels in ${here.name}, other than homes`} note={`Together these ${top.length} hold ${share(total(top, (t) => t.share))} of the taxable value there. One business can own several parcels.`}>
@@ -244,6 +258,7 @@ const Change: FC<{ cells: TaxCell[]; areas: Areas; year: number }> = ({ cells, a
     <Part
       id="change"
       title={`How have values changed since ${from}?`}
+      lead="Did your appraisal jump, or did everyone’s? What matters for your tax is less how much your value went up than whether it went up more than other people’s."
       info={
         <>
           <p>The Muni's record of each parcel gives its appraised value this year and in the two years before. We compare the parcels there are now, so one that was divided, joined or removed is not in the earlier totals, and the growth can look a little larger than it was.</p>
@@ -255,12 +270,12 @@ const Change: FC<{ cells: TaxCell[]; areas: Areas; year: number }> = ({ cells, a
       answer={
         <>
           <p>
-            Appraised value in {here.name} {rose(all.all)}, to {big(all.now)}{theirs && against(there, signed(changeOf(theirs).all))}. New buildings added {share(all.built)}. What was already there is appraised {moreOrLess(all.reappraised)}.
+            From {from} to {year}, the <AppraisedTip word="appraised value" /> of property in {here.name} {rose(all.all)}, to {big(all.now)}.{theirs && there && ` In ${there.name}, it ${rose(changeOf(theirs).all)}.`} Part of that is new buildings, which added {share(all.built)}. What was already there is appraised {moreOrLess(all.reappraised)} than it was.
           </p>
           {house && (
             <p>
-              The middle house {rose(house.change)}{against(there, theirHouse ? signed(theirHouse.change) : null)}
-              {house.land_change !== null && `. The land under the middle house changed by ${signed(house.land_change)} and the building by ${signed(house.building_change)}`}.{condo && ` The middle condo ${rose(condo.change)}.`}
+              The value of the <MiddleTip /> house in {here.name} {rose(house.change)}.{there && theirHouse && ` In ${there.name}, it ${rose(theirHouse.change)}.`}
+              {house.land_change !== null && ` Its two parts moved differently: the value of the land ${rose(house.land_change)}, and of the building ${rose(house.building_change)}.`}{condo && ` The value of the middle condo ${rose(condo.change)}.`}
             </p>
           )}
         </>
@@ -269,10 +284,10 @@ const Change: FC<{ cells: TaxCell[]; areas: Areas; year: number }> = ({ cells, a
       <Chart title={`Appraised value of taxable property in ${here.name}`}>
         <Bars rows={totals} />
       </Chart>
-      <Chart title={`Change from ${from} to ${year}, by kind of property`}>
-        <Spans rows={classes} other={there?.label} />
+      <Chart title={`Change in appraised value in ${here.name} from ${from} to ${year}, by kind of property`}>
+        <Spans rows={classes} other={sameIn(there, 'change')} />
       </Chart>
-      <Chart title={`Change of the middle home in each neighborhood, ${from} to ${year}`}>
+      <Chart title={`Change in the appraised value of the middle home in each neighborhood, ${from} to ${year}`}>
         <div className="mb-3 text-sm">
           <Segmented value={kind} options={['Houses', 'Condos'] as const} onChange={setKind} />
         </div>
@@ -283,8 +298,8 @@ const Change: FC<{ cells: TaxCell[]; areas: Areas; year: number }> = ({ cells, a
 };
 
 const MEASURES = [
-  { value: 'land', label: 'Land', title: 'Land under houses, against lots of the same size across the Muni', says: 'The land under a house here is worth this much against the average for lots of its size in the whole Muni' },
-  { value: 'building', label: 'Building', title: 'House buildings, against those of the same age across the Muni', says: 'A house here, without its land, is worth this much against the average for houses of its age in the whole Muni' },
+  { value: 'land', label: 'Land', title: 'How much more or less the land under houses is worth than the average for lots of the same size in the Muni', says: 'This is how much more or less the land under a house here is worth than the average for lots of its size in the whole Muni' },
+  { value: 'building', label: 'Building', title: 'How much more or less houses are worth, without their land, than the average for houses of the same age in the Muni', says: 'This is how much more or less a house here is worth, without its land, than the average for houses of its age in the whole Muni' },
 ] as const;
 
 const Why: FC<{ areas: Areas }> = ({ areas: { here, there } }) => {
@@ -304,12 +319,12 @@ const Why: FC<{ areas: Areas }> = ({ areas: { here, there } }) => {
       return { key, name, from, to: at, text: signedMoney(amount), color: amount < 0 ? ORANGE : BLUE, tip };
     };
     return [
-      { key: 'there', name: `Average house, ${there.label}`, from: 0, to: theirs.value, text: money(theirs.value, true), color: GREY, tip: `The average over ${int(theirs.houses)} houses.` },
+      { key: 'there', name: `Average house in ${there.name}`, from: 0, to: theirs.value, text: money(theirs.value, true), color: GREY, tip: `The average over ${int(theirs.houses)} houses.` },
       step('lot', 'Size of the lots', gap.lot, 'What the difference in lot sizes would be worth at the average price of each size of lot across the Muni.'),
       step('place', 'Price of the land', gap.place, 'What is left of the difference in land value: what a lot costs here beyond others of its size. This is the closest the records come to how much people want to live in a place.'),
       step('age', 'Age of the buildings', gap.age, 'What the difference in age would be worth at the average for each decade across the Muni.'),
       step('building', 'The buildings otherwise', gap.building, 'What is left of the difference in building value. The buildings may be larger or better finished, or the Muni may put the same building at more here because homes sell for more.'),
-      { key: 'here', name: `Average house, ${here.label}`, from: 0, to: mine.value, text: money(mine.value, true), color: GREY, tip: `The average over ${int(mine.houses)} houses.` },
+      { key: 'here', name: `Average house in ${here.name}`, from: 0, to: mine.value, text: money(mine.value, true), color: GREY, tip: `The average over ${int(mine.houses)} houses.` },
     ];
   }, [mine, theirs, here, there]);
   const gap = mine && theirs ? gapOf(mine, theirs) : null;
@@ -326,6 +341,7 @@ const Why: FC<{ areas: Areas }> = ({ areas: { here, there } }) => {
     <Part
       id="why"
       title={here.id === ALL ? 'Why are some places worth more?' : `Why are houses in ${here.name} worth more or less?`}
+      lead="Is a house worth more because it is bigger, newer or on more land, or because more people want to live there?"
       info={
         <>
           <p>A house can be worth more because it is on more land, is newer, larger or better built, or because more people want to live where it is. To tell these apart, we compare each house with the average across the Muni for lots of about the same size, and for buildings from the same decade.</p>
@@ -340,11 +356,11 @@ const Why: FC<{ areas: Areas }> = ({ areas: { here, there } }) => {
         gap && mine && theirs && there ? (
           <>
             <p>
-              The average house in {here.name} is appraised at {money(mine.value, true)}{against(there, money(theirs.value, true))}. The size of the lots makes a difference of {signedMoney(gap.lot)}, and the price of land for a lot of the same size {signedMoney(gap.place)}. The age of the buildings makes {signedMoney(gap.age)}, and whatever
-              else is different about them {signedMoney(gap.building)}.
+              The average house in {here.name}, with its land, is <AppraisedTip /> at {money(mine.value, true)}.{compared(there, money(theirs.value, true))} Two parts of that difference are about the land: the size of the lots {adds(gap.lot)}, and the price of land, for a lot of the same size, {adds(gap.place)}. Two are about the buildings: their age {adds(gap.age)}, and whatever else
+              is different about them, such as size and quality, {adds(gap.building)}.
             </p>
             <p>
-              Land here is appraised {moreOrLess(mine.land / mine.usual_land - 1)} than the Muni's average for lots of the same size. That part has nothing to do with the house on it.
+              The price of land is the best sign of how much people want to live somewhere, because it doesn't depend on the house. Land under houses in {here.name} is appraised {moreOrLess(mine.land / mine.usual_land - 1)} than the average for lots of the same size in the whole Muni.
             </p>
           </>
         ) : here.id === ALL ? (
@@ -357,7 +373,7 @@ const Why: FC<{ areas: Areas }> = ({ areas: { here, there } }) => {
       }
     >
       {steps.length > 0 && (
-        <Chart title={`From the average house in ${there!.name} to the average house in ${here.name}`}>
+        <Chart title={`From the average house in ${there!.name} to the average house in ${here.name}`} note="Read it from the top. Each bar starts where the one above it ended, and shows how much one difference adds or takes off.">
           <Spans rows={steps} />
         </Chart>
       )}
@@ -427,6 +443,7 @@ const Bills: FC<{ cells: TaxCell[]; areas: Areas }> = ({ cells, areas }) => {
     <Part
       id="bills"
       title="What does that make a tax bill?"
+      lead="What does a typical homeowner pay in a year, and what does that money pay for?"
       info={
         <>
           <p>A mill is a dollar of tax a year for each $1,000 of taxable value. Everyone in the Muni pays for schools. The other rates depend on which services a place gets, and the Muni sets them for about 50 tax districts.</p>
@@ -438,14 +455,14 @@ const Bills: FC<{ cells: TaxCell[]; areas: Areas }> = ({ cells, areas }) => {
       }
       answer={
         <p>
-          Property in {here.name} pays {mills.toFixed(2)} mills in {LEVY_YEAR}{against(there, theirMills === null ? null : theirMills.toFixed(2))}. That comes to about {big(paid)}
-          {here.id !== ALL && `, or ${share(paid / total(every, (l) => l.dollars))} of the property tax in the Muni`}.
-          {house && district && ` The middle house, appraised at ${money(house.value)}, pays about ${money(homeBill(house.value, districtMills(district)))} a year if its owner lives there.`}
+          {house && district && <>In {here.name}, the tax on the <MiddleTip /> house is about {money(homeBill(house.value, districtMills(district)))} a year, if its owner lives there. It is appraised at {money(house.value)}. </>}
+          The tax rate in {here.name} is {mills.toFixed(2)} <MillTip /> in {LEVY_YEAR}, which is {money(100 * mills)} a year for each $100,000 of taxable value.{theirMills !== null && there && ` In ${there.name}, it is ${theirMills.toFixed(2)} mills, or ${money(100 * theirMills)}.`} All property in {here.name} together pays about {big(paid)} a year
+          {here.id !== ALL && `, which is ${share(paid / total(every, (l) => l.dollars))} of the property tax in the Muni`}.
         </p>
       }
     >
-      <Chart title="What the tax pays for" note={`The dollar amounts are what all property in the area pays.${own ? " Girdwood's own levy pays for its police, fire department, roads and parks together." : ''}`}>
-        <Bars rows={rows} other={there?.label} />
+      <Chart title={`What the tax in ${here.name} pays for, and the rate for each`} note={`The dollar amounts are what all property in the area pays.${own ? " Girdwood's own levy pays for its police, fire department, roads and parks together." : ''}`}>
+        <Bars rows={rows} other={sameIn(there, 'rate')} />
       </Chart>
       <Chart title={`A year's tax on the middle house in each neighborhood, if its owner lives there, ${LEVY_YEAR}`}>
         <Bars rows={bars} />
@@ -469,6 +486,7 @@ const Budget: FC<{ cells: TaxCell[]; areas: Areas }> = ({ cells, areas: { here, 
     <Part
       id="budget"
       title="What would more spending cost?"
+      lead="If the community wanted to spend more on something, such as a park or another police officer, what would it cost each home?"
       info={
         <>
           <p>This is what a levy on this area alone would raise. Most levies are shared more widely: schools by the whole Muni, and police, fire, roads and parks by service areas that take in many neighborhoods. Girdwood, and some road service areas on the Hillside and in Eagle River, set their own.</p>
@@ -481,21 +499,21 @@ const Budget: FC<{ cells: TaxCell[]; areas: Areas }> = ({ cells, areas: { here, 
       answer={
         <>
           <p>
-            One mill on all taxable property in {here.name} raises {big(mill)} a year. So each {money(STEP)} spent by {here.name} alone would take {(STEP / mill).toFixed(STEP / mill < 0.01 ? 4 : 3)} mills
-            {house && `, or ${homeBill(house.value, STEP / mill) < 1 ? 'less than $1' : money(homeBill(house.value, STEP / mill))} a year on the middle house`}.
+            Suppose property in {here.name} alone paid for something that costs {money(STEP)} a year. {house && <>The <MiddleTip /> house there would pay {homeBill(house.value, STEP / mill) < 1 ? 'less than $1' : `about ${money(homeBill(house.value, STEP / mill))}`} of it a year, if its owner lives there. </>}
+            The tax rate would go up by {(STEP / mill).toFixed(STEP / mill < 0.01 ? 4 : 3)} <MillTip />, because one whole mill raises {big(mill)} a year.
           </p>
           {here.id === 'Girdwood' && (
             <p>
-              The Girdwood Valley Service Area levies {rate.toFixed(2)} mills in {LEVY_YEAR}, which raises about {big(rate * service)}. Its limit is {GIRDWOOD_MAX_MILLS} mills, which at these values would raise about {big((GIRDWOOD_MAX_MILLS - rate) * service)} more.
+              Girdwood has a <ServiceAreaTip /> of its own, which pays for its police, fire department, roads and parks. Its <LevyTip /> is {rate.toFixed(2)} mills in {LEVY_YEAR}, which raises about {big(rate * service)}. The most it can be is {GIRDWOOD_MAX_MILLS} mills, which at these values would raise about {big((GIRDWOOD_MAX_MILLS - rate) * service)} more.
             </p>
           )}
         </>
       }
     >
       <Stats>
-        <Stat value={big(mill)} label="a year from one mill" />
+        <Stat value={big(mill)} label={<>a year from one <MillTip word="mill" /> on everything taxable in {here.name}</>} />
         {house && <Stat value={money(homeBill(house.value, 1))} label="a year from one mill on the middle house" note="If its owner lives in it" />}
-        {house && <Stat value={money(house.value / 1000)} label="a year on the same house" note="If its owner lives somewhere else" />}
+        {house && <Stat value={money(house.value / 1000)} label="a year from one mill on the same house" note="If its owner lives somewhere else" />}
       </Stats>
     </Part>
   );

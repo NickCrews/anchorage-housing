@@ -1,7 +1,7 @@
 /** The Facebook offers the price model learns from. */
 import type { OfferKind } from '@anchorage-housing/price-model/rows';
 
-import type { Query } from './database';
+import { ATTACHED_SCHEMA, type Query, type SiteDatabase } from './database.ts';
 
 /** One row per place advertised in a post, of these kinds, with its asking price, as a table to select from. */
 export const offersSql = (kinds: readonly OfferKind[]) => `(SELECT o.post_occurrence_id || '-' || o.offer_index AS id,
@@ -21,3 +21,43 @@ export interface AdPost {
   url: string | null;
 }
 export const AD_POSTS_SQL: Query<AdPost> = `SELECT id, lng, lat, url FROM ${offersSql(['for_rent', 'room_for_rent'])}`;
+
+/** What was read of one Facebook group with at least one post, or of Marketplace, whose `name` is null. */
+export interface GroupRead {
+  name: string | null;
+  url: string | null;
+  /** The place the group is for, as the scraper writes it: `mat_su`. */
+  area: string | null;
+  /** The earliest date asked for. */
+  since: number | null;
+  /** Of the posts with a date, and null for Marketplace, where few have one. The few from before the earliest that any group was asked for are left out of `first`. */
+  first: number | null;
+  latest: number | null;
+  /** When its latest posts were read. */
+  until: number;
+  /** A post shared to several groups counts in each. */
+  posts: number;
+  /** Posts with nothing to read, such as a photo. */
+  wordless: number;
+  /** Places offered for rent in its posts, reposts and all. */
+  offered: number;
+}
+export const GROUPS_READ_SQL: Query<GroupRead> = 'SELECT * FROM facebook_groups_read ORDER BY name IS NULL, posts DESC, name';
+
+/** Counts the posts of each group, so that the pages need not load every post. */
+export async function prepareGroupsRead(db: SiteDatabase): Promise<void> {
+  await db.run(`CREATE OR REPLACE TABLE facebook_groups_read AS
+    WITH asked AS (
+      SELECT group_id, min(window_start) AS since FROM ${ATTACHED_SCHEMA}.facebook_fetch_windows WHERE group_id IS NOT NULL GROUP BY group_id
+    ), offered AS (
+      SELECT post_occurrence_id, count(*) AS n FROM facebook_offers_located WHERE offer_kind IN ('for_rent', 'room_for_rent') GROUP BY post_occurrence_id
+    ), posts AS (
+      SELECT p.group_id, count(*)::INTEGER AS posts, count(*) FILTER (WHERE coalesce(p.text_length, 0) = 0)::INTEGER AS wordless, coalesce(sum(o.n), 0)::INTEGER AS offered,
+        min(p.posted_at) FILTER (WHERE p.group_id IS NOT NULL AND p.posted_at >= (SELECT min(since) FROM asked))::DATE AS first,
+        max(p.posted_at) FILTER (WHERE p.group_id IS NOT NULL)::DATE AS latest, max(p.fetched_at)::DATE AS until
+      FROM ${ATTACHED_SCHEMA}.facebook_post_occurrences p LEFT JOIN offered o USING (post_occurrence_id)
+      GROUP BY p.group_id
+    )
+    SELECT g.name, g.url, g.place_hint AS area, a.since::DATE AS since, p.first, p.latest, p.until, p.posts, p.wordless, p.offered
+    FROM posts p LEFT JOIN ${ATTACHED_SCHEMA}.facebook_groups g USING (group_id) LEFT JOIN asked a USING (group_id)`);
+}
