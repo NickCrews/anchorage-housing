@@ -6,13 +6,14 @@ import { YourAssumptions } from '../estimates/Estimated';
 import { useRoute } from '../records/route';
 import { REPORTS } from '../reports/reports';
 
-/** The bar at the top of every page: the site's name, and its sections. */
+/** The bar at the top of every page: the site's logo and name, and its sections. */
 export const SiteHeader: FC = () => {
   const { page } = useRoute();
   const link = (section: string) => tabClass(page.startsWith(section));
   return (
     <header className="bg-background flex h-12 w-full shrink-0 items-center gap-4 border-b px-4 text-sm sm:gap-6 lg:px-8">
-      <Link to="/" className="font-semibold whitespace-nowrap">
+      <Link to="/" className="flex items-center gap-2 font-semibold whitespace-nowrap">
+        <img src="/favicon.svg" alt="" className="size-6" />
         <span className="sm:hidden">Home</span>
         <span className="hidden sm:inline">Anchorage Housing</span>
       </Link>

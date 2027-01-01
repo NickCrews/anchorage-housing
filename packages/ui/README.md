@@ -44,6 +44,13 @@ the one under it, and the page beneath keeps its filters.
 records that field of that record links to. A profile's "Open in table" links go
 there.
 
+## The logo
+
+`public/favicon.svg` is the logo, in the browser tab and the header: a house
+holding an A whose crossbar is the arms of an anchor. Its blue is the site's
+primary color. `public/apple-touch-icon.png` is the same on white, 180 pixels
+square, for phones' home screens; render it again when the logo changes.
+
 ## The method pages
 
 The pages under `/about/` that explain a method also open as a dialog over any
