@@ -18,6 +18,7 @@ import { DWELLING_FACTS_SQL } from '../src/queries/dwellings';
 import { TIMELINE_RUNS_SQL, timelineNightsSql, timelineOpenSql } from '../src/queries/estimates';
 import { INCENTIVE_DWELLINGS_SQL } from '../src/queries/incentive';
 import * as linkage from '../src/queries/linkage';
+import { GROUPS_READ_SQL } from '../src/queries/offers';
 import { COUNCIL_DWELLINGS_SQL, OWNED_DWELLINGS_SQL, OWNERS_AND_OPERATORS_SQL } from '../src/queries/owners';
 import { evidenceSql, movedSql, recordSql } from '../src/queries/profile';
 import { buildRecordEstimates } from '../src/queries/records';
@@ -61,7 +62,7 @@ it("answers the pages' queries", async () => {
     ...[DWELLING_FACTS_SQL, OWNED_DWELLINGS_SQL, OWNERS_AND_OPERATORS_SQL, COUNCIL_DWELLINGS_SQL, INCENTIVE_DWELLINGS_SQL],
     ...[REGISTRATION_MIX_SQL],
     ...[TIMELINE_RUNS_SQL, timelineNightsSql('10'), timelineOpenSql('10')],
-    ...[OFFER_ROWS_SQL, FMR_ROWS_SQL, CASES_SQL, SUMMARY_SQL, LEFT_OUT_SQL],
+    ...[OFFER_ROWS_SQL, GROUPS_READ_SQL, FMR_ROWS_SQL, CASES_SQL, SUMMARY_SQL, LEFT_OUT_SQL],
     ...Object.values(linkage).filter((query) => typeof query === 'string'),
   ].filter((query) => query !== null);
   for (const query of queries) await page.rows(query);

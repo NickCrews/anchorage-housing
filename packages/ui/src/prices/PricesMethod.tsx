@@ -8,6 +8,7 @@ import { B, Figure, Part } from '../components/Explainer';
 import { Loading } from '../components/Loading';
 import { int, pct1 } from '../format';
 import { useRows } from '../lib/query';
+import { MethodLink } from '../methods/MethodLink';
 import { REPO_URL } from '../site/links';
 import { N } from '../components/ui';
 import { BuildRent } from './BuildRent';
@@ -80,7 +81,7 @@ export const PricesMethod: FC = () => {
 
         <Part n={1} title="Start with what people ask">
           <p>
-            We collect public posts from Facebook housing groups and Marketplace. Each is written its own way, so an AI model reads out the
+            We <MethodLink method="ads">collect posts</MethodLink> from Marketplace and from Facebook groups, some of which only members can see. Each is written its own way, so an AI model reads out the
             price, the size and the place. When there is a street address, we look up the parcel: the Muni's record of that piece of land and what stands on it.
           </p>
           <Figure>

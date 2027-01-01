@@ -23,6 +23,7 @@ run in the browser, on tables [built from it ahead of time](#site-cache), with
 | `/reports/registrations` | the listings with a registration problem, [below](#the-registrations-report). `#case-53815925` after it opens that listing's case, and `#about` explains the page |
 | `/about` | the sources, how to use the database with an AI agent (`/about#ai`), what is estimated, privacy and contact |
 | `/about/booking` | how bookings and earnings are estimated and tested, with interactive figures |
+| `/about/rent-ads` | how the rent report's ads are collected from Facebook, and which posts count |
 | `/about/prices` | how rents and sale prices are estimated: [`packages/price-model`](../price-model/README.md) explained step by step, an estimate for any parcel, and the offers behind it |
 | `/about/coverage` | how much of the short-term rental market Airbnb shows, and what it can stand in for |
 | `/admin/linkage` | how much of each kind of link is made, whether the runs that make them work, and what is left to review; nothing on the site links to it |
@@ -42,7 +43,7 @@ there.
 
 ## The method pages
 
-The pages under `/about/` that explain a model also open as a dialog over any
+The pages under `/about/` that explain a method also open as a dialog over any
 page, so a reader can look up how a figure is made and go back to where they
 were. `METHODS` in `src/methods/methods.ts` lists them. `<MethodLink method="booking">`
 makes any words a link that opens one: a click opens the dialog, and opening it
@@ -330,6 +331,11 @@ end, which has every ad as a dot by bedrooms and kind of building (`AdGrid.tsx`)
 A cell opens its ads in `RecordList`. The posts are not charted by month, because which were read, and how
 many, differs by month. The change over the years is HUD's.
 
+`AdsMethod.tsx` is the [method page](#the-method-pages) on how the posts
+are collected and which count. Its counts and dates come from
+`facebook_groups_read`, built with the site cache, and from `stepsOf`, so a new
+import changes them.
+
 ## Estimates
 
 Revenue and occupancy are not in the database. They are `est_*`
@@ -390,13 +396,13 @@ A new query gets a test of its values against it.
 - `src/records/`: record types, their tables, badges and dialogs, and the
   URL's page and dialog stack (`route.ts`)
 - `src/estimates/`: the choices, dialog and explanation that go with the estimates, above
-- `src/methods/`: the pages that explain a model, and their dialog
+- `src/methods/`: the pages that explain a method, and their dialog
 - `src/reports/`: the reports, their descriptions and paths, and the parts they share
 - `src/owners/`: the owners and operators report and the example rules page
 - `src/prices/`: the explanation of the price model. The model is fitted and tested in the
   browser, so its figures follow the data and the reader's settings
 - `src/components/Explainer.tsx`: the numbered sections of the pages that
-  explain a model
+  explain a method
 
 ## Published site
 

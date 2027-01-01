@@ -5,6 +5,7 @@ import { SETUP_SQL } from '@anchorage-housing/registration-problems/sql';
 import type { SiteDatabase } from './database.ts';
 import { buildEstimates, exposeDatabase } from './expose.ts';
 import { prepareNames, prepareReview } from './names.ts';
+import { prepareGroupsRead } from './offers.ts';
 import { prepareOwners } from './owners.ts';
 import { prepareRecords } from './records.ts';
 
@@ -15,6 +16,7 @@ export async function buildSite(db: SiteDatabase, assumptions: Assumptions): Pro
   await prepareReview(db);
   await prepareRecords(db, assumptions);
   await prepareOwners(db);
+  await prepareGroupsRead(db);
   for (const statement of SETUP_SQL) await db.run(statement);
 }
 
