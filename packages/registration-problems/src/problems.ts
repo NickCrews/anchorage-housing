@@ -79,7 +79,7 @@ export const PROBLEMS: {
     key: 'doubtful-exemption',
     label: 'Says it is exempt',
     meaning: "The listing says “Exempt” instead of showing a registration number, and we couldn't see why from public records.",
-    found: 'We take the listings that say “Exempt”, and leave out hotels, hostels and similar lodging, and places where property records show no home.',
+    found: 'We take the listings that say “Exempt”, and leave out hotels, hostels and similar lodging, and places where parcel records show no dwelling.',
     explanations:
       "The rental may be part of an inn, rooming house or vacation camp, or be rented only for 30 days or more at a time. The exemption can also be confusing: it doesn't cover bed and breakfasts, or rooms in the host's own home.",
     next: 'The host can say why it is exempt, and the licensing office can say whether that reason counts.',
@@ -124,7 +124,7 @@ export const LEFT_OUT: { reason: LeftOut; what: string }[] = [
   },
   {
     reason: 'not-a-home',
-    what: 'say “Exempt” at a place where property records show no home but another use, such as a hall or outbuildings, so it may be a camp or lodge.',
+    what: 'say “Exempt” at a place where parcel records show no dwelling but another use, such as a hall or outbuildings, so it may be a camp or lodge.',
   },
   {
     reason: 'pin-moved',

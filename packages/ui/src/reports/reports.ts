@@ -75,19 +75,19 @@ export const REPORTS: Report[] = [
   {
     page: INCENTIVE_REPORT_PAGE,
     title: 'Would a tax break turn short-term rentals into long-term homes?',
-    summary: 'Which owners might switch to long-term renting for a property tax break or a payment, how many homes it would add, and who would pay, in Girdwood or across the Municipality. You can change the policy.',
+    summary: 'Which owners might switch to long-term renting for a property tax break or a payment, how many dwellings it would add, and who would pay, in Girdwood or across the Muni. You can change the policy.',
     preview: 'report-tax-incentive.jpg',
   },
   {
     page: RENT_REPORT_PAGE,
     title: 'How much is rent?',
-    summary: "What landlords ask for homes and rooms rented long-term, by size, neighborhood and kind of building, next to HUD's Fair Market Rents and how those have changed.",
+    summary: "What landlords ask for dwellings and rooms rented long-term, by size, neighborhood and kind of building, next to HUD's Fair Market Rents and how those have changed.",
     preview: 'report-rent.jpg',
   },
   {
     page: REGISTRATIONS_REPORT_PAGE,
     title: 'Which STR registrations need checking?',
-    summary: "Airbnb listings that don't match the Municipality's short-term rental records, and what probably happened.",
+    summary: "Airbnb listings that don't match the Muni's short-term rental records, and what probably happened.",
     preview: 'report-registrations.jpg',
   },
 ];

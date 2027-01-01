@@ -74,26 +74,26 @@ const Explained: FC<{ groups: GroupRead[]; steps: Steps }> = ({ groups, steps })
         <>
           <ul className="list-disc space-y-2 pl-5">
             <li>
-              <B>Places for rent.</B> Homes for sale, people looking for a place, and posts about other things are left out. One post can offer several places.
+              <B>Places for rent.</B> Dwellings for sale, people looking for a place, and posts about other things are left out. One post can offer several places.
             </li>
             <li>
               <B>Rents we can believe.</B> An ad needs a monthly rent from {money(LOWEST)} to {money(HIGHEST)}. Many give no rent, and one outside that range is probably a mistake or another kind of offer.
             </li>
             <li>
-              <B>The Municipality of Anchorage.</B> An ad belongs to the town it names, or else to the town its group is for. The groups elsewhere matter because people post Anchorage homes in them too.
+              <B>The Municipality of Anchorage.</B> An ad belongs to the town it names, or else to the town its group is for. The groups elsewhere matter because people post Anchorage dwellings in them too.
             </li>
             <li>
-              <B>Each home once.</B> The same ad is often posted in several groups, week after week. Ads with the same words, or the same place, rent, size and kind of building, count once, at the latest rent. Some repeats still get through.
+              <B>Each dwelling once.</B> The same ad is often posted in several groups, week after week. Ads with the same words, or the same place, rent, size and kind of building, count once, at the latest rent. Some repeats still get through.
             </li>
           </ul>
           <Figure>
             <Chart title="Places offered for rent, after each step">
               <Bars
                 rows={[
-                  { key: 'offered', name: 'Offered for rent', value: steps.offered, text: int(steps.offered), tip: 'Every home or room offered for rent in the posts, anywhere in Alaska.' },
+                  { key: 'offered', name: 'Offered for rent', value: steps.offered, text: int(steps.offered), tip: 'Every dwelling or room offered for rent in the posts, anywhere in Alaska.' },
                   { key: 'priced', name: 'With a rent we can believe', value: steps.priced, text: int(steps.priced), tip: `Those that ask from ${money(LOWEST)} to ${money(HIGHEST)} a month.` },
-                  { key: 'muni', name: 'In the Municipality', value: steps.inMuni, text: int(steps.inMuni), tip: `Those in the Municipality of Anchorage. The few posted before ${DEFAULT_SETTINGS.postedSince?.slice(0, 4)} are left out here too.` },
-                  { key: 'counted', name: 'Each home once', value: steps.counted, text: int(steps.counted), tip: 'The ads the rent report shows, homes and rooms together.' },
+                  { key: 'muni', name: 'In the Muni', value: steps.inMuni, text: int(steps.inMuni), tip: `Those in the Municipality of Anchorage. The few posted before ${DEFAULT_SETTINGS.postedSince?.slice(0, 4)} are left out here too.` },
+                  { key: 'counted', name: 'Each dwelling once', value: steps.counted, text: int(steps.counted), tip: 'The ads the rent report shows, dwellings and rooms together.' },
                 ]}
               />
             </Chart>
@@ -125,7 +125,7 @@ const Explained: FC<{ groups: GroupRead[]; steps: Steps }> = ({ groups, steps })
   return (
     <article className="mx-auto max-w-3xl">
       <p className="text-muted-foreground text-lg leading-relaxed">
-        I'm Nick Crews, and I make this site. No public record shows what each home rents for, so I scraped {int(read.groups)} Facebook groups across the state where people advertise housing, and Facebook Marketplace.
+        I'm Nick Crews, and I make this site. No public record shows what each dwelling rents for, so I scraped {int(read.groups)} Facebook groups across the state where people advertise housing, and Facebook Marketplace.
       </p>
       {parts.map(({ title, text }, i) => (
         <Part key={title} n={i + 1} title={title}>

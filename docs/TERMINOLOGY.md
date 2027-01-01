@@ -34,7 +34,11 @@ rental, owner-occupied or empty, and only its STR use is recorded
 The cross-source concept: a dwelling may have listings on several platforms,
 a registration, both, or neither. It is a dwelling whether or not anything
 here says which one it is; see [identified dwelling](#dwellings).
-_Avoid_: unit, property, rental, home, STR
+Say "dwelling" in UI copy too, so that readers think of condos and apartments
+and not only houses. "Home" is for a title or heading, used sparingly; for where
+someone lives ("the owner's own home", "second home"); and in set names
+("entire home", "mobile home"). Never count homes.
+_Avoid_: unit, property, rental, home (except as above), STR
 
 **Room**:
 A room inside a dwelling, rented on its own. Always part of exactly one
@@ -55,8 +59,12 @@ rentals?", and whose text then says what it counts.
 _Avoid_: using it to mean a listing, a dwelling or a room
 
 **Listing**:
-One Airbnb page a guest can book, identified by `listing_id`. Neither
-direction is one-to-one, and both counterexamples are in the data rather than
+One page a guest can book on Airbnb, Vrbo or another platform. This database
+holds only Airbnb's, identified by `listing_id`, so a count of listings here is
+of Airbnb's: name the platform wherever a reader could take it for all of them.
+An advertisement for a long-term rental or a sale is not a listing but an
+[offer](../packages/facebook-parser/TERMINOLOGY.md). Neither
+direction between listings and dwellings is one-to-one, and both counterexamples are in the data rather than
 hypothetical: one dwelling can carry several listings on one platform — 4011
 Turnagain Blvd E Unit 4A is listed twice, by a property manager and by the
 owner, from two host accounts — and one listing can cover several dwellings —
@@ -183,8 +191,8 @@ rents out several dwellings together has one to each. `dwelling_links` holds
 them; `dwelling_listings` and `dwelling_registrations` show them by kind.
 _Avoid_: placement, assignment, member
 
-**Rule**:
-How a link was made: `parcel` (the parcel has one living unit), `address`,
+**Dwelling link rule**:
+How a dwelling link was made: `parcel` (the parcel has one living unit), `address`,
 `shown` (the listing shows the registration), `matched` (a reviewer matched it
 to one), `combo`, `alone` (nothing says where the listing is), or `reviewed`.
 
@@ -240,7 +248,11 @@ listing only through the listing's registration and that registration's
 parcel. A name, not an identity, and the owner of the whole parcel, which
 may hold several dwellings. Never substitute host or registrant for it. A
 reviewer links it to the **person** or **organization** it names.
-_Avoid_: using it for host or registrant; landlord, taxpayer
+In UI copy, a **landlord** is an owner who rents out dwellings long-term, or
+who owns dwellings besides their own home. A **small landlord** has at most
+`SMALL_LANDLORD` of those in the Muni (`packages/ui/src/queries/stock.ts`), which
+is a different line from a small **operator**'s.
+_Avoid_: using it for host or registrant; landlord (for an owner of any other kind), taxpayer
 
 **Registrant**:
 The person or business named on a registration, as `business_name`. Typed text, not an
@@ -333,7 +345,7 @@ A mention's status in `name_mentions_resolved`. Linked: its links name one with
 or mix `is` and `includes`, at the same specificity, and a reviewer has to
 settle it. Ignored: the name names nobody. Unlinked: no link or rule covers its key.
 
-**Rule**:
+**Name link rule**:
 What links a mention: a reviewer's link (`reviewed_at_address`,
 `reviewed_name`), or, where there is none, exactly one State filing with the name
 (`one_filing`), exactly one voter with the name at the address (`one_voter`), or one
@@ -405,7 +417,7 @@ prints its id on the listing page, which is the only link the two sources
 give, or an **exemption claim** in its place. Registrations the archived
 registration layer holds and no license page shows are registrations too,
 and are not active.
-_Avoid_: permit, certificate, license, registration number, STR number
+_Avoid_: permit, certificate, license, registration number (except in the registrations report, written for readers new to the rules), STR number
 
 **What a registration covers** has no fixed grain, so do not treat any tuple
 — (registrant, address), (registrant, address, listing type), or another — as
@@ -456,12 +468,13 @@ hidden id is a result of reading it, not a failed read.
 _Avoid_: invalid license, missing license, deleted license
 
 **Parcel**:
-A Muni property record, identified by `parcel_id`: the Muni's 11-digit
+A piece of land, or a condo, that the Muni records and taxes as one,
+identified by `parcel_id`: the Muni's 11-digit
 Parcel_ID (`07606227000`), which a license page's Property location holds.
 `property_parcels` holds each parcel's current state, copied daily from
 anchorage-property; a license names its parcel by `parcel_id` when its page
 lists exactly one.
-_Avoid_: lot, property, tax record
+_Avoid_: lot (except for the land itself, as in "lot size" or "an empty lot"), property, tax record
 
 **Appraised value**:
 What the Muni says a parcel would sell for on January 1, land and buildings
@@ -510,7 +523,9 @@ The Muni's neighborhood district containing a license's geocoded
 coordinate, from the Muni's council polygons (`community_council`).
 Licenses and their registrations have one, and a listing has its
 registration's (`registration_community_council`).
-_Avoid_: neighborhood, district, area
+UI copy calls it a **neighborhood**, and a page that compares them should say that
+they are the community councils.
+_Avoid_: neighborhood (in code, columns and docs), district, area
 
 **Matched registration**:
 The registration that covers a listing whose page does not show it: the host

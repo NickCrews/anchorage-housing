@@ -291,7 +291,7 @@ them owns it (`who_small_companies` in `queries/owners.ts`). It is joined to a p
 parcel when the name and the mailing address both agree. A company a reviewer
 linked to a person who owns a parcel also counts as that person. Any other company is
 counted apart, and is "based" somewhere, where a person "lives". The rule against
-company owners goes by the name on the property record, so it counts small ones.
+company owners goes by the name on the parcel record, so it counts small ones.
 
 A click on a figure, or the button in its tip, opens the records it counts in the
 explorer's grid (`RecordList.tsx`), and a row opens the record's dialog over it.
@@ -341,7 +341,7 @@ which has the columns, their controls, the rows and the lists, and the same
 
 What a property tax exemption, a credit or a cash payment for turning a short-term
 rental into a long-term one would do: whom it reaches, what it changes in an owner's
-year, how many homes it adds, and who pays. It is in `src/reports/incentive/`.
+year, how many dwellings it adds, and who pays. It is in `src/reports/incentive/`.
 
 - `src/queries/incentive.ts` has one row for each dwelling listed whole, with a
   year's earnings projected from the nights and reviews on record.
@@ -364,7 +364,7 @@ which to believe as the price model (`prepare` in
 what was asked and models nothing. What asking rents leave out is behind the "i" under
 the opening figures.
 
-Neighborhoods and kinds of dwelling differ in how large their homes are, so they
+Neighborhoods and kinds of dwelling differ in how large they are, so they
 are compared by each rent over the middle rent for its number of bedrooms
 (`figures.ts`). The map has the ads with an address, colored the same way. Picking a
 neighborhood in the list beside it moves the map and picks it for the table at the

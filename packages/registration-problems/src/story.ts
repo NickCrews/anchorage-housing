@@ -19,7 +19,7 @@ const BUILDING_LABEL: Record<string, string> = { BNB: 'bed and breakfast', PRIVA
 function buildingLabel(type: string | null): string {
   if (type === 'RV') return 'an RV';
   if (type === 'OTHER') return 'another kind of place';
-  const noun = type ? (BUILDING_LABEL[type] ?? type.toLowerCase().replaceAll('_', ' ')) : 'home';
+  const noun = type ? (BUILDING_LABEL[type] ?? type.toLowerCase().replaceAll('_', ' ')) : 'dwelling';
   return `${/^[aeiou]/.test(noun) ? 'an' : 'a'} ${noun}`;
 }
 
@@ -31,7 +31,7 @@ export const placeOf = (r: Suggestion) => withUnit(street(r.address), unitOf(r.l
 /** Where the registration the listing shows is. A license can give only a parcel id. */
 export function registeredPlace(c: Case): string {
   if (c.place_source !== 'parcel') return withUnit(street(c.place_address) || street(c.registered_address) || 'an unknown address', unitOf(c.registered_address));
-  return c.place_address ? street(c.place_address) : 'a lot with no street address';
+  return c.place_address ? street(c.place_address) : 'a parcel with no street address';
 }
 
 const away = (c: Case) => distance(c.distance_m);

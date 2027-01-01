@@ -23,14 +23,14 @@ const RULES: { basis: Basis; title: ReactNode; place: string; strength: string; 
   {
     basis: 'exemption_here',
     title: <>The <DwellingTip word="dwelling" /> has a homeowner exemption</>,
-    place: 'On the property',
+    place: 'On the parcel',
     strength: 'Document',
     text: 'The Muni lowers the property tax on an owner\'s primary residence for owners who apply. If the parcel the dwelling is on has that exemption, we take it that the owner lives there, unless the owner is a company, although an exemption can outlast a move until the Muni is told.',
   },
   {
     basis: 'voter_here',
     title: <>The owner is registered to vote at the <DwellingTip word="dwelling" /></>,
-    place: 'On the property',
+    place: 'On the parcel',
     strength: 'Document',
     text: 'A voter with the owner\'s first name and surname gives the dwelling as their residence. If the tax bill goes outside Alaska, we also require that they registered, or updated their registration, in 2024 or later, because otherwise they may have moved away and stayed on the list.',
   },
@@ -51,7 +51,7 @@ const RULES: { basis: Basis; title: ReactNode; place: string; strength: string; 
   {
     basis: 'bill_here',
     title: <>The tax bill goes to the <DwellingTip word="dwelling" /></>,
-    place: 'On the property, probably',
+    place: 'On the parcel, probably',
     strength: 'Likely',
     text: 'People usually have the bill sent home. We use this only for a person or trust, not a company, and only when the bill goes to just one of their dwellings. It would be wrong for someone whose tenant or manager forwards their mail.',
   },
@@ -60,14 +60,14 @@ const RULES: { basis: Basis; title: ReactNode; place: string; strength: string; 
     title: 'The owner votes, and keeps their address private',
     place: 'In the Muni, or elsewhere in Alaska',
     strength: 'Document, for the area only',
-    text: 'The voter list gives a precinct even for a voter who keeps their address private. When such a voter is matched to the owner, the precinct tells us whether the owner lives in the Muni, but not where, because each precinct has thousands of voters. We count these owners as living somewhere other than the dwelling. If our records link the owner to such a voter, this rule comes before all the others, so that a tax record doesn\'t show where they live. Some of them do claim the dwelling as their home, so the number of owners who live on the property is a little higher than we show. If the tax bill goes outside Alaska, we also require that they registered, or updated their registration, in 2024 or later.',
+    text: 'The voter list gives a precinct even for a voter who keeps their address private. When such a voter is matched to the owner, the precinct tells us whether the owner lives in the Muni, but not where, because each precinct has thousands of voters. We count these owners as living somewhere other than the dwelling. If our records link the owner to such a voter, this rule comes before all the others, so that a tax record doesn\'t show where they live. Some of them do claim the dwelling as their home, so the number of owners who live on the parcel is a little higher than we show. If the tax bill goes outside Alaska, we also require that they registered, or updated their registration, in 2024 or later.',
   },
   {
     basis: 'bill_elsewhere',
     title: 'The tax bill goes somewhere else',
     place: 'The city of the mailing address',
     strength: 'Weak',
-    text: 'When we have nothing better, we place the owner in the city on the tax bill, which may be the address of an office, a relative, an accountant or a mailbox. This wrongly places someone off the property if they live at the dwelling but get mail at a PO box, and have no exemption or voter record.',
+    text: 'When we have nothing better, we place the owner in the city on the tax bill, which may be the address of an office, a relative, an accountant or a mailbox. This wrongly places someone off the parcel if they live at the dwelling but get mail at a PO box, and have no exemption or voter record.',
   },
 ];
 
@@ -96,7 +96,7 @@ export const MethodDialog: FC<{ data: Data | null; open: boolean; onClose: () =>
         <div className="text-muted-foreground min-h-0 flex-1 space-y-6 overflow-y-auto px-5 py-4 text-[13px] leading-relaxed">
           <Section title="1. Find the owner">
             <p>
-              We start from the Muni registration number that an Airbnb listing shows, or from a registration we have matched to it. The registration's license names a parcel, and the Muni's property records name that parcel's owner. We can't find an owner this way
+              We start from the Muni registration id that an Airbnb listing shows, or from a registration we have matched to it. The registration's license names a parcel, and the Muni's parcel records name its owner. We can't find an owner this way
               for {int(unknown)} <DwellingTip />, mostly because the registration's license names no parcel, so we leave them out of every share about owners.
             </p>
             <p>
@@ -150,7 +150,7 @@ export const MethodDialog: FC<{ data: Data | null; open: boolean; onClose: () =>
               ))}
             </ol>
             <p>
-              "On the property" means on the same parcel, so it covers an owner who rents out a room in their house, one who lives in the other half of a duplex, and one who rents out their whole home while they are away. An owner with several dwellings is
+              "On the parcel" means at the dwelling or at another on the same parcel, so it covers an owner who rents out a room in their house, one who lives in the other half of a duplex, and one who rents out their whole dwelling while they are away. An owner with several dwellings is
               counted once, at the nearest place.
             </p>
           </Section>
@@ -195,7 +195,7 @@ export const MethodDialog: FC<{ data: Data | null; open: boolean; onClose: () =>
               <li>Cleaners and others paid by an owner or operator, unless the listing names them as a co-host.</li>
               <li>Ties between an owner's companies that no source shows, so that such an owner is counted once for each company.</li>
               <li>How an operator and an owner split what a dwelling earns.</li>
-              <li>Whether someone lives at the <DwellingTip word="dwelling" /> all year, since a person can claim a home in Anchorage and spend the winter in Arizona.</li>
+              <li>Whether someone lives at the <DwellingTip word="dwelling" /> all year, since a person can claim a residence in Anchorage and spend the winter in Arizona.</li>
               <li>Which operators are tenants hosting the place they rent, since we can't tell them from other operators.</li>
               <li>Whether two people with the same surname are related. We treat an operator with the owner's surname as someone close to the owner.</li>
               <li>Anything that has changed since the records were made. The voter list, for example, is from April 2026.</li>

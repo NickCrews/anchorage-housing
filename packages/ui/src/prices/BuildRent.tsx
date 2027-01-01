@@ -7,7 +7,7 @@ import { money } from '../format';
 import { COLOR } from '../components/ui';
 import type { Fitted } from './model';
 
-const KINDS: Record<string, string> = { apartment: 'Apartment', house: 'House', condo: 'Condo', townhouse: 'Townhouse', multiplex: 'Duplex to fourplex' };
+const KINDS: Record<string, string> = { apartment: 'Apartment', house: 'House', condo: 'Condo', townhouse: 'Townhouse', multiplex: 'Duplex or small building' };
 const LABELS: Partial<Record<FactorName, string>> = {
   bedrooms: 'Bedrooms',
   bathrooms: 'Bathrooms',
@@ -15,13 +15,13 @@ const LABELS: Partial<Record<FactorName, string>> = {
   area: 'Neighborhood',
   landValue: 'Land value',
   buildingValue: 'Building value',
-  livingUnits: 'Homes on the parcel',
+  livingUnits: 'Dwellings on the parcel',
   yearBuilt: 'Year built',
   parcel: 'Parcel type',
 };
 const PARCEL: FactorName[] = ['parcel', 'landValue', 'buildingValue', 'livingUnits', 'yearBuilt'];
 
-/** A home the reader makes up, and how each fact moves its rent from the typical one to the estimate. */
+/** A dwelling the reader makes up, and how each fact moves its rent from the typical one to the estimate. */
 export const BuildRent: FC<{ fitted: Fitted }> = ({ fitted: { rent, areas } }) => {
   const [home, setHome] = useState({ bedrooms: 3, bathrooms: 2, buildingKind: 'house', area: '', matched: true, land: 120, building: 330, homes: 1, year: 1985 });
   const set = (change: Partial<typeof home>) => setHome({ ...home, ...change });
@@ -77,9 +77,9 @@ export const BuildRent: FC<{ fitted: Fitted }> = ({ fitted: { rent, areas } }) =
         </label>
         {home.matched && (
           <>
-            <Slider label="Land value for each home, $" unit="k" min={10} max={400} value={home.land} onChange={(land) => set({ land })} />
-            <Slider label="Building value for each home, $" unit="k" min={30} max={900} value={home.building} onChange={(building) => set({ building })} />
-            <Slider label="Homes on the parcel" max={40} value={home.homes} onChange={(homes) => set({ homes })} />
+            <Slider label="Land value for each dwelling, $" unit="k" min={10} max={400} value={home.land} onChange={(land) => set({ land })} />
+            <Slider label="Building value for each dwelling, $" unit="k" min={30} max={900} value={home.building} onChange={(building) => set({ building })} />
+            <Slider label="Dwellings on the parcel" max={40} value={home.homes} onChange={(homes) => set({ homes })} />
             <Slider label="Year built" min={1940} max={2025} value={home.year} onChange={(year) => set({ year })} />
           </>
         )}

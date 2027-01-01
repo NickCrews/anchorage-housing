@@ -1,7 +1,7 @@
 import { EAGLE_RIVER_COUNCILS } from '@anchorage-housing/booking-model/estimates';
 import { LARGE_OPERATOR, type SORTS } from '../queries/owners';
 
-/** Where an owner or operator lives, nearest the dwelling first. `muni` is off the property. */
+/** Where an owner or operator lives, nearest the dwelling first. `muni` is off the parcel. */
 export const PLACES = ['property', 'muni', 'alaska', 'outside'] as const;
 export type Place = (typeof PLACES)[number] | 'unknown';
 
@@ -29,7 +29,7 @@ export interface Dwelling {
   basis: Basis;
   /** Null where the owner is not known. */
   sort: Sort | null;
-  /** The name on the property record is a company's, small or not. */
+  /** The name on the parcel record is a company's, small or not. */
   isCompany: boolean;
   isExempt: boolean;
   voterHere: boolean;
@@ -193,7 +193,7 @@ export interface Group {
 /** A place against the Muni alone, not a dwelling. */
 const awayFrom = (place: Place): Place => (place === 'property' ? 'muni' : place);
 
-/** Every dwelling, owner and operator of a group. An owner lives "on the property" only if it is one in the group. */
+/** Every dwelling, owner and operator of a group. An owner lives "on the parcel" only if it is one in the group. */
 export function groupFor(data: Data, pick: Pick): Group {
   const isIn = inArea(pick.area);
   const isKind = kindOf(pick.kind)?.has ?? always;
@@ -296,8 +296,8 @@ export function rules({ dwellings, people }: Data): Rule[] {
   const held = [...groupBy(known, (d) => [d.owner]).values()].map((ds) => [...ds].sort((a, b) => Number(b.place === 'property') - Number(a.place === 'property') || a.id.localeCompare(b.id)));
   const rule = (name: string, meaning: string, clause: string, example: string, affected: Dwelling[]): Rule => ({ name, meaning, clause, example, affected: new Set(affected.map((d) => d.id)) });
   return [
-    rule('Owners must live on the property', 'You could only rent out a place where you live, or one next to it on the same piece of land.', 'owners had to live on the property', 'A Girdwood condo whose owner lives in Midtown is affected. A duplex whose owner lives in the other half is not.', placed.filter((d) => d.place !== 'property')),
-    rule('Owners must live on the property and prove it with a tax exemption or voter record', 'You could only rent out a place where you live, and you would have to show that you live there.', 'owners had to live on the property and prove it with a tax exemption or voter record', 'Someone who lives in the house they rent out, but has not claimed the homeowner tax exemption or registered to vote there, is affected.', placed.filter((d) => d.place !== 'property' || !isDocumented(d.basis))),
+    rule('Owners must live on the parcel', 'You could only rent out a place where you live, or one next to it on the same piece of land.', 'owners had to live on the parcel', 'A Girdwood condo whose owner lives in Midtown is affected. A duplex whose owner lives in the other half is not.', placed.filter((d) => d.place !== 'property')),
+    rule('Owners must live on the parcel and prove it with a tax exemption or voter record', 'You could only rent out a place where you live, and you would have to show that you live there.', 'owners had to live on the parcel and prove it with a tax exemption or voter record', 'Someone who lives in the house they rent out, but has not claimed the homeowner tax exemption or registered to vote there, is affected.', placed.filter((d) => d.place !== 'property' || !isDocumented(d.basis))),
     rule('Owners must live in the Muni', 'You could rent out any place you own, as long as you live somewhere between Girdwood and Eklutna.', 'owners had to live in the Muni', 'A condo whose owner lives in Seattle is affected. One whose owner lives in Eagle River is not.', known.filter((d) => d.place === 'alaska' || d.place === 'outside')),
     rule('Owners may rent their own home and one other', 'You could rent out the place where you live, and one more.', 'owners could rent out only their own home and one other', 'An owner lists the house they live in and two condos. One of the condos is affected.', held.flatMap((ds) => (ds[0]!.place === 'unknown' ? ds.slice(2) : ds.filter((d) => d.place !== 'property').slice(1)))),
     rule('One listed dwelling per owner', 'You could rent out one dwelling, whether or not you live there.', 'each owner could have only one listed dwelling', 'An owner lists three condos. Two of them are affected.', held.flatMap((ds) => ds.slice(1))),

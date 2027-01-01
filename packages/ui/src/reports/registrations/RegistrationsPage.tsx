@@ -79,7 +79,7 @@ const Cases: FC<{ cases: Case[] }> = ({ cases }) => {
   );
   const fit = useMemo(() => boundsOf(cases.map((c) => ({ id: c.listing_id, label: '', lng: c.listing_lng, lat: c.listing_lat })), PIN_OFFSET_METERS), [cases]);
   useEffect(() => () => clearHovered('table'), []);
-  if (cases.length === 0) return <p className="p-8 text-sm">Every listing matches the Municipality's records, or the records explain why not.</p>;
+  if (cases.length === 0) return <p className="p-8 text-sm">Every listing matches the Muni's records, or the records explain why not.</p>;
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-y-auto lg:flex-row-reverse lg:overflow-visible">
       <div className="relative h-64 shrink-0 border-b lg:h-auto lg:flex-1 lg:border-b-0 lg:border-l">
