@@ -41,7 +41,7 @@ export const EconomyPage: FC = () => {
       title="How do short-term rentals affect the economy?"
       intro={
         <>
-          What we can measure of the part that <DwellingTip /> on Airbnb play in the economy of the Municipality of Anchorage: the visitors they house, what those visitors pay and to whom, the room tax, and the homes they use. Bookings are{' '}
+          What we can measure of the part that <DwellingTip /> on Airbnb play in the economy of the Municipality of Anchorage: the visitors they house, what those visitors pay and to whom, the room tax, and the housing they use. Bookings are{' '}
           <MethodLink method="booking">estimates</MethodLink>.
         </>
       }
@@ -159,7 +159,7 @@ const Figures: FC<{ data: Listings }> = ({ data }) => {
 };
 
 const LIVES: Record<Place, string> = {
-  property: 'On the property',
+  property: 'On the parcel',
   muni: 'Elsewhere in the Muni',
   alaska: 'Elsewhere in Alaska',
   outside: 'Outside Alaska',
@@ -218,13 +218,13 @@ const Housing: FC<{ data: Listings }> = ({ data: { dwellings, owners } }) => {
         <>
           <p>A dwelling is mainly a short-term rental if it had guests on at least a quarter of its nights and was booked or open on at least half.</p>
           <p>
-            This does not say how many would otherwise be homes for residents. Some would be let to a tenant or sold, and others kept for the owner's own use or left empty. Nor does it measure what they do to rents or prices, which would take years of data from before and after.
+            This does not say how many would otherwise house residents. Some would be let to a tenant or sold, and others kept for the owner's own use or left empty. Nor does it measure what they do to rents or prices, which would take years of data from before and after.
           </p>
         </>
       }
       answer={
         <p>
-          Of the Muni's {int(stock)} dwellings, {share(dwellings.length)} are listed on Airbnb and {share(mainly.length)} are mainly short-term rentals. The owner lives on the property of {int(lived.length)} of the {int(mainly.length)} in the second group, in that dwelling or beside it.
+          Of the Muni's {int(stock)} dwellings, {share(dwellings.length)} are listed on Airbnb and {share(mainly.length)} are mainly short-term rentals. The owner lives on the parcel of {int(lived.length)} of the {int(mainly.length)} in the second group, in that dwelling or beside it.
         </p>
       }
     >

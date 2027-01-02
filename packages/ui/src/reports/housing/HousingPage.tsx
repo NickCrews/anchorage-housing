@@ -133,7 +133,7 @@ const Kinds: FC<{ cells: StockCell[]; areas: Areas }> = ({ cells, areas }) => {
     <Part
       id="kinds"
       title="What kinds of dwellings are there?"
-      lead="When you picture a home here, is it a house with a yard, a condo, or one of many apartments in a building?"
+      lead="When you picture a dwelling here, is it a house with a yard, a condo, or one of many apartments in a building?"
       info={
         <>
           <p>The kind comes from what the Muni says the parcel is used for. Most dwellings in townhouses are condos.</p>
@@ -198,7 +198,7 @@ const Age: FC<{ cells: StockCell[]; areas: Areas }> = ({ cells, areas }) => {
     <Part
       id="age"
       title="When were they built?"
-      lead="Did most of these homes go up in the boom years of the 1970s and 80s, or are people still building?"
+      lead="Did most of these dwellings go up in the boom years of the 1970s and 80s, or are people still building?"
       info={<p>The year is that of the oldest building on the parcel. A house rebuilt or much enlarged since keeps its first year. Dwellings whose year the Muni doesn't give are left out.</p>}
       answer={
         most && (
@@ -242,10 +242,10 @@ const Value: FC<{ values: TypeValue[]; theirs: TypeValue[][]; areas: Areas }> = 
     <Part
       id="value"
       title="What are they worth?"
-      lead="If you lined up every home, what would the one in the middle be worth, and how far apart are the cheap end and the expensive end?"
+      lead="If you lined up every dwelling, what would the one in the middle be worth, and how far apart are the cheap end and the expensive end?"
       info={
         <>
-          <p>This is what the Muni appraises each parcel at for property tax, land and buildings together. By law it is meant to be the full market value on January 1. No public record in Alaska shows what homes sell for, so an appraisal can be some way off.</p>
+          <p>This is what the Muni appraises each parcel at for property tax, land and buildings together. By law it is meant to be the full market value on January 1. No public record in Alaska shows what dwellings sell for, so an appraisal can be some way off.</p>
           <p>A parcel with several dwellings, such as a fourplex, counts once, at its value divided by its dwellings.</p>
         </>
       }
@@ -304,12 +304,12 @@ const Rent: FC<{ areas: Areas }> = ({ areas }) => {
       answer={
         <p>
           {mine.length >= FEWEST
-            ? `The middle one of ${int(mine.length)} ads in ${here.name} asks ${money(quantile(mine.map(rent), 0.5))} a month for a whole home, over all sizes.${compared(others, theirs.map((ads) => (ads.length >= FEWEST ? money(quantile(ads.map(rent), 0.5)) : null)))}`
-            : `We have read only ${mine.length === 0 ? 'no' : int(mine.length)} ads for homes in ${here.name}, too few to say.`}{' '}
+            ? `The middle one of ${int(mine.length)} ads in ${here.name} asks ${money(quantile(mine.map(rent), 0.5))} a month for a whole dwelling, over all sizes.${compared(others, theirs.map((ads) => (ads.length >= FEWEST ? money(quantile(ads.map(rent), 0.5)) : null)))}`
+            : `We have read only ${mine.length === 0 ? 'no' : int(mine.length)} ads for dwellings in ${here.name}, too few to say.`}{' '}
           <Link to={RENT_REPORT_PAGE} className="text-foreground underline underline-offset-2">
             How much is rent?
           </Link>{' '}
-          compares sizes, kinds of homes and neighborhoods.
+          compares sizes, kinds of buildings and neighborhoods.
         </p>
       }
     >
@@ -334,7 +334,7 @@ const Land: FC<{ areas: Areas; dwellings: number }> = ({ areas, dwellings }) => 
     <Part
       id="land"
       title="How much land is still empty?"
-      lead="If someone wanted to build a new home, are there still empty lots, or is the neighborhood full?"
+      lead="If someone wanted to build a new dwelling, are there still empty lots, or is the neighborhood full?"
       info={
         <>
           <p>These are parcels the Muni records as vacant residential land and taxes. Land that belongs to governments, Native corporations and other exempt institutions is left out, and so is vacant land zoned for other uses, though some of it could hold housing.</p>

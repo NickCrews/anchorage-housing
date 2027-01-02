@@ -61,6 +61,6 @@ export const whole = (g: Group, grain: Grain): Explained => {
 };
 
 export const LISTINGS: Explained = {
-  text: 'A listing is one ad on Airbnb, and a single dwelling can have several.',
+  text: 'A listing is one page that a guest can book. Those counted here are all on Airbnb, and a single dwelling can have several.',
   example: 'A house offered whole, and also room by room, is one dwelling with several listings.',
 };

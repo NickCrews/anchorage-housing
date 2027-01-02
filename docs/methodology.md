@@ -401,7 +401,7 @@ browser, from the published tables:
   registered listing's address is only as good as the id the host typed.
 - **Many dwellings are only a number.** On a parcel with several living units,
   only those a registration, listing or reviewer singles out are identified,
-  and nothing here tells the rest apart. The share of dwellings rented as STRs
+  and nothing here tells the rest apart. The share of dwellings that are short-term rentals
   uses the parcels' living units (`council_housing`) as the denominator. Some
   condos and houses carry the count of their whole development; 3 or more on
   one is read as 1. With data to 2026-12-25 there are 115,100 dwellings, 39,505

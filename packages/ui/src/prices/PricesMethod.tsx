@@ -62,8 +62,8 @@ export const PricesMethod: FC = () => {
     <>
       <article className="mx-auto max-w-3xl">
         <p className="text-muted-foreground text-lg leading-relaxed">
-          No one publishes what each home in Anchorage rents or sells for. But people post their prices on Facebook, and the Muni
-          records what it thinks every property is worth. We learn how the two go together, and use that to estimate the homes nobody posted.
+          No one publishes what each dwelling in Anchorage rents or sells for. But people post their prices on Facebook, and the Muni
+          records what it thinks every parcel is worth. We learn how the two go together, and use that to estimate the dwellings nobody posted.
         </p>
         <p className="mt-4 text-sm">
           <button type="button" onClick={() => tryIt.current?.scrollIntoView()} className="underline">
@@ -96,13 +96,13 @@ export const PricesMethod: FC = () => {
         <Part n={2} title="Build a rent from the facts">
           <p>
             Start from the typical rent. Each fact then moves it up or down by a percentage, and the model's whole job is to find the
-            percentages that fit the posts best. Make up a home:
+            percentages that fit the posts best. Make up a dwelling:
           </p>
           {live((f) => (
             <BuildRent fitted={f} />
           ))}
           <p>
-            Facts overlap: a home with more bedrooms usually has more bathrooms and a dearer building. So each percentage is what that
+            Facts overlap: a dwelling with more bedrooms usually has more bathrooms and a dearer building. So each percentage is what that
             fact adds <em>beside the others</em>, not what it is worth alone. With so few posts matched to a
             parcel, the model can't always tell such facts apart, and one may even point the wrong way: trust the estimate more than any single step.
           </p>
@@ -117,21 +117,21 @@ export const PricesMethod: FC = () => {
             <Ladder fitted={f} />
           ))}
           <p>
-            With the number of bedrooms it is <N>{withBedrooms && pct1(withBedrooms.error)}</N>. The Muni doesn't publish bedrooms, so for a home nobody posted, that
-            is the most useful thing you can add. A parcel with several homes gets the rent of one of them.
+            With the number of bedrooms it is <N>{withBedrooms && pct1(withBedrooms.error)}</N>. The Muni doesn't publish bedrooms, so for a dwelling nobody posted, that
+            is the most useful thing you can add. A parcel with several dwellings gets the rent of one of them.
           </p>
         </Part>
 
         <Part n={4} title="A sale price is simpler">
           <p>
-            The Muni appraises every property each year. Asking prices follow those appraisals closely, a little above them:
+            The Muni appraises every parcel each year. Asking prices follow those appraisals closely, a little above them:
           </p>
           {live((f) => (
             <SaleDots fitted={f} />
           ))}
           <p>
             So we multiply the appraisal by the middle ratio for that type of parcel, and for its neighborhood where there are enough
-            posts. We tried adding the building's value, its age and the number of homes. The guesses got no better, most likely because the
+            posts. We tried adding the building's value, its age and the number of dwellings. The guesses got no better, most likely because the
             appraisal already counts them.
           </p>
         </Part>
@@ -167,7 +167,7 @@ export const PricesMethod: FC = () => {
           ))}
           <p>
             The posts don't say everything that sets a price. A cabin may have no running water, an owner may want a quick deal, and a rent far
-            too low for the home may be bait for a scam. The guess can then be better than the "truth" we score it against.
+            too low for the dwelling may be bait for a scam. The guess can then be better than the "truth" we score it against.
           </p>
           <p>
             That is why every estimate comes with a range. It is set so that {pct1(settings.intervalCoverage)} of asking prices fall inside. On hidden posts,{' '}
@@ -192,7 +192,7 @@ export const PricesMethod: FC = () => {
               <B>We can't see inside.</B> A new kitchen or a leaking roof changes the price, and neither the post's facts nor the Muni's record may show it.
             </li>
             <li>
-              <B>Unusual homes look too ordinary.</B> With little to learn from, the model guesses nearer the middle: too low for the dearest homes and too high
+              <B>Unusual dwellings look too ordinary.</B> With little to learn from, the model guesses nearer the middle: too low for the dearest dwellings and too high
               for the cheapest.
             </li>
             <li>
@@ -203,7 +203,7 @@ export const PricesMethod: FC = () => {
 
         <div id="try" ref={tryIt}>
           <Part n={8} title="Try it on any address">
-            <p>Any parcel in the Municipality, posted or not. Add the bedrooms if you know them.</p>
+            <p>Any parcel in the Muni, posted or not. Add the bedrooms if you know them.</p>
             {live((f) => (
               <ParcelEstimate fitted={f} />
             ))}

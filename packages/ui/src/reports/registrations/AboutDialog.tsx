@@ -27,7 +27,7 @@ export const AboutDialog: FC<{ checked: Checked | null; onClose: () => void }> =
       <div className="min-h-0 flex-1 space-y-6 overflow-y-auto px-5 py-4 text-sm leading-relaxed">
         <Section title="The rule">
           <p>
-            In Anchorage, a home or room rented for stays of under {SHORT_TERM_NIGHTS} days must be{' '}
+            In Anchorage, a dwelling or room rented for stays of under {SHORT_TERM_NIGHTS} days must be{' '}
             <Out href={PROGRAM_URL}>registered with the Municipality</Out> (“the Muni”). Each registration has a number, such as
             STR20260001 (STR stands for short-term rental), and the listing must show it. Hotels, hostels and similar lodging generally
             don't register, and can say “Exempt” instead.

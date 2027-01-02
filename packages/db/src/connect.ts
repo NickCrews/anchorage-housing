@@ -30,7 +30,7 @@ const NO_MIGRATION =
 
 /**
  * Open (or create) the database at `path`: apply the migrations it has not
- * recorded, reject tables that differ from the schema, and add the entity key
+ * recorded, reject tables that differ from the schema, and add the evidence key
  * caches' missing entries.
  */
 export async function connect(path: string): Promise<Database> {

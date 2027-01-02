@@ -3,7 +3,7 @@ import type { Assumptions } from '@anchorage-housing/booking-model/assumptions';
 import { assumedStatements, ESTIMATE_STATEMENTS, type Statement } from '@anchorage-housing/booking-model/estimates';
 
 import { ATTACHED_SCHEMA, type SiteDatabase } from './database.ts';
-import { LISTING_MANAGERS } from './managers.ts';
+import { LISTING_HOSTS } from './listingHosts.ts';
 
 /**
  * Tables and views from the attached database that are exposed in the main
@@ -53,7 +53,7 @@ export async function exposeDatabase(db: SiteDatabase): Promise<void> {
 
 /** Builds the `est_*` tables, in order. */
 export async function buildEstimates(db: SiteDatabase, assumptions: Assumptions): Promise<void> {
-  const statements: Statement[] = [...ESTIMATE_STATEMENTS.map(([name, sql]) => ({ name, sql })), LISTING_MANAGERS, ...assumedStatements(assumptions)];
+  const statements: Statement[] = [...ESTIMATE_STATEMENTS.map(([name, sql]) => ({ name, sql })), LISTING_HOSTS, ...assumedStatements(assumptions)];
   for (const { name, sql } of statements) {
     try {
       await db.run(sql);

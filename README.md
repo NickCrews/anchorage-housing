@@ -185,7 +185,7 @@ elsewhere in Alaska or outside it, and whether an AI reviewer or a rule made the
 linked to a confidential voter, it says only whether they live in the Muni, never at a
 dwelling. Where the name and mailing address alone suggest such a voter, it uses the
 precinct on that record only to say whether they live in the Muni, and any closer
-place comes from their property records. A company's State filing is shown with
+place comes from their parcel records. A company's State filing is shown with
 its addresses as filed, which for a small company can be an owner's home. All
 of these addresses are in the downloadable database.
 

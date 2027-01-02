@@ -113,21 +113,24 @@
  * - `hud_scrape_runs`: one row per HUD scrape.
  *
  * This repo's own hand-maintained files under `curated/names/`, loaded whole by
- * `anchorage-housing names load` (see `entity_` views and CONTRIBUTING):
+ * `anchorage-housing names load` (see `nameViews.ts` and CONTRIBUTING):
  *
- * - `curated_entities`: one row per entity, a person or organization.
- * - `curated_name_facts`: the append-only log of linking decisions,
- *   each about an evidence key (a normalized name and address), not about a
- *   source record.
- * - `curated_org_relations`: links between entities, such as a member of a
- *   company.
- * - `curated_mail_drops`: mailing addresses shared by unrelated entities.
- * - `curated_load_runs`: one row per load.
+ * - `curated_people`, `curated_orgs`: people and organizations a reviewer
+ *   recorded, or gave a name or kind to.
+ * - `curated_name_links`, `curated_host_links`, `curated_cohost_links`: who an
+ *   evidence key (a normalized name and address), a host or a co-host is.
+ * - `curated_ignored_names`: names that name nobody.
+ * - `curated_org_relations`: what a person or organization is to an
+ *   organization, such as a member of a company.
+ * - `curated_mail_drops`: mailing addresses shared by unrelated people and
+ *   organizations.
+ * - `curated_former_ids`: ids no longer used, and what took their place.
+ * - `curated_name_load_runs`: one row per load.
  *
  * Derived, so that reading the published file needs no regexes:
  *
  * - `derived_name_keys`, `derived_address_keys`: the evidence key of every
- *   raw name and address the entity views read (`nameViews.ts`). `connect`
+ *   raw name and address the name views read (`nameViews.ts`). `connect`
  *   adds the ones missing; the views compute any still missing themselves,
  *   so a stale cache is slower, never wrong.
  *

@@ -32,6 +32,6 @@ export const RENT_ADS: Source = {
   ...OFFERS,
   table: offersSql(['for_rent', 'room_for_rent']),
   noun: 'ads',
-  columns: OFFERS.columns.filter((c) => c.key !== 'sale').map((c) => (c.key === 'offer' ? { ...c, width: 130, values: ['For rent', 'Room for rent'], help: 'Whether a whole home or a room in one is for rent.' } : c)),
+  columns: OFFERS.columns.filter((c) => c.key !== 'sale').map((c) => (c.key === 'offer' ? { ...c, width: 130, values: ['For rent', 'Room for rent'], help: 'Whether a whole dwelling or a room in one is for rent.' } : c)),
   mapped: false,
 };

@@ -34,14 +34,14 @@ export const CoverageMethod: FC = () => {
         <ul className="list-disc space-y-2 pl-5">
           <li>
             <B>Reasonable for broad patterns among registered rentals</B>, such as which parts of the Muni have the most. Less so for small areas, large apartment buildings, or how many owners
-            live on the lot. We have not compared Vrbo's rentals directly.
+            live on the parcel. We have not compared Vrbo's listings directly.
           </li>
           <li>
             <B>Too low for totals.</B> Our counts leave out the short-term rentals that are only elsewhere, with their guests and earnings.
-            But don't simply scale them up: many Vrbo rentals are also on Airbnb, where a night booked on Vrbo shows as closed.
+            But don't simply scale them up: many Vrbo listings are also on Airbnb, where a night booked on Vrbo shows as closed.
           </li>
           <li>
-            <B>Poor for registration.</B> Whether Airbnb listings show a registration id says little about rentals on other sites.
+            <B>Poor for registration.</B> Whether Airbnb listings show a registration id says little about listings on other sites.
           </li>
           <li>
             <B>Untested for prices and nights booked.</B> We could not read those from Vrbo.
@@ -49,9 +49,9 @@ export const CoverageMethod: FC = () => {
         </ul>
       </Part>
 
-      <Part n={2} title="About half of the Vrbo rentals we checked are on Airbnb too">
+      <Part n={2} title="About half of the Vrbo listings we checked are on Airbnb too">
         <p>
-          Vrbo is the next largest site we know of, with about {int(VRBO_LISTINGS)} rentals in and around Anchorage by its own count. We read {SAMPLED} of them, found with a web search,
+          Vrbo is the next largest site we know of, with about {int(VRBO_LISTINGS)} listings in and around Anchorage by its own count. We read {SAMPLED} of them, found with a web search,
           and looked for each on Airbnb by its registration id, title, host and place.
         </p>
         <Figure>
@@ -65,15 +65,15 @@ export const CoverageMethod: FC = () => {
           />
         </Figure>
         <p>
-          If {pct1(BOTH)} of all Vrbo's rentals are on Airbnb too, <B>Airbnb has about {pct1(airbnbShare(BOTH))} of the listings on either site</B>, or about{' '}
-          {pct1(airbnbShare(BOTH, AIRBNB_WHOLE_HOMES))} counting only whole homes, which are all Vrbo has. These are listings, not homes: one home can have several.
+          If {pct1(BOTH)} of all Vrbo's listings are on Airbnb too, <B>Airbnb has about {pct1(airbnbShare(BOTH))} of the listings on either site</B>, or about{' '}
+          {pct1(airbnbShare(BOTH, AIRBNB_WHOLE_HOMES))} counting only those of a whole dwelling, which are all Vrbo has. These are listings, not dwellings: one dwelling can have several.
         </p>
         <p>
-          It is a rough figure. The sample is small and was not drawn at random, we may have missed matches, some Vrbo pages may be for rentals that no longer take guests, and Vrbo's count may
+          It is a rough figure. The sample is small and was not drawn at random, we may have missed matches, some Vrbo listings may no longer take guests, and Vrbo's count may
           include places outside the Muni. Allowing for a small sample and an uncertain count, the share could be {SHARE_RANGE}.
         </p>
         <p>
-          <B>The Vrbo rentals we miss rarely show a registration id</B>: {MISSING.withId} of these {MISSING.count} does. A rental can be registered and not show it, so this is no count of rentals
+          <B>The Vrbo listings we miss rarely show a registration id</B>: {MISSING.withId} of these {MISSING.count} does. A rental can be registered and not show it, so this is no count of rentals
           breaking the rules.
         </p>
       </Part>
@@ -98,7 +98,7 @@ export const CoverageMethod: FC = () => {
           <MixTable />
         </Figure>
         <p>
-          Those not on Airbnb are not a sample of Vrbo: some are not being rented, and most of the Vrbo rentals we miss show no registration, so they may not be here at all.
+          Those not on Airbnb are not a sample of Vrbo: some are not being rented, and most of the Vrbo listings we miss show no registration, so they may not be here at all.
         </p>
       </Part>
 
@@ -118,10 +118,10 @@ const KINDS: { key: Exclude<keyof Mix, 'on_airbnb' | 'n'>; name: string }[] = [
   { key: 'girdwood', name: 'In Girdwood' },
   { key: 'downtown', name: 'In Downtown' },
   { key: 'fairview', name: 'In Fairview' },
-  { key: 'house', name: 'On a lot with one home' },
+  { key: 'house', name: 'A house on a parcel of its own' },
   { key: 'condo', name: 'A condo' },
-  { key: 'apartments', name: 'On a lot with 5 or more homes' },
-  { key: 'owner_home', name: 'On a lot its owner claims as their home' },
+  { key: 'apartments', name: 'On a parcel with 5 or more dwellings' },
+  { key: 'owner_home', name: 'On a parcel its owner claims as their primary residence' },
   { key: 'owner_away', name: 'Owned by someone whose mail goes outside Alaska' },
 ];
 
@@ -133,7 +133,7 @@ const MixTable: FC = () => {
     <table className="w-full text-sm">
       <thead>
         <tr className="text-muted-foreground border-b text-left text-xs">
-          <th className="py-2 font-normal">Registrations with a known lot</th>
+          <th className="py-2 font-normal">Registrations with a known parcel</th>
           <th className="w-28 py-2 text-right font-normal">
             <Key mark={<span className="h-2.5 w-2.5 rounded-sm" style={{ background: BLUE }} />}>On Airbnb</Key>
           </th>

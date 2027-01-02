@@ -27,7 +27,7 @@ export const ReadPost: FC = () => {
   const facts =
     view === 'read'
       ? [['Rent', '$1,850 a month'], ['Bedrooms', '2'], ['Bathrooms', '1'], ['Kind', 'Duplex'], ['Heat included', 'Yes'], ['Address', '123 Example St']]
-      : [['Land value', '$140,000'], ['Building value', '$320,000'], ['Homes on the parcel', '2'], ['Year built', '1978'], ['Parcel type', 'Residential'], ['Community council', 'Spenard']];
+      : [['Land value', '$140,000'], ['Building value', '$320,000'], ['Dwellings on the parcel', '2'], ['Year built', '1978'], ['Parcel type', 'Residential'], ['Community council', 'Spenard']];
   return (
     <div>
       <div className="mb-3 text-sm">
@@ -92,7 +92,7 @@ export const Kept: FC<{ fitted: Fitted }> = ({ fitted: { evaluation, misses } })
 const STEPS: Record<LadderStep, string> = {
   nothing: 'Nothing: guess the typical rent',
   area: '+ the community council',
-  dwellings: '+ parcel type and homes on it',
+  dwellings: '+ parcel type and dwellings on it',
   values: '+ land and building value',
   year: '+ year built',
   bedrooms: '+ bedrooms, from the post',
@@ -150,7 +150,7 @@ export const SaleDots: FC<{ fitted: Fitted }> = ({ fitted: { sales, sale, settin
         </svg>
       </div>
       <p className="text-muted-foreground text-xs">
-        Each dot is a home for sale. The line is {cell.median.toFixed(2)} × the appraisal, and {pct1(settings.intervalCoverage)} of dots fall in the band.
+        Each dot is a dwelling for sale. The line is {cell.median.toFixed(2)} × the appraisal, and {pct1(settings.intervalCoverage)} of dots fall in the band.
         {sales.length > shown.length && ` ${sales.length - shown.length} over ${money(most, true)} are not shown.`}
       </p>
     </div>

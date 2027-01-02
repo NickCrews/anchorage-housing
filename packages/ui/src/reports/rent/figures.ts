@@ -26,14 +26,14 @@ export interface Ad {
   relative: number | null;
 }
 
-export const ROOM = 'A room in a home';
+export const ROOM = 'A room in a dwelling';
 
 const BUILDINGS: Record<string, string> = {
   house: 'House',
   apartment: 'Apartment',
   condo: 'Condo',
   townhouse: 'Townhouse',
-  multiplex: 'Duplex to fourplex',
+  multiplex: 'Duplex or small building',
   manufactured_home: 'Mobile home',
   cabin: 'Cabin',
 };
