@@ -274,7 +274,7 @@ const Rent: FC<{ dwellings: Listed[] }> = ({ dwellings }) => {
   );
 };
 
-const LIVES: Record<Place, string> = { property: 'On the property', muni: 'Elsewhere in the Muni', alaska: 'Elsewhere in Alaska', outside: 'Outside Alaska', unknown: 'Not known' };
+const LIVES: Record<Place, string> = { property: 'On the parcel', muni: 'Elsewhere in the Muni', alaska: 'Elsewhere in Alaska', outside: 'Outside Alaska', unknown: 'Not known' };
 const HELD: Record<Sort, string> = { person: 'People, in their own name', trust: 'People, through a trust', small_company: 'People, through a small company', company: 'Larger companies' };
 const RUN: Record<OperatedBy, string> = { owner: 'The owner alone', owner_small: 'Owner and small operator', owner_large: 'Owner and large operator', small: 'A small operator', large: 'A large operator', unknown: 'Owner not known' };
 const MAINLY = { Yes: 'Mainly a short-term rental', No: 'Not mainly one', Unknown: 'Can’t tell yet' };

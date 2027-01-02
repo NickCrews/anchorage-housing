@@ -63,7 +63,7 @@ export const TaxPage: FC<{ search: AreaSearch }> = ({ search }) => {
       controls={<AreaPicker page={TAX_REPORT_PAGE} areas={areas} councils={councils} />}
       error={error}
     >
-      {cells.length > 0 && years.length > 0 && (year ? <Figures cells={cells} areas={areas} year={year} /> : <p className="mt-8">The database does not hold the taxable values yet. They come with the next daily copy of the Muni's property records.</p>)}
+      {cells.length > 0 && years.length > 0 && (year ? <Figures cells={cells} areas={areas} year={year} /> : <p className="mt-8">The database does not hold the taxable values yet. They come with the next daily copy of the Muni's parcel records.</p>)}
     </Report>
   );
 };
@@ -84,13 +84,13 @@ const Figures: FC<{ cells: TaxCell[]; areas: Areas; year: number }> = ({ cells, 
     <>
       <Stats>
         <Stat value={big(base)} label={<><TaxableTip /> of all property in {here.name}, in {year}</>} note={here.id === ALL ? undefined : `${share(base / all)} of the Muni's`} />
-        <Stat value={homes[0]?.text ?? '—'} label="of that is homes" note={there && homes[0]?.other !== undefined ? `${share(homes[0].other)} in ${there.name}` : undefined} />
+        <Stat value={homes[0]?.text ?? '—'} label="of that is housing" note={there && homes[0]?.other !== undefined ? `${share(homes[0].other)} in ${there.name}` : undefined} />
         {house && <Stat value={money(house.value, true)} label={<><AppraisedTip word="appraised value" /> of the <MiddleTip /> house</>} note={there && theirHouse ? `${money(theirHouse.value, true)} in ${there.name}` : undefined} />}
         <Stat value={signed(change.all)} label={`in appraised value since ${year - 2}`} note={there && theirChange ? `${signed(theirChange.all)} in ${there.name}` : undefined} />
       </Stats>
       <div className="text-muted-foreground mt-8 max-w-3xl space-y-3 leading-relaxed">
         <p>
-          <b className="text-foreground font-medium">How property tax works.</b> Each year the Muni decides what every property is worth: its <AppraisedTip word="appraised value" />. It takes off any <ExemptionTip />, and what is left is the <TaxableTip />. That is multiplied by a tax rate, which is set in <MillTip />, to get the bill. For example, a home with a taxable value of $400,000 in a place that pays 15 mills owes $6,000 a year.
+          <b className="text-foreground font-medium">How property tax works.</b> Each year the Muni decides what every parcel is worth: its <AppraisedTip word="appraised value" />. It takes off any <ExemptionTip />, and what is left is the <TaxableTip />. That is multiplied by a tax rate, which is set in <MillTip />, to get the bill. For example, a dwelling with a taxable value of $400,000 in a place that pays 15 mills owes $6,000 a year.
         </p>
         <p>
           <button type="button" onClick={() => document.getElementById('yours')?.scrollIntoView({ behavior: 'smooth' })} className="text-foreground underline underline-offset-2">
@@ -113,7 +113,7 @@ const CLASSES = TAX_CLASSES.map((key) => ({ key, name: key }));
 const PARTS = [
   { key: 'taxable', name: 'Taxed' },
   { key: 'institution', name: 'Exempt institutions', about: 'Governments, churches, charities, Native corporations and others the law exempts for what they are or do.' },
-  { key: 'homeowner', name: 'Homeowner exemption', about: 'Up to $75,000 off a home whose owner lives in it.' },
+  { key: 'homeowner', name: 'Homeowner exemption', about: 'Up to $75,000 off a dwelling whose owner lives in it.' },
   { key: 'personal', name: 'Seniors and veterans', about: 'Up to $150,000 off the home of someone 65 or older, or of a disabled veteran.' },
 ] as const;
 
@@ -127,7 +127,7 @@ const Base: FC<{ cells: TaxCell[]; areas: Areas }> = ({ cells, areas }) => {
     <Part
       id="base"
       title="What is the tax base made of?"
-      lead="When the Muni needs money for schools or roads, what is there to tax: mostly homes, or stores, offices and hotels too?"
+      lead="When the Muni needs money for schools or roads, what is there to tax: mostly housing, or stores, offices and hotels too?"
       info={
         <>
           <p>This counts land and buildings. Business equipment, mobile homes on rented land and other movable property are taxed as well, but are not in the parcel records.</p>
@@ -152,7 +152,7 @@ const Base: FC<{ cells: TaxCell[]; areas: Areas }> = ({ cells, areas }) => {
 };
 
 const PLACES: { key: TaxCell['place']; name: string }[] = [
-  { key: 'here', name: 'On the property' },
+  { key: 'here', name: 'On the parcel' },
   { key: 'neighborhood', name: 'In the same neighborhood' },
   { key: 'muni', name: 'Elsewhere in the Muni' },
   { key: 'alaska', name: 'Elsewhere in Alaska' },
@@ -180,12 +180,12 @@ const Payers: FC<{ cells: TaxCell[]; areas: Areas }> = ({ cells, areas }) => {
       }
       answer={
         <p>
-          {live && `In ${here.name}, ${live.text} of the taxable value belongs to owners who live on the property.${compared(there, live.other === undefined ? null : share(live.other))}`}
+          {live && `In ${here.name}, ${live.text} of the taxable value belongs to owners who live on the parcel.${compared(there, live.other === undefined ? null : share(live.other))}`}
           {muni && ` Another ${muni.text} belongs to owners who live elsewhere in the Muni.`}{outside && ` Owners who live outside Alaska have ${outside.text} of the taxable value in ${here.name}${there && outside.other !== undefined ? `, and ${share(outside.other)} in ${there.name}` : ''}.`} The report on{' '}
           <Link to={OWNERSHIP_REPORT_PAGE} search={{ area: here.id }} className="text-foreground underline underline-offset-2">
             who owns the housing
           </Link>{' '}
-          says more about them. It counts homes, while this counts dollars, and includes shops, hotels and land.
+          says more about them. It counts dwellings, while this counts dollars, and includes shops, hotels and land.
         </p>
       }
     >
@@ -193,7 +193,7 @@ const Payers: FC<{ cells: TaxCell[]; areas: Areas }> = ({ cells, areas }) => {
         <Bars rows={places} other={sameIn(there)} />
       </Chart>
       {top.length > 0 && (
-        <Chart title={`The most valuable taxable parcels in ${here.name}, other than homes`} note={`The percent is each one's share of the taxable value in ${here.name}. Together these ${top.length} hold ${share(total(top, (t) => t.share))} of it. One business can own several parcels.`}>
+        <Chart title={`The most valuable taxable parcels in ${here.name}, other than housing`} note={`The percent is each one's share of the taxable value in ${here.name}. Together these ${top.length} hold ${share(total(top, (t) => t.share))} of it. One business can own several parcels.`}>
           <ol className="text-sm">
             {top.map((t) => (
               <li key={t.parcel_id}>
@@ -272,7 +272,7 @@ const Change: FC<{ cells: TaxCell[]; areas: Areas; year: number }> = ({ cells, a
         <>
           <p>The Muni's record of each parcel gives its appraised value this year and in the two years before. We compare the parcels there are now, so one that was divided, joined or removed is not in the earlier totals, and the growth can look a little larger than it was.</p>
           <p>Exempt institutions are left out, because the earlier values of their property are not in the records. Exemptions that people get for their homes are not taken off here.</p>
-          <p>A building counts as new if its parcel had none in {from}, or did not exist. The change of the middle home leaves those out.</p>
+          <p>A building counts as new if its parcel had none in {from}, or did not exist. The change of the middle dwelling leaves those out.</p>
           <p>The Muni's charter caps the total tax, so when all values rise together the rates tend to fall.</p>
         </>
       }
@@ -296,7 +296,7 @@ const Change: FC<{ cells: TaxCell[]; areas: Areas; year: number }> = ({ cells, a
       <Chart title={`Change in appraised value in ${here.name} from ${from} to ${year}, by kind of property`}>
         <Spans rows={classes} other={sameIn(there, 'change')} />
       </Chart>
-      <Chart title={`Change in the appraised value of the middle home in each neighborhood, ${from} to ${year}`}>
+      <Chart title={`Change in the appraised value of the middle dwelling in each neighborhood, ${from} to ${year}`}>
         <div className="mb-3 text-sm">
           <Segmented value={kind} options={['Houses', 'Condos'] as const} onChange={setKind} />
         </div>
@@ -332,7 +332,7 @@ const Why: FC<{ areas: Areas }> = ({ areas: { here, there } }) => {
       step('lot', 'Size of the lots', gap.lot, 'What the difference in lot sizes would be worth at the average price of each size of lot across the Muni.'),
       step('place', 'Price of the land', gap.place, 'What is left of the difference in land value: what a lot costs here beyond others of its size. This is the closest the records come to how much people want to live in a place.'),
       step('age', 'Age of the buildings', gap.age, 'What the difference in age would be worth at the average for each decade across the Muni.'),
-      step('building', 'Size and quality of the buildings', gap.building, 'What is left of the difference in building value. The buildings may be larger or better finished, or the Muni may put the same building at more here because homes sell for more.'),
+      step('building', 'Size and quality of the buildings', gap.building, 'What is left of the difference in building value. The buildings may be larger or better finished, or the Muni may put the same building at more here because dwellings sell for more.'),
       { key: 'here', name: `Average house in ${here.name}`, from: 0, to: mine.value, text: money(mine.value, true), color: GREY, tip: `The average over ${int(mine.houses)} houses.` },
     ];
   }, [mine, theirs, here, there]);
@@ -355,7 +355,7 @@ const Why: FC<{ areas: Areas }> = ({ areas: { here, there } }) => {
         <>
           <p>A house can be worth more because it is on more land, is newer, larger or better built, or because more people want to live where it is. To tell these apart, we compare each house with the average across the Muni for lots of about the same size, and for buildings from the same decade.</p>
           <p>
-            <b className="font-semibold">What this can't tell.</b> The Muni doesn't publish the floor area of houses, so a larger house and one in a sought-after place look alike in “size and quality of the buildings”. The Muni may also raise the value of buildings, not only land, where homes sell for more. The price of land is the cleaner sign of how wanted a place is, but views, water and sewer,
+            <b className="font-semibold">What this can't tell.</b> The Muni doesn't publish the floor area of houses, so a larger house and one in a sought-after place look alike in “size and quality of the buildings”. The Muni may also raise the value of buildings, not only land, where dwellings sell for more. The price of land is the cleaner sign of how wanted a place is, but views, water and sewer,
             slopes and zoning are in it too.
           </p>
           <p>This covers single-family houses on lots of 1,000 square feet to 5 acres. Condos have no land of their own to compare.</p>
@@ -502,11 +502,11 @@ const Budget: FC<{ cells: TaxCell[]; areas: Areas }> = ({ cells, areas: { here, 
     <Part
       id="budget"
       title="What would more spending cost?"
-      lead="If the community wanted to spend more on something, such as a park or another police officer, what would it cost each home?"
+      lead="If the community wanted to spend more on something, such as a park or another police officer, what would it cost each dwelling?"
       info={
         <>
           <p>This is what a levy on this area alone would raise. Most levies are shared more widely: schools by the whole Muni, and police, fire, roads and parks by service areas that take in many neighborhoods. Girdwood, and some road service areas on the Hillside and in Eagle River, set their own.</p>
-          <p>It counts land and buildings only. Business equipment and other movable property add a few percent to the tax base, so the real cost to each home is a little lower. The Muni's cap on taxes and the limits of each service area can keep a levy from rising.</p>
+          <p>It counts land and buildings only. Business equipment and other movable property add a few percent to the tax base, so the real cost to each dwelling is a little lower. The Muni's cap on taxes and the limits of each service area can keep a levy from rising.</p>
           <p>
             The school district's own arithmetic, over the whole Muni, is in <Source href={SCHOOL_TAX_CALCULATION}>its tax calculation</Source>.
           </p>

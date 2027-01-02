@@ -64,7 +64,7 @@ export const NEAR_METERS = 200;
 /** How far Airbnb moves an approximate pin, taken off its distance before testing it against `FAR_METERS`. */
 export const PIN_OFFSET_METERS = 200;
 
-/** An exemption claim with no home this close to its pin, and a parcel there of another use, may be a camp or lodge. */
+/** An exemption claim with no dwelling this close to its pin, and a parcel there of another use, may be a camp or lodge. */
 export const HOME_METERS = 100;
 
 /** Stays of this many nights or more are not short-term rental (AMC 10.90). */
@@ -160,7 +160,7 @@ nearness AS (
   ) o ON o.listing_id = l.listing_id
   GROUP BY l.listing_id
 ),
--- For each exemption claim, the parcel nearest its pin and whether a home is near.
+-- For each exemption claim, the parcel nearest its pin and whether a dwelling is near.
 claim_parcels AS (
   SELECT
     listing_id,

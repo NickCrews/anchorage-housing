@@ -113,7 +113,7 @@ export const BookingMethod: FC = () => {
         <p>
           So a night still open when last seen counts as part of a booking: the share of such nights that usually get booked late,
           more for busy listings and none for those never booked. Reviews show that even nights we looked at the day before sometimes sold. This fixes totals. It can't say which listing got the guest, so
-          one listing's month is less certain than the city's.
+          one listing's month is less certain than the whole Muni's.
         </p>
       </Part>
 
@@ -173,7 +173,7 @@ export const BookingMethod: FC = () => {
             their closings get a third fewer reviews than we expect, so their Airbnb earnings read high.
           </li>
           <li>
-            <B>Totals count some stays twice.</B> A home listed twice, or alone and as part of a larger listing, closes on both.
+            <B>Totals count some stays twice.</B> A dwelling listed twice, or alone and as part of a larger listing, closes on both.
             Entire-home listings show about {pct1(DOUBLE_COUNTED)} more booked nights than the dwellings do. Dwelling figures don't have
             this problem.
           </li>

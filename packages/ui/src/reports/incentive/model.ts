@@ -11,12 +11,12 @@ export const PROFILES = ['home', 'spare', 'getaway', 'single', 'fleet', 'unknown
 export type Profile = (typeof PROFILES)[number];
 
 export const PROFILE: Record<Profile, { name: string; about: string }> = {
-  home: { name: 'The owner’s own home', about: 'The owner lives there, it is the only dwelling on the property, and they hold nights back. They rent it out when they are away, so it can’t become a long-term rental.' },
-  spare: { name: 'A spare dwelling where the owner lives', about: 'The owner lives on the property, which has another dwelling, or guests can book nearly every night, so it is likely a separate apartment.' },
+  home: { name: 'The owner’s own home', about: 'The owner lives there, it is the only dwelling on the parcel, and they hold nights back. They rent it out when they are away, so it can’t become a long-term rental.' },
+  spare: { name: 'A spare dwelling where the owner lives', about: 'The owner lives on the parcel, which has another dwelling, or guests can book nearly every night, so it is likely a separate apartment.' },
   getaway: { name: 'A place kept partly for the owner’s use', about: 'The owner lives elsewhere, lists one or two dwellings, and guests can’t have at least 10% of the nights. This is the pattern of a second home that helps pay for itself.' },
   single: { name: 'One or two rentals', about: 'The owner lives elsewhere, lists one or two dwellings, and offers nearly every night.' },
   fleet: { name: 'Three or more rentals', about: 'The owner has three or more dwellings listed whole, wherever they live.' },
-  unknown: { name: 'Owner not known', about: 'We could not match the listing to a property or its owner.' },
+  unknown: { name: 'Owner not known', about: 'We could not match the listing to a parcel or its owner.' },
 };
 
 /** Percent of nights held back at which a dwelling looks partly kept for its owner. */

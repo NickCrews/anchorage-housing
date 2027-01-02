@@ -193,8 +193,8 @@ const RECORD_TABLES: [name: string, sql: string][] = [
         GROUP BY 1
      ) m USING (listing_id)
      LEFT JOIN (SELECT listing_id, max(active)::INTEGER AS host_listings
-                FROM (SELECT listing_id, count(*) FILTER (WHERE is_active) OVER (PARTITION BY manager) AS active
-                      FROM est_listing_managers JOIN est_listings USING (listing_id)) GROUP BY 1) g USING (listing_id)
+                FROM (SELECT listing_id, count(*) FILTER (WHERE is_active) OVER (PARTITION BY host) AS active
+                      FROM est_listing_hosts JOIN est_listings USING (listing_id)) GROUP BY 1) g USING (listing_id)
      LEFT JOIN (SELECT listing_id, list(id ORDER BY cohost_no) AS cohost_ids FROM records_listing_hosts WHERE is_cohost GROUP BY 1) c ON c.listing_id = l.listing_id::VARCHAR
      LEFT JOIN (SELECT listing_id, list(DISTINCT linked_id ORDER BY linked_id) AS linked_ids
                 FROM listing_cohosts JOIN name_links ON source = 'cohosts' AND record_key = host_profile_id::VARCHAR

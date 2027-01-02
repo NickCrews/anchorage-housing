@@ -75,7 +75,7 @@ const NOT_KNOWN = 'No record we have says where they live or are based.';
 
 const DWELLING_PLACE: Record<Place, Omit<Answer, 'key'>> = {
   property: {
-    label: 'On the property',
+    label: 'On the parcel',
     says: 'have an owner who lives on the same parcel',
     meaning: 'The owner lives at the dwelling, or next to it on the same piece of land.',
     example: 'Someone who rents out a spare room, the other half of their duplex, or a cabin in their backyard.',
@@ -126,21 +126,21 @@ const SORT: Record<Sort, { label: string; dwelling: string; owner: string; meani
     label: 'People, in their own name',
     dwelling: 'are in the name of one or more people',
     owner: 'are people who hold at least one of their listed dwellings in their own name',
-    meaning: 'The property record names one or more people directly. A couple who own a dwelling together count as one owner.',
+    meaning: 'The parcel record names one or more people directly. A couple who own a dwelling together count as one owner.',
     example: 'A couple who own a cabin together.',
   },
   trust: {
     label: 'People, through a trust',
     dwelling: 'are in the name of a trust',
     owner: 'are people who hold their listed dwellings through a trust, and none in their own name',
-    meaning: 'The property record names a trust. Most of these are living trusts that families set up to pass on what they own.',
+    meaning: 'The parcel record names a trust. Most of these are living trusts that families set up to pass on what they own.',
     example: 'The Reyes Family Trust, whose trustees are the two parents.',
   },
   small_company: {
     label: 'People, through their own small company',
     dwelling: 'are in the name of a company we traced to a few people',
     owner: 'are people whose listed dwellings are all in the name of a company we traced to them',
-    meaning: `The property record names a company that belongs to 1 to ${SMALL_COMPANY} people, whom we count together as one owner.`,
+    meaning: `The parcel record names a company that belongs to 1 to ${SMALL_COMPANY} people, whom we count together as one owner.`,
     example: 'Two sisters who own a duplex through an LLC with nobody else in it.',
   },
   company: {
@@ -157,10 +157,10 @@ const sortRows = (grain: 'dwelling' | 'owner'): Answer[] => SORT_ORDER.map((key)
 const CompanyInfo = () => (
   <>
     <p>
-      <b className="font-semibold">Small companies.</b> We call a company small if its State filing names 1 to {SMALL_COMPANY} people, at least one of them an owner, and no other organization, or if our records link it to a person who owns property here. All the rest are "other companies", such as those whose filing names no owner or can’t be found. <MethodLink method="owners">How we trace companies</MethodLink>
+      <b className="font-semibold">Small companies.</b> We call a company small if its State filing names 1 to {SMALL_COMPANY} people, at least one of them an owner, and no other organization, or if our records link it to a person who owns a parcel here. All the rest are "other companies", such as those whose filing names no owner or can’t be found. <MethodLink method="owners">How we trace companies</MethodLink>
     </p>
     <p>
-      <b className="font-semibold">Trusts and others.</b> We recognize a trust by the words in its name. Because property records cut long names short, a few trusts are counted as people, along with the occasional church or agency.
+      <b className="font-semibold">Trusts and others.</b> We recognize a trust by the words in its name. Because parcel records cut long names short, a few trusts are counted as people, along with the occasional church or agency.
     </p>
   </>
 );
@@ -253,7 +253,7 @@ export const chapters = (billed: { companies: number; of: number }): Chapter[] =
         title: 'Where does the owner live?',
         info: (
           <>
-            <p>"On the property" means that the owner lives on the same parcel, which is the piece of land the Muni taxes as one. A company doesn’t live anywhere, so we go by where it is based.</p>
+            <p>"On the parcel" means that the owner lives on the same parcel, which is the piece of land, or the condo, that the Muni taxes as one. A company doesn’t live anywhere, so we go by where it is based.</p>
             <p>
               Where an owner lives is our best estimate, from the strongest evidence we have. <MethodLink method="owners">How we work it out</MethodLink>
             </p>
@@ -269,7 +269,7 @@ export const chapters = (billed: { companies: number; of: number }): Chapter[] =
         title: 'What sort of owner is it?',
         info: (
           <>
-            <p>The answer comes from the name on each dwelling’s own property record. If someone owns one dwelling in their own name and another through their company, those two dwellings are in different rows.</p>
+            <p>The answer comes from the name on each dwelling’s own parcel record. If someone owns one dwelling in their own name and another through their company, those two dwellings are in different rows.</p>
             <CompanyInfo />
           </>
         ),

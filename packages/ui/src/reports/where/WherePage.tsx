@@ -286,7 +286,7 @@ const Use: FC<{ dwellings: Listed[]; councils: Kinds }> = ({ dwellings, councils
       }
       answer={
         <p>
-          Some are rented all year and some only while their owner is away. Of the dwellings listed whole that we can judge, {int(mainly.length)}, or {pct1(mainly.length / known.length)}, are <b className="text-foreground font-medium">mainly short-term rentals</b>: often open to visitors, and often booked. The owner lives on the property of {int(lived.length)} of them, in that dwelling or beside it. <Link className="text-foreground underline" to={EARNINGS_REPORT_PAGE}>How much do short-term rentals earn?</Link> shows how often they are booked.
+          Some are rented all year and some only while their owner is away. Of the dwellings listed whole that we can judge, {int(mainly.length)}, or {pct1(mainly.length / known.length)}, are <b className="text-foreground font-medium">mainly short-term rentals</b>: often open to visitors, and often booked. The owner lives on the parcel of {int(lived.length)} of them, in that dwelling or beside it. <Link className="text-foreground underline" to={EARNINGS_REPORT_PAGE}>How much do short-term rentals earn?</Link> shows how often they are booked.
         </p>
       }
     >

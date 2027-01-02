@@ -200,7 +200,7 @@ const Unknown: FC = () => (
       <Item name="Other spending">What guests spend on food, tours, shops and transport.</Item>
       <Item name="Jobs">How many people clean, repair and manage these dwellings, and what they are paid.</Item>
       <Item name="Tax collected">The room tax that Airbnb pays the Muni, and property tax on what the dwellings would be worth otherwise.</Item>
-      <Item name="Homes">How many would otherwise house residents. Some would be let to a tenant or sold, and others kept for the owner's own use or left empty. <Link className="text-foreground underline" to={WHERE_REPORT_PAGE}>Where are short-term rentals?</Link> counts those used mainly for visitors.</Item>
+      <Item name="Housing">How many dwellings would otherwise house residents. Some would be let to a tenant or sold, and others kept for the owner's own use or left empty. <Link className="text-foreground underline" to={WHERE_REPORT_PAGE}>Where are short-term rentals?</Link> counts those used mainly for visitors.</Item>
       <Item name="Rents and prices">What happens to them where short-term rentals open or close.</Item>
     </ul>
   </Part>

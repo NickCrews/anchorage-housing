@@ -86,8 +86,8 @@ const RulesMade: FC = () => (
       counts as affected under Girdwood but not under Spenard.
     </Example>
     <p>
-      To count as proof that an owner lives at a dwelling, there must be a homeowner tax exemption on the property or a voter registration there. A tax bill mailed there is not enough. In the rule against company owners, a company is
-      any business named on the property record, such as an LLC. That includes the small companies that the owners and operators report counts as people, but not a person's own trust.
+      To count as proof that an owner lives at a dwelling, there must be a homeowner tax exemption on the parcel or a voter registration there. A tax bill mailed there is not enough. In the rule against company owners, a company is
+      any business named on the parcel record, such as an LLC. That includes the small companies that the owners and operators report counts as people, but not a person's own trust.
     </p>
     <p>
       When we don't know where an owner lives, we treat their dwellings as unaffected by the rules about where owners live, which makes those shares a little low.

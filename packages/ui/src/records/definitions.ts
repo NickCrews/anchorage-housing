@@ -42,9 +42,9 @@ export const DEFINITIONS: Record<RecordType, Definition> = {
     caution: 'The Muni’s count of living units says how many dwellings a parcel has. In a building of several, only those registered or listed can be told apart, and only they appear here. The rest are a number on their parcel.',
   },
   listing: {
-    about: 'One page on Airbnb that a guest can book. It is an advertisement, not a dwelling.',
+    about: 'One page on Airbnb, Vrbo or another site that a guest can book. It is an advertisement, not a dwelling. This data has only those on Airbnb.',
     examples: ['A page renting out a whole house', 'A page renting out one bedroom in a shared house', 'A page renting out all three dwellings of a triplex together'],
-    counterexamples: ['A dwelling. The same one can be listed twice, so counting listings can overcount dwellings.', 'A rental advertised only on Vrbo or Craigslist, which this data doesn’t cover', 'A booking. One listing takes many.'],
+    counterexamples: ['A dwelling. The same one can be listed twice, so counting listings can overcount dwellings.', 'A booking. One listing takes many.'],
     related: [
       { type: 'dwelling', text: 'are what listings rent out. Most rent out one dwelling or a room in it; some rent out several dwellings together.' },
       { type: 'host', text: 'run listings. Each listing has exactly one host, and can have co-hosts.' },
@@ -60,14 +60,14 @@ export const DEFINITIONS: Record<RecordType, Definition> = {
       { type: 'listing', text: 'show the registration’s id. That id is the main link between Airbnb and the Muni’s records. A few listings that leave it out have been matched to theirs by an AI reviewer.' },
       { type: 'dwelling', text: 'are matched to registrations by address.' },
       { type: 'parcel', text: 'are named on the registration’s license, which leads to the owner.' },
-      { type: 'person', text: 'and companies file registrations. The registrant may be the owner, a manager or a company.' },
+      { type: 'person', text: 'and companies file registrations. The registrant may be the owner, the operator or a company.' },
     ],
     caution: 'Some lodging, such as hotels and hostels, need not register, and the Muni publishes no list of it. A listing without an id is not proof of a violation.',
   },
   host: {
     about: 'One Airbnb account that runs listings in the Muni, as their host or a co-host. It is whoever manages the page, who may not own the dwelling.',
     examples: ['A homeowner renting out a spare room', 'A management company running dozens of dwellings for their owners'],
-    counterexamples: ['The parcel’s owner. A manager’s account can be the host of dwellings that other people own.', 'A person. One person can have two accounts, and a company or couple can share one.'],
+    counterexamples: ['The parcel’s owner. An operator’s account can be the host of dwellings that other people own.', 'A person. One person can have two accounts, and a company or couple can share one.'],
     related: [
       { type: 'listing', text: 'belong to one host each, who can have co-hosts. A host can have many.' },
       { type: 'dwelling', text: 'are tied to a host through the listings that rent them out, alone or together with others.' },
@@ -77,7 +77,7 @@ export const DEFINITIONS: Record<RecordType, Definition> = {
   },
   person: {
     about: 'One real person, matched to the names found in different sources by an AI reviewer, or by a rule where only one person fits. It gathers everything under one record, however each source spells the name.',
-    examples: ['Someone who owns a house in their own name and rents out another through an LLC', 'A manager who hosts dwellings that others own', 'Two spouses who own a house together: two people, both linked to it'],
+    examples: ['Someone who owns a house in their own name and rents out another through an LLC', 'An operator who runs dwellings that others own', 'Two spouses who own a house together: two people, both linked to it'],
     counterexamples: ['An Airbnb account. That is a host, which may belong to a person or a company.', 'An LLC with one owner. The company is its own record, linked to its owner.', 'A name not matched to anyone yet. It still shows as plain text on the records that give it.'],
     related: [
       { type: 'company', text: 'are owned, managed or held in trust by people.' },

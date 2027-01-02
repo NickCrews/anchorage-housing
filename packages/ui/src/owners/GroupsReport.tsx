@@ -274,7 +274,7 @@ const GroupsMade: FC = () => (
       A group is every listed <DwellingTip word="dwelling" /> of one kind in one area, even if only a room in it is listed, together with the <PeopleTip word="people" /> who own or run them.
     </li>
     <li>
-      Some dwellings can't be matched to a property record, often because the license behind their registration names no parcel. They count as dwellings, but not in any share that depends on knowing the owner.
+      Some dwellings can't be matched to a parcel record, often because the license behind their registration names no parcel. They count as dwellings, but not in any share that depends on knowing the owner.
     </li>
     <li>The number of people who live in the Muni leaves out companies. It is probably higher than shown, because we don't know where many operators live.</li>
     <li>A neighborhood with fewer than {FEWEST} listed dwellings with a known owner can't be chosen by itself, but its dwellings still count in the larger areas.</li>
