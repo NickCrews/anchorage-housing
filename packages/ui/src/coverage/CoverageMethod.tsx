@@ -5,8 +5,7 @@ import { int, pct1 } from '../format';
 import { REGISTRATION_MIX_SQL, type Mix } from '../queries/coverage';
 import { REGISTRATIONS_SQL } from '../queries/dwellings';
 import { useQuery } from '../records/sql';
-import { Bars, Key } from '../reports/charts';
-import { BLUE, GREY } from '../reports/colors';
+import { Bars } from '../reports/charts';
 import { Stat } from '../reports/Report';
 import { REPO_URL } from '../site/links';
 import { AIRBNB_WHOLE_HOMES, airbnbShare, SAMPLE, SAMPLE_DATES, SAMPLED, SHARE_RANGE, VRBO_LISTINGS } from './evidence';
@@ -93,9 +92,9 @@ export const CoverageMethod: FC = () => {
       </Part>
 
       <Part n={4} title="Are registered rentals off Airbnb like those on it?">
-        <p>Broadly, but not in every way. This is the share of each group that is:</p>
+        <p>Broadly, but not in every way. This is the share of each group that is of each kind, among registrations with a known parcel:</p>
         <Figure>
-          <MixTable />
+          <MixBars />
         </Figure>
         <p>
           Those not on Airbnb are not a sample of Vrbo: some are not being rented, and most of the Vrbo listings we miss show no registration, so they may not be here at all.
@@ -125,37 +124,15 @@ const KINDS: { key: Exclude<keyof Mix, 'on_airbnb' | 'n'>; name: string }[] = [
   { key: 'owner_away', name: 'Owned by someone whose mail goes outside Alaska' },
 ];
 
-const MixTable: FC = () => {
+const MixBars: FC = () => {
   const groups = useQuery(REGISTRATION_MIX_SQL).previous as unknown as Mix[];
   const [on, off] = [groups.find((g) => g.on_airbnb), groups.find((g) => !g.on_airbnb)];
   if (!on || !off) return null;
+  const markOf = (mix: Mix, where: string, key: (typeof KINDS)[number]['key']) => ({ value: mix[key], text: pct1(mix[key]), tip: `${pct1(mix[key])} of the ${int(mix.n)} ${where}.` });
   return (
-    <table className="w-full text-sm">
-      <thead>
-        <tr className="text-muted-foreground border-b text-left text-xs">
-          <th className="py-2 font-normal">Registrations with a known parcel</th>
-          <th className="w-28 py-2 text-right font-normal">
-            <Key mark={<span className="h-2.5 w-2.5 rounded-sm" style={{ background: BLUE }} />}>On Airbnb</Key>
-          </th>
-          <th className="w-28 py-2 text-right font-normal">
-            <Key mark={<span className="h-2.5 w-2.5 rounded-sm" style={{ background: GREY }} />}>Not on Airbnb</Key>
-          </th>
-        </tr>
-      </thead>
-      <tbody className="tabular-nums">
-        {KINDS.map(({ key, name }) => (
-          <tr key={key} className="border-b">
-            <td className="py-2 pr-3">{name}</td>
-            <td className="py-2 text-right font-semibold">{pct1(on[key])}</td>
-            <td className="py-2 text-right font-semibold">{pct1(off[key])}</td>
-          </tr>
-        ))}
-        <tr className="text-muted-foreground">
-          <td className="py-2">Registrations</td>
-          <td className="py-2 text-right">{int(on.n)}</td>
-          <td className="py-2 text-right">{int(off.n)}</td>
-        </tr>
-      </tbody>
-    </table>
+    <Bars
+      series={[`On Airbnb, ${int(on.n)} registrations`, `Not on Airbnb, ${int(off.n)}`]}
+      rows={KINDS.map(({ key, name }) => ({ key, name, marks: [markOf(on, 'on Airbnb', key), markOf(off, 'not on Airbnb', key)] }))}
+    />
   );
 };

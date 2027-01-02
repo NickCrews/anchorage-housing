@@ -16,7 +16,7 @@ import { INCENTIVE_DWELLINGS_SQL, type IncentiveDwelling } from '../../queries/i
 import { useQuery } from '../../records/sql';
 import { INCENTIVE_REPORT_PAGE } from '../paths';
 import { SiteHeader } from '../../site/SiteHeader';
-import { CoveredChart, ProfileBars, YearBars } from './Figures';
+import { CoveredChart, ProfileBars, REST, YearBars } from './Figures';
 import { GIRDWOOD_MAX_MILLS, LEVY_YEAR, MILL_LEVY_TABLE, PLACES, SCHOOL_MILLS, SCHOOL_TAX_CALCULATION, totalMills } from './levies';
 import {
   addedToHome, benefitOf, calculus, costPerYearHoused, coveredShare, describeDwellings, HORIZON, median, outcome, PEOPLE_PER_DWELLING, qualifies, REACH, SPREAD, STAY_AFTER,
@@ -200,8 +200,8 @@ const Report: FC<{ dwellings: Dwelling[]; results: Results; onTry: (change: Part
           We sorted every dwelling listed whole on Airbnb by what it seems to be to its owner, from where the owner lives, how many they list, and whether guests can book it nearly every night. An owner who uses the place themselves
           usually holds nights back.
         </p>
-        <Figure title="What each short-term rental is to its owner">
-          <ProfileBars areas={[{ name: 'Girdwood', dwellings: girdwood }, { name: 'Downtown', dwellings: downtown }, { name: 'Rest of the Muni', dwellings: rest }]} />
+        <Figure title="What each short-term rental is to its owner, as a share of those in each area">
+          <ProfileBars areas={[{ name: 'Girdwood', dwellings: girdwood }, { name: 'Downtown', dwellings: downtown }, { name: REST, dwellings: rest }]} />
         </Figure>
         <p>
           In Girdwood, <N>{int(girdwood.filter((d) => d.place === 'muni').length)}</N> of {int(girdwood.length)} belong to people who live elsewhere in the Muni, and {percentOf(girdwood.filter((d) => d.fleet === 1).length, girdwood.length)} belong to

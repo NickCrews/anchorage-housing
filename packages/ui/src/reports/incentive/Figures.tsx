@@ -1,14 +1,12 @@
 import type { FC, ReactNode } from 'react';
 import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 
-import { InfoTip } from '../../components/InfoTip';
-import { int, money } from '../../format';
+import { int, money, pct1 } from '../../format';
 import { axisProps, tooltipProps } from '../../components/ui';
-import { calculus, coveredShare, median, benefitOf, PROFILE, PROFILES, type Dwelling, type Profile } from './model';
+import { Bars } from '../charts';
+import { calculus, coveredShare, median, benefitOf, PROFILE, PROFILES, type Dwelling } from './model';
 import type { Settings } from './settings';
 
-/** One color per kind of owner, and gray where we don't know. */
-const PROFILE_COLOR: Record<Profile, string> = { home: '#f2a600', spare: '#00b894', getaway: '#f47230', single: '#257de0', fleet: '#6a4ce2', unknown: '#b9bdc4' };
 const SHORT = '#257de0';
 const LONG = '#f47230';
 const BENEFIT = '#00b894';
@@ -20,6 +18,9 @@ const Key: FC<{ color: string; children: ReactNode }> = ({ color, children }) =>
   </span>
 );
 
+/** The name of the area that is all the others. */
+export const REST = 'Rest of the Muni';
+
 export interface Area {
   name: string;
   dwellings: Dwelling[];
@@ -27,70 +28,30 @@ export interface Area {
 
 /** Groups smaller than this are not counted out or averaged, since they could point to one owner. */
 const FEWEST = 10;
-const fewOr = (n: number) => (n > 0 && n < FEWEST ? `under ${FEWEST}` : int(n));
 
 /** To the nearest hundred: the figures are no closer than that. */
 const hundreds = (n: number) => money(100 * Math.round(n / 100));
 
-const share = (part: number, all: number) => (all ? (100 * part) / all : 0);
-/** Below this width a part's percentage doesn't fit in it. */
-const LABEL_FROM = 7;
-
-/** Who owns the dwellings in each area, as parts of a whole, with a table of the same counts. */
+/** What share of each area's dwellings is of each kind of owner. */
 export const ProfileBars: FC<{ areas: Area[] }> = ({ areas }) => (
-  <div>
-    <div className="space-y-3">
-      {areas.map(({ name, dwellings }) => (
-        <div key={name}>
-          <p className="mb-1 text-sm">
-            <span className="font-medium">{name}</span> <span className="text-muted-foreground">{int(dwellings.length)} dwellings</span>
-          </p>
-          <div className="flex h-8 gap-0.5">
-            {PROFILES.map((profile) => {
-              const n = dwellings.filter((d) => d.profile === profile).length;
-              const percent = share(n, dwellings.length);
-              return n === 0 ? null : (
-                <div key={profile} style={{ width: `${percent}%`, background: PROFILE_COLOR[profile] }} title={`${PROFILE[profile].name}: ${n < FEWEST ? `under ${FEWEST} dwellings` : `${int(n)} dwellings, ${Math.round(percent)}%`}`} className="flex min-w-0 items-center justify-center rounded-sm text-xs font-semibold text-neutral-950">
-                  {percent >= LABEL_FROM && n >= FEWEST && <span className="rounded bg-white/85 px-1 tabular-nums">{Math.round(percent)}%</span>}
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      ))}
-    </div>
-    <div className="mt-5 overflow-x-auto">
-      <table className="w-full min-w-[30rem] text-sm">
-        <thead className="text-muted-foreground text-left text-xs">
-          <tr className="border-b">
-            <th className="py-1.5 pr-3 font-medium">What the dwelling is to its owner</th>
-            {areas.map((a) => (
-              <th key={a.name} className="py-1.5 pl-3 text-right font-medium">
-                {a.name}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {PROFILES.map((profile) => (
-            <tr key={profile} className="border-b">
-              <th scope="row" className="py-1.5 pr-3 text-left font-normal">
-                <span className="flex items-center gap-1.5">
-                  <Key color={PROFILE_COLOR[profile]}>{PROFILE[profile].name}</Key>
-                  <InfoTip label={PROFILE[profile].name} text={PROFILE[profile].about} />
-                </span>
-              </th>
-              {areas.map((a) => (
-                <td key={a.name} className="py-1.5 pl-3 text-right tabular-nums">
-                  {fewOr(a.dwellings.filter((d) => d.profile === profile).length)}
-                </td>
-              ))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  </div>
+  <>
+    <Bars
+      series={areas.map(({ name, dwellings }) => `${name}, ${int(dwellings.length)} dwellings`)}
+      rows={PROFILES.map((profile) => ({
+        key: profile,
+        name: PROFILE[profile].name,
+        help: PROFILE[profile].about,
+        marks: areas.map(({ name, dwellings }) => {
+          const n = dwellings.filter((d) => d.profile === profile).length;
+          const of = `of the ${int(dwellings.length)} dwellings in ${name === REST ? 'the rest of the Muni' : name}`;
+          if (n > 0 && n < FEWEST) return null;
+          const part = dwellings.length ? n / dwellings.length : 0;
+          return { value: part, text: pct1(part), note: int(n), tip: `${int(n)} ${of}, or ${pct1(part)}.` };
+        }),
+      }))}
+    />
+    <p className="text-muted-foreground mt-2 text-xs">A dash is under {FEWEST} dwellings, too few to show.</p>
+  </>
 );
 
 /** A typical year for each kind of owner in one area: what they keep now, and what they would keep with a tenant. */

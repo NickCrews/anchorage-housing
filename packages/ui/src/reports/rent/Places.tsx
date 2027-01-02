@@ -87,13 +87,13 @@ export const RentMap: FC<{ homes: Ad[]; posts: AdPost[]; area: string }> = ({ ho
 
 /** Each neighborhood on one line, its bar running from the usual rent toward more or less. Picking one moves the map and the table of ads to it. */
 export const PlaceList: FC<{ places: Kind[]; area: string; onArea: (area: string) => void }> = ({ places, area, onArea }) => {
-  const most = Math.max(...places.map((p) => Math.abs(p.relative - 1)), 0.01);
+  const [low, high] = [Math.min(1, ...places.map((p) => p.relative)), Math.max(1.01, ...places.map((p) => p.relative))];
+  const at = (relative: number) => `${(100 * (relative - low)) / (high - low)}%`;
   return (
     <div className="min-w-0">
       <p className="text-muted-foreground mb-1 text-xs">Pick one to see it on the map and in the table below.</p>
       <ul className="text-xs">
         {places.map(({ key, ads, relative }) => {
-          const width = (50 * Math.abs(relative - 1)) / most;
           const picked = key === area;
           return (
             <li key={key}>
@@ -102,21 +102,22 @@ export const PlaceList: FC<{ places: Kind[]; area: string; onArea: (area: string
                 aria-pressed={picked}
                 title={`The middle one of ${adCount(ads.length)} asks ${relative.toFixed(2)} times the middle rent for its number of bedrooms. In dollars, the middle rent is ${money(quantile(ads.map((a) => a.rent), 0.5))} a month over all sizes.`}
                 onClick={() => onArea(picked ? ALL : key)}
-                className={`grid w-full grid-cols-[8.5rem_minmax(0,1fr)_4rem_1.75rem] items-center gap-2 rounded px-1 py-0.5 text-left ${picked ? 'bg-muted font-medium' : 'hover:bg-foreground/5'}`}
+                className={`grid w-full grid-cols-[8.5rem_minmax(0,1fr)_6rem] items-center gap-2 rounded px-1 py-0.5 text-left ${picked ? 'bg-muted font-medium' : 'hover:bg-foreground/5'}`}
               >
                 <span className="truncate">{key}</span>
                 <span className="relative block h-2.5">
-                  <span className="bg-foreground/50 absolute -inset-y-1 left-1/2 w-px" />
-                  <span className="absolute inset-y-0" style={{ width: `${width}%`, [relative >= 1 ? 'left' : 'right']: '50%', background: css(relative >= 1 ? COLOR.more : COLOR.less) }} />
+                  <span className="bg-foreground/50 absolute -inset-y-1 w-px" style={{ left: at(1) }} />
+                  <span className={`absolute inset-y-0 ${relative >= 1 ? 'rounded-r-xs' : 'rounded-l-xs'}`} style={{ left: at(Math.min(1, relative)), right: `calc(100% - ${at(Math.max(1, relative))})`, background: css(relative >= 1 ? COLOR.more : COLOR.less) }} />
                 </span>
-                <span className="text-right tabular-nums">{difference(relative)}</span>
-                <span className="text-muted-foreground text-right font-normal tabular-nums">{ads.length}</span>
+                <span className="tabular-nums">
+                  <b className="font-semibold">{difference(relative)}</b> <span className="text-muted-foreground font-normal">({ads.length})</span>
+                </span>
               </button>
             </li>
           );
         })}
       </ul>
-      <p className="text-muted-foreground mt-1 text-xs">The last number is how many ads it has.</p>
+      <p className="text-muted-foreground mt-1 text-xs">(n) How many ads it is from.</p>
     </div>
   );
 };
