@@ -151,7 +151,7 @@ function Lanes<M extends Mark>({ rows, series = [], scale: { low, high, ticks = 
         </span>
         {rows.map((row, n) => (
           <div key={row.key} style={{ gridRow: n + 1 }} className={`col-span-full grid grid-cols-subgrid items-center ${many ? 'py-1' : 'py-0.5'}`}>
-            <span className={`leading-tight ${row.isPicked ? 'font-semibold' : ''}`}>{row.help ? <InfoTip label={row.name} word={row.name}>{row.help}</InfoTip> : row.name}</span>
+            <span className={`leading-tight ${row.isPicked ? 'font-semibold' : ''}`}>{row.help ? <InfoTip label={row.name} word={row.name}>{typeof row.help === 'string' ? <p>{row.help}</p> : row.help}</InfoTip> : row.name}</span>
             <Told row={row} series={series}>
               <span className={`relative block ${small}`}>
                 {row.marks.map((mark, i) => (

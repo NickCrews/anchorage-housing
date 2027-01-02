@@ -159,7 +159,7 @@ const Told: FC<{ says: explain.Explained; column: number; list: Listed; children
   );
 };
 
-/** What a chart shows for one group: how long its bar is, and the records it counts. */
+/** What a chart shows for one group: how long its bar is, or NaN for a share of nothing, and the records it counts. */
 interface Figure {
   value: number;
   note?: string;
@@ -180,7 +180,7 @@ export const Shares: FC<{ rows: { key: string; name: string; help: ReactNode; of
         marks: groups.map((g) => {
           if (isSmall(g)) return null;
           const { value, note, text, list } = of(g);
-          return { value, text: share(value), note, tip: text, action: actionFor(list, `${g.label}, ${name}`, text) };
+          return { value: value || 0, text: share(value), note, tip: text, action: actionFor(list, `${g.label}, ${name}`, text) };
         }),
       }))}
     />

@@ -82,12 +82,13 @@ const QuestionBlock: FC<{ question: Question; grain: explain.Grain; muni: Group 
               const some = all.filter((s) => s.key === answer.key);
               const ids = some.map((s) => s.id);
               const [theirs, every] = [dwellingsOf(some), dwellingsOf(all)];
-              const shares = { grain: part(some.length, all.length), dwellings: part(theirs.length, every.length), earnings: part(sum(theirs, (d) => d.revenue), sum(every, (d) => d.revenue)) };
-              const weight = grain === 'dwelling' ? ` They bring in ${share(shares.earnings)} of the earnings.` : ` They have ${share(shares.dwellings)} of the dwellings, which bring in ${share(shares.earnings)} of the earnings.`;
+              const shares = { grain: some.length / all.length, dwellings: theirs.length / every.length, earnings: sum(theirs, (d) => d.revenue) / sum(every, (d) => d.revenue) };
+              const has = grain === 'dwelling' ? '' : ` They have ${share(shares.dwellings)} (${int(theirs.length)}) of the dwellings.`;
+              const earns = Number.isNaN(shares.earnings) ? '' : ` ${grain === 'dwelling' ? 'They' : 'Those'} bring in ${share(shares.earnings)} of the earnings.`;
               return {
                 value: shares[by],
                 note: by === 'grain' ? counted(some.length, grain) : by === 'dwellings' ? counted(theirs.length, 'dwelling') : undefined,
-                text: explain.answer(g, grain, some.length, all.length, answer.says) + (question.weighed && some.length > 0 ? weight : ''),
+                text: explain.answer(g, grain, some.length, all.length, answer.says) + (question.weighed && some.length > 0 ? has + earns : ''),
                 list: grain === 'dwelling' ? { of: 'dwelling', ids } : personList(ids),
               };
             },
@@ -97,8 +98,6 @@ const QuestionBlock: FC<{ question: Question; grain: explain.Grain; muni: Group 
     </section>
   );
 };
-
-const part = (n: number, of: number) => (of ? n / of : 0);
 
 /** The group's dwellings that come with some answers, each once. */
 const dwellingsOf = (some: { here: Dwelling[] }[]) => [...new Set(some.flatMap((s) => s.here))];

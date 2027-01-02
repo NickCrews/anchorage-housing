@@ -341,7 +341,7 @@ Each figure passes its records as `list`.
 
 A group is a set of dwellings, and a person is in it if any dwelling they own or
 run is. Fleets, large and small operators and the limits per owner look at everything
-they have in the Muni, so each is the same in every column.
+they have in the Muni, so each is the same in every group.
 
 [`src/queries/owners.ts`](src/queries/owners.ts) builds the `who_*` tables from
 the record tables, and `src/owners/figures.ts` counts
