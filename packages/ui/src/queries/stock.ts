@@ -254,6 +254,9 @@ export const STOCK_CELLS_SQL: Query<StockCell> = `
 
 const quarters = (value: string, as: string) => `quantile_cont(${value}, 0.25) AS ${as}_low, median(${value}) AS ${as}, quantile_cont(${value}, 0.75) AS ${as}_high`;
 
+/** Parcels of housing whose value says what such a home is worth: with a building, taxed, and with one dwelling if it is a house or condo. */
+export const VALUED = `dwellings > 0 AND building > 0 AND value > 0 AND NOT is_institution AND (dwellings = 1 OR type NOT IN ('Single-family house', 'Condo'))`;
+
 /** What the middle dwelling of each type is worth, and how large the lots under the houses are. */
 export interface TypeValue {
   type: string;
@@ -268,7 +271,7 @@ export interface TypeValue {
 /** A parcel with several dwellings counts once, at its value for each of them. */
 export const typeValuesSql = (where: string): Query<TypeValue> => `
   SELECT type, count(*)::INTEGER AS parcels, ${quarters('value / dwellings', 'value')}, ${quarters("CASE WHEN type LIKE '%ouse%' THEN lot_size END", 'lot')}
-  FROM stock_values WHERE dwellings > 0 AND value > 0 AND type IS NOT NULL AND (${where}) GROUP BY 1`;
+  FROM stock_values WHERE ${VALUED} AND type IS NOT NULL AND (${where}) GROUP BY 1`;
 
 /** Each neighborhood in a few figures. */
 export interface CouncilStock {
@@ -285,7 +288,7 @@ export interface CouncilStock {
 export const COUNCIL_STOCK_SQL: Query<CouncilStock> = `
   SELECT council, sum(dwellings)::INTEGER AS dwellings, coalesce(sum(dwellings) FILTER (WHERE type = 'Single-family house'), 0)::INTEGER AS detached, coalesce(sum(dwellings) FILTER (WHERE dwellings >= 5), 0)::INTEGER AS many,
          coalesce(sum(dwellings) FILTER (WHERE year_built >= appraisal_year - 10), 0)::INTEGER AS recent,
-         median(year_built) AS year, median(value) FILTER (WHERE type = 'Single-family house' AND dwellings = 1) AS house, count(*) FILTER (WHERE type = 'Single-family house' AND dwellings = 1)::INTEGER AS houses
+         median(year_built) AS year, median(value) FILTER (WHERE type = 'Single-family house' AND ${VALUED}) AS house, count(*) FILTER (WHERE type = 'Single-family house' AND ${VALUED})::INTEGER AS houses
   FROM stock_values WHERE dwellings > 0 AND council IS NOT NULL GROUP BY 1 ORDER BY 1`;
 
 /** Land the Muni records as vacant and residential, that no institution holds exempt from tax. */

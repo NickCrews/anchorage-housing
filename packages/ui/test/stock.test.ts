@@ -170,6 +170,7 @@ describe('the figures of the tax report', () => {
   });
   it('take the middle change of homes that were there', async () => {
     const [houses] = await site.read(homeValuesSql(OAK));
+    expect(await site.read(typeValuesSql(OAK))).toContainEqual(expect.objectContaining({ type: 'Single-family house', parcels: houses!.homes, value: houses!.value }));
     expect(houses).toMatchObject({ class: 'Houses', homes: 3, value: 400_000, change: 0.25, land_change: 0.25, building_change: 0, district: '1' });
     expect(await site.read(COUNCIL_HOMES_SQL)).toMatchObject([{ council: 'Downtown', homes: 3 }]);
   });
