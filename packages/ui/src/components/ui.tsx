@@ -67,11 +67,14 @@ export function Segmented<T extends string>({
 
 export function Select<T extends string | number>({
   label,
+  name,
   value,
   options,
   onChange,
 }: {
   label?: string;
+  /** What it chooses, for a screen reader, when it has no `label`. */
+  name?: string;
   value: T;
   options: { value: T; label: string }[];
   onChange: (v: T) => void;
@@ -80,6 +83,7 @@ export function Select<T extends string | number>({
     <label className="flex items-center gap-1.5">
       {label && <span className="text-muted-foreground">{label}</span>}
       <select
+        aria-label={name}
         className="bg-background rounded-md border px-1.5 py-0.5"
         value={String(value)}
         onChange={(e) => {

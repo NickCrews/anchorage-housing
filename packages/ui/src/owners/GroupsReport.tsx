@@ -6,6 +6,7 @@ import { InfoTip } from '../components/InfoTip';
 import { Loading } from '../components/Loading';
 import { Estimated } from '../estimates/Estimated';
 import { int, pct1 } from '../format';
+import { SERIES_COLORS } from '../reports/colors';
 import type { OWNERS_REPORT_PAGE, RULES_REPORT_PAGE } from '../reports/paths';
 import { SiteHeader } from '../site/SiteHeader';
 import * as explain from './explain';
@@ -31,9 +32,6 @@ export interface GroupsSearch {
 }
 export const validateGroupsSearch = (search: Record<string, unknown>): GroupsSearch => (typeof search.groups === 'string' ? { groups: search.groups } : {});
 
-/** One for each column, told apart by readers with color blindness. As many groups as fit side by side. */
-const COLORS = ['#1c62b3', '#d9591c', '#0b8f7a', '#8a4fbf'];
-
 export const pick = (area: string, kind = ALL): Pick => ({ area, kind });
 const START = [pick(ALL), pick('Downtown'), pick('Girdwood')];
 /** What a new column shows: the first of these with no column yet. */
@@ -58,7 +56,7 @@ export const Groups = createContext<Group[]>([]);
 
 const gridClass = 'grid grid-cols-[repeat(var(--groups),minmax(0,1fr))] gap-x-2 sm:grid-cols-[12rem_repeat(var(--groups),minmax(0,1fr))] sm:gap-x-4';
 const gridStyle = (groups: number) => ({ '--groups': groups }) as CSSProperties;
-const tint = (column: number): CSSProperties => ({ background: `color-mix(in srgb, ${COLORS[column]} 7%, transparent)` });
+const tint = (column: number): CSSProperties => ({ background: `color-mix(in srgb, ${SERIES_COLORS[column]} 7%, transparent)` });
 
 /** What a number counts. Every number on the page names its unit. */
 type Unit = explain.Grain | 'listing' | 'person';
@@ -181,7 +179,7 @@ export const Share: FC<{ column: number; n: number; of: number; unit: Unit; says
       <span className="text-muted-foreground text-xs">{counted(n, unit)}</span>
     </span>
     <span className="bg-foreground/10 mt-1 block h-2 rounded-r">
-      <span className="block h-full rounded-r" style={{ width: `${of ? (100 * n) / of : 0}%`, background: COLORS[column] }} />
+      <span className="block h-full rounded-r" style={{ width: `${of ? (100 * n) / of : 0}%`, background: SERIES_COLORS[column] }} />
     </span>
     {note && <span className="text-muted-foreground mt-1 block text-xs tabular-nums">{note}</span>}
   </Told>
@@ -225,7 +223,7 @@ const selectClass = 'bg-background h-8 w-full min-w-0 rounded-md border px-1 tex
 
 /** The top of a column: the two choices that make its group, where and which dwellings there. */
 const ColumnControls: FC<{ column: number; value: Pick; places: string[]; onPick: (pick: Pick) => void; onRemove?: () => void }> = ({ column, value, places, onPick, onRemove }) => (
-  <fieldset className="min-w-0 space-y-1 rounded-t-md border-t-4 p-1.5 sm:p-2" style={{ ...tint(column), borderColor: COLORS[column] }}>
+  <fieldset className="min-w-0 space-y-1 rounded-t-md border-t-4 p-1.5 sm:p-2" style={{ ...tint(column), borderColor: SERIES_COLORS[column] }}>
     <legend className="sr-only">Group {column + 1}</legend>
     <div className="flex flex-col-reverse items-end sm:flex-row sm:items-center sm:gap-1">
       <select aria-label={`Group ${column + 1}: where`} className={`${selectClass} font-medium`} value={value.area} onChange={(e) => onPick({ ...value, area: e.target.value })}>
@@ -302,7 +300,7 @@ const Columns: FC<{ page: GroupsPage; data: Data; picks: Pick[]; sections?: Sect
         <div className={gridClass} style={gridStyle(picks.length)}>
           <div className="col-span-full flex items-center gap-2 pb-1.5 sm:col-span-1 sm:flex-col sm:items-start sm:justify-center sm:gap-1 sm:pb-0">
             <div className="flex items-center gap-1">
-              {picks.length < COLORS.length && (
+              {picks.length < SERIES_COLORS.length && (
                 <button type="button" onClick={() => go([...picks, next])} className="hover:bg-muted h-8 rounded-md border px-3 text-sm font-medium">
                   + Add group
                 </button>
@@ -356,7 +354,7 @@ export const GroupsReport: FC<{
   const { data, error } = useOwners();
   const [list, setList] = useState<List | null>(null);
   const closeList = useCallback(() => setList(null), []);
-  const picks = (search.groups ?? '').split(',').flatMap((text) => parsePick(text) ?? []).slice(0, COLORS.length);
+  const picks = (search.groups ?? '').split(',').flatMap((text) => parsePick(text) ?? []).slice(0, SERIES_COLORS.length);
   return (
     // `relative` keeps the `sr-only` table headers inside this scroll area, where they cannot stretch the document.
     <main className="bg-background relative h-full w-full overflow-y-auto">

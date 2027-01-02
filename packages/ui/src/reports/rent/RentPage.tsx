@@ -113,24 +113,21 @@ const Size: FC<{ ads: Ad[]; fmr: FmrRow[] }> = ({ ads, fmr }) => {
         )
       }
     >
-      <Chart title="Monthly rent asked, by size" note="The number beside each name is how many ads it has.">
+      <Chart title="Monthly rent asked, by size">
         <Spreads
           format={(n) => money(n)}
           noun={ADS}
-          other={compared.length > 0 ? `HUD's Fair Market Rent, fiscal year ${year}` : undefined}
+          series={compared.length > 0 ? ['Advertisements', `HUD's Fair Market Rent, fiscal year ${year}, with utilities`] : undefined}
           rows={sizes.map(({ key, ads: some }) => {
             const { low, middle, high } = spread(rentsIn(some));
             const hud = fair.get(key);
             return {
               key,
               name: key,
-              low,
-              middle,
-              high,
-              count: some.length,
-              other: hud,
-              text: money(middle),
-              tip: `The middle one of ${adCount(some.length)} asks ${money(middle)} a month. The middle half ask between ${money(low)} and ${money(high)}.${hud ? ` HUD's Fair Market Rent is ${money(hud)}, with utilities.` : ''}`,
+              marks: [
+                { low, middle, high, text: money(middle), count: some.length, tip: `The middle one of ${adCount(some.length)} asks ${money(middle)} a month. The middle half ask between ${money(low)} and ${money(high)}.` },
+                ...(compared.length > 0 ? [hud ? { middle: hud, text: money(hud), tip: `HUD's Fair Market Rent is ${money(hud)}, with utilities.` } : null] : []),
+              ],
             };
           })}
         />
@@ -142,14 +139,18 @@ const Size: FC<{ ads: Ad[]; fmr: FmrRow[] }> = ({ ads, fmr }) => {
 const Relative: FC<{ title: string; kinds: Kind[]; note?: ReactNode }> = ({ title, kinds, note }) => (
   <Chart title={title} note={note}>
     <Bars
-      mark={{ value: 1, name: 'The middle rent for the same number of bedrooms' }}
+      counted="ads"
       rows={kinds.map(({ key, ads, relative }) => ({
         key,
         name: key,
-        value: relative,
-        text: difference(relative),
-        note: adCount(ads.length),
-        tip: `The middle one of ${adCount(ads.length)} asks ${relative.toFixed(2)} times the middle rent for its number of bedrooms. In dollars, the middle rent is ${money(middleRent(ads))} a month over all sizes.`,
+        marks: [
+          {
+            value: relative - 1,
+            text: difference(relative),
+            count: ads.length,
+            tip: `The middle one of ${adCount(ads.length)} asks ${relative.toFixed(2)} times the middle rent for its number of bedrooms. In dollars, the middle rent is ${money(middleRent(ads))} a month over all sizes.`,
+          },
+        ],
       }))}
     />
   </Chart>

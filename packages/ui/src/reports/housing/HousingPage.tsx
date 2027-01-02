@@ -15,10 +15,10 @@ import type { MapLayer } from '../../workspace/layerStyle';
 import { css, valueColor } from '../../workspace/palette';
 import { RECORD_SOURCES } from '../../workspace/sources';
 import { fixedView } from '../../workspace/view';
-import { AreaPicker, useAreas, useStock } from '../AreaPicker';
-import type { Area, Areas, AreaSearch } from '../areas';
-import { cellsIn, compared, councilsOf, rankOf, sameIn, share, shareRows } from '../cells';
-import { Bars, Key, Spreads, type SpreadRow } from '../charts';
+import { AreaPicker, useAreas, useStock, useStocks } from '../AreaPicker';
+import { namesOf, type Area, type Areas, type AreaSearch } from '../areas';
+import { beside, cellsIn, compared, councilsOf, ranked, rankOf, share, shareRows } from '../cells';
+import { Bars, Key, Spreads, type Spread, type SpreadRow } from '../charts';
 import { total } from '../dwellings';
 import { HOUSING_REPORT_PAGE, RENT_REPORT_PAGE, TAX_REPORT_PAGE } from '../paths';
 import { Chart, Part, Report, Stat, Stats } from '../Report';
@@ -45,7 +45,7 @@ export const HousingPage: FC<{ search: AreaSearch }> = ({ search }) => {
       title="What housing is there?"
       intro={
         <>
-          All the <DwellingTip /> in the Municipality of Anchorage, whether rented, owned or empty: what kinds there are, how old they are, what they are worth, and how much land is still empty, in the Muni or in one of its <NeighborhoodTip />.
+          All the <DwellingTip /> in the Municipality of Anchorage, whether rented, owned or empty: what kinds there are, how old they are, what they are worth, and how much land is still empty. Pick one of the <NeighborhoodTip /> to see only that, next to the rest of the Muni or any others.
         </>
       }
       sections={SECTIONS}
@@ -63,21 +63,20 @@ const Figures: FC<{ cells: StockCell[]; areas: Areas }> = ({ cells, areas }) => 
   const all = total(mine, count);
   const detached = (some: StockCell[]) => total(some.filter((c) => c.type === HOUSE), count) / total(some, count);
   const old = (some: StockCell[]) => total(some.filter((c) => c.decade !== null && c.decade < 1990), count) / total(some.filter((c) => c.decade !== null), count);
-  const { here, there } = areas;
-  const values = useStock(typeValuesSql(here.where)).rows;
-  const theirValues = useStock(there && typeValuesSql(there.where)).rows;
+  const { here, others } = areas;
+  const { mine: values, theirs: theirValues } = useStocks(areas, (area) => typeValuesSql(area.where));
   const house = values.find((v) => v.type === HOUSE);
   return (
     <>
       <Stats>
         <Stat value={int(all)} label={`dwellings in ${here.name}`} note={here.id === ALL ? undefined : `${share(all / total(cells, count))} of the Muni's`} />
-        <Stat value={share(detached(mine))} label="of dwellings are single-family houses" note={there && theirs ? `${share(detached(theirs))} in ${there.name}` : undefined} />
-        <Stat value={share(old(mine))} label="of dwellings were built before 1990" note={there && theirs ? `${share(old(theirs))} in ${there.name}` : undefined} />
+        <Stat value={share(detached(mine))} label="of dwellings are single-family houses" note={beside(others, theirs.map((some) => share(detached(some))))} />
+        <Stat value={share(old(mine))} label="of dwellings were built before 1990" note={beside(others, theirs.map((some) => share(old(some))))} />
         {house && house.parcels >= FEWEST && <Stat value={money(house.value, true)} label={<><AppraisedTip word="appraised value" /> of the <MiddleTip /> single-family house</>} />}
       </Stats>
       <Kinds cells={cells} areas={areas} />
       <Age cells={cells} areas={areas} />
-      <Value values={values} theirs={there ? theirValues : []} areas={areas} />
+      <Value values={values} theirs={theirValues} areas={areas} />
       <Land areas={areas} dwellings={all} />
       <Neighborhoods areas={areas} />
     </>
@@ -116,13 +115,15 @@ const MAP: MapLayer[] = [
 ];
 
 const Kinds: FC<{ cells: StockCell[]; areas: Areas }> = ({ cells, areas }) => {
-  const { here, there } = areas;
+  const { here, others } = areas;
   const [fit] = useQuery(boundsSql(here)).previous as unknown as Bounds[];
   const types = shareRows(cells, areas, TYPES, (c) => ({ [c.type ?? OTHER]: c.dwellings }), { of: 'dwellings' });
   const together = shareRows(cells, areas, TOGETHER, (c) => ({ [c.together]: c.dwellings }), { of: 'dwellings' });
-  const many = total(together.filter((t) => Number(t.key) >= 5), (t) => t.value);
-  const ranked = types.toSorted((a, b) => b.value - a.value);
-  const gap = types.filter((t) => t.other !== undefined).toSorted((a, b) => Math.abs(b.value - b.other!) - Math.abs(a.value - a.other!))[0];
+  const many = total(together.filter((t) => Number(t.key) >= 5), (t) => t.marks[0].value);
+  const [most, next] = ranked(types);
+  const there = others[0];
+  const gapOf = ({ marks: [a, b] }: (typeof types)[number]) => Math.abs(a.value - (b?.value ?? a.value));
+  const gap = types.filter((t) => t.marks[1]).toSorted((a, b) => gapOf(b) - gapOf(a))[0];
   return (
     <Part
       id="kinds"
@@ -136,11 +137,11 @@ const Kinds: FC<{ cells: StockCell[]; areas: Areas }> = ({ cells, areas }) => {
         </>
       }
       answer={
-        ranked[0] && (
+        most && (
           <p>
-            In {here.name}, {ranked[0].text} of dwellings are {PLURAL[ranked[0].key]}
-            {ranked[1] && ` and ${ranked[1].text} are ${PLURAL[ranked[1].key]}`}.
-            {there && gap && ` It differs most from ${there.name} in the share that are ${PLURAL[gap.key]}: ${gap.text} of dwellings in ${here.name}, and ${share(gap.other!)} in ${there.name}.`}
+            In {here.name}, {most.marks[0].text} of dwellings are {PLURAL[most.key]}
+            {next && ` and ${next.marks[0].text} are ${PLURAL[next.key]}`}.
+            {there && gap && ` It differs most from ${there.name} in the share that are ${PLURAL[gap.key]}: ${gap.marks[0].text} of dwellings in ${here.name}, and ${gap.marks[1]!.text} in ${there.name}.`}
             {many > 0 && ` In all, ${share(many)} of the dwellings in ${here.name} share their parcel with at least four others, as in an apartment building.`}
           </p>
         )
@@ -158,11 +159,11 @@ const Kinds: FC<{ cells: StockCell[]; areas: Areas }> = ({ cells, areas }) => {
           ))}
         </div>
       </div>
-      <Chart title={`Share of the dwellings in ${here.name} that are of each kind`}>
-        <Bars rows={types} other={sameIn(there)} />
+      <Chart title={`Share of dwellings that are of each kind`}>
+        <Bars rows={types} series={namesOf(areas)} />
       </Chart>
-      <Chart title={`Share of the dwellings in ${here.name}, by how many are on the same parcel`} note={<>Each condo is a <ParcelTip /> of its own, so condos in one building count as one each.</>}>
-        <Bars rows={together} other={sameIn(there)} />
+      <Chart title={`Share of dwellings, by how many are on the same parcel`} note={<>Each condo is a <ParcelTip /> of its own, so condos in one building count as one each.</>}>
+        <Bars rows={together} series={namesOf(areas)} />
       </Chart>
     </Part>
   );
@@ -181,12 +182,13 @@ const PLURAL: Record<string, string> = {
 };
 
 const Age: FC<{ cells: StockCell[]; areas: Areas }> = ({ cells, areas }) => {
-  const { here, there } = areas;
+  const { here, others } = areas;
   const last = Math.max(...cells.map((c) => c.decade ?? 0));
   const decades = Array.from({ length: (last - 1940) / 10 + 1 }, (_, i) => ({ key: String(1940 + 10 * i), name: i === 0 ? 'Before 1950' : `${1940 + 10 * i}s` }));
   const rows = shareRows(cells.filter((c) => c.decade !== null), areas, decades, (c) => ({ [String(c.decade)]: c.dwellings }), { of: 'dwellings' });
-  const most = rows.toSorted((a, b) => b.value - a.value)[0];
+  const most = ranked(rows)[0];
   const recent = rows.filter((r) => Number(r.key) >= 2010);
+  const recentIn = (i: number) => share(total(recent, (r) => r.marks[i]?.value ?? 0));
   return (
     <Part
       id="age"
@@ -196,39 +198,40 @@ const Age: FC<{ cells: StockCell[]; areas: Areas }> = ({ cells, areas }) => {
       answer={
         most && (
           <p>
-            In {here.name}, {most.text} of dwellings were built {most.key === '1940' ? 'before 1950' : `in the ${most.name}, more than in any other decade`}. Another {share(total(recent, (r) => r.value))} were built in 2010 or later.
-            {there && compared(there, share(total(recent, (r) => r.other ?? 0)))}
+            In {here.name}, {most.marks[0].text} of dwellings were built {most.key === '1940' ? 'before 1950' : `in the ${most.name}, more than in any other decade`}. Another {recentIn(0)} were built in 2010 or later.
+            {compared(others, others.map((_, i) => recentIn(i + 1)))}
           </p>
         )
       }
     >
-      <Chart title={`Share of the dwellings in ${here.name} that were built in each decade`}>
-        <Bars rows={rows} other={sameIn(there)} />
+      <Chart title={`Share of dwellings that were built in each decade`}>
+        <Bars rows={rows} series={namesOf(areas)} />
       </Chart>
     </Part>
   );
 };
 
-const Value: FC<{ values: TypeValue[]; theirs: TypeValue[]; areas: Areas }> = ({ values, theirs, areas: { here, there } }) => {
-  const order = (v: TypeValue) => DWELLING_TYPE.values!.indexOf(v.type);
-  const shown = values.filter((v) => v.parcels >= FEWEST).sort((a, b) => order(a) - order(b));
-  const rows = shown.map((v): SpreadRow => {
-    const other = theirs.find((t) => t.type === v.type && t.parcels >= FEWEST)?.value;
-    return {
-      key: v.type,
-      name: v.type,
-      low: v.value_low,
-      middle: v.value,
-      high: v.value_high,
-      count: v.parcels,
-      other,
-      text: money(v.value, true),
-      tip: `The middle one in ${here.name} is appraised at ${money(v.value)} a dwelling, and the middle half are between ${money(v.value_low)} and ${money(v.value_high)}.${other ? ` The middle one in ${there!.name} is at ${money(other)}.` : ''}`,
-    };
+const Value: FC<{ values: TypeValue[]; theirs: TypeValue[][]; areas: Areas }> = ({ values, theirs, areas }) => {
+  const { here, others } = areas;
+  const enough = (some: TypeValue[], type: string) => some.find((v) => v.type === type && v.parcels >= FEWEST);
+  const markOf = (v: TypeValue | undefined, area: Area): Spread | null =>
+    v
+      ? {
+          low: v.value_low,
+          middle: v.value,
+          high: v.value_high,
+          text: money(v.value, true),
+          count: v.parcels,
+          tip: `The middle one of ${int(v.parcels)} parcels in ${area.name} is appraised at ${money(v.value)} a dwelling, and the middle half are between ${money(v.value_low)} and ${money(v.value_high)}.`,
+        }
+      : null;
+  const rows = DWELLING_TYPE.values!.flatMap((type): SpreadRow[] => {
+    const marks = [markOf(enough(values, type), here), ...others.map((area, i) => markOf(enough(theirs[i]!, type), area))];
+    return marks.some(Boolean) ? [{ key: type, name: type, marks }] : [];
   });
-  const house = shown.find((v) => v.type === HOUSE);
-  const theirHouse = theirs.find((v) => v.type === HOUSE && v.parcels >= FEWEST);
-  const condo = shown.find((v) => v.type === 'Condo');
+  const house = enough(values, HOUSE);
+  const theirHouses = theirs.map((some) => enough(some, HOUSE));
+  const condo = enough(values, 'Condo');
   if (rows.length === 0) return null;
   return (
     <Part
@@ -245,7 +248,7 @@ const Value: FC<{ values: TypeValue[]; theirs: TypeValue[]; areas: Areas }> = ({
         <p>
           {house && (
             <>
-              The <MiddleTip /> single-family house in {here.name} is <AppraisedTip /> at {money(house.value, true)}.{compared(there, theirHouse ? money(theirHouse.value, true) : null)} Half of the houses in {here.name} are between {money(house.value_low, true)} and {money(house.value_high, true)}.
+              The <MiddleTip /> single-family house in {here.name} is <AppraisedTip /> at {money(house.value, true)}.{compared(others, theirHouses.map((h) => h && money(h.value, true)))} Half of the houses in {here.name} are between {money(house.value_low, true)} and {money(house.value_high, true)}.
             </>
           )}
           {condo && ` The middle condo is appraised at ${money(condo.value, true)}.`} The report on{' '}
@@ -260,12 +263,12 @@ const Value: FC<{ values: TypeValue[]; theirs: TypeValue[]; areas: Areas }> = ({
         </p>
       }
     >
-      <Chart title={`Appraised value of a dwelling in ${here.name}, by kind`} note="The number beside each name is how many parcels there are.">
-        <Spreads rows={rows} format={(n) => money(n, true)} other={there ? `The middle one in ${there.name}` : undefined} noun={{ one: 'parcel', many: 'parcels' }} />
+      <Chart title="Appraised value of a dwelling, by kind">
+        <Spreads rows={rows} format={(n) => money(n, true)} series={namesOf(areas)} noun={{ one: 'parcel', many: 'parcels' }} />
       </Chart>
       {house?.lot != null && (
         <p className="text-muted-foreground max-w-3xl text-sm leading-relaxed">
-          The middle single-family house here stands on {int(house.lot)} square feet of land.{compared(there, theirHouse?.lot != null ? int(theirHouse.lot) : null)}
+          The middle single-family house here stands on {int(house.lot)} square feet of land.{compared(others, theirHouses.map((h) => (h?.lot != null ? int(h.lot) : null)))}
         </p>
       )}
     </Part>
@@ -275,10 +278,10 @@ const Value: FC<{ values: TypeValue[]; theirs: TypeValue[]; areas: Areas }> = ({
 const Land: FC<{ areas: Areas; dwellings: number }> = ({ areas, dwellings }) => {
   const { rows } = useStock(VACANT_SQL);
   const { mine, theirs } = cellsIn(rows, areas);
-  const { here, there } = areas;
+  const { here, others } = areas;
   const { rows: councils } = useStock(COUNCIL_STOCK_SQL);
   const sum = (some: Vacant[], key: 'parcels' | 'small' | 'acres') => total(some, (v) => v[key]);
-  const theirDwellings = there ? total(councils.filter((c) => there.has(c.council)), (c) => c.dwellings) : 0;
+  const dwellingsIn = (area: Area) => total(councils.filter((c) => area.has(c.council)), (c) => c.dwellings);
   const per = (parcels: number, homes: number) => (homes > 0 ? (100 * parcels) / homes : 0).toFixed(1);
   return (
     <Part
@@ -294,7 +297,7 @@ const Land: FC<{ areas: Areas; dwellings: number }> = ({ areas, dwellings }) => 
       answer={
         <p>
           The Muni records {int(sum(mine, 'parcels'))} parcels in {here.name} as vacant residential land. That is {per(sum(mine, 'parcels'), dwellings)} of them for every 100 dwellings there now.
-          {theirs && compared(there, per(sum(theirs, 'parcels'), theirDwellings))} Not all of it can be built on: some is too steep or wet, or has no road, water or sewer.
+          {compared(others, others.map((area, i) => per(sum(theirs[i]!, 'parcels'), dwellingsIn(area))))} Not all of it can be built on: some is too steep or wet, or has no road, water or sewer.
         </p>
       }
     >
@@ -314,13 +317,13 @@ const MEASURES = [
   { value: 'house', label: 'House value', title: 'Appraised value of the middle single-family house in each neighborhood', of: (c: CouncilStock) => (c.houses >= FEWEST ? c.house : null), says: '' },
 ] as const;
 
-const Neighborhoods: FC<{ areas: Areas }> = ({ areas: { here } }) => {
+const Neighborhoods: FC<{ areas: Areas }> = ({ areas: { here, others } }) => {
   const { rows } = useStock(COUNCIL_STOCK_SQL);
   const [by, setBy] = useState<(typeof MEASURES)[number]['value']>('detached');
   const measure = MEASURES.find((m) => m.value === by)!;
   const enough = rows.filter((c) => c.dwellings >= FEWEST);
-  const bars = enough
-    .flatMap((c) => {
+  const bars = ranked(
+    enough.flatMap((c) => {
       const value = measure.of(c);
       if (value === null) return [];
       const text = by === 'house' ? money(value, true) : share(value);
@@ -328,19 +331,23 @@ const Neighborhoods: FC<{ areas: Areas }> = ({ areas: { here } }) => {
         {
           key: c.council,
           name: c.council,
-          value,
-          text,
-          note: by === 'house' ? `${int(c.houses)} houses` : `${int(c.dwellings)} dwellings`,
-          isPicked: c.council === here.id,
-          tip: by === 'house' ? `The middle one of ${int(c.houses)} single-family houses in ${c.council} is appraised at ${money(value)}.` : `${text} of the ${int(c.dwellings)} dwellings in ${c.council} ${measure.says}.`,
+          isPicked: [here, ...others].some((a) => a.id === c.council),
+          marks: [
+            {
+              value,
+              text,
+              note: by === 'house' ? `${int(c.houses)} houses` : `${int(c.dwellings)} dwellings`,
+              tip: by === 'house' ? `The middle one of ${int(c.houses)} single-family houses in ${c.council} is appraised at ${money(value)}.` : `${text} of the ${int(c.dwellings)} dwellings in ${c.council} ${measure.says}.`,
+            },
+          ],
         },
       ];
-    })
-    .sort((a, b) => b.value - a.value);
+    }),
+  );
   const top = bars[0];
   const last = bars.at(-1);
   if (!top || !last) return null;
-  const place = bars.findIndex((b) => b.isPicked);
+  const place = bars.findIndex((b) => b.key === here.id);
   return (
     <Part
       id="neighborhoods"
@@ -349,9 +356,9 @@ const Neighborhoods: FC<{ areas: Areas }> = ({ areas: { here } }) => {
       answer={
         <p>
           {by === 'house'
-            ? `The middle single-family house is appraised at ${top.text} in ${top.name}, the most of any neighborhood, and at ${last.text} in ${last.name}, the least.`
-            : `In ${top.name}, ${top.text} of dwellings ${measure.says}, the most of any neighborhood. ${last.name} has the fewest, ${last.text}.`}
-          {place >= 0 && ` ${here.label}, at ${bars[place]!.text}, is ${rankOf(place, bars.length)}.`}
+            ? `The middle single-family house is appraised at ${top.marks[0]!.text} in ${top.name}, the most of any neighborhood, and at ${last.marks[0]!.text} in ${last.name}, the least.`
+            : `In ${top.name}, ${top.marks[0]!.text} of dwellings ${measure.says}, the most of any neighborhood. ${last.name} has the fewest, ${last.marks[0]!.text}.`}
+          {place >= 0 && ` ${here.label}, at ${bars[place]!.marks[0]!.text}, is ${rankOf(place, bars.length)}.`}
         </p>
       }
     >
