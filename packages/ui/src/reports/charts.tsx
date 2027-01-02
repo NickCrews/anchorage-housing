@@ -1,7 +1,7 @@
 import { useState, type CSSProperties, type FC, type ReactNode } from 'react';
 
 import { anchorAt, ChartTip, type TipAnchor } from '../components/ChartTip';
-import { InfoTip } from '../components/InfoTip';
+import { InfoTip, TipButton } from '../components/InfoTip';
 import { int } from '../format';
 import type { Dwelling } from '../owners/figures';
 import { BLUE, SERIES_COLORS } from './colors';
@@ -17,6 +17,8 @@ interface Mark {
   /** What else there is to say, such as how many it counts. A phone has no room for it, so `tip` says it too. */
   note?: string;
   tip?: string;
+  /** Opens the records it counts, from a button in the tip. */
+  action?: { label: string; onClick: () => void };
 }
 
 /** A name, and a mark for each of the chart's groups in their order. A click opens `dwellings`. */
@@ -26,7 +28,7 @@ interface Row<M extends Mark> {
   /** Null for a group with too little to show. */
   marks: readonly (M | null)[];
   /** What the name means, for a name that doesn't say it all. It opens from the name. */
-  help?: string;
+  help?: ReactNode;
   dwellings?: Dwelling[];
   /** A row the reader asked about, named in bold. */
   isPicked?: boolean;
@@ -72,20 +74,24 @@ const small = 'text-[11px] leading-none [--scale:var(--short)] sm:text-xs sm:lea
 const Told: FC<{ row: Row<Mark>; series: readonly string[]; children: ReactNode }> = ({ row, series, children }) => {
   const listOf = useDwellingList();
   const tips = row.marks.map((m) => m?.tip);
-  const action = listOf(row.name, tips[0] ?? row.name, row.dwellings ?? []);
+  const many = series.length > 1;
+  const action = listOf(row.name, tips[0] ?? row.name, row.dwellings ?? []) ?? (many ? undefined : row.marks[0]?.action);
   if (!action && !tips.some(Boolean)) return children;
   return (
-    <InfoTip label={row.name} text={series.length > 1 ? undefined : tips[0]} figure={children} action={action}>
-      {series.length > 1 && (
+    <InfoTip label={row.name} text={many ? undefined : tips[0]} figure={children} action={action}>
+      {many && ((close) => (
         <ul className="mt-0.5 space-y-1">
           {series.map((name, i) => (
-            <li key={name} className="flex gap-1.5">
+            <li key={i} className="flex gap-1.5">
               <span className="mt-1 size-2.5 shrink-0 rounded-sm" style={{ background: SERIES_COLORS[i] }} />
-              <span>{tips[i] ?? (row.marks[i] ? `${name}: ${row.marks[i].text}` : `${name}: none, or too few to show.`)}</span>
+              <span>
+                {tips[i] ?? (row.marks[i] ? `${name}: ${row.marks[i].text}` : `${name}: none, or too few to show.`)}
+                <TipButton action={row.marks[i]?.action} close={close} />
+              </span>
             </li>
           ))}
         </ul>
-      )}
+      ))}
     </InfoTip>
   );
 };
@@ -127,7 +133,7 @@ function Lanes<M extends Mark>({ rows, series = [], scale: { low, high, ticks = 
       {(series.length > 0 || legend || hasCounts) && (
         <div className="text-muted-foreground mb-1.5 flex flex-wrap gap-x-4 gap-y-1 text-xs">
           {series.map((name, i) => (
-            <Key key={name} mark={<span className="size-2.5 rounded-sm" style={{ background: SERIES_COLORS[i] }} />}>
+            <Key key={i} mark={<span className="size-2.5 rounded-sm" style={{ background: SERIES_COLORS[i] }} />}>
               {name}
             </Key>
           ))}
@@ -145,7 +151,7 @@ function Lanes<M extends Mark>({ rows, series = [], scale: { low, high, ticks = 
         </span>
         {rows.map((row, n) => (
           <div key={row.key} style={{ gridRow: n + 1 }} className={`col-span-full grid grid-cols-subgrid items-center ${many ? 'py-1' : 'py-0.5'}`}>
-            <span className={`leading-tight ${row.isPicked ? 'font-semibold' : ''}`}>{row.help ? <InfoTip label={row.name} word={row.name} text={row.help} /> : row.name}</span>
+            <span className={`leading-tight ${row.isPicked ? 'font-semibold' : ''}`}>{row.help ? <InfoTip label={row.name} word={row.name}>{typeof row.help === 'string' ? <p>{row.help}</p> : row.help}</InfoTip> : row.name}</span>
             <Told row={row} series={series}>
               <span className={`relative block ${small}`}>
                 {row.marks.map((mark, i) => (

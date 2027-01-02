@@ -3,9 +3,10 @@ import { useMemo, type FC } from 'react';
 
 import { MethodLink } from '../methods/MethodLink';
 import { OWNERS_REPORT_PAGE, RULES_REPORT_PAGE } from '../reports/paths';
+import { Chart } from '../reports/Report';
 import * as explain from './explain';
 import { type Data, peopleOf, rules } from './figures';
-import { counted, dwellingList, GroupsReport, type GroupsSearch, Name, Row, Rows, Share, SmallGroups, WHOLE } from './GroupsReport';
+import { counted, dwellingList, GroupsReport, type GroupsSearch, Shares, SmallGroups, TipText, Whole } from './GroupsReport';
 import { InfoDialog } from '../components/InfoDialog';
 import { DwellingTip, Example } from './Tips';
 
@@ -38,30 +39,26 @@ export const RulesPage: FC<{ search: GroupsSearch }> = ({ search }) => (
 const Figures: FC<{ data: Data }> = ({ data }) => {
   const all = useMemo(() => rules(data), [data]);
   return (
-    <div className="mt-6 space-y-3">
-      <Rows name="Dwellings and people each rule would affect" whole={WHOLE.dwelling}>
-        {all.map((rule) => (
-          <Row
-            key={rule.name}
-            name={<Name word={rule.name} says={{ text: rule.meaning, example: rule.example }} />}
-            cell={(g, i) => {
+    <div className="mt-6 space-y-6">
+      <Whole grain="dwelling" />
+      <Chart title="Share of the dwellings that each rule would not allow as they are rented today">
+        <Shares
+          rows={all.map((rule) => ({
+            key: rule.name,
+            name: rule.name,
+            help: <TipText text={rule.meaning} example={rule.example} />,
+            of: (g) => {
               const hit = g.known.filter((d) => rule.affected.has(d.id));
-              const people = peopleOf(hit).length;
-              return (
-                <Share
-                  column={i}
-                  unit="dwelling"
-                  n={hit.length}
-                  of={g.known.length}
-                  says={explain.affected(g, rule, hit.length, people)}
-                  list={dwellingList(hit)}
-                  note={`${counted(people, 'person')} own or run them`}
-                />
-              );
-            }}
-          />
-        ))}
-      </Rows>
+              return {
+                value: g.known.length ? hit.length / g.known.length : 0,
+                note: counted(hit.length, 'dwelling'),
+                text: explain.affected(g, rule, hit.length, peopleOf(hit).length).text,
+                list: dwellingList(hit),
+              };
+            },
+          }))}
+        />
+      </Chart>
       <SmallGroups />
     </div>
   );
@@ -71,10 +68,10 @@ const Figures: FC<{ data: Data }> = ({ data }) => {
 const RulesMade: FC = () => (
   <>
     <p>
-      Each bar shows the share of dwellings that the rule would not allow as they are rented today. The line under it gives the number of people and companies who own or run those dwellings.
+      Each bar shows the share of dwellings that the rule would not allow as they are rented today. Its tip gives the number of people and companies who own or run those dwellings.
     </p>
     <p>
-      We apply each rule to the whole Muni, and each column shows the part of the result that falls in its group. A person counts as affected if the rule affects <b className="font-semibold">any</b>{' '}
+      We apply each rule to the whole Muni, and each group's bar shows the part of the result that falls in it. A person counts as affected if the rule affects <b className="font-semibold">any</b>{' '}
       <DwellingTip word="dwelling" /> they have in the group. The shares are of dwellings whose owner we know.
     </p>
     <p>
