@@ -510,7 +510,7 @@ run from waiting behind another.
 The MCP server reads that same file, and the site reads tables built from it in the
 same run (the [site cache](packages/ui/README.md#site-cache)), so a source's data is live
 once its run succeeds. If a deploy changes the code that builds those tables during a
-run, the site shows that run's data from the next publish on. The table of sources on the site's homepage reads the `source_freshness` view, which has each
+run, the site shows that run's data from the next publish on. The table of sources on the site's About page reads the `source_freshness` view, which has each
 source's latest successful run. Two more workflows use the file:
 
 - [`deploy.yml`](.github/workflows/deploy.yml) deploys the code to

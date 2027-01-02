@@ -44,7 +44,6 @@ export const MUNI_TAXABLE = 43_859_437_334;
 
 /** The most the Girdwood Valley Service Area may levy (AMC 27.30.020). */
 export const GIRDWOOD_MAX_MILLS = 6;
-export const ROOM_TAX = 0.12;
 
 const NORTH = new Set(['Eagle River', 'Eagle River Valley', 'South Fork', 'Chugiak', 'Birchwood', 'Eklutna Valley', 'Eklutna']);
 

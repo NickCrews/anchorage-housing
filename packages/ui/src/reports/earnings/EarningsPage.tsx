@@ -13,7 +13,6 @@ import { Covered } from '../Covered';
 import { binned, kindsOf, quantile, sizeOf, SIZES, spread, topShare, total, type Listed, type Listings } from '../dwellings';
 import { useDwellings, useMonths, useRents } from '../useDwellings';
 import { dwellingCount } from '../lists';
-import { MoneyMonths } from '../Months';
 import { Chart, Part, Report, Stat, Stats } from '../Report';
 
 const SECTIONS = [
@@ -81,7 +80,7 @@ const Figures: FC<{ data: Listings; area: string }> = ({ data, area }) => {
       </p>
       <Prices dwellings={all} />
       <Occupancy earners={earners} months={months} />
-      <Distribution earners={earners} months={months} />
+      <Distribution earners={earners} />
       <Rent dwellings={all} />
       <Who earners={earners} />
     </>
@@ -117,9 +116,7 @@ const Prices: FC<{ dwellings: Listed[] }> = ({ dwellings }) => {
   );
 };
 
-type Months = ReturnType<typeof useMonths>;
-
-const Occupancy: FC<{ earners: Listed[]; months: Months }> = ({ earners, months }) => {
+const Occupancy: FC<{ earners: Listed[]; months: ReturnType<typeof useMonths> }> = ({ earners, months }) => {
   const booked = total(earners, (d) => d.booked!) / earners.length;
   const offered = total(earners, (d) => d.offered!) / earners.length;
   const bins = binned(earners, (d) => d.booked!, { from: 0, step: 0.1, bins: 10 });
@@ -139,7 +136,7 @@ const Occupancy: FC<{ earners: Listed[]; months: Months }> = ({ earners, months 
         </p>
       }
     >
-      <Chart title="How the average dwelling spends its nights" note={<Covered />}>
+      <Chart title="How the average dwelling spends its nights">
         <Split
           parts={[
             { name: 'Guests', share: booked, color: ORANGE },
@@ -179,7 +176,7 @@ const Occupancy: FC<{ earners: Listed[]; months: Months }> = ({ earners, months 
 const STEP = 500;
 const BINS = 17;
 
-const Distribution: FC<{ earners: Listed[]; months: Months }> = ({ earners, months }) => {
+const Distribution: FC<{ earners: Listed[] }> = ({ earners }) => {
   const bins = binned(earners, (d) => d.monthly!, { from: 0, step: STEP, bins: BINS });
   const amounts = earners.map((d) => d.revenue);
   const nothing = earners.filter((d) => d.monthly! < 100);
@@ -208,9 +205,6 @@ const Distribution: FC<{ earners: Listed[]; months: Months }> = ({ earners, mont
             dwellings: items,
           }))}
         />
-      </Chart>
-      <Chart title="What they all earn together, by month">
-        <MoneyMonths name="What they all earn together, by month" months={months} />
       </Chart>
     </Part>
   );
@@ -241,7 +235,7 @@ const Rent: FC<{ dwellings: Listed[] }> = ({ dwellings }) => {
       answer={
         all.length > 0 ? (
           <p>
-            If running one takes {cost}% of what guests pay, <b className="text-foreground font-medium">{pct1(more.length / all.length)}</b> of dwellings kept more than their estimated long-term rent. <Covered />
+            If running one takes {cost}% of what guests pay, <b className="text-foreground font-medium">{pct1(more.length / all.length)}</b> of dwellings kept more than their estimated long-term rent.
           </p>
         ) : (
           <p>{error ?? (rents ? 'Too few dwellings there to say.' : 'Estimating rents…')}</p>
@@ -327,7 +321,7 @@ const Who: FC<{ earners: Listed[] }> = ({ earners }) => {
         )
       }
     >
-      <Chart title="What dwellings earn in a month" note={<Covered />}>
+      <Chart title="What dwellings earn in a month">
         <div className="mb-4 text-sm">
           <Select label="Compare by" value={by} options={WAYS.map(({ value, label }) => ({ value, label }))} onChange={setBy} />
         </div>

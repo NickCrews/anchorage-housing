@@ -27,7 +27,7 @@ export const REPORTS: Report[] = [
   {
     page: HOUSING_REPORT_PAGE,
     title: 'What housing is there?',
-    summary: 'The kinds of dwellings in the Muni or in one neighborhood, how old they are, what they are worth and rent for, and how much land is left to build on.',
+    summary: 'The kinds of dwellings in the Muni or in one neighborhood, how old they are, what they are worth, and how much land is left to build on.',
     preview: 'report-housing.jpg',
   },
   {
@@ -41,6 +41,12 @@ export const REPORTS: Report[] = [
     title: 'What is property worth, and who pays the taxes?',
     summary: 'What the tax base is made of, how values have changed, why some neighborhoods are worth more, and what it means for a budget or your own tax bill.',
     preview: 'report-tax-base.jpg',
+  },
+  {
+    page: RENT_REPORT_PAGE,
+    title: 'How much is rent?',
+    summary: "What landlords ask for dwellings and rooms rented long-term, by size, neighborhood and kind of building, next to HUD's Fair Market Rents and how those have changed.",
+    preview: 'report-rent.jpg',
   },
   {
     page: WHERE_REPORT_PAGE,
@@ -63,7 +69,7 @@ export const REPORTS: Report[] = [
   {
     page: ECONOMY_REPORT_PAGE,
     title: 'How do short-term rentals affect the economy?',
-    summary: 'How many guests they have room for, what guests spend on them, who that money goes to, the room tax it brings in, and how many dwellings are used.',
+    summary: 'How many guests they have room for, what guests pay, who that money goes to, and the room tax it brings in.',
     preview: 'report-economy.jpg',
   },
   {
@@ -77,12 +83,6 @@ export const REPORTS: Report[] = [
     title: 'Would a tax break turn short-term rentals into long-term homes?',
     summary: 'Which owners might switch to long-term renting for a property tax break or a payment, how many long-term rentals it would add, and who would pay, in Girdwood or across the Muni. You can change the policy.',
     preview: 'report-tax-incentive.jpg',
-  },
-  {
-    page: RENT_REPORT_PAGE,
-    title: 'How much is rent?',
-    summary: "What landlords ask for dwellings and rooms rented long-term, by size, neighborhood and kind of building, next to HUD's Fair Market Rents and how those have changed.",
-    preview: 'report-rent.jpg',
   },
   {
     page: REGISTRATIONS_REPORT_PAGE,

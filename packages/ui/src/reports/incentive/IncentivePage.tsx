@@ -1,4 +1,4 @@
-import { Link, useNavigate } from '@tanstack/react-router';
+import { useNavigate } from '@tanstack/react-router';
 import { useDeferredValue, useMemo, type FC, type ReactNode } from 'react';
 
 import { prepare } from '@anchorage-housing/price-model/prepare';
@@ -14,7 +14,7 @@ import { useRows } from '../../lib/query';
 import { MethodLink } from '../../methods/MethodLink';
 import { INCENTIVE_DWELLINGS_SQL, type IncentiveDwelling } from '../../queries/incentive';
 import { useQuery } from '../../records/sql';
-import { INCENTIVE_REPORT_PAGE, OWNERS_REPORT_PAGE } from '../paths';
+import { INCENTIVE_REPORT_PAGE } from '../paths';
 import { SiteHeader } from '../../site/SiteHeader';
 import { CoveredChart, ProfileBars, YearBars } from './Figures';
 import { GIRDWOOD_MAX_MILLS, LEVY_YEAR, MILL_LEVY_TABLE, PLACES, SCHOOL_MILLS, SCHOOL_TAX_CALCULATION, totalMills } from './levies';
@@ -214,7 +214,7 @@ const Report: FC<{ dwellings: Dwelling[]; results: Results; onTry: (change: Part
         </p>
         <Caveat>
           A closed night is not always the owner’s own stay. It can be a booking from another site, repairs, or a tenant of a month or more. An owner can also stay on a night that nobody booked, which we can’t see. Where owners live comes from
-          tax bills, voter registrations and homeowner exemptions, as the <Link to={OWNERS_REPORT_PAGE} className="text-foreground underline">report on owners and operators</Link> explains.
+          tax bills, voter registrations and homeowner exemptions. See <MethodLink method="owners">how we find owners</MethodLink>.
         </Caveat>
       </Section>
 

@@ -2,7 +2,6 @@ import { useMemo, useState, type FC, type ReactNode } from 'react';
 
 import { FMR_ROWS_SQL, type FmrRow, type OfferRow } from '@anchorage-housing/price-model/rows';
 
-import { InfoDialog } from '../../components/InfoDialog';
 import { Select } from '../../components/ui';
 import { int, money, pct1 } from '../../format';
 import { useRows } from '../../lib/query';
@@ -69,10 +68,7 @@ const Figures: FC<{ homes: Ad[]; rooms: Ad[]; fmr: FmrRow[]; posts: AdPost[] }> 
       </Stats>
       <p className="text-muted-foreground mt-6 max-w-3xl text-sm leading-relaxed">
         These are asking rents, and what a tenant signs for can differ. Some include utilities and some don't. A dwelling posted again counts once, as far as we can tell, at its latest rent.{' '}
-        <MethodLink method="ads">How we collect the ads</MethodLink>, and <MethodLink method="prices">an estimate for any address</MethodLink>.{' '}
-        <InfoDialog title="What to know about these rents" className="-my-2 align-middle">
-          <LeftOut />
-        </InfoDialog>
+        See <MethodLink method="ads">how we collect the ads, and what they leave out</MethodLink>, and <MethodLink method="prices">an estimate for any address</MethodLink>.
       </p>
       <Size ads={ads} fmr={fmr} />
       <Neighborhoods homes={homes} posts={posts} area={area} onArea={setArea} />
@@ -282,32 +278,6 @@ const Years: FC<{ fmr: FmrRow[] }> = ({ fmr }) => {
     </Part>
   );
 };
-
-const LeftOut: FC = () => (
-  <>
-    <p>Asking rents on Facebook are one part of the market.</p>
-    <ul className="list-disc space-y-2 pl-5">
-      <li>
-        <b>Signed rents.</b> A tenant may agree to less than was asked, or more.
-      </li>
-      <li>
-        <b>Current tenants.</b> People who have not moved lately often pay less than a new tenant is asked.
-      </li>
-      <li>
-        <b>Other advertisements.</b> Large landlords and property managers advertise on their own sites or elsewhere, and some dwellings are rented by word of mouth.
-      </li>
-      <li>
-        <b>Condition.</b> The posts rarely say whether a dwelling is new or worn in a way we can count.
-      </li>
-      <li>
-        <b>Repeats we miss.</b> Ads in one neighborhood with the same rent, size and building count once. The same dwelling can still count twice if its ads differ in those, or name no neighborhood.
-      </li>
-      <li>
-        <b>Mistakes in reading.</b> An AI model reads the posts, and misreads a few. Some ads may be scams, with rents too low to be true.
-      </li>
-    </ul>
-  </>
-);
 
 const EveryAd: FC<{ ads: Ad[]; area: string; onArea: (area: string) => void }> = ({ ads, area, onArea }) => {
   const places = useMemo(() => [...groupBy(ads, (a) => [a.place])].map(([value, some]) => ({ value, label: `${value} (${int(some.length)})` })).sort((a, b) => a.value.localeCompare(b.value)), [ads]);

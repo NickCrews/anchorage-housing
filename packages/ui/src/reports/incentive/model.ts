@@ -1,8 +1,9 @@
 /** What a tax incentive does to each owner's choice, to the housing supply, and to everyone's tax bills. */
+import { ROOM_TAX_RATE } from '@anchorage-housing/booking-model/estimates';
 import { median as middle } from '@anchorage-housing/price-model/prepare';
 
 import type { IncentiveDwelling } from '../../queries/incentive';
-import { AREAWIDE_MILLS, MUNI_TAXABLE, PLACES, placeOf, ROOM_TAX, SCHOOL_MILLS, type Place } from './levies';
+import { AREAWIDE_MILLS, MUNI_TAXABLE, PLACES, placeOf, SCHOOL_MILLS, type Place } from './levies';
 import type { Assumptions, Policy, Settings } from './settings';
 
 /** Kinds of owner, by what a dwelling is to them. Each dwelling is in one. */
@@ -185,7 +186,7 @@ export function outcome(dwellings: readonly Dwelling[], s: Settings, reach: Reac
     result.addedBy[d.profile] += added;
     result.qualifyBy[d.profile] += 1;
     result.addedIn[d.taxPlace] += added;
-    result.roomTax += added * (d.earnings ?? 0) * (s.earnings / 100) * ROOM_TAX * (1 - GUESTS_KEPT);
+    result.roomTax += added * (d.earnings ?? 0) * (s.earnings / 100) * ROOM_TAX_RATE * (1 - GUESTS_KEPT);
     if (s.formula === 'cash') {
       // Paid by whoever runs the program: Girdwood's service area, or everyone.
       if (s.scope === 'girdwood') local.girdwood += cost;

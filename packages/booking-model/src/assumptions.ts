@@ -42,8 +42,6 @@ export const MODELS: { value: Model; label: string; summary: string }[] = [
   },
 ];
 
-export const modelLabel = (m: Model) => MODELS.find((x) => x.value === m)?.label ?? m;
-
 /** The `est_listing_months` columns behind each model. */
 export const MODEL_COLUMNS: Record<Model, { revenue: string; booked: string; occupancy: string; offered: string }> = {
   low: { revenue: 'revenue_low', booked: 'nights_booked_low', occupancy: 'occupancy_low', offered: 'nights_offered' },

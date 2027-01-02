@@ -130,9 +130,8 @@ const Base: FC<{ cells: TaxCell[]; areas: Areas }> = ({ cells, areas }) => {
       lead="When the Muni needs money for schools or roads, what is there to tax: mostly housing, or stores, offices and hotels too?"
       info={
         <>
-          <p>The Muni appraises each parcel every year at what it thinks it would sell for. Taking off what the law exempts leaves the taxable value, and the taxable value of everything together is the tax base.</p>
           <p>This counts land and buildings. Business equipment, mobile homes on rented land and other movable property are taxed as well, but are not in the parcel records.</p>
-          <p>The neighborhoods are the Muni's community councils, which are not the same as tax districts. Many institutions' land is appraised roughly, since no one pays tax on it.</p>
+          <p>Many institutions' land is appraised roughly, since no one pays tax on it.</p>
         </>
       }
       answer={
@@ -175,7 +174,7 @@ const Payers: FC<{ cells: TaxCell[]; areas: Areas }> = ({ cells, areas }) => {
       lead="How much of the tax do people who live here pay, and how much comes from landlords, businesses and owners who live elsewhere?"
       info={
         <>
-          <p>An owner lives there if they claim the homeowner exemption, are registered to vote there, or have the tax bill sent there. Otherwise this is where their own home in the Muni is, or else where the tax bill goes. A company based elsewhere can have its bill sent to an office here.</p>
+          <p>Where owners live is our best estimate from tax and voter records. A company based elsewhere can have its bill sent to an office here.</p>
           <p>Owners who rent a building out may pass its tax on to their tenants, so who pays in the end can differ from who gets the bill.</p>
         </>
       }
@@ -271,7 +270,7 @@ const Change: FC<{ cells: TaxCell[]; areas: Areas; year: number }> = ({ cells, a
           <p>The Muni's record of each parcel gives its appraised value this year and in the two years before. We compare the parcels there are now, so one that was divided, joined or removed is not in the earlier totals, and the growth can look a little larger than it was.</p>
           <p>Exempt institutions are left out, because the earlier values of their property are not in the records. Exemptions that people get for their homes are not taken off here.</p>
           <p>A building counts as new if its parcel had none in {from}, or did not exist. The change of the middle dwelling leaves those out.</p>
-          <p>A higher value does not by itself mean higher taxes. The Muni's charter caps the total tax, so when all values rise together the rates tend to fall, and a tax bill grows mostly when a value rises faster than others.</p>
+          <p>The Muni's charter caps the total tax, so when all values rise together the rates tend to fall.</p>
         </>
       }
       answer={
@@ -282,7 +281,7 @@ const Change: FC<{ cells: TaxCell[]; areas: Areas; year: number }> = ({ cells, a
           {house && (
             <p>
               The value of the <MiddleTip /> house in {here.name} {rose(house.change)}.{compared(others, theirHomes.map((rows) => { const h = houseIn(rows); return h && `it ${rose(h.change)}`; }), '')}
-              {house.land_change !== null && ` Its two parts moved differently: the value of the land ${rose(house.land_change)}, and of the building ${rose(house.building_change)}.`}{condo && ` The value of the middle condo ${rose(condo.change)}.`}
+              {house.land_change !== null && ` The value of its land ${rose(house.land_change)}, and that of its building ${rose(house.building_change)}.`}{condo && ` The value of the middle condo ${rose(condo.change)}.`}
             </p>
           )}
         </>
@@ -483,7 +482,7 @@ const Bills: FC<{ cells: TaxCell[]; areas: Areas }> = ({ cells, areas }) => {
       lead="What does a typical homeowner pay in a year, and what does that money pay for?"
       info={
         <>
-          <p>A mill is a dollar of tax a year for each $1,000 of taxable value. Everyone in the Muni pays for schools. The other rates depend on which services a place gets, and the Muni sets them for about 50 tax districts.</p>
+          <p>Everyone in the Muni pays for schools. The other rates depend on which services a place gets, and the Muni sets them for about 50 tax districts.</p>
           <p>
             The rates are for {LEVY_YEAR}, from <Source href={MILL_LEVY_TABLE}>the Muni's table</Source>. For an area with several districts we show the average over its taxable value. If nearly all of it is in one district, we show that district's rates.
           </p>

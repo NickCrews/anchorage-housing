@@ -1,34 +1,30 @@
 import { Link } from '@tanstack/react-router';
 import type { FC, ReactNode } from 'react';
 
+import { ROOM_TAX_RATE } from '@anchorage-housing/booking-model/estimates';
 import { Estimated, YourAssumptions } from '../../estimates/Estimated';
-import { int, longDate, money, monthName, pct1 } from '../../format';
+import { int, longDate, money, monthLabel, monthName, pct1 } from '../../format';
 import { MethodLink } from '../../methods/MethodLink';
-import type { Place } from '../../owners/figures';
 import { DwellingTip } from '../../owners/Tips';
 import { guestNightsSql } from '../../queries/dwellings';
 import { useQuery } from '../../records/sql';
 import { useRoomStore } from '../../store';
-import { Bars, Columns, Split } from '../charts';
+import { Columns, Split } from '../charts';
 import { BLUE, GREY, ORANGE } from '../colors';
 import { Covered } from '../Covered';
-import { moneyBy, total, type Listed, type Listings } from '../dwellings';
+import { total, type Listed, type Listings, type Month } from '../dwellings';
 import { useDwellings, useMonths } from '../useDwellings';
-import { dwellingCount } from '../lists';
-import { MoneyMonths } from '../Months';
-import { EARNINGS_REPORT_PAGE, OWNERS_REPORT_PAGE } from '../paths';
+import { EARNINGS_REPORT_PAGE, OWNERS_REPORT_PAGE, WHERE_REPORT_PAGE } from '../paths';
 import { Chart, Part, Report, Stat, Stats } from '../Report';
 
 const SECTIONS = [
   { id: 'visitors', name: 'Visitors' },
   { id: 'money', name: 'Money' },
   { id: 'tax', name: 'Room tax' },
-  { id: 'housing', name: 'Housing' },
   { id: 'unknown', name: 'What we can’t say' },
 ];
 
-/** The Muni's tax on room rent, and the code that sets it. */
-const ROOM_TAX = 0.12;
+/** The code that sets the Muni's tax on room rent. */
 const ROOM_TAX_URL = 'https://ecode360.com/49358495';
 
 const everywhere = () => true;
@@ -41,7 +37,7 @@ export const EconomyPage: FC = () => {
       title="How do short-term rentals affect the economy?"
       intro={
         <>
-          What we can measure of the part that <DwellingTip /> on Airbnb play in the economy of the Municipality of Anchorage: the visitors they house, what those visitors pay and to whom, the room tax, and the housing they use. Bookings are{' '}
+          What we can measure of the part that <DwellingTip /> on Airbnb play in the economy of the Municipality of Anchorage: the visitors they house, what those visitors pay and to whom, and the room tax. Bookings are{' '}
           <MethodLink method="booking">estimates</MethodLink>.
         </>
       }
@@ -65,7 +61,6 @@ const Figures: FC<{ data: Listings }> = ({ data }) => {
   const done = months.filter((m) => m.finished);
   const past = nights.filter((n) => n.past);
   if (!done.length || !past.length) return null;
-  const { dwellings } = data;
   const monthly = (of: (m: (typeof done)[number]) => number) => total(done, of) / done.length;
   const busiest = past.reduce((a, b) => (b.dwellings > a.dwellings ? b : a));
   const housed = total(past, (n) => n.dwellings) / past.length;
@@ -75,8 +70,7 @@ const Figures: FC<{ data: Listings }> = ({ data }) => {
       <Stats>
         <Stat value={int(housed)} label={<>dwellings with <Estimated>guests</Estimated> on an average night</>} note={`With room for up to ${int(room)} people`} />
         <Stat value={money(monthly((m) => m.revenue), true)} label="paid by guests in an average month" note={`Between ${money(monthly((m) => m.low), true)} and ${money(monthly((m) => m.high), true)}`} />
-        <Stat value={money(monthly((m) => m.revenue) * ROOM_TAX, true)} label="room tax on that" note={`Between ${money(monthly((m) => m.low) * ROOM_TAX, true)} and ${money(monthly((m) => m.high) * ROOM_TAX, true)}`} />
-        <Stat value={int(dwellings.filter((d) => d.mainly === 'Yes').length)} label="dwellings used mainly as short-term rentals" />
+        <Stat value={money(monthly((m) => m.revenue) * ROOM_TAX_RATE, true)} label="room tax on that" note={`Between ${money(monthly((m) => m.low) * ROOM_TAX_RATE, true)} and ${money(monthly((m) => m.high) * ROOM_TAX_RATE, true)}`} />
       </Stats>
       <p className="text-muted-foreground mt-6 max-w-3xl text-sm leading-relaxed">
         <Covered /> They count Airbnb alone, so the totals for all short-term rentals are higher: see <MethodLink method="coverage">what we miss</MethodLink>.
@@ -115,7 +109,7 @@ const Figures: FC<{ data: Listings }> = ({ data }) => {
         </Chart>
       </Part>
 
-      <Money dwellings={dwellings} months={months} />
+      <Money dwellings={data.dwellings} months={months} />
 
       <Part
         id="tax"
@@ -123,24 +117,21 @@ const Figures: FC<{ data: Listings }> = ({ data }) => {
         info={
           <>
             <p>
-              We take {pct1(ROOM_TAX)} of what we estimate guests pay for their nights. The tax also applies to charges we don't see, such as cleaning fees, so the real amount is probably higher. Stays of 30 nights or more in a row are exempt, and we count those too, which works the other way.
+              We take {pct1(ROOM_TAX_RATE)} of what we estimate guests pay for their nights. The tax also applies to charges we don't see, such as cleaning fees, so the real amount is probably higher. Stays of 30 nights or more in a row are exempt, and we count those too, which works the other way.
             </p>
             <p>The Muni does not publish how much of its room tax comes from short-term rentals, so we can't check this against what was collected.</p>
           </>
         }
         answer={
           <p>
-            Guests pay the Muni's{' '}
+            About {money(monthly((m) => m.revenue) * ROOM_TAX_RATE, true)} in an average month. Guests pay the Muni's{' '}
             <a className="text-foreground underline" href={ROOM_TAX_URL} target="_blank" rel="noreferrer">
-              {pct1(ROOM_TAX)} room tax
+              {pct1(ROOM_TAX_RATE)} room tax
             </a>{' '}
             on top of the price, the same as in a hotel. Airbnb must collect it and pass it on.
           </p>
         }
       >
-        <Chart title="Estimated room tax from guests on Airbnb, by month">
-          <MoneyMonths name="Estimated room tax, by month" months={months} of={(n) => n * ROOM_TAX} />
-        </Chart>
         <Chart title="Where the code sends each dollar of room tax">
           <Split
             parts={[
@@ -152,24 +143,13 @@ const Figures: FC<{ data: Listings }> = ({ data }) => {
         </Chart>
       </Part>
 
-      <Housing data={data} />
       <Unknown />
     </>
   );
 };
 
-const LIVES: Record<Place, string> = {
-  property: 'On the parcel',
-  muni: 'Elsewhere in the Muni',
-  alaska: 'Elsewhere in Alaska',
-  outside: 'Outside Alaska',
-  unknown: 'Not known',
-};
-const PLACE_ORDER = Object.keys(LIVES);
-
-const Money: FC<{ dwellings: Listed[]; months: Parameters<typeof MoneyMonths>[0]['months'] }> = ({ dwellings, months }) => {
-  const places = moneyBy(dwellings, (d) => d.place).sort((a, b) => PLACE_ORDER.indexOf(a.key) - PLACE_ORDER.indexOf(b.key));
-  const local = total(places.filter((p) => p.key === 'property' || p.key === 'muni'), (p) => p.share);
+const Money: FC<{ dwellings: Listed[]; months: Month[] }> = ({ dwellings, months }) => {
+  const local = total(dwellings.filter((d) => d.place === 'property' || d.place === 'muni'), (d) => d.revenue) / total(dwellings, (d) => d.revenue);
   return (
     <Part
       id="money"
@@ -178,62 +158,30 @@ const Money: FC<{ dwellings: Listed[]; months: Parameters<typeof MoneyMonths>[0]
         <>
           <p>This is what guests pay for the nights themselves. It leaves out cleaning fees, Airbnb's fees and room tax, and whatever they spend elsewhere while they are here.</p>
           <p>
-            Where an owner lives is our best estimate from public records, as the report on <Link className="underline" to={OWNERS_REPORT_PAGE}>who owns short-term rentals</Link> explains. The owner does not keep it all. Airbnb, cleaners and managers take a part, and we don't know how much, or where they are.
+            The owner does not keep it all. Airbnb, cleaners and managers take a part, and we don't know how much, or where they are.
           </p>
         </>
       }
       answer={
         <p>
-          Owners who live or are based in the Muni own the dwellings that bring in {pct1(local)} of the money. How the earnings differ between dwellings is in <Link className="text-foreground underline" to={EARNINGS_REPORT_PAGE}>How much do short-term rentals earn?</Link>
+          By our best estimate, owners who live or are based in the Muni own the dwellings that bring in {pct1(local)} of the money. See <Link className="text-foreground underline" to={OWNERS_REPORT_PAGE}>who owns short-term rentals</Link>, and <Link className="text-foreground underline" to={EARNINGS_REPORT_PAGE}>how much they earn</Link>.
         </p>
       }
     >
-      <Chart title="What guests on Airbnb pay for their nights, by month">
-        <MoneyMonths name="What guests pay, by month" months={months} />
-      </Chart>
-      <Chart title="Share of that money, by where the dwelling's owner lives or is based">
-        <Bars
-          rows={places.map((p) => ({
-            key: p.key,
-            name: LIVES[p.key],
-            marks: [{ value: p.share, text: pct1(p.share), note: dwellingCount(p.dwellings.length), tip: `${dwellingCount(p.dwellings.length)}, ${pct1(p.dwellings.length / dwellings.length)} of them, bring in ${pct1(p.share)} of the money.` }],
-            dwellings: p.dwellings,
+      <Chart title="What guests on Airbnb pay for their nights, by month" note="The thin lines span the low and high estimates. Pale months are not over, and hold only the bookings made so far.">
+        <Columns
+          name="What guests pay, by month"
+          format={(n) => money(n, true)}
+          columns={months.map((m) => ({
+            key: m.month,
+            value: m.revenue,
+            low: m.finished ? m.low : undefined,
+            high: m.finished ? m.high : undefined,
+            label: monthLabel(m.month),
+            title: monthName(m.month),
+            lines: m.finished ? `About ${money(m.revenue, true)}, and between ${money(m.low, true)} and ${money(m.high, true)}.` : `${money(m.revenue, true)} from the bookings made so far.`,
+            faint: !m.finished,
           }))}
-        />
-      </Chart>
-    </Part>
-  );
-};
-
-const Housing: FC<{ data: Listings }> = ({ data: { dwellings, owners } }) => {
-  const stock = total([...owners.stock.values()], (n) => n);
-  const mainly = dwellings.filter((d) => d.mainly === 'Yes');
-  const lived = mainly.filter((d) => d.place === 'property');
-  const share = (n: number) => `${((100 * n) / stock).toFixed(1)}%`;
-  return (
-    <Part
-      id="housing"
-      title="How much housing do they use?"
-      info={
-        <>
-          <p>A dwelling is mainly a short-term rental if it had guests on at least a quarter of its nights and was booked or open on at least half.</p>
-          <p>
-            This does not say how many would otherwise house residents. Some would be let to a tenant or sold, and others kept for the owner's own use or left empty. Nor does it measure what they do to rents or prices, which would take years of data from before and after.
-          </p>
-        </>
-      }
-      answer={
-        <p>
-          Of the Muni's {int(stock)} dwellings, {share(dwellings.length)} are listed on Airbnb and {share(mainly.length)} are mainly short-term rentals. The owner lives on the parcel of {int(lived.length)} of the {int(mainly.length)} in the second group, in that dwelling or beside it.
-        </p>
-      }
-    >
-      <Chart title="Share of all dwellings in the Muni">
-        <Bars
-          rows={[
-            { key: 'listed', name: 'Listed on Airbnb', marks: [{ value: dwellings.length / stock, text: share(dwellings.length), note: dwellingCount(dwellings.length), tip: `${int(dwellings.length)} of ${int(stock)} dwellings have an active listing, for the whole place or a room.` }], dwellings },
-            { key: 'mainly', name: 'Mainly a short-term rental', marks: [{ value: mainly.length / stock, text: share(mainly.length), note: dwellingCount(mainly.length), tip: `${int(mainly.length)} of ${int(stock)} dwellings are often open to visitors, and often booked.` }], dwellings: mainly },
-          ]}
         />
       </Chart>
     </Part>
@@ -253,7 +201,7 @@ const Unknown: FC = () => (
       <Item name="Other spending">What guests spend on food, tours, shops and transport.</Item>
       <Item name="Jobs">How many people clean, repair and manage these dwellings, and what they are paid.</Item>
       <Item name="Tax collected">The room tax that Airbnb pays the Muni, and property tax on what the dwellings would be worth otherwise.</Item>
-      <Item name="Other sites">Dwellings only on Vrbo, or that take bookings only directly. <MethodLink method="coverage">What we miss</MethodLink>.</Item>
+      <Item name="Housing">How many dwellings would otherwise house residents. Some would be let to a tenant or sold, and others kept for the owner's own use or left empty. <Link className="text-foreground underline" to={WHERE_REPORT_PAGE}>Where are short-term rentals?</Link> counts those used mainly for visitors.</Item>
       <Item name="Rents and prices">What happens to them where short-term rentals open or close.</Item>
     </ul>
   </Part>

@@ -12,7 +12,7 @@ import { MethodLink } from '../methods/MethodLink';
 import { REPO_URL } from '../site/links';
 import { N } from '../components/ui';
 import { BuildRent } from './BuildRent';
-import { Compared, FoldTest, Kept, Ladder, MissHistogram, ReadPost, SaleDots, Worst } from './Figures';
+import { Compared, FoldTest, Ladder, MissHistogram, ReadPost, SaleDots, Worst } from './Figures';
 import { fitAll, type Fitted } from './model';
 import { Offers } from './Offers';
 import { ParcelEstimate } from './ParcelEstimate';
@@ -81,16 +81,11 @@ export const PricesMethod: FC = () => {
 
         <Part n={1} title="Start with what people ask">
           <p>
-            We <MethodLink method="ads">collect posts</MethodLink> from Marketplace and from Facebook groups, some of which only members can see. Each is written its own way, so an AI model reads out the
-            price, the size and the place. When there is a street address, we look up the parcel: the Muni's record of that piece of land and what stands on it.
+            We <MethodLink method="ads">collect posts from Facebook</MethodLink>, and an AI model reads the price, the size and the place out of each. When there is a street address, we look up the parcel: the Muni's record of that piece of land and what stands on it.
           </p>
           <Figure>
             <ReadPost />
           </Figure>
-          <p>Most posts can't be used. Many give no price, and the same place is often posted again and again:</p>
-          {live((f) => (
-            <Kept fitted={f} />
-          ))}
         </Part>
 
         <Part n={2} title="Build a rent from the facts">
@@ -178,11 +173,8 @@ export const PricesMethod: FC = () => {
         <Part n={7} title="What could still be wrong">
           <ul className="list-disc space-y-2 pl-5">
             <li>
-              <B>Asking is not paying.</B> We never see what was agreed. If places go for less than asked, every estimate is too high.
-            </li>
-            <li>
-              <B>Facebook is not the whole market.</B> Large landlords and real estate agents mostly advertise elsewhere, and people who stay put don't post at all. A tenant of ten
-              years likely pays less than a new one is asked.
+              <B>Asking is not paying.</B> If places go for less than asked, every estimate is too high. Facebook is not the whole market either: see{' '}
+              <MethodLink method="ads">what the rental ads leave out</MethodLink>.
             </li>
             <li>
               <B>Few posts give an address.</B> What we know about parcels comes from <N>{fitted && int(fitted.misses.parcel.length)}</N> rent posts and <N>{fitted && int(fitted.sales.length)}</N>{' '}

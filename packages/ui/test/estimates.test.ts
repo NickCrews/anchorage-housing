@@ -4,7 +4,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { DEFAULT_ASSUMPTIONS } from '@anchorage-housing/booking-model/assumptions';
 import { facebookOfferPrices, facebookOffers, facebookPostOccurrences } from '@anchorage-housing/db/schema';
 
-import { DWELLING_USE_SQL, lastMonthOfSql, STATUSES_SQL, TIMELINE_RUNS_SQL, timelineNightsSql, timelineOpenSql, typicalSql } from '../src/queries/estimates';
+import { lastMonthOfSql, STATUSES_SQL, TIMELINE_RUNS_SQL, timelineNightsSql, timelineOpenSql, typicalSql } from '../src/queries/estimates';
 import { prepareNames } from '../src/queries/names';
 import { offersSql } from '../src/queries/offers';
 import { prepareRecords } from '../src/queries/records';
@@ -53,10 +53,7 @@ describe('all of them', () => {
   it('spend every night on guests, unsold or closed', async () => {
     await prepareNames(site);
     await prepareRecords(site, DEFAULT_ASSUMPTIONS);
-    const use = await site.one(DWELLING_USE_SQL);
-    expect(use).toMatchObject({ n: 1, closed: 0 });
-    expect(use.guests + use.unsold + use.closed).toBeCloseTo(1, 1);
-    expect(await site.rows(`SELECT id FROM records_dwellings WHERE use_nights >= 28`)).toEqual([{ id: HOME_1 }]);
+    expect(await site.rows(`SELECT id, closed_share, round(guest_share + unsold_share + closed_share, -1)::INTEGER AS nights FROM records_dwellings WHERE use_nights >= 28`)).toEqual([{ id: HOME_1, closed_share: 0, nights: 100 }]);
   });
 });
 

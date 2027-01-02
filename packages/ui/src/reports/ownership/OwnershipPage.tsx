@@ -77,7 +77,6 @@ const PLACES: { key: OwnerCell['place']; name: string; about?: string }[] = [
   { key: 'outside', name: 'Outside Alaska' },
   { key: 'unknown', name: 'Not known' },
 ];
-const AWAY = PLACES.filter((p) => p.key !== 'here');
 
 const Figures: FC<{ cells: OwnerCell[]; areas: Areas }> = ({ cells, areas }) => {
   const { here, others } = areas;
@@ -110,7 +109,6 @@ const Figures: FC<{ cells: OwnerCell[]; areas: Areas }> = ({ cells, areas }) => 
         id="who"
         title="Who are the owners?"
         lead="Who does your neighborhood belong to: the people who live in it, a landlord with one rental, a company with hundreds, or someone who comes for the weekend?"
-        info={<HowWeKnow />}
         answer={
           <>
             <p>
@@ -142,11 +140,9 @@ const Figures: FC<{ cells: OwnerCell[]; areas: Areas }> = ({ cells, areas }) => 
 const Where: FC<{ cells: OwnerCell[]; areas: Areas }> = ({ cells, areas }) => {
   const { here, others } = areas;
   const all = shareRows(cells, areas, PLACES, (c) => ({ [c.place]: c.dwellings }), { of: 'dwellings' });
-  const away = shareRows(cells, areas, AWAY, (c) => (c.place === 'here' ? {} : { [c.place]: c.dwellings }), { of: "dwellings the owner doesn't live beside" });
   const near = all.filter((r) => r.key === 'here' || r.key === 'neighborhood');
   const nearIn = (i: number) => share(total(near, (r) => r.marks[i]?.value ?? 0));
-  const muni = away.find((r) => r.key === 'muni');
-  const outside = away.find((r) => r.key === 'outside');
+  const outside = all.find((r) => r.key === 'outside');
   return (
     <Part
       id="where"
@@ -154,23 +150,19 @@ const Where: FC<{ cells: OwnerCell[]; areas: Areas }> = ({ cells, areas }) => {
       lead="Is the owner right there, across town, or in another state?"
       info={
         <>
-          <p>An owner lives where they claim the homeowner exemption, or else where they are registered to vote, or else where their tax bill goes if that is a parcel of theirs. Someone who does none of these at any of their parcels lives where their tax bill goes, as far as we can tell.</p>
+          <p>When no record shows that an owner lives at any of their parcels, they count as living where their tax bill goes.</p>
           <p>For a company, a trust or a nonprofit, this is where its tax bill goes. That can be an office, or a manager's.</p>
-          <p>The Muni is all of the Municipality of Anchorage, from Girdwood to Eklutna.</p>
         </>
       }
       answer={
         <p>
           For {nearIn(0)} of the dwellings in {here.name}, the owner lives on the same <ParcelTip /> or in the same neighborhood.{compared(others, others.map((_, i) => nearIn(i + 1)))}
-          {muni && outside && ` Look only at those without the owner on the parcel: ${muni.marks[0].text} belong to someone who lives elsewhere in the Muni, and ${outside.marks[0].text} to someone outside Alaska.`}
+          {outside && ` For ${outside.marks[0].text}, the owner is outside Alaska.`}
         </p>
       }
     >
       <Chart title="Share of dwellings, by where the owner lives">
         <Bars rows={all} series={namesOf(areas)} />
-      </Chart>
-      <Chart title="Only dwellings without the owner on the parcel, by where the owner lives">
-        <Bars rows={away} series={namesOf(areas)} />
       </Chart>
     </Part>
   );

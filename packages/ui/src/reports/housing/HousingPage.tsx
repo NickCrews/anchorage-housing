@@ -1,10 +1,8 @@
-import { offerRowsSql, type OfferRow } from '@anchorage-housing/price-model/rows';
 import { Link } from '@tanstack/react-router';
 import { useMemo, useState, type FC } from 'react';
 
 import { Segmented } from '../../components/ui';
 import { int, money } from '../../format';
-import { useRows } from '../../lib/query';
 import { ALL, FEWEST, LARGE_AREAS } from '../../owners/figures';
 import { DwellingTip } from '../../owners/Tips';
 import type { Query } from '../../queries/database';
@@ -21,17 +19,15 @@ import { AreaPicker, useAreas, useStock, useStocks } from '../AreaPicker';
 import { namesOf, type Area, type Areas, type AreaSearch } from '../areas';
 import { beside, cellsIn, compared, councilsOf, ranked, rankOf, share, shareRows } from '../cells';
 import { Bars, Key, Spreads, type Spread, type SpreadRow } from '../charts';
-import { quantile, SIZES, spread, total } from '../dwellings';
+import { total } from '../dwellings';
 import { HOUSING_REPORT_PAGE, RENT_REPORT_PAGE, TAX_REPORT_PAGE } from '../paths';
 import { Chart, Part, Report, Stat, Stats } from '../Report';
 import { AppraisedTip, MiddleTip, NeighborhoodTip, ParcelTip } from '../Terms';
-import { adsOf, type Ad } from '../rent/figures';
 
 const SECTIONS = [
   { id: 'kinds', name: 'Kinds' },
   { id: 'age', name: 'Age' },
   { id: 'value', name: 'Value' },
-  { id: 'rent', name: 'Rent' },
   { id: 'land', name: 'Vacant land' },
   { id: 'neighborhoods', name: 'Neighborhoods' },
 ];
@@ -49,7 +45,7 @@ export const HousingPage: FC<{ search: AreaSearch }> = ({ search }) => {
       title="What housing is there?"
       intro={
         <>
-          All the <DwellingTip /> in the Municipality of Anchorage, whether rented, owned or empty: what kinds there are, how old they are, what they are worth, what they rent for, and how much land is still empty. Pick one of the <NeighborhoodTip /> to see only that, next to the rest of the Muni or any others.
+          All the <DwellingTip /> in the Municipality of Anchorage, whether rented, owned or empty: what kinds there are, how old they are, what they are worth, and how much land is still empty. Pick one of the <NeighborhoodTip /> to see only that, next to the rest of the Muni or any others.
         </>
       }
       sections={SECTIONS}
@@ -81,7 +77,6 @@ const Figures: FC<{ cells: StockCell[]; areas: Areas }> = ({ cells, areas }) => 
       <Kinds cells={cells} areas={areas} />
       <Age cells={cells} areas={areas} />
       <Value values={values} theirs={theirValues} areas={areas} />
-      <Rent areas={areas} />
       <Land areas={areas} dwellings={all} />
       <Neighborhoods areas={areas} />
     </>
@@ -138,7 +133,7 @@ const Kinds: FC<{ cells: StockCell[]; areas: Areas }> = ({ cells, areas }) => {
         <>
           <p>The kind comes from what the Muni says the parcel is used for. Most dwellings in townhouses are condos.</p>
           <p>The Muni counts the dwellings on each parcel for property tax. One built or divided without a permit may be missing. The Muni publishes neither the floor area nor the bedrooms of a dwelling, so we can't say how big they are.</p>
-          <p>The neighborhoods are the Muni's community councils. Those with fewer than {FEWEST} dwellings can't be chosen, but count in the larger areas.</p>
+          <p>Neighborhoods with fewer than {FEWEST} dwellings can't be chosen, but count in the larger areas.</p>
         </>
       }
       answer={
@@ -246,7 +241,7 @@ const Value: FC<{ values: TypeValue[]; theirs: TypeValue[][]; areas: Areas }> = 
       info={
         <>
           <p>This is what the Muni appraises each parcel at for property tax, land and buildings together. By law it is meant to be the full market value on January 1. No public record in Alaska shows what dwellings sell for, so an appraisal can be some way off.</p>
-          <p>A parcel with several dwellings, such as a fourplex, counts once, at its value divided by its dwellings.</p>
+          <p>A parcel with several dwellings, such as a fourplex, counts once, at its value divided by its dwellings. We leave out parcels with no building, those of institutions that pay no property tax, and houses and condos recorded with several dwellings.</p>
         </>
       }
       answer={
@@ -260,7 +255,11 @@ const Value: FC<{ values: TypeValue[]; theirs: TypeValue[][]; areas: Areas }> = 
           <Link to={TAX_REPORT_PAGE} search={{ area: here.id }} className="text-foreground underline underline-offset-2">
             the tax base
           </Link>{' '}
-          explains why values differ, and how they have changed.
+          explains why values differ, and how they have changed.{' '}
+          <Link to={RENT_REPORT_PAGE} className="text-foreground underline underline-offset-2">
+            How much is rent?
+          </Link>{' '}
+          shows what they rent for.
         </p>
       }
     >
@@ -271,52 +270,6 @@ const Value: FC<{ values: TypeValue[]; theirs: TypeValue[][]; areas: Areas }> = 
         <p className="text-muted-foreground max-w-3xl text-sm leading-relaxed">
           The middle single-family house here stands on {int(house.lot)} square feet of land.{compared(others, theirHouses.map((h) => (h?.lot != null ? int(h.lot) : null)))}
         </p>
-      )}
-    </Part>
-  );
-};
-
-const RENT_ROWS_SQL = offerRowsSql(['for_rent']);
-
-const Rent: FC<{ areas: Areas }> = ({ areas }) => {
-  const { here, others } = areas;
-  const { rows, isLoading } = useRows<OfferRow>(RENT_ROWS_SQL);
-  const homes = useMemo(() => adsOf(rows).homes, [rows]);
-  if (isLoading) return <section id="rent" />;
-  const mine = homes.filter((a) => here.has(a.place));
-  const theirs = others.map((area) => homes.filter((a) => area.has(a.place)));
-  const rent = (a: Ad) => a.rent;
-  const markOf = (ads: Ad[], area: Area): Spread | null => {
-    if (ads.length < FEWEST) return null;
-    const { low, middle, high } = spread(ads.map(rent));
-    return { low, middle, high, text: money(middle), count: ads.length, tip: `The middle one of ${int(ads.length)} ads in ${area.name} asks ${money(middle)} a month, and the middle half ask between ${money(low)} and ${money(high)}.` };
-  };
-  const sizes = SIZES.flatMap((size): SpreadRow[] => {
-    const marks = [markOf(mine.filter((a) => a.size === size), here), ...others.map((area, i) => markOf(theirs[i]!.filter((a) => a.size === size), area))];
-    return marks.some(Boolean) ? [{ key: size, name: size, marks }] : [];
-  });
-  return (
-    <Part
-      id="rent"
-      title="What do they rent for?"
-      lead="If you were looking for a place to rent today, what would landlords ask you for?"
-      info={<p>These are the rents asked in advertisements on Facebook. No public record shows what tenants pay. Ads that don't say which neighborhood they are in count only in the larger areas.</p>}
-      answer={
-        <p>
-          {mine.length >= FEWEST
-            ? `The middle one of ${int(mine.length)} ads in ${here.name} asks ${money(quantile(mine.map(rent), 0.5))} a month for a whole dwelling, over all sizes.${compared(others, theirs.map((ads) => (ads.length >= FEWEST ? money(quantile(ads.map(rent), 0.5)) : null)))}`
-            : `We have read only ${mine.length === 0 ? 'no' : int(mine.length)} ads for dwellings in ${here.name}, too few to say.`}{' '}
-          <Link to={RENT_REPORT_PAGE} className="text-foreground underline underline-offset-2">
-            How much is rent?
-          </Link>{' '}
-          compares sizes, kinds of buildings and neighborhoods.
-        </p>
-      }
-    >
-      {sizes.length > 0 && (
-        <Chart title="Monthly rent asked, by size" note={`A middle rent from fewer than ${FEWEST} ads is not shown.`}>
-          <Spreads rows={sizes} format={(n) => money(n)} series={namesOf(areas)} noun={{ one: 'ad', many: 'ads' }} />
-        </Chart>
       )}
     </Part>
   );

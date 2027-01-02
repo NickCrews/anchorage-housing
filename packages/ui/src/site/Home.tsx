@@ -2,9 +2,8 @@ import { Link } from '@tanstack/react-router';
 import type { FC, ReactNode } from 'react';
 import { REPORTS } from '../reports/reports';
 import { SiteHeader } from './SiteHeader';
-import { SourceTable } from './SourceTable';
 
-/** The homepage: what the project is, a card for the explorer, the sources, then a card for every report. */
+/** The homepage: what the project is, a card for the explorer, then a card for every report. */
 export const Home: FC = () => (
   <main className="bg-background h-full w-full overflow-y-auto">
     <SiteHeader />
@@ -23,7 +22,7 @@ export const Home: FC = () => (
           </Link>
           .{' '}
           <Link to="/about" className="text-foreground underline">
-            About the project
+            About the project and its sources
           </Link>
         </p>
       </div>
@@ -38,12 +37,6 @@ export const Home: FC = () => (
           </p>
         </div>
       </Link>
-
-      <section className="mt-14">
-        <h2 className="text-2xl font-semibold tracking-tight">What's in it</h2>
-        <p className="text-muted-foreground mt-1 mb-5">Each source is read on its own schedule, and the database is rebuilt after each read.</p>
-        <SourceTable />
-      </section>
 
       <Section title="Reports" about="Questions answered in words and charts, as evidence for housing policy.">
         {REPORTS.map((r) => (

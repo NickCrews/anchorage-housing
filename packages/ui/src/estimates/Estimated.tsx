@@ -2,7 +2,7 @@ import type { FC, ReactNode } from 'react';
 import { isDefault } from '@anchorage-housing/booking-model/assumptions';
 import { useRoomStore } from '../store';
 
-/** The name of an estimated figure, or words about one, as a button that opens the dialog explaining the estimates. `listing` is the one the dialog works through. */
+/** The name of an estimated figure, or words about one, as a button that opens the dialog that works the estimates through. `listing` is the one the dialog works through. */
 export const Estimated: FC<{ listing?: string | null; children: ReactNode }> = ({ listing = null, children }) => {
   const explain = useRoomStore((s) => s.estimates.explain);
   return (

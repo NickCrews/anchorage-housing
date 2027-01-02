@@ -19,7 +19,7 @@ export type EstimatesSliceState = {
     error: string | null;
     /** Changes some assumptions and rebuilds what follows from them. */
     assume: (change: Partial<Assumptions>) => void;
-    /** Whether the dialog that explains the estimates is open, and the listing it works through, if any. */
+    /** Whether the dialog that works the estimates through is open, and its listing, if any. */
     dialog: { listing: string | null } | null;
     explain: (listing?: string | null) => void;
     closeDialog: () => void;

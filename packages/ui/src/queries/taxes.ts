@@ -1,7 +1,7 @@
 import { sqlList, sqlLiteral } from '@anchorage-housing/utils/sql';
 
 import type { Query } from './database';
-import { HOME_CLASSES, type OwnerCell } from './stock';
+import { HOME_CLASSES, VALUED, type OwnerCell } from './stock';
 
 /** What property in the Muni is worth to the tax collector, from the `stock_*` tables (`stock.ts`). */
 
@@ -32,8 +32,8 @@ export const TAX_CELLS_SQL: Query<TaxCell> = 'SELECT * FROM stock_tax_cells';
 /** The appraisal year, or nothing if the parcels were last copied before their earlier values were. */
 export const TAX_YEAR_SQL: Query<{ year: number | null }> = 'SELECT max(appraisal_year)::INTEGER AS year FROM stock_values WHERE value_2 > 0';
 
-/** Homes that can be compared one with another: one dwelling on a parcel of its own. */
-const HOME = `dwellings = 1 AND class IN ('Houses', 'Condos') AND value > 0 AND building > 0 AND NOT is_institution`;
+/** Single-family houses and condos, as the housing report values them. */
+const HOME = `${VALUED} AND type IN ('Single-family house', 'Condo')`;
 /** Only a home that had a building two years ago says how values changed. A building being finished rises for another reason. */
 const CHANGED = 'value_2 > 0 AND building_2 > 0';
 
