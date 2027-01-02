@@ -2,7 +2,7 @@ import { createRootRoute, createRoute, createRouter, Link, Outlet, redirect } fr
 import type { FC } from 'react';
 import { Explorer } from './explorer/Explorer';
 import { Linkage } from './linkage/Linkage';
-import { validateGroupsSearch } from './owners/GroupsReport';
+import { validateGroupsSearch } from './owners/DwellingGroups';
 import { OwnersPage } from './owners/OwnersPage';
 import { RulesPage } from './owners/RulesPage';
 import { MethodPage } from './methods/MethodDialog';
@@ -76,6 +76,15 @@ const exampleRules = createRoute({
   },
 });
 
+const earnings = createRoute({
+  getParentRoute: () => root,
+  path: EARNINGS_REPORT_PAGE,
+  validateSearch: validateGroupsSearch,
+  component: function Earnings() {
+    return <EarningsPage search={earnings.useSearch()} />;
+  },
+});
+
 const incentive = createRoute({
   getParentRoute: () => root,
   path: INCENTIVE_REPORT_PAGE,
@@ -127,7 +136,7 @@ const routeTree = root.addChildren([
   taxes,
   createRoute({ getParentRoute: () => root, path: WHERE_REPORT_PAGE, component: WherePage }),
   owners,
-  createRoute({ getParentRoute: () => root, path: EARNINGS_REPORT_PAGE, component: EarningsPage }),
+  earnings,
   createRoute({ getParentRoute: () => root, path: ECONOMY_REPORT_PAGE, component: EconomyPage }),
   exampleRules,
   incentive,

@@ -7,8 +7,9 @@ import { OFFER_ROWS_SQL, type OfferRow } from '@anchorage-housing/price-model/ro
 import { DEFAULT_SETTINGS } from '@anchorage-housing/price-model/settings';
 
 import { useRows } from '../lib/query';
+import type { Dwelling } from '../owners/figures';
 import { useOwners } from '../owners/useOwners';
-import { councilMonthsSql, DWELLING_FACTS_SQL, listedParcelsSql, type CouncilMonth, type Facts } from '../queries/dwellings';
+import { dwellingMonthsSql, DWELLING_FACTS_SQL, listedParcelsSql, type DwellingMonth, type Facts } from '../queries/dwellings';
 import { useQuery } from '../records/sql';
 import { useRoomStore } from '../store';
 import { inMonth, monthsOf, rentsOf, type Listed, type Listings, type Month } from './dwellings';
@@ -31,11 +32,28 @@ export function useDwellings(): { data: Listings | null; error: string | null } 
   return { data, error: error ?? facts.error };
 }
 
-/** Every month with a calendar, over the councils `has` keeps. */
-export function useMonths(has: (council: string | null) => boolean): Month[] {
+function useDwellingMonths(): DwellingMonth[] {
   const model = useRoomStore((s) => s.estimates.assumptions.model);
-  const { previous } = useQuery(councilMonthsSql(model));
-  return useMemo(() => monthsOf((previous as unknown as CouncilMonth[]).filter((m) => has(m.council))), [previous, has]);
+  return useQuery(dwellingMonthsSql(model)).previous as unknown as DwellingMonth[];
+}
+
+/** Every month with a calendar, over all listed dwellings. */
+export function useMonths(): Month[] {
+  const rows = useDwellingMonths();
+  return useMemo(() => monthsOf(rows), [rows]);
+}
+
+/** The same over each of some groups of dwellings. */
+export function useGroupMonths(groups: Dwelling[][]): Month[][] {
+  const rows = useDwellingMonths();
+  return useMemo(
+    () =>
+      groups.map((dwellings) => {
+        const ids = new Set(dwellings.map((d) => d.id));
+        return monthsOf(rows.filter((m) => ids.has(m.id)));
+      }),
+    [rows, groups],
+  );
 }
 
 /** The long-term rent each dwelling listed whole could ask, from the price model. Null until it is fitted, or with no posts to fit it on. */

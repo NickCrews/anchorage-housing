@@ -1,12 +1,11 @@
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useMemo, type FC } from 'react';
 
-import { Select } from '../components/ui';
 import { ALL, LARGE_AREAS } from '../owners/figures';
 import type { Query } from '../queries/database';
 import { useQuery } from '../records/sql';
-import { areasOf, MOST_OTHERS, REST, searchOf, type Area, type Areas, type AreaSearch } from './areas';
-import { SERIES_COLORS } from './colors';
+import { areasOf, REST, searchOf, type Area, type Areas, type AreaSearch } from './areas';
+import { GroupPicker } from './GroupPicker';
 import { HOUSING_REPORT_PAGE, OWNERSHIP_REPORT_PAGE, TAX_REPORT_PAGE } from './paths';
 
 /** The reports on all housing, which share an area. */
@@ -42,52 +41,62 @@ export function useAreas(search: AreaSearch, councils: string[]): Areas {
   return useMemo(() => areasOf({ area, vs }, councils), [area, vs, councils]);
 }
 
-const REMOVE = 'remove';
+/** What a new area is: the first of these not there yet. */
+const NEXT = [REST, ALL, 'Downtown', 'Girdwood', 'Spenard', 'bowl'];
 
-/** Picks the area the report is about and those it is compared with, and leads to the other reports on the same ones. Each has the color it has in the charts. */
+/** Areas to pick in one step, in place of the ones there are. */
+const PRESETS: { name: string; areas: [string, ...string[]] }[] = [
+  { name: 'Whole Muni', areas: [ALL] },
+  { name: 'Anchorage Bowl, Eagle River and Girdwood', areas: ['bowl', 'eagle-river', 'Girdwood'] },
+  { name: 'Neighborhoods', areas: [ALL, 'Downtown', 'Girdwood'] },
+];
+
+/** Picks the areas a report compares, the first being the one its text is about, and leads to the other reports on the same ones. */
 export const AreaPicker: FC<{ page: AreaPage; areas: Areas; councils: string[] }> = ({ page, areas, councils }) => {
   const navigate = useNavigate();
-  const { here, others } = areas;
-  const ids = others.map((a) => a.id);
-  const go = (area: string, vs: string[]) => void navigate({ to: page, search: searchOf(area, vs), replace: true, resetScroll: false });
-  const options = [...LARGE_AREAS.map((a) => ({ value: a.id, label: a.label })), ...councils.map((c) => ({ value: c, label: c }))];
-  const comparable = [...(here.id === ALL ? [] : [{ value: REST, label: 'Rest of the Muni' }]), ...options.filter((o) => o.value !== here.id)];
-  const free = comparable.filter((o) => !ids.includes(o.value));
-  const swatch = (i: number) => <span className="size-2.5 shrink-0 rounded-sm" style={{ background: SERIES_COLORS[i] }} aria-hidden />;
+  const ids = [areas.here.id, ...areas.others.map((a) => a.id)];
+  const go = ([area = ALL, ...vs]: string[]) => void navigate({ to: page, search: searchOf(area, vs), replace: true, resetScroll: false });
+  const large = LARGE_AREAS.map((a) => ({ value: a.id, label: a.label }));
+  const isKnown = (id: string) => LARGE_AREAS.some((a) => a.id === id) || councils.includes(id) || (id === REST && ids[0] !== ALL);
+  /** Those an area can change to: itself, and those not there yet. */
+  const optionsFor = (i: number) => {
+    const free = (o: { value: string }) => o.value === ids[i] || !ids.includes(o.value);
+    return [
+      { heading: '', options: [...(i > 0 && ids[0] !== ALL ? [{ value: REST, label: 'Rest of the Muni' }] : []), ...large].filter(free) },
+      { heading: 'Neighborhoods (community councils)', options: councils.map((c) => ({ value: c, label: c })).filter(free) },
+    ];
+  };
+  /** The rest of the Muni is the rest of it without the first area, so it can't be first, or stand beside all of it. */
+  const isRemovable = (i: number) => ids.length > 1 && (i > 0 || ids[1] !== REST);
+  const change = (i: number, id: string) => {
+    const next = ids.with(i, id).filter((other) => !(id === ALL && i === 0 && other === REST));
+    // The first area chosen in place of the whole Muni alone is set beside the rest of it.
+    go(ids.length === 1 && ids[0] === ALL ? [id, REST] : next);
+  };
+  const added = NEXT.find((id) => !ids.includes(id) && isKnown(id)) ?? councils.find((c) => !ids.includes(c));
   return (
-    <div className="grid grid-cols-2 items-center gap-x-3 gap-y-1 pb-2 text-xs sm:flex sm:flex-wrap sm:text-sm [&_label]:min-w-0 [&_label]:flex-1 [&_select]:w-full sm:[&_select]:[field-sizing:content]">
-      <span className="flex min-w-0 items-center gap-1.5">
-        {others.length > 0 && swatch(0)}
-        <Select
-          name="Show"
-          value={here.id}
-          options={options}
-          onChange={(area) => {
-            const kept = ids.filter((id) => id !== area && !(id === REST && area === ALL));
-            go(area, kept.length > 0 || (ids.length === 0 && here.id !== ALL) ? kept : [REST]);
-          }}
-        />
-      </span>
-      {others.map((other, i) => (
-        <span key={other.id} className="flex min-w-0 items-center gap-1.5">
-          {swatch(i + 1)}
-          <Select name={`Compare with, ${i + 1}`} value={other.id} options={[{ value: REMOVE, label: 'Remove' }, other.id === REST ? { value: REST, label: other.label } : options.find((o) => o.value === other.id)!, ...free]} onChange={(id) => go(here.id, id === REMOVE ? ids.toSpliced(i, 1) : ids.with(i, id))} />
-        </span>
-      ))}
-      {others.length < MOST_OTHERS && <Select name="Compare with another area" value="" options={[{ value: '', label: '+ Compare' }, ...free]} onChange={(id) => go(here.id, [...ids, id])} />}
-      <nav aria-label="Reports on this area" className="col-span-full flex gap-3 sm:ml-auto">
+    <GroupPicker
+      groups={[areas.here, ...areas.others].map(({ id, label }, i) => ({
+        label,
+        choices: [{ name: 'Where', value: id, options: optionsFor(i), onChange: (to) => change(i, to) }],
+        onRemove: isRemovable(i) ? () => go(ids.toSpliced(i, 1)) : undefined,
+      }))}
+      onAdd={() => added && go([...ids, added])}
+      presets={PRESETS.filter((p) => p.areas.every(isKnown)).map(({ name, areas }) => ({ name, onPick: () => go(areas) }))}
+    >
+      <nav aria-label="Reports on these areas" className="flex gap-3 sm:ml-auto">
         {PAGES.map((p) =>
           p.page === page ? (
             <b key={p.page} className="font-medium" aria-current="page">
               {p.name}
             </b>
           ) : (
-            <Link key={p.page} to={p.page} search={searchOf(here.id, ids)} className="text-muted-foreground hover:text-foreground underline underline-offset-2">
+            <Link key={p.page} to={p.page} search={searchOf(ids[0]!, ids.slice(1))} className="text-muted-foreground hover:text-foreground underline underline-offset-2">
               {p.name}
             </Link>
           ),
         )}
       </nav>
-    </div>
+    </GroupPicker>
   );
 };

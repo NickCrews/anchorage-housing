@@ -2,7 +2,7 @@ import { rentQueryOf, type ParcelRow } from '@anchorage-housing/price-model/parc
 import type { RentModel } from '@anchorage-housing/price-model/rent';
 
 import { FEWEST, groupBy, type Data, type Dwelling } from '../owners/figures';
-import type { CouncilMonth, Facts } from '../queries/dwellings';
+import type { DwellingMonth, Facts } from '../queries/dwellings';
 
 /** One listed dwelling: whose it is, what it is, and what it earns. */
 export type Listed = Dwelling &
@@ -16,8 +16,8 @@ export interface Listings {
   dwellings: Listed[];
 }
 
-/** A month over some councils. */
-export type Month = Omit<CouncilMonth, 'council'>;
+/** A month over some dwellings. */
+export type Month = Omit<DwellingMonth, 'id'>;
 
 /** An amount over some nights as the amount in 30 of them. */
 export const inMonth = (amount: number, nights: number) => (30 * amount) / nights;
@@ -62,7 +62,7 @@ export const SIZES = ['Studio', '1 bedroom', '2 bedrooms', '3 bedrooms', '4 bedr
 export const sizeOf = ({ isWhole, bedrooms }: Listed) =>
   !isWhole ? 'Rooms only' : bedrooms === null ? null : bedrooms >= 5 ? SIZES[5]! : SIZES[bedrooms]!;
 
-export function monthsOf(rows: CouncilMonth[]): Month[] {
+export function monthsOf(rows: DwellingMonth[]): Month[] {
   const months = new Map<number, Month>();
   for (const row of rows) {
     const sum = months.get(row.month);

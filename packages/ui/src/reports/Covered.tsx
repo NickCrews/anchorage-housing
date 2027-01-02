@@ -6,11 +6,9 @@ import { useQuery } from '../records/sql';
 import { hasSummer } from './dwellings';
 import { useMonths } from './useDwellings';
 
-const everywhere = () => true;
-
 /** Says which finished months the figures are over, on how many of their days we looked, and whether they leave out the busy season. */
 export const Covered: FC = () => {
-  const months = useMonths(everywhere).filter((m) => m.finished);
+  const months = useMonths().filter((m) => m.finished);
   const [read] = useQuery(DAYS_READ_SQL).previous;
   const [first, last] = [months[0], months.at(-1)];
   if (!first || !last) return null;

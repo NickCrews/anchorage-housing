@@ -60,8 +60,8 @@ export const dwellingEarningsSql = (model: Model): Query<Earned> => `
   FROM (${monthsSql(model)}) WHERE month BETWEEN ${FIRST_MONTH_SQL} AND ${LAST_MONTH_SQL}
   GROUP BY 1`;
 
-export interface CouncilMonth {
-  council: string | null;
+export interface DwellingMonth {
+  id: string;
   month: number;
   /** Every night of the month is over. */
   finished: boolean;
@@ -74,11 +74,11 @@ export interface CouncilMonth {
   offered: number;
 }
 
-/** Every month from the first whose calendars were read from its first day, and any that is over soon, by community council. Those not over hold only the bookings made so far. */
-export const councilMonthsSql = (model: Model): Query<CouncilMonth> => `
-  SELECT community_council AS council, month, month <= ${LAST_MONTH_SQL} AS finished, count(DISTINCT dwelling_id)::INTEGER AS dwellings, sum(revenue) AS revenue, sum(low) AS low, sum(high) AS high,
+/** Every month from the first whose calendars were read from its first day, and any that is over soon, for each dwelling. Those not over hold only the bookings made so far. */
+export const dwellingMonthsSql = (model: Model): Query<DwellingMonth> => `
+  SELECT dwelling_id AS id, month, month <= ${LAST_MONTH_SQL} AS finished, 1 AS dwellings, sum(revenue) AS revenue, sum(low) AS low, sum(high) AS high,
     sum(nights) AS nights, sum(booked) AS booked, sum(offered) AS offered
-  FROM (${monthsSql(model)}) WHERE month >= ${FIRST_MONTH_SQL} AND month + INTERVAL 1 MONTH <= ${AHEAD} GROUP BY ALL ORDER BY month, council`;
+  FROM (${monthsSql(model)}) WHERE month >= ${FIRST_MONTH_SQL} AND month + INTERVAL 1 MONTH <= ${AHEAD} GROUP BY ALL ORDER BY month, id`;
 
 /** What each dwelling is, and what guests are asked to pay. */
 export interface Facts {

@@ -5,7 +5,7 @@ import { DEFAULT_ASSUMPTIONS } from '@anchorage-housing/booking-model/assumption
 import { PARCEL_COLUMNS, type ParcelRow } from '@anchorage-housing/price-model/parcel';
 
 import type { Dwelling } from '../src/owners/figures';
-import { councilMonthsSql, DWELLING_FACTS_SQL, dwellingEarningsSql, guestNightsSql, listedParcelsSql, REGISTRATIONS_SQL, TYPE_DWELLINGS_SQL, weekdaysSql } from '../src/queries/dwellings';
+import { dwellingMonthsSql, DWELLING_FACTS_SQL, dwellingEarningsSql, guestNightsSql, listedParcelsSql, REGISTRATIONS_SQL, TYPE_DWELLINGS_SQL, weekdaysSql } from '../src/queries/dwellings';
 import { prepareNames } from '../src/queries/names';
 import { prepareOwners } from '../src/queries/owners';
 import { prepareRecords } from '../src/queries/records';
@@ -78,14 +78,11 @@ describe('nights and earnings', () => {
     ]);
   });
 
-  it('add up by month and council, without the months far ahead', async () => {
-    const months = await site.read(councilMonthsSql('middle'));
-    expect(months.map((m) => [m.month, m.council, m.finished, m.dwellings, m.revenue])).toEqual([
-      [day('2026-11-01'), 'Downtown', true, 1, 1200],
-      [day('2026-11-01'), 'Spenard', true, 3, 4100],
-      [day('2026-12-01'), 'Downtown', false, 1, 1200],
-      [day('2026-12-01'), 'Spenard', false, 3, 4100],
-    ]);
+  it('add up by month, without the months far ahead', async () => {
+    const months = await site.read(dwellingMonthsSql('middle'));
+    expect(new Set(months.map((m) => `${m.month} ${m.id}`)).size).toBe(months.length);
+    expect(months.map((m) => m.finished)).toEqual([true, true, true, true, false, false, false, false]);
+    expect(monthsOf(months.filter((m) => m.id === 'twice'))).toMatchObject([{ dwellings: 1, revenue: 1200, booked: 12, nights: 30 }, { dwellings: 1 }]);
     expect(monthsOf(months)).toMatchObject([{ month: day('2026-11-01'), dwellings: 4, revenue: 5300 }, { month: day('2026-12-01'), dwellings: 4, revenue: 5300 }]);
   });
 

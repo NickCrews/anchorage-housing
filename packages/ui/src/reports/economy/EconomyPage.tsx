@@ -15,7 +15,7 @@ import { Covered } from '../Covered';
 import { moneyBy, total, type Listed, type Listings } from '../dwellings';
 import { useDwellings, useMonths } from '../useDwellings';
 import { dwellingCount } from '../lists';
-import { MoneyMonths } from '../Months';
+import { MONEY_MONTHS_NOTE, MoneyMonths } from '../Months';
 import { EARNINGS_REPORT_PAGE, OWNERS_REPORT_PAGE } from '../paths';
 import { Chart, Part, Report, Stat, Stats } from '../Report';
 
@@ -30,8 +30,6 @@ const SECTIONS = [
 /** The Muni's tax on room rent, and the code that sets it. */
 const ROOM_TAX = 0.12;
 const ROOM_TAX_URL = 'https://ecode360.com/49358495';
-
-const everywhere = () => true;
 
 /** How many visitors the listed dwellings house, where the money goes, and what room tax it brings. */
 export const EconomyPage: FC = () => {
@@ -61,7 +59,7 @@ export const EconomyPage: FC = () => {
 const Figures: FC<{ data: Listings }> = ({ data }) => {
   const model = useRoomStore((s) => s.estimates.assumptions.model);
   const nights = useQuery(guestNightsSql(model)).previous.map((r) => ({ night: Number(r.night), past: r.past === true, dwellings: Number(r.dwellings), capacity: Number(r.capacity) }));
-  const months = useMonths(everywhere);
+  const months = useMonths();
   const done = months.filter((m) => m.finished);
   const past = nights.filter((n) => n.past);
   if (!done.length || !past.length) return null;
@@ -138,7 +136,7 @@ const Figures: FC<{ data: Listings }> = ({ data }) => {
           </p>
         }
       >
-        <Chart title="Estimated room tax from guests on Airbnb, by month">
+        <Chart title="Estimated room tax from guests on Airbnb, by month" note={MONEY_MONTHS_NOTE}>
           <MoneyMonths name="Estimated room tax, by month" months={months} of={(n) => n * ROOM_TAX} />
         </Chart>
         <Chart title="Where the code sends each dollar of room tax">
@@ -188,7 +186,7 @@ const Money: FC<{ dwellings: Listed[]; months: Parameters<typeof MoneyMonths>[0]
         </p>
       }
     >
-      <Chart title="What guests on Airbnb pay for their nights, by month">
+      <Chart title="What guests on Airbnb pay for their nights, by month" note={MONEY_MONTHS_NOTE}>
         <MoneyMonths name="What guests pay, by month" months={months} />
       </Chart>
       <Chart title="Share of that money, by where the dwelling's owner lives or is based">

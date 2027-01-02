@@ -40,13 +40,13 @@ export function rankOf(index: number, of: number): string {
 export const lower = (name: string) => name.charAt(0).toLowerCase() + name.slice(1);
 
 /** ` In Girdwood, it is 45%; in the rest of the Muni, 50%.`, a sentence to follow the one about the area. It leaves out the areas without a text. */
-export function compared(others: Area[], texts: (string | null | undefined)[], says = 'it is'): string {
+export function compared(others: { name: string }[], texts: (string | null | undefined)[], says = 'it is'): string {
   const parts = others.flatMap((area, i) => (texts[i] ? [{ name: area.name, text: texts[i] }] : []));
   return parts.length === 0 ? '' : ` ${parts.map(({ name, text }, i) => (i === 0 ? `In ${name}, ${says && `${says} `}${text}` : `in ${name}, ${text}`)).join('; ')}.`;
 }
 
 /** `45% in Girdwood, 50% in the rest of the Muni`, a note under a figure, or nothing when no area is compared. */
-export const beside = (others: Area[], texts: (string | null | undefined)[]): string | undefined => others.flatMap((area, i) => (texts[i] ? [`${texts[i]} in ${area.name}`] : [])).join(', ') || undefined;
+export const beside = (others: { name: string }[], texts: (string | null | undefined)[]): string | undefined => others.flatMap((area, i) => (texts[i] ? [`${texts[i]} in ${area.name}`] : [])).join(', ') || undefined;
 
 /** The texts of a row's marks for the areas compared with. */
 export const theirTexts = (row: BarRow | undefined): (string | undefined)[] => row?.marks.slice(1).map((m) => m?.text) ?? [];

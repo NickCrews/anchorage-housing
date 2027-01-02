@@ -3,12 +3,13 @@ import { useContext, useMemo, type FC } from 'react';
 
 import { Estimated } from '../estimates/Estimated';
 import { int } from '../format';
-import { Bars, type BarRow } from '../reports/charts';
 import { EARNINGS_REPORT_PAGE, OWNERS_REPORT_PAGE } from '../reports/paths';
-import { Chart } from '../reports/Report';
+import { SERIES_COLORS } from '../reports/colors';
 import * as explain from './explain';
 import { ALL, type Data, type Dwelling, type Group, groupFor, isDocumented, sum } from './figures';
-import { Big, Count, dwellingList, Groups, GroupsReport, type GroupsSearch, type How, isSmall, Name, personList, pick, recordsOf, Row, Rows, Section, share, SmallGroups, WHOLE, WholeTip } from './GroupsReport';
+import { type GroupsSearch, pick } from './DwellingGroups';
+import { dwellingList, GroupBars, type GroupRow, Groups, GroupsReport, type How, isSmall, personList, recordsOf, Section, share, SmallGroups, Told, WHOLE } from './GroupsReport';
+import { InfoTip } from '../components/InfoTip';
 import { InfoDialog } from '../components/InfoDialog';
 import { type Chapter, chapters, type Question } from './questions';
 import { DwellingTip, Example, OperatorTip, PeopleTip } from './Tips';
@@ -43,18 +44,17 @@ const ChapterSection: FC<{ chapter: Chapter; muni: Group }> = ({ chapter, muni }
 const QuestionBlock: FC<{ question: Question; grain: explain.Grain; muni: Group }> = ({ question, grain, muni }) => {
   const groups = useContext(Groups);
   const rows = useMemo(() => {
-    const sorted = groups.map((g) => (isSmall(g) ? null : question.sorted(g)));
+    const sorted = groups.map((g) => (isSmall(g) ? [] : question.sorted(g)));
     const isShown = (key: string) => key !== question.rare || question.sorted(muni).some((s) => s.key === key);
     return question.answers
       .filter((a) => isShown(a.key))
-      .map(({ key, label, says, meaning, example }): BarRow => ({
+      .map(({ key, label, says, meaning, example }): GroupRow => ({
         key,
         name: label,
         help: meaning,
         example,
-        marks: groups.map((g, i) => {
-          const all = sorted[i];
-          if (!all) return null;
+        mark: (g, i) => {
+          const all = sorted[i]!;
           const theirs = all.filter((s) => s.key === key);
           const ids = theirs.map((s) => s.id);
           const weighs = question.weighed && theirs.length > 0 ? weight(grain, dwellingsOf(theirs), dwellingsOf(all)) : '';
@@ -66,10 +66,9 @@ const QuestionBlock: FC<{ question: Question; grain: explain.Grain; muni: Group 
             tip: weighs ? `${text.slice(0, -1)}, ${weighs}.` : text,
             records: recordsOf(grain === 'dwelling' ? { of: 'dwelling', ids } : personList(ids), g.label, text),
           };
-        }),
+        },
       }));
   }, [groups, question, grain, muni]);
-  const whole = WHOLE[grain];
   return (
     <section id={question.id} className="space-y-2 pt-6">
       <div className="flex items-center gap-1">
@@ -83,9 +82,7 @@ const QuestionBlock: FC<{ question: Question; grain: explain.Grain; muni: Group 
           )}
         </InfoDialog>
       </div>
-      <Chart title={whole.label}>
-        <Bars rows={rows} series={groups.map((g) => g.label)} keys={groups.map((g, i) => (isSmall(g) ? `${g.label}: too few to show` : <WholeTip key={i} whole={whole} group={g} word={whole.count(g)} />))} />
-      </Chart>
+      <GroupBars whole={WHOLE[grain]} rows={rows} />
     </section>
   );
 };
@@ -148,6 +145,56 @@ const Counted: FC = () => (
   </>
 );
 
+/** What each group holds, a line for each. */
+const Totals: FC = () => {
+  const groups = useContext(Groups).map((group, i) => ({ group, color: SERIES_COLORS[i] })).filter(({ group }) => !isSmall(group));
+  if (groups.length === 0) return null;
+  const head = 'text-muted-foreground px-1.5 pb-2 text-left align-bottom text-xs font-medium sm:px-3';
+  const cell = 'px-1.5 py-2 align-top sm:px-3';
+  return (
+    <table className="mt-8 w-full text-sm">
+      <thead>
+        <tr className="border-b">
+          <th scope="col" className={`${head} pl-0 sm:pl-0`}>Group</th>
+          <th scope="col" className={head}><DwellingTip word="Dwellings" /> rented short-term</th>
+          <th scope="col" className={head}><InfoTip label="Listings on Airbnb" word="Listings" text={`${explain.LISTINGS.text} ${explain.LISTINGS.example}`} /></th>
+          <th scope="col" className={head}><PeopleTip word="People" /> and companies who own or run them</th>
+        </tr>
+      </thead>
+      <tbody>
+        {groups.map(({ group: g, color }, i) => {
+          const listings = [...new Set(g.dwellings.flatMap((d) => d.listings))];
+          return (
+            <tr key={i} className="border-b">
+              <th scope="row" className={`${cell} pl-0 text-left font-medium sm:pl-0`}>
+                <span className="mr-1.5 inline-block size-2.5 rounded-sm" style={{ background: color }} aria-hidden />
+                {g.label}
+              </th>
+              <td className={cell}>
+                <Told group={g} says={explain.dwellingCount(g)} list={dwellingList(g.dwellings)}>
+                  <b className="text-base font-semibold tabular-nums sm:text-xl">{int(g.dwellings.length)}</b>
+                  <span className="text-muted-foreground block text-xs">{g.stock ? `${((100 * g.dwellings.length) / g.stock).toFixed(1)}%` : '—'} of all dwellings {g.pick.area === ALL ? 'in the Muni' : 'there'}</span>
+                </Told>
+              </td>
+              <td className={cell}>
+                <Told group={g} says={explain.listingCount(g, listings.length)} list={{ of: 'listing', ids: listings }}>
+                  <b className="text-base font-semibold tabular-nums sm:text-xl">{int(listings.length)}</b>
+                </Told>
+              </td>
+              <td className={cell}>
+                <Told group={g} says={explain.peopleCount(g, inMuni(g))} list={personList(g.people)}>
+                  <b className="text-base font-semibold tabular-nums sm:text-xl">{int(g.people.length)}</b>
+                  <span className="text-muted-foreground block text-xs">{int(inMuni(g))} people live in the Muni</span>
+                </Told>
+              </td>
+            </tr>
+          );
+        })}
+      </tbody>
+    </table>
+  );
+};
+
 const Figures: FC<{ data: Data; how: How }> = ({ data, how }) => {
   const muni = useMemo(() => groupFor(data, pick(ALL)), [data]);
   const companies = muni.owners.filter((o) => o.sort === 'company');
@@ -155,31 +202,7 @@ const Figures: FC<{ data: Data; how: How }> = ({ data, how }) => {
   const billed = companies.filter((o) => o.place !== 'unknown' && !o.here.some((d) => isDocumented(d.basis))).length;
   return (
     <>
-      <Rows name="Dwellings and people">
-        <Row
-          name={<b className="font-semibold"><DwellingTip word="Dwellings" /> rented short-term</b>}
-          cell={(g, i) => (
-            <Big column={i} unit="dwelling" n={g.dwellings.length} says={explain.dwellingCount(g)} list={dwellingList(g.dwellings)}>
-              {g.stock ? `${((100 * g.dwellings.length) / g.stock).toFixed(1)}%` : '—'} of all dwellings {g.pick.area === ALL ? 'in the Muni' : 'there'}
-            </Big>
-          )}
-        />
-        <Row
-          name={<span className="block sm:pl-3"><Name word="Listings on Airbnb" says={explain.LISTINGS} /></span>}
-          cell={(g, i) => {
-            const ids = [...new Set(g.dwellings.flatMap((d) => d.listings))];
-            return <Count column={i} unit="listing" says={explain.listingCount(g, ids.length)} list={{ of: 'listing', ids }} />;
-          }}
-        />
-        <Row
-          name={<b className="font-semibold"><PeopleTip word="People" /> and companies who own or run them</b>}
-          cell={(g, i) => (
-            <Big column={i} unit="person" n={g.people.length} says={explain.peopleCount(g, inMuni(g))} list={personList(g.people)}>
-              {int(inMuni(g))} people live in the Muni
-            </Big>
-          )}
-        />
-      </Rows>
+      <Totals />
       <SmallGroups />
 
       {chapters(how, { companies: billed, of: companies.length }).map((chapter) => (

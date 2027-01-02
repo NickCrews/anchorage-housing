@@ -1,4 +1,5 @@
 import { int, pct1 } from '../format';
+import { areaOf } from '../reports/areas';
 import { ALL, type Group, KINDS, LARGE_AREAS, type Rule } from './figures';
 
 /** What one figure says, in a sentence with its numbers, and a made-up case that would be counted in it. */
@@ -16,6 +17,9 @@ const kindOf = (g: Group) => KINDS.flatMap((k) => k.kinds).find((k) => k.id === 
 
 /** The group's dwellings, such as `listed dwellings in Girdwood booked 10 or more nights a month`. */
 export const those = (g: Group, known = false) => ['listed dwellings', placeOf(g), kindOf(g), known ? 'with a known owner' : ''].filter(Boolean).join(' ');
+
+/** The group in a sentence, after "in", such as `Girdwood (listed whole)`. */
+export const nameOf = (g: Group) => areaOf(g.pick.area).name + (kindOf(g) && ` (${kindOf(g)})`);
 
 /** What a chapter's shares are of. */
 export type Grain = 'dwelling' | 'owner' | 'operator';

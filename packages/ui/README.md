@@ -188,7 +188,23 @@ Reports and method pages share the charts in `src/reports/charts.tsx`:
   many it stands for. Give it where some rows are worked out from few: ads, listings, and kinds of
   dwelling in one neighborhood. Shares of one whole need none, nor do rankings of neighborhoods by
   all their dwellings.
+- A mark's `records` are what it counts, and its tip has a button for each group's that opens them.
+- `Columns` holds one group. To compare several, give each a small chart in its color, all with the
+  same `max`.
 - The text of a mark is always shown. Its `note` has no room on a phone, so its `tip` says it too.
+
+### Picking the groups
+
+`GroupPicker` (`src/reports/GroupPicker.tsx`) picks the groups a whole report shows, from one to four,
+on every page that lets a reader choose a subset. Each group is a chip in its color, which opens its
+choices, and presets replace them all in one step. It knows nothing of what a group is. Two
+pickers give it that, and keep the groups in the URL:
+
+- `DwellingGroupPicker` (`src/owners/DwellingGroups.tsx`) for listed dwellings: an area and a kind of
+  dwelling. The reports on who owns them, what they earn and the example rules use it.
+- `AreaPicker` (`src/reports/AreaPicker.tsx`) for areas: the [reports on all housing](#the-reports-on-all-housing) use it.
+
+A report's sentences are about the first group, and set the others beside it.
 
 ## The registrations report
 
@@ -284,13 +300,13 @@ Tax rates are in `districts.ts`, by tax district, for `LEVY_YEAR` in
 
 Who owns and who operates each dwelling with an active Airbnb listing, and where they
 live, for up to four groups of dwellings. Each
-group has a color, and a column under its controls for the first counts. Each question below them is a
+group has a [color](#picking-the-groups), and each question is a
 [chart](#charts) with a row for each answer and a bar for each group. A group is an area and a kind of
 dwelling, such as those booked often (`KINDS` in `figures.ts`), and the URL keeps
 them in `groups`. A group
 with fewer than `FEWEST` known owners' dwellings is not shown.
 
-Right under the groups' controls, with no title of its own, the page counts **dwellings** with an active listing, as a share of every
+Right under the groups' controls, a table with a line for each group counts **dwellings** with an active listing, as a share of every
 dwelling in the area, and the **people and companies** who own or run them. It says how
 many of those people live in the Muni. Then come three chapters, one for each grain of the data:
 dwellings, owners and operators. A chapter asks the same kinds of question of its
@@ -370,7 +386,7 @@ How many dwellings each of some example rules would not allow as they are rented
 today. It has its own page because the owners and operators report describes only
 what exists. `rules` in `src/owners/figures.ts` holds the rules, and
 `RulesPage.tsx` shows them. Both pages are a `GroupsReport` (`GroupsReport.tsx`),
-which has the columns, their controls, the rows and the lists, and the same
+which has the groups' controls, the charts and the lists, and the same
 `groups` in the URL.
 
 ## The tax incentive page
