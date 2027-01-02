@@ -75,7 +75,7 @@ export const REPORTS: Report[] = [
   {
     page: INCENTIVE_REPORT_PAGE,
     title: 'Would a tax break turn short-term rentals into long-term homes?',
-    summary: 'Which owners might switch to long-term renting for a property tax break or a payment, how many dwellings it would add, and who would pay, in Girdwood or across the Muni. You can change the policy.',
+    summary: 'Which owners might switch to long-term renting for a property tax break or a payment, how many long-term rentals it would add, and who would pay, in Girdwood or across the Muni. You can change the policy.',
     preview: 'report-tax-incentive.jpg',
   },
   {

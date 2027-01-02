@@ -124,7 +124,7 @@ export const PricesMethod: FC = () => {
 
         <Part n={4} title="A sale price is simpler">
           <p>
-            The Muni appraises every property each year. Asking prices follow those appraisals closely, a little above them:
+            The Muni appraises every parcel each year. Asking prices follow those appraisals closely, a little above them:
           </p>
           {live((f) => (
             <SaleDots fitted={f} />

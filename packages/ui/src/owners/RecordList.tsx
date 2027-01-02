@@ -34,7 +34,7 @@ const PEOPLE_COLUMNS: Column[] = [
   { key: 'label', label: 'Name', kind: 'text', width: 260, help: "An owner's name as the Muni's parcel records spell it, or a host's or co-host's name on Airbnb." },
   {
     key: 'sort', label: 'Sort of owner', kind: 'tag', width: 190, values: Object.keys(SORT), names: SORT,
-    help: "Whose name their listed dwellings are in. A company counts as its people if its State filing names one to four people and no other organization, and says one of them owns it, or if we joined it to a person's own property. Someone who owns none runs dwellings for others, or is an owner we could not match.",
+    help: "Whose name their listed dwellings are in. A company counts as its people if its State filing names one to four people and no other organization, and says one of them owns it, or if we joined it to a person's own parcel. Someone who owns none runs dwellings for others, or is an owner we could not match.",
   },
   {
     key: 'place', label: 'Lives or is based', kind: 'tag', width: 210, values: Object.keys(PLACE), names: PLACE,

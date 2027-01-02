@@ -247,7 +247,7 @@ export function classify(row: CaseRow): Case {
     }
     const digits = shown ? digitsApart(n.registration_id, shown) : Infinity;
     if (n.registration_id === row.matched_registration_id) {
-      if (reasons.length === 0) reasons.push("Other public records fit this host or property");
+      if (reasons.length === 0) reasons.push("Other public records fit this host or dwelling");
       return { ...n, reasons, strength: 4, free };
     }
     const own = n.shown_by?.find((o) => o.host_id !== null && o.host_id === row.host_id);

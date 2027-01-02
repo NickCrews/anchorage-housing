@@ -248,10 +248,11 @@ listing only through the listing's registration and that registration's
 parcel. A name, not an identity, and the owner of the whole parcel, which
 may hold several dwellings. Never substitute host or registrant for it. A
 reviewer links it to the **person** or **organization** it names.
-In UI copy, a **landlord** is an owner who rents out dwellings long-term, or
-who owns dwellings besides their own home. A **small landlord** has at most
-`SMALL_LANDLORD` of those in the Muni (`packages/ui/src/queries/stock.ts`), which
-is a different line from a small **operator**'s.
+In UI copy, a **landlord** is an owner who rents out dwellings long-term. No
+record says who does, so the site goes by how many dwellings someone owns in the
+Muni besides their own home. One may be a second home; a **small landlord** has
+from 2 to `SMALL_LANDLORD` (`packages/ui/src/queries/stock.ts`), a different line
+from a small **operator**'s.
 _Avoid_: using it for host or registrant; landlord (for an owner of any other kind), taxpayer
 
 **Registrant**:
@@ -538,7 +539,7 @@ _Avoid_: hidden registration, missing registration, inferred id
 **Registration problem**:
 An active listing whose registration does not line up with the Muni's public
 records, with nothing in the data to explain it: a matched registration it
-does not show, no id, an exemption claim at a home outside any lodging, an id far past the newest on file for its year,
+does not show, no id, an exemption claim at a dwelling outside any lodging, an id far past the newest on file for its year,
 a registration whose status is not current, or a registration more than 500 m
 from everywhere the listing's pin has been. An id missing from the published
 pages but within their number range is not one: the Muni hides some pages.

@@ -94,7 +94,7 @@ const Figures: FC<{ cells: TaxCell[]; areas: Areas; year: number }> = ({ cells, 
         </p>
         <p>
           <button type="button" onClick={() => document.getElementById('yours')?.scrollIntoView({ behavior: 'smooth' })} className="text-foreground underline underline-offset-2">
-            Look up your own dwelling
+            Look up your own home
           </button>
         </p>
       </div>

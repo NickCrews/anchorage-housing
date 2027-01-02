@@ -69,7 +69,7 @@ const USES: { key: Use; name: string; about?: string }[] = [
 const usesOf = (c: OwnerCell): Partial<Record<Use, number>> => ({ own: c.own, airbnb: c.listed, [c.kind]: c.dwellings - c.own - c.listed });
 
 const PLACES: { key: OwnerCell['place']; name: string; about?: string }[] = [
-  { key: 'here', name: 'On the same property', about: 'In the dwelling itself, or in another one on the same parcel, such as the other half of a duplex. So this is more than the share that owners live in.' },
+  { key: 'here', name: 'On the same parcel', about: 'In the dwelling itself, or in another one on the same parcel, such as the other half of a duplex. So this is more than the share that owners live in.' },
   { key: 'neighborhood', name: 'In the same neighborhood' },
   { key: 'muni', name: 'Elsewhere in the Muni' },
   { key: 'alaska', name: 'Elsewhere in Alaska' },
@@ -483,7 +483,7 @@ const Neighborhoods: FC<{ cells: OwnerCell[]; areas: Areas }> = ({ cells, areas:
     <Part
       id="neighborhoods"
       title="How do the neighborhoods differ?"
-      lead="Where do most owners live in their own dwellings, and where do most belong to someone else?"
+      lead="Where do most owners live in their own homes, and where do most dwellings belong to someone else?"
       info={<p>The neighborhoods are the Muni's community councils. Those with fewer than {FEWEST} dwellings are not shown.</p>}
       answer={
         <p>

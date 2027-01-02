@@ -117,7 +117,7 @@ const KINDS: { key: Exclude<keyof Mix, 'on_airbnb' | 'n'>; name: string }[] = [
   { key: 'girdwood', name: 'In Girdwood' },
   { key: 'downtown', name: 'In Downtown' },
   { key: 'fairview', name: 'In Fairview' },
-  { key: 'house', name: 'On a parcel with one dwelling' },
+  { key: 'house', name: 'A house on a parcel of its own' },
   { key: 'condo', name: 'A condo' },
   { key: 'apartments', name: 'On a parcel with 5 or more dwellings' },
   { key: 'owner_home', name: 'On a parcel its owner claims as their primary residence' },

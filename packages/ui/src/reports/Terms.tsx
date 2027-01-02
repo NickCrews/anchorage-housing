@@ -9,7 +9,7 @@ const term =
 
 export const MiddleTip = term('The middle one', 'middle', 'Line them all up from the lowest to the highest and take the one in the middle: half are lower and half are higher. Unlike an average, a few very expensive ones don’t pull it up.');
 
-export const ParcelTip = term('Parcel', 'parcel', 'A piece of land and what is built on it, as the Muni records and taxes it, with one owner and one tax bill. A house and its lot are usually one parcel. An apartment building is one parcel however many apartments it has, and each condo is a parcel of its own.');
+export const ParcelTip = term('Parcel', 'parcel', 'A piece of land with what is built on it, or a single condo, that the Muni records and taxes as one, with one owner and one tax bill. A house and its lot are usually one parcel. An apartment building is one parcel however many apartments it has, and each condo is a parcel of its own.');
 
 export const NeighborhoodTip = term('Neighborhood', 'neighborhoods', 'The neighborhoods here are the areas of the Muni’s community councils, such as Spenard, Fairview or Girdwood.');
 

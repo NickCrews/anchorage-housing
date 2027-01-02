@@ -15,7 +15,7 @@ export const PROFILE: Record<Profile, { name: string; about: string }> = {
   getaway: { name: 'A place kept partly for the owner’s use', about: 'The owner lives elsewhere, lists one or two dwellings, and guests can’t have at least 10% of the nights. This is the pattern of a second home that helps pay for itself.' },
   single: { name: 'One or two rentals', about: 'The owner lives elsewhere, lists one or two dwellings, and offers nearly every night.' },
   fleet: { name: 'Three or more rentals', about: 'The owner has three or more dwellings listed whole, wherever they live.' },
-  unknown: { name: 'Owner not known', about: 'We could not match the listing to a property or its owner.' },
+  unknown: { name: 'Owner not known', about: 'We could not match the listing to a parcel or its owner.' },
 };
 
 /** Percent of nights held back at which a dwelling looks partly kept for its owner. */

@@ -92,7 +92,7 @@ export const IncentivePage: FC<{ search: IncentiveSearch }> = ({ search }) => {
         <article className="min-w-0 flex-1 px-4 py-10 lg:px-0">
           <h1 className="text-3xl font-semibold tracking-tight text-balance sm:text-4xl">Would a tax break turn short-term rentals into long-term homes?</h1>
           <p className="text-muted-foreground mt-5 text-lg leading-relaxed">
-            State law lets the Muni exempt a building from property tax when a short-term rental (STR) in it becomes a long-term rental. This report estimates which owners might take that offer, how many dwellings it would add, and who would
+            State law lets the Muni exempt a building from property tax when a short-term rental (STR) in it becomes a long-term rental. This report estimates which owners might take that offer, how many long-term rentals it would add, and who would
             pay for it, in Girdwood alone or across the Muni.
           </p>
           {dwellings && results ? (
@@ -114,14 +114,14 @@ export const IncentivePage: FC<{ search: IncentiveSearch }> = ({ search }) => {
 const Summary: FC<{ results: Results | null }> = ({ results }) => (
   <dl className="bg-muted/60 grid grid-cols-2 gap-x-3 rounded-lg px-3 py-2 lg:grid-cols-1 lg:gap-y-2 lg:p-4" aria-live="polite">
     <div>
-      <dt className="text-muted-foreground text-xs">Dwellings added</dt>
+      <dt className="text-muted-foreground text-xs">Long-term rentals added</dt>
       <dd className="text-xl font-semibold tabular-nums lg:text-3xl">{results ? `~${about(results.middle.added)}` : '…'}</dd>
       <dd className="text-muted-foreground text-xs">{results ? `perhaps ${range(results)}, of ${int(results.middle.qualify)}` : ' '}</dd>
     </div>
     <div>
       <dt className="text-muted-foreground text-xs">Cost a year</dt>
       <dd className="text-xl font-semibold tabular-nums">{results ? rough(results.middle.cost) : '…'}</dd>
-      <dd className="text-muted-foreground text-xs">{results?.middle.costPerAdded ? `${rough(results.middle.costPerAdded)} for each dwelling added` : ' '}</dd>
+      <dd className="text-muted-foreground text-xs">{results?.middle.costPerAdded ? `${rough(results.middle.costPerAdded)} for each long-term rental added` : ' '}</dd>
     </div>
   </dl>
 );
@@ -174,8 +174,8 @@ const Report: FC<{ dwellings: Dwelling[]; results: Results; onTry: (change: Part
     <>
       <section className="border-foreground/20 mt-8 space-y-3 border-l-4 pl-4 leading-relaxed">
         <p>
-          <b>With the settings in the controls, this would add about {about(results.middle.added)} dwellings to the long-term supply, and perhaps {range(results)}.</b> That is out of <N>{int(results.middle.qualify)}</N> that qualify, and would house about{' '}
-          {about(housed)} people. It would cost about <N>{rough(results.middle.cost)}</N> a year, or <N>{results.middle.costPerAdded ? rough(results.middle.costPerAdded) : '—'}</N> for each dwelling added.
+          <b>With the settings in the controls, this would add about {about(results.middle.added)} long-term rentals, and perhaps {range(results)}.</b> That is out of <N>{int(results.middle.qualify)}</N> dwellings that qualify, and would house about{' '}
+          {about(housed)} people. It would cost about <N>{rough(results.middle.cost)}</N> a year, or <N>{results.middle.costPerAdded ? rough(results.middle.costPerAdded) : '—'}</N> for each long-term rental added.
         </p>
         <p>
           <b>Most of Girdwood’s belong to someone who lives elsewhere, but fewer look like a place the owner uses.</b> Owners who live elsewhere have {percentOf(away.length, girdwood.length)}, and{' '}
@@ -295,7 +295,7 @@ const Report: FC<{ dwellings: Dwelling[]; results: Results; onTry: (change: Part
       <Section title="What would need to be settled?">
         <ul className="list-disc space-y-2 pl-5">
           <li>
-            <b className="text-foreground font-medium">New short-term rentals could replace the old ones.</b> Nothing limits how many there can be, so a dwelling gained in one place can be lost in another. The figures here don’t subtract any.
+            <b className="text-foreground font-medium">New short-term rentals could replace the old ones.</b> Nothing limits how many there can be, so a long-term rental gained in one place can be lost in another. The figures here don’t subtract any.
           </li>
           <li>
             <b className="text-foreground font-medium">Who counts as a short-term rental.</b> A cutoff date, such as being registered and booked for the past year, keeps people from listing a place just to collect.
@@ -333,7 +333,7 @@ const Report: FC<{ dwellings: Dwelling[]; results: Results; onTry: (change: Part
           </li>
           <li>
             <b className="text-foreground font-medium">Who changes.</b> Every owner here chose short-term rental, so something keeps them there that the money doesn’t show. We assume that it varies among owners, by about {money(SPREAD)} a year, and that a benefit moves
-            those it outweighs. Then only {Math.round(100 * REACH.middle)}% of them act on it ({Math.round(100 * REACH.low)}% to {Math.round(100 * REACH.high)}%). These are assumptions, not measurements, and the number of dwellings added depends on them more than on
+            those it outweighs. Then only {Math.round(100 * REACH.middle)}% of them act on it ({Math.round(100 * REACH.low)}% to {Math.round(100 * REACH.high)}%). These are assumptions, not measurements, and the number of long-term rentals added depends on them more than on
             anything else here.
           </li>
           <li>
@@ -367,13 +367,13 @@ const Scopes: FC<{ dwellings: Dwelling[]; settings: Settings }> = ({ dwellings, 
   const [here, all] = useMemo(() => (['girdwood', 'muni'] as const).map((scope) => resultsOf(dwellings, { ...settings, scope })) as [Results, Results], [dwellings, settings]);
   const rows: { name: string; about?: string; show: (r: Results) => ReactNode }[] = [
     { name: 'Dwellings that qualify', show: (r) => int(r.middle.qualify) },
-    { name: 'Dwellings added', show: (r) => <>{about(r.middle.added)} <span className="text-muted-foreground block text-xs">{range(r)}</span></> },
-    { name: 'Dwellings added in Girdwood', show: (r) => about(r.middle.addedIn.girdwood) },
+    { name: 'Long-term rentals added', show: (r) => <>{about(r.middle.added)} <span className="text-muted-foreground block text-xs">{range(r)}</span></> },
+    { name: 'Long-term rentals added in Girdwood', show: (r) => about(r.middle.addedIn.girdwood) },
     { name: 'Collected by owners who would have changed anyway', show: (r) => about(r.middle.anyway) },
     { name: 'Benefits a year', show: (r) => rough(r.middle.cost) },
     { name: `Benefits over ${settings.years === 1 ? 'the 1 year' : `all ${settings.years} years`}`, show: (r) => rough(r.middle.cost * settings.years) },
     { name: 'Benefits for each year a dwelling is rented long-term', about: `Over ${HORIZON} years, when ${Math.round(100 * STAY_AFTER)}% of dwellings stay long-term after the benefit ends.`, show: (r) => { const n = costPerYearHoused(r.middle, settings.years); return n === null ? '—' : rough(n); } },
-    { name: 'Added to a typical dwelling’s tax bill, Girdwood', about: `The median dwelling its owner lives in: ${money(PLACES.girdwood.home)} of taxable value in Girdwood and ${money(PLACES.bowl.home)} in the Bowl.`, show: (r) => `${small(addedToHome(r.middle, 'girdwood'))} a year` },
+    { name: 'Added to a typical dwelling’s tax bill, Girdwood', about: `The median owner-occupied dwelling: ${money(PLACES.girdwood.home)} of taxable value in Girdwood and ${money(PLACES.bowl.home)} in the Bowl.`, show: (r) => `${small(addedToHome(r.middle, 'girdwood'))} a year` },
     { name: 'Added to a typical dwelling’s tax bill, Anchorage Bowl', show: (r) => `${small(addedToHome(r.middle, 'bowl'))} a year` },
     { name: 'Room tax no longer collected', about: 'The Muni’s 12% tax on short stays, if half of the guests book somewhere else in the Muni instead.', show: (r) => `${rough(r.middle.roomTax)} a year` },
   ];
@@ -431,9 +431,9 @@ const Ideas: FC<{ dwellings: Dwelling[]; settings: Settings; onTry: (change: Par
             <th scope="col" className="py-1.5 pl-3 text-left align-bottom font-medium">
               Where
             </th>
-            <Th>Dwellings added</Th>
+            <Th>Long-term rentals added</Th>
             <Th>Benefits in all</Th>
-            <Th>For each dwelling added</Th>
+            <Th>For each long-term rental added</Th>
             <Th>On a Girdwood dwelling’s bill, a year</Th>
           </tr>
         </thead>

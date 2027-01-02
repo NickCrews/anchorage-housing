@@ -150,7 +150,7 @@ export const MethodDialog: FC<{ data: Data | null; open: boolean; onClose: () =>
               ))}
             </ol>
             <p>
-              "On the parcel" means at the dwelling or at another on the same parcel, so it covers an owner who rents out a room in their house, one who lives in the other half of a duplex, and one who rents out their whole dwelling while they are away. An owner with several dwellings is
+              "On the parcel" means at the dwelling or at another on the same parcel, so it covers an owner who rents out a room in their house, one who lives in the other half of a duplex, and one who rents out their whole home while they are away. An owner with several dwellings is
               counted once, at the nearest place.
             </p>
           </Section>

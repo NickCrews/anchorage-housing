@@ -349,7 +349,7 @@ which has the columns, their controls, the rows and the lists, and the same
 
 What a property tax exemption, a credit or a cash payment for turning a short-term
 rental into a long-term one would do: whom it reaches, what it changes in an owner's
-year, how many dwellings it adds, and who pays. It is in `src/reports/incentive/`.
+year, how many long-term rentals it adds, and who pays. It is in `src/reports/incentive/`.
 
 - `src/queries/incentive.ts` has one row for each dwelling listed whole, with a
   year's earnings projected from the nights and reviews on record.

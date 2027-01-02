@@ -24,13 +24,13 @@ export const YourParcel: FC<{ year: number }> = ({ year }) => {
     <Part
       id="yours"
       title="How does your property compare?"
-      lead="Is your dwelling appraised in line with others like it, and what would it be worth in another neighborhood?"
+      lead="Is your home appraised in line with others like it, and what would it be worth in another neighborhood?"
       info={
         <>
           <p>
             Similar parcels are used for the same kind of thing, hold as many dwellings, are on a lot within {share(NEAR_LOT)} of the same size, and were built within {NEAR_YEARS} years. Condos have no lot to compare. The Muni doesn't publish floor area, so a similar parcel can hold a much larger or smaller dwelling.
           </p>
-          <p>If your dwelling is appraised well above similar ones nearby, that can be right: it may be larger or newer inside. If you think it is wrong, you can appeal. The Muni mails each year's values in January, and the time to appeal is short.</p>
+          <p>If your home is appraised well above similar ones nearby, that can be right: it may be larger or newer inside. If you think it is wrong, you can appeal. The Muni mails each year's values in January, and the time to appeal is short.</p>
         </>
       }
       answer={<p>Type the address of a dwelling or any other <ParcelTip /> in the Muni to see what the Muni says it is worth, its tax, and what similar ones are worth in each neighborhood.</p>}
