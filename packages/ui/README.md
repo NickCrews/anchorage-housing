@@ -45,6 +45,14 @@ the one under it, and the page beneath keeps its filters.
 records that field of that record links to. A profile's "Open in table" links go
 there.
 
+## The logo
+
+`public/logo.svg` is the logo, in the header: a navy house with eaves, holding a
+ship's anchor. `public/favicon.svg` is the same with a heavier anchor, to stay
+clear at the size of a browser tab. `public/apple-touch-icon.png` is the logo on
+white, 180 pixels square, for phones' home screens; render it again when the
+logo changes.
+
 ## The method pages
 
 The pages under `/about/` that explain a method also open as a dialog over any
