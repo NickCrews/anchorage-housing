@@ -15,9 +15,9 @@ export const SAMPLE = {
 
 export const SAMPLED = SAMPLE.now.count + SAMPLE.earlier.count + SAMPLE.never.count;
 
-/** Rentals on Vrbo in and near Anchorage: the middle of the 1,150 to 1,200 its own pages give. */
+/** Listings on Vrbo in and near Anchorage: the middle of the 1,150 to 1,200 its own pages give. */
 export const VRBO_LISTINGS = 1175;
-/** Active Airbnb listings when the sample was read, and those of a whole home. Kept at that date to match the sample, so not a live count. */
+/** Active Airbnb listings when the sample was read, and those of a whole dwelling. Kept at that date to match the sample, so not a live count. */
 export const AIRBNB_LISTINGS = 2253;
 export const AIRBNB_WHOLE_HOMES = 1934;
 

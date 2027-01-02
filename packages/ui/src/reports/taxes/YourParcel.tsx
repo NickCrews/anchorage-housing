@@ -28,12 +28,12 @@ export const YourParcel: FC<{ year: number }> = ({ year }) => {
       info={
         <>
           <p>
-            Similar parcels are used for the same kind of thing, hold as many dwellings, are on a lot within {share(NEAR_LOT)} of the same size, and were built within {NEAR_YEARS} years. Condos have no lot to compare. The Muni doesn't publish floor area, so a similar parcel can hold a much larger or smaller home.
+            Similar parcels are used for the same kind of thing, hold as many dwellings, are on a lot within {share(NEAR_LOT)} of the same size, and were built within {NEAR_YEARS} years. Condos have no lot to compare. The Muni doesn't publish floor area, so a similar parcel can hold a much larger or smaller dwelling.
           </p>
           <p>If your home is appraised well above similar ones nearby, that can be right: it may be larger or newer inside. If you think it is wrong, you can appeal. The Muni mails each year's values in January, and the time to appeal is short.</p>
         </>
       }
-      answer={<p>Type the address of a home or any other <ParcelTip /> in the Muni to see what the Muni says it is worth, its tax, and what similar ones are worth in each neighborhood.</p>}
+      answer={<p>Type the address of a dwelling or any other <ParcelTip /> in the Muni to see what the Muni says it is worth, its tax, and what similar ones are worth in each neighborhood.</p>}
     >
       <div className="max-w-xl">
         <label className="text-sm">

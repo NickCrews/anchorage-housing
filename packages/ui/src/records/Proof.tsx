@@ -16,7 +16,7 @@ const RELATION: Record<string, string> = {
   member_of: 'is an owner of',
   trustee_of: 'is a trustee of',
   manages_for: 'is a manager of',
-  agent_for: 'is a manager of',
+  agent_for: 'is the registered agent of',
   associated_with: 'may be connected to',
 };
 

@@ -13,7 +13,7 @@ whole dwelling), `room_for_rent`, `for_sale`, `wanted_to_rent` or
 is our grouping of the post's words (`house`, `apartment`, `condo`, ...),
 a `_kind` because no source gives it, unlike Airbnb's building type. Not a
 dwelling: the same dwelling advertised twice is two offers.
-_Avoid_: listing (Airbnb's), ad, rental, unit, property
+_Avoid_: listing (a page where guests book stays), ad, rental, unit, property
 
 **Asking price**:
 A dollar amount an advertisement states: a rent, a sale price or a

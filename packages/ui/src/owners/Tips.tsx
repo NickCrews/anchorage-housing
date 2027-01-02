@@ -7,7 +7,7 @@ export const DwellingTip: FC<{ word?: string }> = ({ word = 'dwellings' }) => (
   <InfoTip
     label="Dwelling"
     word={word}
-    text="A dwelling is a house, apartment, cabin or accessory unit that could be rented long-term. We count each one once, however many listings it has, even if only a room in it is listed."
+    text="A dwelling is a house, apartment, cabin or accessory unit that someone could live in long term, with its own place to sleep, eat, cook and wash. We count each one once, however many listings it has, even if only a room in it is listed."
   />
 );
 
