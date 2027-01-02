@@ -20,7 +20,7 @@ import { PlaceList, RentMap } from './Places';
 const SECTIONS = [
   { id: 'size', name: 'Size' },
   { id: 'place', name: 'Neighborhood' },
-  { id: 'kind', name: 'Kind of home' },
+  { id: 'kind', name: 'Kind of dwelling' },
   { id: 'years', name: 'Over the years' },
   { id: 'ads', name: 'Every ad' },
 ];
@@ -40,7 +40,7 @@ export const RentPage: FC = () => {
       title="How much is rent?"
       intro={
         <>
-          What landlords ask for homes rented long-term in the Municipality of Anchorage, from advertisements on Facebook, next to the rents the U.S. Department of Housing and Urban Development (HUD) sets for its programs. No public record shows what
+          What landlords ask for dwellings rented long-term in the Municipality of Anchorage, from advertisements on Facebook, next to the rents the U.S. Department of Housing and Urban Development (HUD) sets for its programs. No public record shows what
           tenants pay.
         </>
       }
@@ -62,13 +62,13 @@ const Figures: FC<{ homes: Ad[]; rooms: Ad[]; fmr: FmrRow[]; posts: AdPost[] }> 
   return (
     <>
       <Stats>
-        <Stat value={money(all.middle)} label="a month, the middle rent asked for a whole home" note={`From ${adCount(homes.length)}`} />
-        <Stat value={`${money(all.low)}–${money(all.high)}`} label="a month for the middle half of homes" />
+        <Stat value={money(all.middle)} label="a month, the middle rent asked for a whole dwelling" note={`From ${adCount(homes.length)}`} />
+        <Stat value={`${money(all.low)}–${money(all.high)}`} label="a month for the middle half of dwellings" />
         {two.length >= FEWEST && <Stat value={money(middleRent(two))} label="a month, the middle rent asked for 2 bedrooms" />}
         {rooms.length >= FEWEST && <Stat value={money(middleRent(rooms))} label="a month, the middle rent asked for a room" note={`From ${adCount(rooms.length)}`} />}
       </Stats>
       <p className="text-muted-foreground mt-6 max-w-3xl text-sm leading-relaxed">
-        These are asking rents, and what a tenant signs for can differ. Some include utilities and some don't. A home posted again counts once, as far as we can tell, at its latest rent.{' '}
+        These are asking rents, and what a tenant signs for can differ. Some include utilities and some don't. A dwelling posted again counts once, as far as we can tell, at its latest rent.{' '}
         <MethodLink method="ads">How we collect the ads</MethodLink>, and <MethodLink method="prices">an estimate for any address</MethodLink>.{' '}
         <InfoDialog title="What to know about these rents" className="-my-2 align-middle">
           <LeftOut />
@@ -101,7 +101,7 @@ const Size: FC<{ ads: Ad[]; fmr: FmrRow[] }> = ({ ads, fmr }) => {
         <>
           <p>The number of bedrooms is what the advertisement says. Those that don't say are left out here, as are sizes with fewer than {FEWEST} ads.</p>
           <p>
-            HUD's Fair Market Rent is its estimate of what a renter who moved in recently pays for a home of standard quality, with utilities. It is set so that 40% of such rents are lower and 60% are higher, so the middle rent should be somewhat above it. Many asking rents
+            HUD's Fair Market Rent is its estimate of what a renter who moved in recently pays for a dwelling of standard quality, with utilities. It is set so that 40% of such rents are lower and 60% are higher, so the middle rent should be somewhat above it. Many asking rents
             leave out utilities, which makes them look lower beside it than they are.
           </p>
         </>
@@ -161,7 +161,7 @@ const Relative: FC<{ title: string; kinds: Kind[]; note?: ReactNode }> = ({ titl
 
 const SameSize: FC = () => (
   <p>
-    A place with larger homes has higher rents, whatever else is true of it. So we divide each rent by the middle rent asked across the Muni for the same number of bedrooms, and show the middle of those. Only bedrooms are evened out, not the age, condition or square feet.
+    A place with larger dwellings has higher rents, whatever else is true of it. So we divide each rent by the middle rent asked across the Muni for the same number of bedrooms, and show the middle of those. Only bedrooms are evened out, not the age, condition or square feet.
   </p>
 );
 
@@ -219,7 +219,7 @@ const Kinds: FC<{ homes: Ad[] }> = ({ homes }) => {
       info={
         <>
           <SameSize />
-          <p>These are differences between groups, not effects. Homes with utilities included may differ in other ways that change the rent, for example, such as the kind of building.</p>
+          <p>These are differences between groups, not effects. Dwellings with utilities included may differ in other ways that change the rent, for example, such as the kind of building.</p>
         </>
       }
       answer={
@@ -293,13 +293,13 @@ const LeftOut: FC = () => (
         <b>Current tenants.</b> People who have not moved lately often pay less than a new tenant is asked.
       </li>
       <li>
-        <b>Other advertisements.</b> Large landlords and property managers advertise on their own sites or elsewhere, and some homes are rented by word of mouth.
+        <b>Other advertisements.</b> Large landlords and property managers advertise on their own sites or elsewhere, and some dwellings are rented by word of mouth.
       </li>
       <li>
-        <b>Condition.</b> The posts rarely say whether a home is new or worn in a way we can count.
+        <b>Condition.</b> The posts rarely say whether a dwelling is new or worn in a way we can count.
       </li>
       <li>
-        <b>Repeats we miss.</b> Ads in one neighborhood with the same rent, size and building count once. The same home can still count twice if its ads differ in those, or name no neighborhood.
+        <b>Repeats we miss.</b> Ads in one neighborhood with the same rent, size and building count once. The same dwelling can still count twice if its ads differ in those, or name no neighborhood.
       </li>
       <li>
         <b>Mistakes in reading.</b> An AI model reads the posts, and misreads a few. Some ads may be scams, with rents too low to be true.

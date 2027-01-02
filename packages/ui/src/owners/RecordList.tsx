@@ -31,10 +31,10 @@ const evidence: Column = {
 };
 
 const PEOPLE_COLUMNS: Column[] = [
-  { key: 'label', label: 'Name', kind: 'text', width: 260, help: "An owner's name as the Muni's property records spell it, or a host's or co-host's name on Airbnb." },
+  { key: 'label', label: 'Name', kind: 'text', width: 260, help: "An owner's name as the Muni's parcel records spell it, or a host's or co-host's name on Airbnb." },
   {
     key: 'sort', label: 'Sort of owner', kind: 'tag', width: 190, values: Object.keys(SORT), names: SORT,
-    help: "Whose name their listed dwellings are in. A company counts as its people if its State filing names one to four people and no other organization, and says one of them owns it, or if we joined it to a person's own property. Someone who owns none runs dwellings for others, or is an owner we could not match.",
+    help: "Whose name their listed dwellings are in. A company counts as its people if its State filing names one to four people and no other organization, and says one of them owns it, or if we joined it to a person's own parcel. Someone who owns none runs dwellings for others, or is an owner we could not match.",
   },
   {
     key: 'place', label: 'Lives or is based', kind: 'tag', width: 210, values: Object.keys(PLACE), names: PLACE,
@@ -47,7 +47,7 @@ const PEOPLE_COLUMNS: Column[] = [
   { key: 'host_ids', label: 'Hosts on Airbnb', kind: 'links', to: 'host', width: 220, help: 'The Airbnb accounts that host or co-host the dwellings they own, or an operator’s own accounts.', empty: 'No listed dwelling of theirs names a host.' },
   { key: 'company_people', label: 'People in the State filing', kind: 'text', width: 240, help: 'For a small company, everyone its filing with the State names.', empty: 'Only small companies have these here.' },
   { key: 'linked_ids', label: 'Matched to', kind: 'links', to: 'person_or_org', width: 300, help: 'The people, companies and trusts this name is matched to, by an AI reviewer or because it can be only one.', empty: 'Not matched to anyone yet.' },
-  { key: 'owner_names', label: 'All names on property records', kind: 'text', width: 320, help: 'Where one owner has several names on the records, such as their own and their company’s.', empty: 'The name shown first is the only one.' },
+  { key: 'owner_names', label: 'All names on parcel records', kind: 'text', width: 320, help: 'Where one owner has several names on the records, such as their own and their company’s.', empty: 'The name shown first is the only one.' },
 ];
 
 const PEOPLE: Source = {
@@ -70,7 +70,7 @@ const SOURCES: Record<List['of'], { source: Source; columns?: string[]; hint: st
       columns: [
         ...RECORD_SOURCES.dwelling.columns,
         {
-          key: 'place', label: 'Owner lives or is based', kind: 'tag', width: 210, values: Object.keys(PLACE), names: { ...PLACE, property: 'On the property', muni: 'Elsewhere in the Muni' },
+          key: 'place', label: 'Owner lives or is based', kind: 'tag', width: 210, values: Object.keys(PLACE), names: { ...PLACE, property: 'On the parcel', muni: 'Elsewhere in the Muni' },
           help: 'This is our best estimate from public records, and it can be wrong.',
         },
         evidence,
@@ -89,7 +89,7 @@ const SOURCES: Record<List['of'], { source: Source; columns?: string[]; hint: st
     columns: ['label', 'host_id', 'cohost_ids', 'dwelling_ids', 'owned_by', 'listing_kind', 'bedrooms', 'registration', 'url'],
     hint: 'Click a row to open the listing.',
   },
-  person: { source: PEOPLE, hint: "Click a row to open an owner's property record or a host's profile, or a badge to open what it names." },
+  person: { source: PEOPLE, hint: "Click a row to open an owner's parcel record or a host's profile, or a badge to open what it names." },
   ad: { source: RENT_ADS, columns: ['label', 'rent', 'offer', 'building_kind', 'bedrooms', 'bathrooms', 'sqft', 'community_council', 'parcel_id', 'posted_on', 'url'], hint: 'The last column opens the post on Facebook.' },
 };
 

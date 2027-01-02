@@ -76,7 +76,7 @@ describe('classify', () => {
     );
     expect(ids(c)).toEqual(['STR20260002']);
     expect(c.best?.registration_id).toBe('STR20260002');
-    expect(c.best?.reasons).toEqual(['Other public records fit this host or property']);
+    expect(c.best?.reasons).toEqual(['Other public records fit this host or dwelling']);
   });
 
   it('puts the strongest match first, then ids no listing shows', () => {
