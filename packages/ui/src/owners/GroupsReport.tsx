@@ -1,16 +1,17 @@
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@sqlrooms/ui';
-import { useNavigate } from '@tanstack/react-router';
 import { createContext, useCallback, useContext, useMemo, useState, type CSSProperties, type FC, type ReactNode } from 'react';
 
 import { InfoTip } from '../components/InfoTip';
 import { Loading } from '../components/Loading';
 import { Estimated } from '../estimates/Estimated';
 import { int, pct1 } from '../format';
+import { AreaPicker, useSetPicks } from '../reports/AreaPicker';
+import { picksOf, type GroupsSearch } from '../reports/areas';
 import { SERIES_COLORS } from '../reports/colors';
 import type { OWNERS_REPORT_PAGE, RULES_REPORT_PAGE } from '../reports/paths';
 import { SiteHeader } from '../site/SiteHeader';
 import * as explain from './explain';
-import { ALL, type Data, type Dwelling, FEWEST, formatPick, type Group, groupFor, KINDS, LARGE_AREAS, neighborhoods, parsePick, type Pick } from './figures';
+import { ALL, type Data, type Dwelling, FEWEST, type Group, groupFor, neighborhoods, pick, type Pick } from './figures';
 import { useOwners } from './useOwners';
 import { InfoDialog } from '../components/InfoDialog';
 import { MethodDialog } from './Method';
@@ -19,23 +20,14 @@ import { SectionBar } from '../components/SectionBar';
 import { DwellingTip, PeopleTip } from './Tips';
 
 /**
- * What the pages that compare groups of dwellings are made of. Each group has a
- * column, with its controls at the top, and each measure is a row, so one
+ * What the pages that compare groups of dwellings are made of. Each group from the
+ * `AreaPicker` has a column, and each measure is a row, so one
  * measure reads straight across the groups. Every figure is counted from the
  * `who_*` tables (`queries/owners.ts`), and a click opens the records it counts
  * (`RecordList.tsx`).
  */
 
-/** The groups in the URL, as `area` or `area~kind`, with commas between. */
-export interface GroupsSearch {
-  groups?: string;
-}
-export const validateGroupsSearch = (search: Record<string, unknown>): GroupsSearch => (typeof search.groups === 'string' ? { groups: search.groups } : {});
-
-export const pick = (area: string, kind = ALL): Pick => ({ area, kind });
 const START = [pick(ALL), pick('Downtown'), pick('Girdwood')];
-/** What a new column shows: the first of these with no column yet. */
-const NEXT = [pick(ALL), pick('Downtown'), pick('Girdwood'), pick('Spenard'), pick('South Addition')];
 
 /** Comparisons to pick in one step, in place of the columns there are. */
 const PRESETS: { name: string; picks: Pick[] }[] = [
@@ -44,8 +36,6 @@ const PRESETS: { name: string; picks: Pick[] }[] = [
   { name: 'Top and bottom half of earners', picks: [pick(ALL, 'top-half'), pick(ALL, 'bottom-half')] },
   { name: 'Listed whole or by the room', picks: [pick(ALL, 'whole'), pick(ALL, 'rooms')] },
 ];
-
-const toSearch = (picks: Pick[]): GroupsSearch => ({ groups: picks.map(formatPick).join(',') });
 
 export const share = (n: number, of: number) => (of ? pct1(n / of) : '—');
 
@@ -95,24 +85,19 @@ export const WHOLE: Record<explain.Grain, Whole> = {
 };
 
 /**
- * Rows of measures, lined up under the groups' controls. On a phone a row's name goes above its figures.
+ * Rows of measures, with a column for each group. On a phone a row's name goes above its figures.
  * `whole` heads the rows with what their shares are of, and how many of those each group has.
  */
 export const Rows: FC<{ name: string; whole?: Whole; children: ReactNode }> = ({ name, whole, children }) => (
   <div role="table" aria-label={name} className={gridClass} style={gridStyle(useContext(Groups).length)}>
-    <div role="row" className={whole ? 'contents' : 'sr-only'}>
-      <span role="columnheader" className={whole && 'text-muted-foreground col-span-full pb-1 text-xs font-medium sm:col-span-1 sm:border-b sm:py-2'}>
-        {whole?.label ?? 'Measure'}
+    <div role="row" className="contents">
+      <span role="columnheader" className={whole ? 'text-muted-foreground col-span-full pb-1 text-xs font-medium sm:col-span-1 sm:self-end sm:py-2' : 'sr-only sm:not-sr-only'}>
+        {whole?.label ?? <span className="sr-only">Measure</span>}
       </span>
       {useContext(Groups).map((g, i) => (
-        <span key={i} role="columnheader" className={whole && 'text-muted-foreground min-w-0 border-b px-2 py-2 text-xs font-medium tabular-nums sm:px-3'} style={whole && tint(i)}>
-          <span className="sr-only">{g.label} </span>
-          {whole &&
-            (isSmall(g) ? (
-              '—'
-            ) : (
-              <WholeTip whole={whole} group={g} />
-            ))}
+        <span key={i} role="columnheader" className="text-muted-foreground min-w-0 border-t-4 border-b px-2 py-2 text-xs font-medium tabular-nums sm:px-3" style={{ ...tint(i), borderTopColor: SERIES_COLORS[i] }}>
+          <span className="text-foreground block">{g.label}</span>
+          {whole && (isSmall(g) ? '—' : <WholeTip whole={whole} group={g} />)}
         </span>
       ))}
     </div>
@@ -219,52 +204,6 @@ export const SmallGroups: FC = () => {
   ) : null;
 };
 
-const selectClass = 'bg-background h-8 w-full min-w-0 rounded-md border px-1 text-xs sm:px-2 sm:text-sm';
-
-/** The top of a column: the two choices that make its group, where and which dwellings there. */
-const ColumnControls: FC<{ column: number; value: Pick; places: string[]; onPick: (pick: Pick) => void; onRemove?: () => void }> = ({ column, value, places, onPick, onRemove }) => (
-  <fieldset className="min-w-0 space-y-1 rounded-t-md border-t-4 p-1.5 sm:p-2" style={{ ...tint(column), borderColor: SERIES_COLORS[column] }}>
-    <legend className="sr-only">Group {column + 1}</legend>
-    <div className="flex flex-col-reverse items-end sm:flex-row sm:items-center sm:gap-1">
-      <select aria-label={`Group ${column + 1}: where`} className={`${selectClass} font-medium`} value={value.area} onChange={(e) => onPick({ ...value, area: e.target.value })}>
-        {LARGE_AREAS.map((a) => (
-          <option key={a.id} value={a.id}>
-            {a.label}
-          </option>
-        ))}
-        <optgroup label="Neighborhoods (community councils)">
-          {/* One from the URL that has too few dwellings to be offered. */}
-          {!places.includes(value.area) && !LARGE_AREAS.some((a) => a.id === value.area) && <option>{value.area}</option>}
-          {places.map((p) => (
-            <option key={p}>{p}</option>
-          ))}
-        </optgroup>
-      </select>
-      {onRemove && (
-        <button type="button" aria-label={`Remove group ${column + 1}`} title="Remove this group" onClick={onRemove} className="text-muted-foreground hover:text-foreground h-5 shrink-0 px-2 text-lg leading-none sm:h-8 sm:px-1">
-          ×
-        </button>
-      )}
-    </div>
-    <select aria-label={`Group ${column + 1}: which dwellings`} className={selectClass} value={value.kind} onChange={(e) => onPick({ ...value, kind: e.target.value })}>
-      {KINDS.map(({ group, kinds }) => {
-        const options = kinds.map((k) => (
-          <option key={k.id} value={k.id}>
-            {k.label}
-          </option>
-        ));
-        return group ? (
-          <optgroup key={group} label={group}>
-            {options}
-          </optgroup>
-        ) : (
-          options
-        );
-      })}
-    </select>
-  </fieldset>
-);
-
 /** How a group's dwellings are chosen, and the people who come with them. */
 const GroupsMade: FC = () => (
   <ul className="list-disc space-y-1.5 pl-5">
@@ -283,31 +222,19 @@ const GroupsMade: FC = () => (
 );
 
 /** The controls that stay on top, and the figures under them. */
-const Columns: FC<{ page: GroupsPage; data: Data; picks: Pick[]; sections?: SectionName[]; children: ReactNode }> = ({ page, data, picks, sections, children }) => {
-  const navigate = useNavigate();
-  const places = useMemo(() => neighborhoods(data), [data]);
-  const key = picks.map(formatPick).join(',');
-  const groups = useMemo(() => key.split(',').map((text) => groupFor(data, parsePick(text)!)), [data, key]);
-  const go = (next: Pick[]) => void navigate({ to: page, search: toSearch(next), replace: true, resetScroll: false });
-  const next = NEXT.find((n) => !picks.some((p) => formatPick(p) === formatPick(n))) ?? NEXT[0]!;
+const Columns: FC<{ page: GroupsPage; data: Data; search: GroupsSearch; sections?: SectionName[]; children: ReactNode }> = ({ page, data, search, sections, children }) => {
+  const go = useSetPicks(page);
+  const offered = useMemo(() => neighborhoods(data), [data]);
+  const picks = useMemo(() => picksOf({ groups: search.groups }, [...data.stock.keys()].filter((c) => c !== null), START), [search.groups, data]);
+  const groups = useMemo(() => picks.map((p) => groupFor(data, p, picks[0]!.area)), [data, picks]);
   return (
     <Groups value={groups}>
       <div className="bg-background sticky top-0 z-30 mt-8 border-b pt-2 shadow-[0_4px_6px_-6px_rgb(0_0_0/0.3)]">
         {sections && <SectionBar sections={sections} />}
-        <div className={gridClass} style={gridStyle(picks.length)}>
-          <div className="col-span-full flex items-center gap-2 pb-1.5 sm:col-span-1 sm:flex-col sm:items-start sm:justify-center sm:gap-1 sm:pb-0">
-            <div className="flex items-center gap-1">
-              {picks.length < SERIES_COLORS.length && (
-                <button type="button" onClick={() => go([...picks, next])} className="hover:bg-muted h-8 rounded-md border px-3 text-sm font-medium">
-                  + Add group
-                </button>
-              )}
-              <InfoDialog title="How the groups are made">
-                <GroupsMade />
-              </InfoDialog>
-            </div>
+        <AreaPicker page={page} picks={picks} councils={offered} hasKinds>
+          <span className="flex items-center gap-1">
             <DropdownMenu>
-              <DropdownMenuTrigger className="hover:bg-muted h-8 rounded-md border px-3 text-sm font-medium">Presets ▾</DropdownMenuTrigger>
+              <DropdownMenuTrigger className="hover:bg-muted h-7 rounded-md border px-2">Presets ▾</DropdownMenuTrigger>
               <DropdownMenuContent align="start">
                 {PRESETS.map((preset) => (
                   <DropdownMenuItem key={preset.name} onSelect={() => go(preset.picks)}>
@@ -316,18 +243,11 @@ const Columns: FC<{ page: GroupsPage; data: Data; picks: Pick[]; sections?: Sect
                 ))}
               </DropdownMenuContent>
             </DropdownMenu>
-          </div>
-          {picks.map((value, i) => (
-            <ColumnControls
-              key={i}
-              column={i}
-              value={value}
-              places={places}
-              onPick={(p) => go(picks.with(i, p))}
-              onRemove={picks.length > 1 ? () => go(picks.toSpliced(i, 1)) : undefined}
-            />
-          ))}
-        </div>
+            <InfoDialog title="How the groups are made">
+              <GroupsMade />
+            </InfoDialog>
+          </span>
+        </AreaPicker>
       </div>
       {children}
     </Groups>
@@ -360,7 +280,6 @@ export const GroupsReport: FC<{
       {words}
     </button>
   );
-  const picks = (search.groups ?? '').split(',').flatMap((text) => parsePick(text) ?? []).slice(0, SERIES_COLORS.length);
   return (
     // `relative` keeps the `sr-only` table headers inside this scroll area, where they cannot stretch the document.
     <main className="bg-background relative h-full w-full overflow-y-auto">
@@ -373,7 +292,7 @@ export const GroupsReport: FC<{
         <p className="text-muted-foreground mt-5 max-w-3xl text-lg leading-relaxed">{intro(how)}</p>
         {data ? (
           <OpenList value={setList}>
-            <Columns page={page} data={data} picks={picks.length ? picks : START} sections={sections}>
+            <Columns page={page} data={data} search={search} sections={sections}>
               {children(data, how)}
             </Columns>
           </OpenList>

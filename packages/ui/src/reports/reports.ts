@@ -63,7 +63,7 @@ export const REPORTS: Report[] = [
   {
     page: ECONOMY_REPORT_PAGE,
     title: 'How do short-term rentals affect the economy?',
-    summary: 'How many guests they have room for, what guests spend on them, who that money goes to, the room tax it brings in, and how many dwellings are used.',
+    summary: 'How many guests they have room for, what guests pay, who that money goes to, and the room tax it brings in. For the Muni or any neighborhoods side by side.',
     preview: 'report-economy.jpg',
   },
   {

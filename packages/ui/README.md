@@ -190,6 +190,25 @@ Reports and method pages share the charts in `src/reports/charts.tsx`:
   all their dwellings.
 - The text of a mark is always shown. Its `note` has no room on a phone, so its `tip` says it too.
 
+## Groups
+
+Every report about places has one `AreaPicker` at its top (`src/reports/AreaPicker.tsx`) for the
+groups it shows: the first is what the report is about, and up to three more are set beside it. Don't
+give a section a picker of its own. A group is an area: the whole Muni, a larger part of it, a
+neighborhood, or the rest of the Muni outside the first. In the owners and rules reports it is also a kind of listed
+dwelling (`hasKinds`). The registrations report only filters, with `most={1}`.
+
+The URL keeps them, as in `?groups=Girdwood,rest` or `?groups=all~often,all~occasional` (`areas.ts`),
+the same for every report, so links between reports carry them. Pass them on with `searchOf`.
+
+- Sentences and the large figures are about the first group, by name, and then give the others' with `compared` and `beside`.
+- Bars and spreads have a mark for each group. What takes a chart of its own, such as months or bins, is an `EachArea`, or `Bins`.
+- A list of all the neighborhoods stays whole, with the groups' names in bold.
+- `compare.ts` sorts dwellings into the groups, and `cells.ts` adds up counts of parcels.
+- A group with fewer than `FEWEST` shows a dash, and one that is the report's subject says so in place of the figures.
+
+The tax incentive report has no picker: where its policy applies is one of the policy's own settings.
+
 ## The registrations report
 
 `/reports/registrations` lists the active listings whose registration does
@@ -246,10 +265,8 @@ rental is not in any record, so the reader sets it.
 
 Three reports cover every parcel in the Muni and not only the ones with a listing:
 the housing (`src/reports/housing/`), its owners (`src/reports/ownership/`) and the
-tax base (`src/reports/taxes/`). A reader picks an area at the top and up to three to
-compare it with, the rest of the Muni at first. The URL keeps them, as in
-`/reports/tax-base?area=Hillside&vs=Girdwood,all`, and links between the three carry them
-(`areas.ts`, `AreaPicker.tsx`).
+tax base (`src/reports/taxes/`). They share the
+[groups](#groups) at the top, which start as the whole Muni.
 
 They read the `stock_*` tables (`src/queries/stock.ts`). `stock_parcels` has a row for
 each parcel: what is on it, whom it belongs to, where the owner lives and what they
@@ -283,13 +300,11 @@ Tax rates are in `districts.ts`, by tax district, for `LEVY_YEAR` in
 ## The owners and operators report
 
 Who owns and who operates each dwelling with an active Airbnb listing, and where they
-live, for up to four groups of dwellings. Each
-group has a column and each measure a row. A group is an area and a kind of
-dwelling, such as those booked often (`KINDS` in `figures.ts`), and the URL keeps
-them in `groups`. A group
+live, for up to four [groups](#groups) of dwellings. Each
+group has a column and each measure a row. The kinds of dwelling are `KINDS` in `figures.ts`. A group
 with fewer than `FEWEST` known owners' dwellings is not shown.
 
-Right under the groups' controls, with no title of its own, the page counts **dwellings** with an active listing, as a share of every
+Right under the picker, with no title of its own, the page counts **dwellings** with an active listing, as a share of every
 dwelling in the area, and the **people and companies** who own or run them. It says how
 many of those people live in the Muni. Then come three chapters, one for each grain of the data:
 dwellings, owners and operators. A chapter asks the same kinds of question of its

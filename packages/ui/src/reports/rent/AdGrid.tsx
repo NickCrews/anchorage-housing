@@ -4,18 +4,15 @@ import { money } from '../../format';
 import { BLUE } from '../colors';
 import { quantile } from '../dwellings';
 import { OpenList } from '../lists';
-import { scaleTo } from '../scale';
 import { gridOf, ROOM, type Ad } from './figures';
 import { adCount } from './words';
 
 /** A size under the heading “Bedrooms”. */
 const shortSize = (size: string) => (size === ROOM ? 'Room only' : size.replace(/ bedrooms?$/, ''));
 
-/** Every ad as a dot, by bedrooms and kind of building, on one scale of rent. A cell opens its ads. */
-export const AdGrid: FC<{ ads: Ad[]; place: string }> = ({ ads, place }) => {
+/** Every ad as a dot, by bedrooms and kind of building, on a scale of rent that ends at `top`. A cell opens its ads. */
+export const AdGrid: FC<{ ads: Ad[]; top: number; place: string }> = ({ ads, top, place }) => {
   const { columns, rows } = useMemo(() => gridOf(ads), [ads]);
-  // A few very high rents would squeeze the rest together, so they sit at the end.
-  const { top } = scaleTo(Math.max(1, quantile(ads.map((a) => a.rent), 0.98)));
   return (
     <figure>
       <div className="overflow-x-auto">

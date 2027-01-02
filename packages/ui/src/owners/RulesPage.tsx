@@ -4,7 +4,8 @@ import { useMemo, type FC } from 'react';
 import { OWNERS_REPORT_PAGE, RULES_REPORT_PAGE } from '../reports/paths';
 import * as explain from './explain';
 import { type Data, peopleOf, rules } from './figures';
-import { counted, dwellingList, GroupsReport, type GroupsSearch, Name, Row, Rows, Share, SmallGroups, WHOLE } from './GroupsReport';
+import { counted, dwellingList, GroupsReport, Name, Row, Rows, Share, SmallGroups, WHOLE } from './GroupsReport';
+import type { GroupsSearch } from '../reports/areas';
 import { InfoDialog } from '../components/InfoDialog';
 import { DwellingTip, Example } from './Tips';
 

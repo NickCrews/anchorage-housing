@@ -5,15 +5,21 @@ import { Slider } from '../../components/Slider';
 import { Estimated, YourAssumptions } from '../../estimates/Estimated';
 import { int, money, monthLabel, monthName, pct1 } from '../../format';
 import { MethodLink } from '../../methods/MethodLink';
-import { ALL, FEWEST, inArea, LARGE_AREAS, neighborhoods, type OperatedBy, type Place, type Sort } from '../../owners/figures';
+import { FEWEST, LARGE_AREAS, type OperatedBy, type Place, type Sort } from '../../owners/figures';
 import { DwellingTip } from '../../owners/Tips';
+import { AreaPicker, picksIn } from '../AreaPicker';
+import { namesOf, type Area, type Areas, type GroupsSearch } from '../areas';
+import { beside, compared } from '../cells';
 import { Bars, Columns, Split, Spreads, type Spread } from '../charts';
-import { BLUE, GREY, ORANGE } from '../colors';
+import { BLUE, GREY, ORANGE, SERIES_COLORS } from '../colors';
+import { inAreas, kindsIn, narrowed, type Group } from '../compare';
+import { Bins, EachArea } from '../EachArea';
 import { Covered } from '../Covered';
-import { binned, kindsOf, quantile, sizeOf, SIZES, spread, topShare, total, type Listed, type Listings } from '../dwellings';
-import { useDwellings, useMonths, useRents } from '../useDwellings';
+import { monthsOf, quantile, sizeOf, SIZES, spread, topShare, total, type Listed, type Listings } from '../dwellings';
+import { EARNINGS_REPORT_PAGE } from '../paths';
+import { scaleTo } from '../scale';
+import { useCouncilMonths, useDwellings, useListedAreas, useRents } from '../useDwellings';
 import { dwellingCount } from '../lists';
-import { MoneyMonths } from '../Months';
 import { Chart, Part, Report, Stat, Stats } from '../Report';
 
 const SECTIONS = [
@@ -25,10 +31,9 @@ const SECTIONS = [
 ];
 
 /** What the listed dwellings charge, how often they are booked, and what they earn. */
-export const EarningsPage: FC = () => {
+export const EarningsPage: FC<{ search: GroupsSearch }> = ({ search }) => {
   const { data, error } = useDwellings();
-  const [area, setArea] = useState(ALL);
-  const places = useMemo(() => (data ? neighborhoods(data.owners) : []), [data]);
+  const { areas, councils } = useListedAreas(search, data);
   return (
     <Report
       title="How much do short-term rentals earn?"
@@ -40,65 +45,78 @@ export const EarningsPage: FC = () => {
       }
       sections={SECTIONS}
       controls={
-        data && (
-          <div className="flex flex-wrap items-center gap-3 py-2 text-sm">
-            <Select
-              label="Area"
-              value={area}
-              options={[...LARGE_AREAS.map((a) => ({ value: a.id, label: a.label })), ...places.map((p) => ({ value: p, label: p }))]}
-              onChange={setArea}
-            />
-            <YourAssumptions />
-          </div>
-        )
+        <AreaPicker page={EARNINGS_REPORT_PAGE} picks={picksIn(areas)} councils={councils}>
+          <YourAssumptions />
+        </AreaPicker>
       }
       error={error}
     >
-      {data && <Figures data={data} area={area} />}
+      {data && <Figures data={data} areas={areas} />}
     </Report>
   );
 };
 
-const Figures: FC<{ data: Listings; area: string }> = ({ data, area }) => {
-  const has = useMemo(() => (area === ALL ? () => true : inArea(area)), [area]);
-  const all = useMemo(() => data.dwellings.filter((d) => has(d.council)), [data, has]);
-  const earners = useMemo(() => all.filter((d) => d.monthly !== null), [all]);
-  const months = useMonths(has);
-  if (earners.length < FEWEST) return <p className="mt-8">Too few dwellings have been listed there for long enough to say.</p>;
-  const middle = spread(monthlyOf(earners));
-  const inRange = (key: 'revenueLow' | 'revenueHigh') => quantile(earners.map((d) => (30 * d[key]) / d.nights), 0.5);
-  const prices = all.flatMap((d) => d.price ?? []);
+interface Props {
+  groups: Group<Listed>[];
+  areas: Areas;
+}
+
+/** What `of` makes of the areas compared, leaving out those with too little to say. */
+const theirs = <T,>(groups: Group<Listed>[], of: (items: Listed[]) => T): (T | null)[] => groups.slice(1).map(({ items }) => (items.length > 0 ? of(items) : null));
+
+const middleOf = (values: number[]) => quantile(values, 0.5);
+const pricesOf = (dwellings: Listed[]) => dwellings.flatMap((d) => d.price ?? []);
+const monthlyOf = (dwellings: Listed[]) => dwellings.flatMap((d) => d.monthly ?? []);
+const bookedOf = (dwellings: Listed[]) => total(dwellings, (d) => d.booked!) / dwellings.length;
+const offeredOf = (dwellings: Listed[]) => total(dwellings, (d) => d.offered!) / dwellings.length;
+
+const Figures: FC<{ data: Listings; areas: Areas }> = ({ data, areas }) => {
+  const { here, others } = areas;
+  const groups = useMemo(() => inAreas(data.dwellings, (d) => d.council, areas), [data, areas]);
+  const earners = useMemo(() => narrowed(groups, (d) => d.monthly !== null), [groups]);
+  const mine = earners[0]!.items;
+  if (mine.length === 0) return <p className="mt-8">Too few dwellings have been listed in {here.name} for long enough to say.</p>;
+  const middle = spread(monthlyOf(mine));
+  const inRange = (key: 'revenueLow' | 'revenueHigh') => middleOf(mine.map((d) => (30 * d[key]) / d.nights));
   return (
     <>
       <Stats>
-        <Stat value={money(middle.middle)} label={<><Estimated>estimated earnings</Estimated> in a month, for the middle dwelling</>} note={`Between ${money(inRange('revenueLow'))} and ${money(inRange('revenueHigh'))}`} />
-        <Stat value={`${money(middle.low)}–${money(middle.high)}`} label="a month for the middle half of dwellings" />
-        <Stat value={money(quantile(prices, 0.5))} label="a night, the middle price for a whole dwelling" note="Before fees and tax" />
-        <Stat value={pct1(total(earners, (d) => d.booked!) / earners.length)} label="of nights booked, on average" />
+        <Stat value={money(middle.middle)} label={<><Estimated>estimated earnings</Estimated> in a month, for the middle dwelling</>} note={beside(others, theirs(earners, (some) => money(middleOf(monthlyOf(some))))) ?? `Between ${money(inRange('revenueLow'))} and ${money(inRange('revenueHigh'))}`} />
+        <Stat
+          value={`${money(middle.low)}–${money(middle.high)}`}
+          label="a month for the middle half of dwellings"
+          note={beside(others, theirs(earners, (some) => {
+            const { low, high } = spread(monthlyOf(some));
+            return `${money(low)}–${money(high)}`;
+          }))}
+        />
+        <Stat value={money(middleOf(pricesOf(groups[0]!.items)))} label="a night, the middle price for a whole dwelling" note={beside(others, theirs(groups, (some) => money(middleOf(pricesOf(some))))) ?? 'Before fees and tax'} />
+        <Stat value={pct1(bookedOf(mine))} label="of nights booked, on average" note={beside(others, theirs(earners, (some) => pct1(bookedOf(some))))} />
       </Stats>
       <p className="text-muted-foreground mt-6 max-w-3xl text-sm leading-relaxed">
         <Covered /> Earnings are what guests pay for the nights, before Airbnb's cut and the owner's costs. They leave out cleaning fees. A month is 30 nights. This covers Airbnb alone, and we could not compare its prices or bookings with other sites: see <MethodLink method="coverage">what we miss</MethodLink>.
       </p>
-      <Prices dwellings={all} />
-      <Occupancy earners={earners} months={months} />
-      <Distribution earners={earners} months={months} />
-      <Rent dwellings={all} />
-      <Who earners={earners} />
+      <Prices groups={groups} areas={areas} />
+      <Occupancy groups={earners} areas={areas} />
+      <Distribution groups={earners} areas={areas} />
+      <Rent groups={groups} areas={areas} all={data.dwellings} />
+      <Who groups={earners} areas={areas} />
     </>
   );
 };
 
-const monthlyOf = (dwellings: Listed[]) => dwellings.flatMap((d) => d.monthly ?? []);
-
-const spreadOf = (values: number[], what: string, per: string): Spread => {
+/** The middle half of some dwellings' values. Null with too few. */
+const spreadOf = (area: Area, values: number[], what: string, per: string): Spread | null => {
+  if (values.length < FEWEST) return null;
   const { low, middle, high } = spread(values);
-  return { low, middle, high, text: money(middle), count: values.length, tip: `The middle one of ${dwellingCount(values.length)} ${what} ${money(middle)} ${per}. The middle half are between ${money(low)} and ${money(high)}.` };
+  return { low, middle, high, text: money(middle), count: values.length, tip: `In ${area.name}, the middle one of ${dwellingCount(values.length)} ${what} ${money(middle)} ${per}. The middle half are between ${money(low)} and ${money(high)}.` };
 };
 
-const Prices: FC<{ dwellings: Listed[] }> = ({ dwellings }) => {
-  const sizes = useMemo(() => kindsOf(dwellings.filter((d) => d.price !== null && d.bedrooms !== null), sizeOf, SIZES), [dwellings]);
+const Prices: FC<Props> = ({ groups, areas }) => {
+  const { here } = areas;
+  const sizes = useMemo(() => kindsIn(narrowed(groups, (d) => d.price !== null && d.bedrooms !== null), sizeOf, SIZES), [groups]);
   if (!sizes.length) return null;
-  const middleOf = (some: Listed[]) => quantile(some.map((d) => d.price!), 0.5);
+  const mine = sizes.filter((s) => s.sets[0]!.length >= FEWEST);
   return (
     <Part
       id="prices"
@@ -106,24 +124,32 @@ const Prices: FC<{ dwellings: Listed[] }> = ({ dwellings }) => {
       info={<p>We ask Airbnb for the price of a stay at each listing, and divide it by the nights. A dwelling's price is the middle of those over the months that have begun, and over its listings if it has several. A listing that rents out several dwellings together counts an equal part for each.</p>}
       answer={
         <p>
-          Bigger places ask more, but prices vary a lot within a size.{sizes.length > 1 && ` The middle one asks ${sizes.map((s) => `${money(middleOf(s.dwellings))} (${s.key.toLowerCase()})`).filter((_, i) => i === 0 || i === sizes.length - 1).join(' to ')}.`} Hosts set their own prices, and change them with the season and the day of the week.
+          Bigger places ask more, but prices vary a lot within a size.{mine.length > 1 && ` In ${here.name}, the middle one asks ${mine.map((s) => `${money(middleOf(pricesOf(s.sets[0]!)))} (${s.key.toLowerCase()})`).filter((_, i) => i === 0 || i === mine.length - 1).join(' to ')}.`} Hosts set their own prices, and change them with the season and the day of the week.
         </p>
       }
     >
       <Chart title="Price for a night in a whole dwelling, by size" note="Before the cleaning fee, Airbnb's fee and room tax.">
-        <Spreads format={(n) => money(n)} rows={sizes.map((s) => ({ key: s.key, name: s.key, dwellings: s.dwellings, marks: [spreadOf(s.dwellings.map((d) => d.price!), 'asks', 'a night')] }))} />
+        <Spreads format={(n) => money(n)} series={namesOf(areas)} rows={sizes.map((s) => ({ key: s.key, name: s.key, dwellings: s.sets[0], marks: s.sets.map((set, i) => spreadOf(groups[i]!.area, pricesOf(set), 'asks', 'a night')) }))} />
       </Chart>
     </Part>
   );
 };
 
-type Months = ReturnType<typeof useMonths>;
+/** How the average dwelling spends its nights, in the order shown. */
+const NIGHTS = [
+  { name: 'Guests', color: ORANGE, of: bookedOf },
+  { name: 'Open, but not booked', color: BLUE, of: (some: Listed[]) => offeredOf(some) - bookedOf(some) },
+  { name: 'Closed by the host', color: GREY, of: (some: Listed[]) => 1 - offeredOf(some) },
+];
 
-const Occupancy: FC<{ earners: Listed[]; months: Months }> = ({ earners, months }) => {
-  const booked = total(earners, (d) => d.booked!) / earners.length;
-  const offered = total(earners, (d) => d.offered!) / earners.length;
-  const bins = binned(earners, (d) => d.booked!, { from: 0, step: 0.1, bins: 10 });
-  const half = earners.filter((d) => d.booked! >= 0.5).length;
+const Occupancy: FC<Props> = ({ groups, areas }) => {
+  const { here, others } = areas;
+  const councilMonths = useCouncilMonths();
+  const months = useMemo(() => groups.map(({ area, items }) => (items.length > 0 ? monthsOf(councilMonths.filter((m) => area.has(m.council))) : [])), [groups, councilMonths]);
+  const mine = groups[0]!.items;
+  const booked = bookedOf(mine);
+  const halfOf = (some: Listed[]) => some.filter((d) => d.booked! >= 0.5).length / some.length;
+  const most = scaleTo(Math.max(0.01, ...months.flat().map((m) => m.booked / m.nights))).top;
   return (
     <Part
       id="occupancy"
@@ -135,41 +161,47 @@ const Occupancy: FC<{ earners: Listed[]; months: Months }> = ({ earners, months 
       }
       answer={
         <p>
-          The average dwelling has guests on {pct1(booked)} of nights. Many hosts open only some nights: of those open or booked, {pct1(booked / offered)} have guests. {pct1(half / earners.length)} of dwellings have guests on at least half of all nights.
+          The average dwelling in {here.name} has guests on {pct1(booked)} of nights.{compared(others, theirs(groups, (some) => pct1(bookedOf(some))))} Many hosts open only some nights: of those open or booked in {here.name}, {pct1(booked / offeredOf(mine))} have guests. {pct1(halfOf(mine))} of dwellings there have guests on at least half of all nights.
         </p>
       }
     >
-      <Chart title="How the average dwelling spends its nights" note={<Covered />}>
-        <Split
-          parts={[
-            { name: 'Guests', share: booked, color: ORANGE },
-            { name: 'Open, but not booked', share: offered - booked, color: BLUE },
-            { name: 'Closed by the host', share: 1 - offered, color: GREY },
-          ]}
-        />
-      </Chart>
-      <div className="grid gap-8 md:grid-cols-2">
-        <Chart title="Dwellings by the share of their nights booked">
-          <Columns
-            name="Dwellings by the share of their nights booked"
-            format={int}
-            columns={bins.map(({ at, items }) => ({ key: at, value: items.length, label: pct1(at), title: `${pct1(at)} to ${pct1(at + 0.1)} of nights`, lines: `${dwellingCount(items.length)} had guests that often.`, dwellings: items }))}
+      <Chart title="How the average dwelling spends its nights">
+        {others.length === 0 ? (
+          <Split parts={NIGHTS.map(({ name, color, of }) => ({ name, color, share: of(mine) }))} />
+        ) : (
+          <Bars
+            max={1}
+            series={namesOf(areas)}
+            rows={NIGHTS.map(({ name, of }) => ({ key: name, name, marks: groups.map(({ area, items }) => (items.length === 0 ? null : { value: of(items), text: pct1(of(items)), tip: `In ${area.name}, this is ${pct1(of(items))} of the average dwelling's nights.` })) }))}
           />
+        )}
+      </Chart>
+      <div className={others.length === 0 ? 'grid gap-8 md:grid-cols-2' : 'space-y-8'}>
+        <Chart title={others.length === 0 ? 'Dwellings by the share of their nights booked' : 'Share of dwellings, by the share of their nights booked'}>
+          <Bins name="Dwellings by the share of their nights booked" groups={groups} value={(d) => d.booked!} bins={{ from: 0, step: 0.1, bins: 10 }} label={(at, i) => (others.length === 0 || i % 2 === 0 ? pct1(at) : undefined)} title={(at) => `${pct1(at)} to ${pct1(at + 0.1)} of nights`} says="had guests that often" />
         </Chart>
         <Chart title="Share of nights booked, by month" note="Pale months are not over, and hold only the bookings made so far.">
-          <Columns
-            name="Share of nights booked, by month"
-            format={pct1}
-            columns={months.map((m) => ({
-              key: m.month,
-              value: m.booked / m.nights,
-              label: monthLabel(m.month),
-              title: monthName(m.month),
-              lines: `${pct1(m.booked / m.nights)} of nights ${m.finished ? 'had guests' : 'are booked so far'}.`,
-              faint: !m.finished,
-              color: ORANGE,
-            }))}
-          />
+          <EachArea areas={[here, ...others]}>
+            {(area, i) =>
+              months[i]!.length > 0 && (
+                <Columns
+                  name={`Share of nights booked, by month, in ${area.name}`}
+                  format={pct1}
+                  max={most}
+                  height={others.length > 0 ? 120 : undefined}
+                  columns={months[i]!.map((m) => ({
+                    key: m.month,
+                    value: m.booked / m.nights,
+                    label: monthLabel(m.month),
+                    title: monthName(m.month),
+                    lines: `${pct1(m.booked / m.nights)} of nights ${m.finished ? 'had guests' : 'are booked so far'}.`,
+                    faint: !m.finished,
+                    color: others.length > 0 ? SERIES_COLORS[i] : ORANGE,
+                  }))}
+                />
+              )
+            }
+          </EachArea>
         </Chart>
       </div>
     </Part>
@@ -179,10 +211,10 @@ const Occupancy: FC<{ earners: Listed[]; months: Months }> = ({ earners, months 
 const STEP = 500;
 const BINS = 17;
 
-const Distribution: FC<{ earners: Listed[]; months: Months }> = ({ earners, months }) => {
-  const bins = binned(earners, (d) => d.monthly!, { from: 0, step: STEP, bins: BINS });
-  const amounts = earners.map((d) => d.revenue);
-  const nothing = earners.filter((d) => d.monthly! < 100);
+const Distribution: FC<Props> = ({ groups, areas: { here, others } }) => {
+  const mine = groups[0]!.items;
+  const topOf = (some: Listed[]) => pct1(topShare(some.map((d) => d.revenue), 0.1));
+  const nothing = mine.filter((d) => d.monthly! < 100);
   return (
     <Part
       id="spread"
@@ -190,39 +222,37 @@ const Distribution: FC<{ earners: Listed[]; months: Months }> = ({ earners, mont
       info={<p>A dwelling listed twice counts once, with its listing that earned most, since both share the same nights. Rooms in one dwelling add up. A listing of several dwellings counts an equal part for each.</p>}
       answer={
         <p>
-          It varies widely. The tenth of dwellings that earn most take {pct1(topShare(amounts, 0.1))} of all the money, and the lower half take {pct1(1 - topShare(amounts, 0.5))}. {dwellingCount(nothing.length)}, or {pct1(nothing.length / earners.length)}, earned under $100 a month, mostly because
+          It varies widely. In {here.name}, the tenth of dwellings that earn most take {topOf(mine)} of all the money, and the lower half take {pct1(1 - topShare(mine.map((d) => d.revenue), 0.5))}.{compared(others, theirs(groups, topOf), 'the top tenth take')} {dwellingCount(nothing.length)} in {here.name}, or {pct1(nothing.length / mine.length)}, earned under $100 a month, mostly because
           they were closed or had no guests.
         </p>
       }
     >
-      <Chart title="Dwellings by what they earn in a month">
-        <Columns
+      <Chart title={others.length === 0 ? 'Dwellings by what they earn in a month' : 'Share of dwellings, by what they earn in a month'}>
+        <Bins
           name="Dwellings by what they earn in a month"
-          format={int}
-          columns={bins.map(({ at, items }, i) => ({
-            key: at,
-            value: items.length,
-            label: i === BINS - 1 ? `$${at / 1000}k+` : i % 4 === 0 ? (at === 0 ? '$0' : `$${at / 1000}k`) : undefined,
-            title: i === BINS - 1 ? `${money(at)} or more a month` : `${money(at)} to ${money(at + STEP)} a month`,
-            lines: `${dwellingCount(items.length)}, ${pct1(items.length / earners.length)} of them.`,
-            dwellings: items,
-          }))}
+          groups={groups}
+          value={(d) => d.monthly!}
+          bins={{ from: 0, step: STEP, bins: BINS }}
+          label={(at, i) => (i === BINS - 1 ? `$${at / 1000}k+` : i % 4 === 0 ? (at === 0 ? '$0' : `$${at / 1000}k`) : undefined)}
+          title={(at, i) => (i === BINS - 1 ? `${money(at)} or more a month` : `${money(at)} to ${money(at + STEP)} a month`)}
+          says="earned that much"
         />
-      </Chart>
-      <Chart title="What they all earn together, by month">
-        <MoneyMonths name="What they all earn together, by month" months={months} />
       </Chart>
     </Part>
   );
 };
 
-const Rent: FC<{ dwellings: Listed[] }> = ({ dwellings }) => {
+const Rent: FC<Props & { all: Listed[] }> = ({ groups, areas, all }) => {
+  const { here, others } = areas;
   const [cost, setCost] = useState(30);
-  const { rents, error } = useRents(dwellings);
-  const sizes = useMemo(() => (rents ? kindsOf(dwellings.filter((d) => d.monthly !== null && rents.has(d.id)), sizeOf, SIZES) : []), [dwellings, rents]);
+  const { rents, error } = useRents(all);
+  const both = useMemo(() => narrowed(groups, (d) => d.monthly !== null && rents?.has(d.id) === true), [groups, rents]);
+  const sizes = useMemo(() => kindsIn(both, sizeOf, SIZES), [both]);
+  const mine = both[0]!.items;
   const kept = (d: Listed) => d.monthly! * (1 - cost / 100);
-  const all = sizes.flatMap((s) => s.dwellings);
-  const more = all.filter((d) => kept(d) > rents!.get(d.id)!);
+  const rentOf = (d: Listed) => rents!.get(d.id)!;
+  const ahead = (some: Listed[]) => some.filter((d) => kept(d) > rentOf(d));
+  const aheadOf = (some: Listed[]) => pct1(ahead(some).length / some.length);
   return (
     <Part
       id="rent"
@@ -239,41 +269,64 @@ const Rent: FC<{ dwellings: Listed[] }> = ({ dwellings }) => {
         </>
       }
       answer={
-        all.length > 0 ? (
+        mine.length > 0 ? (
           <p>
-            If running one takes {cost}% of what guests pay, <b className="text-foreground font-medium">{pct1(more.length / all.length)}</b> of dwellings kept more than their estimated long-term rent. <Covered />
+            If running one takes {cost}% of what guests pay, <b className="text-foreground font-medium">{aheadOf(mine)}</b> of dwellings in {here.name} kept more than their estimated long-term rent.{compared(others, theirs(both, aheadOf))}
           </p>
         ) : (
-          <p>{error ?? (rents ? 'Too few dwellings there to say.' : 'Estimating rents…')}</p>
+          <p>{error ?? (rents ? `Too few dwellings in ${here.name} to say.` : 'Estimating rents…')}</p>
         )
       }
     >
-      {all.length > 0 && (
+      {sizes.length > 0 && (
         <>
           <div className="max-w-sm">
             <Slider label="Extra cost of running it, as a share of what guests pay" value={cost} min={0} max={60} unit="%" onChange={setCost} />
           </div>
-          <Chart title="What owners keep in a month after those costs, against long-term rent" note="Both sides are estimates. The rents are rough for any one dwelling, and better for a group.">
-            <Spreads
-              format={(n) => money(n)}
-              series={['What owners keep', 'Long-term rent']}
-              rows={sizes.map((s) => ({
-                key: s.key,
-                name: s.key,
-                dwellings: s.dwellings,
-                marks: [spreadOf(s.dwellings.map(kept), 'keeps', 'a month'), spreadOf(s.dwellings.map((d) => rents!.get(d.id)!), 'would rent for', 'a month')],
-              }))}
-            />
-          </Chart>
+          {others.length === 0 ? (
+            <Chart title="What owners keep in a month after those costs, against long-term rent" note="Both sides are estimates. The rents are rough for any one dwelling, and better for a group.">
+              <Spreads
+                format={(n) => money(n)}
+                series={['What owners keep', 'Long-term rent']}
+                rows={sizes.map((s) => ({
+                  key: s.key,
+                  name: s.key,
+                  dwellings: s.sets[0],
+                  marks: [spreadOf(here, s.sets[0]!.map(kept), 'keeps', 'a month'), spreadOf(here, s.sets[0]!.map(rentOf), 'would rent for', 'a month')],
+                }))}
+              />
+            </Chart>
+          ) : (
+            <Chart title="How much more the middle owner keeps in a month after those costs than long-term rent" note="Below zero, long-term rent is more. Both sides are estimates. The rents are rough for any one dwelling, and better for a group.">
+              <Bars
+                series={namesOf(areas)}
+                counted="dwellings"
+                rows={sizes.map((s) => ({
+                  key: s.key,
+                  name: s.key,
+                  dwellings: s.sets[0],
+                  marks: s.sets.map((set, i) => {
+                    if (set.length < FEWEST) return null;
+                    const more = middleOf(set.map((d) => kept(d) - rentOf(d)));
+                    return { value: more, text: `${more < 0 ? '−' : '+'}${money(Math.abs(more))}`, count: set.length, tip: `In ${groups[i]!.area.name}, the middle one of ${dwellingCount(set.length)} keeps ${money(Math.abs(more))} a month ${more < 0 ? 'less' : 'more'} than its long-term rent.` };
+                  }),
+                }))}
+              />
+            </Chart>
+          )}
           <Chart title="Share of dwellings that keep more than long-term rent">
             <Bars
               max={1}
               counted="dwellings"
-              rows={sizes.map((s) => {
-                const ahead = s.dwellings.filter((d) => kept(d) > rents!.get(d.id)!);
-                const share = ahead.length / s.dwellings.length;
-                return { key: s.key, name: s.key, marks: [{ value: share, text: pct1(share), count: s.dwellings.length, tip: `${int(ahead.length)} of ${int(s.dwellings.length)} keep more than their estimated long-term rent.` }], dwellings: ahead };
-              })}
+              series={namesOf(areas)}
+              rows={sizes.map((s) => ({
+                key: s.key,
+                name: s.key,
+                dwellings: ahead(s.sets[0]!),
+                marks: s.sets.map((set, i) =>
+                  set.length < FEWEST ? null : { value: ahead(set).length / set.length, text: aheadOf(set), count: set.length, tip: `In ${groups[i]!.area.name}, ${int(ahead(set).length)} of ${int(set.length)} keep more than their estimated long-term rent.` },
+                ),
+              }))}
             />
           </Chart>
         </>
@@ -298,14 +351,17 @@ const WAYS: { value: string; label: string; of: (d: Listed) => string | null; or
   { value: 'operator', label: 'Who runs it', of: (d) => RUN[d.operatedBy], order: Object.values(RUN) },
 ];
 
-const Who: FC<{ earners: Listed[] }> = ({ earners }) => {
+const Who: FC<Props> = ({ groups, areas }) => {
+  const { here, others } = areas;
   const [by, setBy] = useState('size');
-  const way = WAYS.find((w) => w.value === by)!;
+  // Neighborhoods are a way to group only one area that holds several. To set them side by side, the reader picks them at the top.
+  const ways = useMemo(() => WAYS.filter((w) => w.value !== 'council' || (others.length === 0 && LARGE_AREAS.some((a) => a.id === here.id))), [here, others]);
+  const way = ways.find((w) => w.value === by) ?? ways[0]!;
   const rows = useMemo(() => {
-    const kinds = kindsOf(earners, way.of, way.order).map((k) => ({ key: k.key, name: k.key, dwellings: k.dwellings, marks: [spreadOf(monthlyOf(k.dwellings), 'earns', 'a month')] as const }));
-    return way.order ? kinds : kinds.sort((a, b) => b.marks[0].middle - a.marks[0].middle);
-  }, [earners, way]);
-  const sorted = rows.toSorted((a, b) => b.marks[0].middle - a.marks[0].middle);
+    const kinds = kindsIn(groups, way.of, way.order).map((k) => ({ key: k.key, name: k.key, dwellings: k.sets[0], marks: k.sets.map((set, i) => spreadOf(groups[i]!.area, monthlyOf(set), 'earns', 'a month')) }));
+    return way.order ? kinds : kinds.sort((a, b) => (b.marks[0]?.middle ?? 0) - (a.marks[0]?.middle ?? 0));
+  }, [groups, way]);
+  const sorted = rows.flatMap(({ name, marks: [mark] }) => (mark ? [{ name, middle: mark.middle }] : [])).sort((a, b) => b.middle - a.middle);
   const [first, last] = [sorted[0], sorted.at(-1)];
   return (
     <Part
@@ -322,18 +378,18 @@ const Who: FC<{ earners: Listed[] }> = ({ earners }) => {
         last &&
         first !== last && (
           <p>
-            Sorted this way, the middle dwelling earns most under “{first.name}” ({money(first.marks[0].middle)} a month) and least under “{last.name}” ({money(last.marks[0].middle)}). Within any group, dwellings differ a lot.
+            Grouped this way, the middle dwelling in {here.name} earns most under “{first.name}” ({money(first.middle)} a month) and least under “{last.name}” ({money(last.middle)}). Within any group, dwellings differ a lot.
           </p>
         )
       }
     >
-      <Chart title="What dwellings earn in a month" note={<Covered />}>
+      <Chart title="What dwellings earn in a month">
         <div className="mb-4 text-sm">
-          <Select label="Compare by" value={by} options={WAYS.map(({ value, label }) => ({ value, label }))} onChange={setBy} />
+          <Select label="Group by" value={way.value} options={ways.map(({ value, label }) => ({ value, label }))} onChange={setBy} />
         </div>
-        <Spreads rows={rows} format={(n) => money(n)} />
+        <Spreads rows={rows} series={namesOf(areas)} format={(n) => money(n)} />
       </Chart>
-      <p className="text-muted-foreground text-xs">Click a row's figures to see its dwellings.</p>
+      <p className="text-muted-foreground text-xs">Click a row's figures to see its dwellings{others.length > 0 && ` in ${here.name}`}.</p>
     </Part>
   );
 };

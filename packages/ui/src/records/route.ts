@@ -95,17 +95,17 @@ export function useRoute(): Route {
 
 const currentRoute = (): Route => routeOf(history.location.pathname, validateSearch(parseSearch(history.location.search)));
 
-/** The same page with other records open. A page's own params stay, such as a report's groups, and its section stays in the hash. */
-function hrefHere(route: Route): string {
+/** The same page with other records open. A page's own params stay, such as a report's groups, and its section stays in the hash unless another is given. */
+function hrefHere(route: Route, hash = history.location.hash): string {
   const own = parseSearch(history.location.search);
   for (const key of ['open', 'from', 'via']) delete own[key];
-  return `${route.page}${stringifySearch({ ...own, ...searchOf(route) })}${history.location.hash}`;
+  return `${route.page}${stringifySearch({ ...own, ...searchOf(route) })}${hash}`;
 }
 const push = (route: Route) => history.push(hrefHere(route));
 const replace = (route: Route) => history.replace(hrefHere(route));
 
 /** Goes to the same page with `hash` at the end of its URL, for a page that keeps what it shows there. */
-export const pushHash = (hash: string): void => history.push(`${hrefOf(currentRoute())}${hash && `#${hash}`}`);
+export const pushHash = (hash: string): void => history.push(hrefHere(currentRoute(), hash && `#${hash}`));
 
 /** Open a record's dialog on top of the stack. */
 export function openRecord(to: LinkTarget, id: string): void {

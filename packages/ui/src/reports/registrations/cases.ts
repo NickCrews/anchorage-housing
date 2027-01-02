@@ -8,6 +8,7 @@ import {
   type SummaryRow,
 } from '@anchorage-housing/registration-problems/sql';
 import { useEffect, useState } from 'react';
+import type { Query } from '../../queries/database';
 import { queryRows } from '../../records/sql';
 
 /** Every case, what was left out, and the dates of the data. */
@@ -15,7 +16,11 @@ export interface Checked {
   cases: Case[];
   summary: SummaryRow;
   leftOut: LeftOutRow[];
+  /** The community council of each listing with a case. */
+  councils: Map<string, string | null>;
 }
+
+const COUNCILS_SQL: Query<{ id: string; council: string | null }> = `SELECT id, community_council AS council FROM listing_records WHERE is_active`;
 
 async function check(): Promise<Checked> {
   const rows = async <T>(sql: string) => (await queryRows(sql)) as T[];
@@ -24,6 +29,7 @@ async function check(): Promise<Checked> {
   return {
     cases: classifyAll(cases),
     summary: summary!,
+    councils: new Map((await rows<{ id: string; council: string | null }>(COUNCILS_SQL)).map((r) => [r.id, r.council])),
     leftOut: await rows<LeftOutRow>(LEFT_OUT_SQL),
   };
 }

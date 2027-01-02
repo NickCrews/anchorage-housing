@@ -6,8 +6,8 @@ import { int } from '../../format';
 import { ALL, FEWEST } from '../../owners/figures';
 import { DwellingTip } from '../../owners/Tips';
 import { holdingsSql, OWNER_CELLS_SQL, VOTER_CELLS_SQL, type Holding, type OwnerCell } from '../../queries/stock';
-import { AreaPicker, useAreas, useStock, useStocks } from '../AreaPicker';
-import { areaOf, namesOf, type Area, type Areas, type AreaSearch } from '../areas';
+import { AreaPicker, picksIn, useAreas, useStock, useStocks } from '../AreaPicker';
+import { areaOf, namesOf, type Area, type Areas, type GroupsSearch } from '../areas';
 import { beside, cellsIn, compared, councilsOf, ranked, rankOf, share, shareRows, sumBy, theirTexts, type AreaRow } from '../cells';
 import { Bars, type Bar, type BarRow } from '../charts';
 import { GREY } from '../colors';
@@ -34,7 +34,7 @@ const count = (c: OwnerCell) => c.dwellings;
 const NO_CELLS: OwnerCell[] = [];
 
 /** Who owns the housing, listed on Airbnb or not. */
-export const OwnershipPage: FC<{ search: AreaSearch }> = ({ search }) => {
+export const OwnershipPage: FC<{ search: GroupsSearch }> = ({ search }) => {
   const { rows: cells, error } = useStock(OWNER_CELLS_SQL);
   const councils = useMemo(() => councilsOf(cells.length ? cells : NO_CELLS, count), [cells]);
   const areas = useAreas(search, councils);
@@ -48,7 +48,7 @@ export const OwnershipPage: FC<{ search: AreaSearch }> = ({ search }) => {
       }
       sections={SECTIONS}
       loading="Matching every parcel with its owner"
-      controls={<AreaPicker page={OWNERSHIP_REPORT_PAGE} areas={areas} councils={councils} />}
+      controls={<AreaPicker page={OWNERSHIP_REPORT_PAGE} picks={picksIn(areas)} councils={councils} />}
       error={error}
     >
       {cells.length > 0 && <Figures cells={cells} areas={areas} />}

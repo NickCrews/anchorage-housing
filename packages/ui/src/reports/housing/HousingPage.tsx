@@ -17,8 +17,8 @@ import type { MapLayer } from '../../workspace/layerStyle';
 import { css, valueColor } from '../../workspace/palette';
 import { RECORD_SOURCES } from '../../workspace/sources';
 import { fixedView } from '../../workspace/view';
-import { AreaPicker, useAreas, useStock, useStocks } from '../AreaPicker';
-import { namesOf, type Area, type Areas, type AreaSearch } from '../areas';
+import { AreaPicker, picksIn, useAreas, useStock, useStocks } from '../AreaPicker';
+import { namesOf, searchOf, type Area, type Areas, type GroupsSearch } from '../areas';
 import { beside, cellsIn, compared, councilsOf, ranked, rankOf, share, shareRows } from '../cells';
 import { Bars, Key, Spreads, type Spread, type SpreadRow } from '../charts';
 import { quantile, SIZES, spread, total } from '../dwellings';
@@ -40,7 +40,7 @@ const count = (c: StockCell) => c.dwellings;
 const NO_CELLS: StockCell[] = [];
 
 /** What housing there is, whoever lives in it. */
-export const HousingPage: FC<{ search: AreaSearch }> = ({ search }) => {
+export const HousingPage: FC<{ search: GroupsSearch }> = ({ search }) => {
   const { rows: cells, error } = useStock(STOCK_CELLS_SQL);
   const councils = useMemo(() => councilsOf(cells.length ? cells : NO_CELLS, count), [cells]);
   const areas = useAreas(search, councils);
@@ -54,7 +54,7 @@ export const HousingPage: FC<{ search: AreaSearch }> = ({ search }) => {
       }
       sections={SECTIONS}
       loading="Counting every dwelling"
-      controls={<AreaPicker page={HOUSING_REPORT_PAGE} areas={areas} councils={councils} />}
+      controls={<AreaPicker page={HOUSING_REPORT_PAGE} picks={picksIn(areas)} councils={councils} />}
       error={error}
     >
       {cells.length > 0 && <Figures cells={cells} areas={areas} />}
@@ -257,7 +257,7 @@ const Value: FC<{ values: TypeValue[]; theirs: TypeValue[][]; areas: Areas }> = 
             </>
           )}
           {condo && ` The middle condo is appraised at ${money(condo.value, true)}.`} The report on{' '}
-          <Link to={TAX_REPORT_PAGE} search={{ area: here.id }} className="text-foreground underline underline-offset-2">
+          <Link to={TAX_REPORT_PAGE} search={searchOf(picksIn({ here, others }))} className="text-foreground underline underline-offset-2">
             the tax base
           </Link>{' '}
           explains why values differ, and how they have changed.

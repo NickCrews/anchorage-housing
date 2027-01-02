@@ -11,6 +11,9 @@ import { SiteHeader } from '../../site/SiteHeader';
 import { clearHovered, setHovered } from '../../workspace/hover';
 import { LayerMap } from '../../workspace/LayerMap';
 import { css } from '../../workspace/palette';
+import { ALL, pick } from '../../owners/figures';
+import { AreaPicker, useAreas } from '../AreaPicker';
+import type { GroupsSearch } from '../areas';
 import { REGISTRATIONS_REPORT_PAGE } from '../paths';
 import { REPORTS } from '../reports';
 import { AboutDialog } from './AboutDialog';
@@ -26,8 +29,11 @@ const close = () => pushHash('');
  * The listings whose registration needs checking, in a table and on a map.
  * The hash says which dialog is open: `#case-<listing id>` or `#about`.
  */
-export const RegistrationsPage: FC = () => {
+export const RegistrationsPage: FC<{ search: GroupsSearch }> = ({ search }) => {
   const { checked, error } = useChecked();
+  const councils = useMemo(() => [...new Set((checked?.cases ?? []).flatMap((c) => checked?.councils.get(c.listing_id) ?? []))], [checked]);
+  const { here } = useAreas(search);
+  const cases = useMemo(() => (checked?.cases ?? []).filter((c) => here.has(checked!.councils.get(c.listing_id) ?? null)), [checked, here]);
   const hash = useLocation({ select: (l) => l.hash });
   // A record opened from a case takes its place, and closing the record returns to the case.
   const covered = useRoute().open.length > 0;
@@ -50,7 +56,12 @@ export const RegistrationsPage: FC = () => {
       {error ? (
         <pre className="text-destructive p-4 text-xs whitespace-pre-wrap">{error}</pre>
       ) : checked ? (
-        <Cases cases={checked.cases} />
+        <>
+          <div className="border-b px-4 pt-2 lg:px-8">
+            <AreaPicker page={REGISTRATIONS_REPORT_PAGE} picks={[pick(here.id)]} councils={councils} most={1} />
+          </div>
+          <Cases cases={cases} place={here.id === ALL ? null : here.name} />
+        </>
       ) : (
         <Loading message="Comparing listings with registrations" />
       )}
@@ -60,9 +71,11 @@ export const RegistrationsPage: FC = () => {
   );
 };
 
-const Cases: FC<{ cases: Case[] }> = ({ cases }) => {
-  const [only, setOnly] = useState<Problem | null>(null);
+const Cases: FC<{ cases: Case[]; place: string | null }> = ({ cases, place }) => {
+  const [chosen, setOnly] = useState<Problem | null>(null);
   const kinds = useMemo(() => kindsOf(cases), [cases]);
+  // A kind chosen in one neighborhood may have no case in another.
+  const only = kinds.some((p) => p.key === chosen) ? chosen : null;
   const layers = useMemo(
     () =>
       kinds
@@ -79,7 +92,7 @@ const Cases: FC<{ cases: Case[] }> = ({ cases }) => {
   );
   const fit = useMemo(() => boundsOf(cases.map((c) => ({ id: c.listing_id, label: '', lng: c.listing_lng, lat: c.listing_lat })), PIN_OFFSET_METERS), [cases]);
   useEffect(() => () => clearHovered('table'), []);
-  if (cases.length === 0) return <p className="p-8 text-sm">Every listing matches the Muni's records, or the records explain why not.</p>;
+  if (cases.length === 0) return <p className="p-8 text-sm">Every listing{place && ` in ${place}`} matches the Muni's records, or the records explain why not.</p>;
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-y-auto lg:flex-row-reverse lg:overflow-visible">
       <div className="relative h-64 shrink-0 border-b lg:h-auto lg:flex-1 lg:border-b-0 lg:border-l">

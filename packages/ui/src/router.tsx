@@ -2,7 +2,6 @@ import { createRootRoute, createRoute, createRouter, Link, Outlet, redirect } fr
 import type { FC } from 'react';
 import { Explorer } from './explorer/Explorer';
 import { Linkage } from './linkage/Linkage';
-import { validateGroupsSearch } from './owners/GroupsReport';
 import { OwnersPage } from './owners/OwnersPage';
 import { RulesPage } from './owners/RulesPage';
 import { MethodPage } from './methods/MethodDialog';
@@ -10,7 +9,7 @@ import { METHODS } from './methods/methods';
 import { history, parseSearch, stringifySearch, validateSearch } from './records/route';
 import { EarningsPage } from './reports/earnings/EarningsPage';
 import { EconomyPage } from './reports/economy/EconomyPage';
-import { validateAreaSearch } from './reports/areas';
+import { validateGroupsSearch } from './reports/areas';
 import { HousingPage } from './reports/housing/HousingPage';
 import { OwnershipPage } from './reports/ownership/OwnershipPage';
 import {
@@ -88,7 +87,7 @@ const incentive = createRoute({
 const housing = createRoute({
   getParentRoute: () => root,
   path: HOUSING_REPORT_PAGE,
-  validateSearch: validateAreaSearch,
+  validateSearch: validateGroupsSearch,
   component: function Housing() {
     return <HousingPage search={housing.useSearch()} />;
   },
@@ -97,7 +96,7 @@ const housing = createRoute({
 const ownership = createRoute({
   getParentRoute: () => root,
   path: OWNERSHIP_REPORT_PAGE,
-  validateSearch: validateAreaSearch,
+  validateSearch: validateGroupsSearch,
   component: function Ownership() {
     return <OwnershipPage search={ownership.useSearch()} />;
   },
@@ -106,9 +105,54 @@ const ownership = createRoute({
 const taxes = createRoute({
   getParentRoute: () => root,
   path: TAX_REPORT_PAGE,
-  validateSearch: validateAreaSearch,
+  validateSearch: validateGroupsSearch,
   component: function Taxes() {
     return <TaxPage search={taxes.useSearch()} />;
+  },
+});
+
+const where = createRoute({
+  getParentRoute: () => root,
+  path: WHERE_REPORT_PAGE,
+  validateSearch: validateGroupsSearch,
+  component: function Where() {
+    return <WherePage search={where.useSearch()} />;
+  },
+});
+
+const earnings = createRoute({
+  getParentRoute: () => root,
+  path: EARNINGS_REPORT_PAGE,
+  validateSearch: validateGroupsSearch,
+  component: function Earnings() {
+    return <EarningsPage search={earnings.useSearch()} />;
+  },
+});
+
+const economy = createRoute({
+  getParentRoute: () => root,
+  path: ECONOMY_REPORT_PAGE,
+  validateSearch: validateGroupsSearch,
+  component: function Economy() {
+    return <EconomyPage search={economy.useSearch()} />;
+  },
+});
+
+const rent = createRoute({
+  getParentRoute: () => root,
+  path: RENT_REPORT_PAGE,
+  validateSearch: validateGroupsSearch,
+  component: function Rent() {
+    return <RentPage search={rent.useSearch()} />;
+  },
+});
+
+const registrations = createRoute({
+  getParentRoute: () => root,
+  path: REGISTRATIONS_REPORT_PAGE,
+  validateSearch: validateGroupsSearch,
+  component: function Registrations() {
+    return <RegistrationsPage search={registrations.useSearch()} />;
   },
 });
 
@@ -125,14 +169,14 @@ const routeTree = root.addChildren([
   housing,
   ownership,
   taxes,
-  createRoute({ getParentRoute: () => root, path: WHERE_REPORT_PAGE, component: WherePage }),
+  where,
   owners,
-  createRoute({ getParentRoute: () => root, path: EARNINGS_REPORT_PAGE, component: EarningsPage }),
-  createRoute({ getParentRoute: () => root, path: ECONOMY_REPORT_PAGE, component: EconomyPage }),
+  earnings,
+  economy,
   exampleRules,
   incentive,
-  createRoute({ getParentRoute: () => root, path: RENT_REPORT_PAGE, component: RentPage }),
-  createRoute({ getParentRoute: () => root, path: REGISTRATIONS_REPORT_PAGE, component: RegistrationsPage }),
+  rent,
+  registrations,
   ...['/admin', '/linkage'].map((path) =>
     createRoute({
       getParentRoute: () => root,

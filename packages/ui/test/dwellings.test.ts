@@ -9,7 +9,7 @@ import { councilMonthsSql, DWELLING_FACTS_SQL, dwellingEarningsSql, guestNightsS
 import { prepareNames } from '../src/queries/names';
 import { prepareOwners } from '../src/queries/owners';
 import { prepareRecords } from '../src/queries/records';
-import { binned, hasSummer, kindsOf, moneyBy, monthsOf, quantile, rentsOf, sizeOf, topShare, type Listed } from '../src/reports/dwellings';
+import { binned, hasSummer, kindsOf, monthsOf, quantile, rentsOf, sizeOf, topShare, type Listed } from '../src/reports/dwellings';
 import { scaleTo } from '../src/reports/scale';
 import { HOME_1, HOME_2, seedCity } from './city';
 import { day, openSite, type Site } from './site';
@@ -93,8 +93,10 @@ describe('nights and earnings', () => {
     const nights = await site.read(guestNightsSql('middle'));
     // twice: 1 for 4 guests. rooms: 1 at most, for 1 + 2. east and west: a half each, for 2.5 each.
     expect(nights).toEqual([
-      { night: day('2026-11-06'), past: true, dwellings: 3, capacity: 12 },
-      { night: day('2026-12-05'), past: false, dwellings: 3, capacity: 12 },
+      { council: 'Downtown', night: day('2026-11-06'), past: true, dwellings: 1, capacity: 4 },
+      { council: 'Spenard', night: day('2026-11-06'), past: true, dwellings: 2, capacity: 8 },
+      { council: 'Downtown', night: day('2026-12-05'), past: false, dwellings: 1, capacity: 4 },
+      { council: 'Spenard', night: day('2026-12-05'), past: false, dwellings: 2, capacity: 8 },
     ]);
   });
 
@@ -118,12 +120,11 @@ describe('sorting dwellings', () => {
     expect(kindsOf(all, (d) => d.type, ['Condo', 'Duplex']).map((k) => k.key)).toEqual(['Condo', 'Duplex']);
   });
 
-  it('finds quantiles, top shares and shares of the money', () => {
+  it('finds quantiles and top shares', () => {
     expect(quantile([4, 1, 3, 2], 0.5)).toBe(2.5);
     expect(quantile([], 0.5)).toBe(0);
     expect(topShare([10, 60, 20, 10], 0.25)).toBe(0.6);
     expect(topShare([0, 0], 0.5)).toBe(0);
-    expect(moneyBy([dwelling('a', { revenue: 30 }), dwelling('b', { revenue: 10, isWhole: false })], (d) => String(d.isWhole)).map((m) => [m.key, m.share])).toEqual([['true', 0.75], ['false', 0.25]]);
   });
 
   it('puts what is past the last bin in it', () => {

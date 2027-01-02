@@ -111,10 +111,10 @@ export const DWELLING_FACTS_SQL: Query<Facts> = `
     GROUP BY 1
   ) f ON f.dwelling_id = r.id`;
 
-/** Every dwelling of each type in the Muni, listed or not. A parcel's dwellings are of the parcel's type. */
-export const TYPE_DWELLINGS_SQL: Query<{ type: string | null; dwellings: number }> = `
-  SELECT ${DWELLING_TYPE} AS type, sum(d.dwellings)::INTEGER AS dwellings
-  FROM parcel_dwellings d JOIN property_parcels p USING (parcel_id) GROUP BY 1`;
+/** Every dwelling of each type in each community council, listed or not. A parcel's dwellings are of the parcel's type. */
+export const TYPE_DWELLINGS_SQL: Query<{ council: string | null; type: string | null; dwellings: number }> = `
+  SELECT p.community_council AS council, ${DWELLING_TYPE} AS type, sum(d.dwellings)::INTEGER AS dwellings
+  FROM parcel_dwellings d JOIN property_parcels p USING (parcel_id) GROUP BY ALL`;
 
 /** The share of listed nights with a guest, by day of the week, 0 for Sunday, over the nights on record. A dwelling listed twice counts for each listing. */
 export const weekdaysSql = (model: Model): Query<{ council: string | null; weekday: number; nights: number; booked: number }> => `
@@ -122,23 +122,30 @@ export const weekdaysSql = (model: Model): Query<{ council: string | null; weekd
   FROM who_listings w JOIN est_nights n ON n.listing_id::VARCHAR = w.listing_id
   WHERE n.is_past AND n.night_date >= ${FIRST_MONTH_SQL} GROUP BY ALL ORDER BY council, weekday`;
 
+export interface CouncilNight {
+  council: string | null;
+  night: number;
+  past: boolean;
+  dwellings: number;
+  capacity: number;
+}
 /**
- * Each night's dwellings with a guest, and how many guests those dwellings have
+ * Each night's dwellings with a guest in each community council, and how many guests those dwellings have
  * room for. A night in several listings of one dwelling counts once. Nights ahead hold the bookings made so far.
  */
-export const guestNightsSql = (model: Model): Query<{ night: number; past: boolean; dwellings: number; capacity: number }> => {
+export const guestNightsSql = (model: Model): Query<CouncilNight> => {
   const booked = `n.${bookedNightCol(model)}`;
   return `
   WITH each AS (
-    SELECT n.night_date, n.is_past, w.dwelling_id,
+    SELECT n.night_date, n.is_past, w.community_council, w.dwelling_id,
       coalesce(max(${booked}) FILTER (WHERE w.is_whole), 0) AS whole, coalesce(max(${booked} * l.guest_capacity / w.shared) FILTER (WHERE w.is_whole), 0) AS whole_guests,
       least(1, coalesce(sum(${booked}) FILTER (WHERE NOT w.is_whole), 0)) AS rooms, coalesce(sum(${booked} * l.guest_capacity) FILTER (WHERE NOT w.is_whole), 0) AS room_guests
     FROM (${LISTED}) w JOIN est_nights n ON n.listing_id::VARCHAR = w.listing_id JOIN est_listings l ON l.listing_id = n.listing_id
     WHERE n.night_date >= ${FIRST_MONTH_SQL} AND n.night_date < ${AHEAD}
     GROUP BY ALL
   )
-  SELECT night_date AS night, is_past AS past, sum(greatest(whole, rooms)) AS dwellings, sum(greatest(whole_guests, room_guests)) AS capacity
-  FROM each GROUP BY ALL ORDER BY night`;
+  SELECT community_council AS council, night_date AS night, is_past AS past, sum(greatest(whole, rooms)) AS dwellings, sum(greatest(whole_guests, room_guests)) AS capacity
+  FROM each GROUP BY ALL ORDER BY night, council`;
 };
 
 /** The days of the finished months, and on how many of them the calendars were read. */

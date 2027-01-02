@@ -1,3 +1,4 @@
+import { Link } from '@tanstack/react-router';
 import { useMemo, useState, type FC } from 'react';
 
 import { boundsOf } from '@anchorage-housing/registration-problems/places';
@@ -15,14 +16,20 @@ import { LayerMap } from '../../workspace/LayerMap';
 import type { MapLayer } from '../../workspace/layerStyle';
 import { RECORD_SOURCES } from '../../workspace/sources';
 import { fixedView } from '../../workspace/view';
-import { ranked } from '../cells';
-import { Bars, Columns, Split, type BarRow } from '../charts';
-import { BLUE, GREY, ORANGE } from '../colors';
-import { binned, kindsOf, sizeOf, SIZES, total, type Listed, type Listings } from '../dwellings';
-import { useDwellings } from '../useDwellings';
+import { AreaPicker, picksIn } from '../AreaPicker';
+import { areaOf, namesOf, searchOf, type Areas, type GroupsSearch } from '../areas';
+import { beside, compared, rankOf, ranked } from '../cells';
+import { Bars, type BarRow } from '../charts';
+import { GREY } from '../colors';
+import { inAreas, kindShares, kindsIn, narrowed, type Group, type KindIn } from '../compare';
+import { Bins } from '../EachArea';
+import { kindsOf, sizeOf, SIZES, total, type Listed, type Listings } from '../dwellings';
+import { useDwellings, useListedAreas } from '../useDwellings';
 import { dwellingCount } from '../lists';
 import { Covered } from '../Covered';
+import { EARNINGS_REPORT_PAGE, WHERE_REPORT_PAGE } from '../paths';
 import { Chart, Part, Report, Stat, Stats } from '../Report';
+import { NeighborhoodTip, ParcelTip } from '../Terms';
 
 const SECTIONS = [
   { id: 'neighborhoods', name: 'Neighborhoods' },
@@ -37,38 +44,59 @@ const SECTIONS = [
 const pct = (share: number) => `${(100 * share).toFixed(1)}%`;
 
 /** Where the listed dwellings are, what kind of dwellings they are, and when they are used. */
-export const WherePage: FC = () => {
+export const WherePage: FC<{ search: GroupsSearch }> = ({ search }) => {
   const { data, error } = useDwellings();
+  const { areas, councils } = useListedAreas(search, data);
   return (
     <Report
       title="Where are short-term rentals?"
       intro={
         <>
-          The <DwellingTip /> on Airbnb in the Municipality of Anchorage: which neighborhoods and buildings they are in, how much of the year they are rented to visitors, on which nights guests come, and when they started.
+          The <DwellingTip /> on Airbnb in the Municipality of Anchorage: which <NeighborhoodTip /> and buildings they are in, how much of the year they are rented to visitors, on which nights guests come, and when they started.
         </>
       }
       sections={SECTIONS}
+      controls={<AreaPicker page={WHERE_REPORT_PAGE} picks={picksIn(areas)} councils={councils} />}
       error={error}
     >
-      {data && <Figures data={data} />}
+      {data && <Figures data={data} areas={areas} />}
     </Report>
   );
 };
 
-const Figures: FC<{ data: Listings }> = ({ data }) => {
+/** The dwellings listed in each area, and how many dwellings there are in all. */
+interface Props {
+  groups: Group<Listed>[];
+  stocks: number[];
+  areas: Areas;
+}
+
+/** What `of` makes of each area compared, leaving out those with too few dwellings. */
+const theirs = (groups: Group<Listed>[], of: (items: Listed[], index: number) => string): (string | null)[] => groups.slice(1).map(({ items }, i) => (items.length > 0 ? of(items, i + 1) : null));
+
+const Figures: FC<{ data: Listings; areas: Areas }> = ({ data, areas }) => {
   const { dwellings, owners } = data;
-  const stock = total([...owners.stock.values()], (n) => n);
+  const { here, others } = areas;
+  const groups = useMemo(() => inAreas(dwellings, (d) => d.council, areas), [dwellings, areas]);
+  const stocks = useMemo(() => [here, ...others].map((area) => total([...owners.stock].filter(([council]) => area.has(council)), ([, n]) => n)), [owners, here, others]);
   const councils = useMemo(() => kindsOf(dwellings, (d) => d.council), [dwellings]);
-  const listings = useMemo(() => new Set(dwellings.flatMap((d) => d.listings)).size, [dwellings]);
   const half = councils.findIndex((_, i) => total(councils.slice(0, i + 1), (c) => c.dwellings.length) >= dwellings.length / 2) + 1;
   const [registered] = useQuery(REGISTRATIONS_SQL).previous;
+  const mine = groups[0]!.items;
+  const listings = useMemo(() => new Set(mine.flatMap((d) => d.listings)).size, [mine]);
+  const wholeOf = (some: Listed[]) => pct1(some.filter((d) => d.isWhole).length / some.length);
+  if (mine.length === 0) return <p className="mt-8">Fewer than {FEWEST} dwellings are listed in {here.name}, too few to show.</p>;
   return (
     <>
       <Stats>
-        <Stat value={int(dwellings.length)} label="dwellings listed on Airbnb" note={`with ${int(listings)} listings`} />
-        <Stat value={pct(dwellings.length / stock)} label="of all dwellings in the Muni" note={`1 in ${int(stock / dwellings.length)}`} />
-        <Stat value={int(half)} label="neighborhoods hold half of them" note={`of ${owners.stock.size - (owners.stock.has(null) ? 1 : 0)} community councils`} />
-        <Stat value={pct1(dwellings.filter((d) => d.isWhole).length / dwellings.length)} label="are listed whole" note="The rest only by the room" />
+        <Stat value={int(mine.length)} label="dwellings listed on Airbnb" note={beside(others, theirs(groups, (some) => int(some.length))) ?? `with ${int(listings)} listings`} />
+        <Stat value={pct(mine.length / stocks[0]!)} label={`of all dwellings in ${here.name}`} note={beside(others, theirs(groups, (some, i) => pct(some.length / stocks[i]!))) ?? `1 in ${int(stocks[0]! / mine.length)}`} />
+        {here.id === ALL ? (
+          <Stat value={int(half)} label="neighborhoods hold half of them" note={`of ${owners.stock.size - (owners.stock.has(null) ? 1 : 0)} community councils`} />
+        ) : (
+          <Stat value={pct1(mine.length / dwellings.length)} label="of the Muni's listed dwellings are here" />
+        )}
+        <Stat value={wholeOf(mine)} label="are listed whole" note={beside(others, theirs(groups, wholeOf)) ?? 'The rest only by the room'} />
       </Stats>
       <p className="text-muted-foreground mt-6 max-w-3xl text-sm leading-relaxed">
         This covers Airbnb alone. By a rough estimate, Airbnb has {ABOUT_SHARE} of the listings on Airbnb or Vrbo, so there are more short-term rentals than these: see <MethodLink method="coverage">what we miss</MethodLink>. Hotels, inns, RVs, tents and the like are not dwellings, so they are left out.
@@ -79,12 +107,12 @@ const Figures: FC<{ data: Listings }> = ({ data }) => {
           </>
         )}
       </p>
-      <Neighborhoods data={data} councils={councils} stock={stock} />
-      <Buildings dwellings={dwellings} stock={stock} />
-      <Sizes dwellings={dwellings} />
-      <Use dwellings={dwellings} councils={councils} />
-      <Nights />
-      <Started dwellings={dwellings} />
+      <Neighborhoods data={data} councils={councils} groups={groups} areas={areas} />
+      <Buildings groups={groups} stocks={stocks} areas={areas} />
+      <Sizes groups={groups} areas={areas} />
+      <Use dwellings={dwellings} councils={councils} groups={groups} areas={areas} />
+      <Nights groups={groups} areas={areas} />
+      <Started groups={groups} areas={areas} />
     </>
   );
 };
@@ -97,7 +125,8 @@ const LAYERS = [LAYER];
 
 type Kinds = { key: string; dwellings: Listed[] }[];
 
-const Neighborhoods: FC<{ data: Listings; councils: Kinds; stock: number }> = ({ data: { dwellings, owners }, councils, stock }) => {
+const Neighborhoods: FC<{ data: Listings; councils: Kinds; groups: Group<Listed>[]; areas: Areas }> = ({ data: { dwellings, owners }, councils, groups, areas: { here, others } }) => {
+  const stock = total([...owners.stock.values()], (n) => n);
   const [by, setBy] = useState<'share' | 'count'>('share');
   const shareOf = (c: Kinds[number]) => c.dwellings.length / (owners.stock.get(c.key) ?? Infinity);
   const whole: BarRow = { key: ALL, name: 'Whole Muni', color: GREY, marks: [{ value: dwellings.length / stock, text: pct(dwellings.length / stock), tip: `${int(dwellings.length)} of the Muni's ${int(stock)} dwellings are listed on Airbnb.` }] };
@@ -106,6 +135,7 @@ const Neighborhoods: FC<{ data: Listings; councils: Kinds; stock: number }> = ({
     return {
       key: c.key,
       name: c.key,
+      isPicked: [here, ...others].some((a) => a.id === c.key),
       marks: [
         {
           value: by === 'share' ? share : c.dwellings.length,
@@ -117,15 +147,18 @@ const Neighborhoods: FC<{ data: Listings; councils: Kinds; stock: number }> = ({
       dwellings: c.dwellings,
     };
   });
-  const everything = useMemo(() => boundsOf(dwellings.flatMap(({ lng, lat }) => (lng === null || lat === null ? [] : [{ lng, lat }])), 1000), [dwellings]);
-  const densest = councils.toSorted((a, b) => shareOf(b) - shareOf(a)).slice(0, 3);
+  const mine = groups[0]!.items;
+  const fit = useMemo(() => boundsOf(mine.flatMap(({ lng, lat }) => (lng === null || lat === null ? [] : [{ lng, lat }])), here.id === ALL ? 1000 : 300), [mine, here]);
+  const byShare = councils.toSorted((a, b) => shareOf(b) - shareOf(a));
+  const densest = byShare.slice(0, 3);
+  const place = byShare.findIndex((c) => c.key === here.id);
   return (
     <Part
       id="neighborhoods"
       title="Which neighborhoods are they in?"
       info={
         <>
-          <p>The neighborhoods are the Muni's community councils. We count each dwelling once, however many listings it has, and compare it with every dwelling the Muni counts on the parcels there.</p>
+          <p>We compare the listed dwellings with every dwelling the Muni counts on the parcels there.</p>
           <p>Neighborhoods with fewer than {FEWEST} listed dwellings are not shown. A few listings can't be placed at an address or a neighborhood, and are only in the totals.</p>
           <p>Several dwellings in one building are drawn side by side on the map.</p>
         </>
@@ -139,12 +172,12 @@ const Neighborhoods: FC<{ data: Listings; councils: Kinds; stock: number }> = ({
               {c.key} ({pct(shareOf(c))})
             </span>
           ))}
-          , against {pct(dwellings.length / stock)} in the whole Muni.
+          , against {pct(dwellings.length / stock)} in {areaOf(ALL).name}.{place >= 0 && ` ${here.label}, at ${pct(shareOf(byShare[place]!))}, is ${rankOf(place, byShare.length)}.`}
         </p>
       }
     >
       <div className="relative h-[28rem] overflow-hidden rounded-lg border">
-        <LayerMap layers={LAYERS} legend={false} fit={everything} />
+        <LayerMap layers={LAYERS} legend={false} fit={fit} />
       </div>
       <Chart title={by === 'share' ? 'Listed dwellings, as a share of all dwellings in the neighborhood' : 'Listed dwellings in each neighborhood'}>
         <div className="mb-3 text-sm">
@@ -167,33 +200,40 @@ const Neighborhoods: FC<{ data: Listings; councils: Kinds; stock: number }> = ({
 const TOGETHER = ['Alone', '2', '3 or 4', '5 to 9', '10 or more'];
 const togetherOf = (n: number) => (n === 1 ? TOGETHER[0]! : n === 2 ? TOGETHER[1]! : n < 5 ? TOGETHER[2]! : n < 10 ? TOGETHER[3]! : TOGETHER[4]!);
 
-const Buildings: FC<{ dwellings: Listed[]; stock: number }> = ({ dwellings, stock }) => {
+const Buildings: FC<Props> = ({ groups, stocks, areas }) => {
+  const { here, others } = areas;
   const all = useQuery(TYPE_DWELLINGS_SQL).previous;
-  const { types, together } = useMemo(() => {
+  const { types, placed, together } = useMemo(() => {
     const onParcel = new Map<string, number>();
-    for (const { parcel } of dwellings) if (parcel) onParcel.set(parcel, (onParcel.get(parcel) ?? 0) + 1);
-    return { types: kindsOf(dwellings, (d) => d.type), together: kindsOf(dwellings, (d) => d.parcel && togetherOf(onParcel.get(d.parcel)!), TOGETHER) };
-  }, [dwellings]);
-  const stockOf = new Map(all.map((r) => [String(r.type), Number(r.dwellings)]));
-  const shareOf = (t: Kinds[number]) => t.dwellings.length / (stockOf.get(t.key) ?? Infinity);
-  const byShare = types.toSorted((a, b) => shareOf(b) - shareOf(a));
-  const known = total(together, (t) => t.dwellings.length);
-  const most = types[0];
+    for (const parcel of new Map(groups.flatMap((g) => g.items.map((d) => [d.id, d.parcel]))).values()) if (parcel) onParcel.set(parcel, (onParcel.get(parcel) ?? 0) + 1);
+    const placed = narrowed(groups, (d) => d.parcel !== null);
+    return { types: kindsIn(groups, (d) => d.type), placed, together: kindsIn(placed, (d) => togetherOf(onParcel.get(d.parcel!)!), TOGETHER) };
+  }, [groups]);
+  const stockOf = (type: string, i: number) => total(all.filter((r) => r.type === type && [here, ...others][i]!.has(r.council as string | null)), (r) => Number(r.dwellings));
+  /** The share of an area's dwellings of a type that are listed. None where few are. */
+  const shareOf = (t: KindIn<Listed>, i: number) => (t.sets[i]!.length >= FEWEST ? t.sets[i]!.length / stockOf(t.key, i) : null);
+  const byShare = types.toSorted((a, b) => (shareOf(b, 0) ?? -1) - (shareOf(a, 0) ?? -1));
+  const [most, first] = [types[0], byShare[0]];
+  const highest = first && shareOf(first, 0);
   return (
     <Part
       id="buildings"
       title="What kinds of buildings are they in?"
       info={
         <p>
-          The type comes from what the Muni says the parcel is used for. A condo is a way of owning, so it can be a flat, a townhouse or a detached house. Dwellings on parcels with another use, such as a shop with a flat above it, are left out here.
+          The type comes from what the Muni says the parcel is used for. A condo is a way of owning, so it can be a flat, a townhouse or a detached house. Dwellings on parcels with another use, such as a shop with a flat above it, are left out here. So is a type with fewer than {FEWEST} listed dwellings in an area.
         </p>
       }
       answer={
         most &&
-        byShare[0] &&
-        all.length > 0 && (
+        first &&
+        highest && (
           <p>
-            The largest number, {int(most.dwellings.length)}, are {PLURAL[most.key] ?? most.key}. But the type most often used this way is {PLURAL[byShare[0].key] ?? byShare[0].key}: {pct(shareOf(byShare[0]))} of them are listed.
+            In {here.name}, the largest number, {int(most.sets[0]!.length)}, are {PLURAL[most.key] ?? most.key}. The type most often used this way is {PLURAL[first.key] ?? first.key}: {pct(highest)} of them are listed.
+            {compared(others, others.map((_, i) => {
+              const share = shareOf(first, i + 1);
+              return share === null ? null : pct(share);
+            }))}
           </p>
         )
       }
@@ -201,34 +241,24 @@ const Buildings: FC<{ dwellings: Listed[]; stock: number }> = ({ dwellings, stoc
       {all.length > 0 && (
         <Chart title="Listed dwellings, as a share of all dwellings of the type">
           <Bars
-            rows={ranked([
-              { key: ALL, name: 'All types', color: GREY, marks: [{ value: dwellings.length / stock, text: pct(dwellings.length / stock), tip: `${int(dwellings.length)} of the Muni's ${int(stock)} dwellings are listed on Airbnb.` }] },
-              ...types.map((t) => ({
+            series={namesOf(areas)}
+            rows={[
+              { key: ALL, name: 'All types', color: GREY, marks: groups.map(({ area, items }, i) => (items.length === 0 ? null : { value: items.length / stocks[i]!, text: pct(items.length / stocks[i]!), tip: `${int(items.length)} of the ${int(stocks[i])} dwellings in ${area.name} are listed on Airbnb.` })) },
+              ...byShare.map((t) => ({
                 key: t.key,
                 name: t.key,
-                marks: [{ value: shareOf(t), text: pct(shareOf(t)), note: dwellingCount(t.dwellings.length), tip: `${int(t.dwellings.length)} of the Muni's ${int(stockOf.get(t.key))} dwellings of this type are listed on Airbnb.` }],
-                dwellings: t.dwellings,
+                marks: groups.map(({ area }, i) => {
+                  const share = shareOf(t, i);
+                  return share === null ? null : { value: share, text: pct(share), note: dwellingCount(t.sets[i]!.length), tip: `${int(t.sets[i]!.length)} of the ${int(stockOf(t.key, i))} dwellings of this type in ${area.name} are listed on Airbnb.` };
+                }),
+                dwellings: t.sets[0],
               })),
-            ])}
+            ]}
           />
         </Chart>
       )}
-      <Chart title="Listed dwellings, by how many are listed on the same parcel" note="A parcel is one piece of land in the Muni's records. Condos in one building are each a parcel of their own, so they count as alone.">
-        <Bars
-          rows={together.map((t) => ({
-            key: t.key,
-            name: t.key === TOGETHER[0] ? 'Only one on its parcel' : `${t.key} together`,
-            marks: [
-              {
-                value: t.dwellings.length / known,
-                text: pct1(t.dwellings.length / known),
-                note: dwellingCount(t.dwellings.length),
-                tip: `Of the listed dwellings on a known parcel, ${int(t.dwellings.length)}, or ${pct1(t.dwellings.length / known)}, are on one with ${t.key === TOGETHER[0] ? 'no other listed dwelling' : `${t.key} listed dwellings`}.`,
-              },
-            ],
-            dwellings: t.dwellings,
-          }))}
-        />
+      <Chart title="Share of listed dwellings, by how many are listed on the same parcel" note={<>Each condo is a <ParcelTip /> of its own, so condos in one building count as alone.</>}>
+        <Bars series={namesOf(areas)} rows={kindShares(placed, together, 'listed dwellings on a known parcel').map((row) => ({ ...row, name: row.key === TOGETHER[0] ? 'Only one on its parcel' : `${row.key} together` }))} />
       </Chart>
     </Part>
   );
@@ -244,34 +274,32 @@ const PLURAL: Record<string, string> = {
   Apartment: 'apartments',
 };
 
-const Sizes: FC<{ dwellings: Listed[] }> = ({ dwellings }) => {
-  const sizes = useMemo(() => kindsOf(dwellings, sizeOf, SIZES), [dwellings]);
-  const small = total(sizes.filter((s) => SIZES.indexOf(s.key) < 3), (s) => s.dwellings.length);
+const Sizes: FC<Omit<Props, 'stocks'>> = ({ groups, areas }) => {
+  const { here, others } = areas;
+  const sizes = useMemo(() => kindsIn(groups, sizeOf, SIZES), [groups]);
+  const small = (some: Listed[]) => pct1(some.filter((d) => SIZES.slice(0, 3).includes(sizeOf(d) ?? '')).length / some.length);
   return (
-    <Part id="sizes" title="How big are they?" answer={<p>Most are small: {pct1(small / dwellings.length)} are listed whole with two bedrooms or fewer.</p>}>
-      <Chart title="Listed dwellings by bedrooms" note="Bedrooms are as the Airbnb listing states them. The Muni publishes no count of bedrooms, so we can't compare with all dwellings.">
-        <Bars
-          rows={sizes.map((s) => ({
-            key: s.key,
-            name: s.key,
-            marks: [{ value: s.dwellings.length, text: int(s.dwellings.length), note: pct1(s.dwellings.length / dwellings.length), tip: `${int(s.dwellings.length)} of ${int(dwellings.length)} listed dwellings, or ${pct1(s.dwellings.length / dwellings.length)}.` }],
-            dwellings: s.dwellings,
-          }))}
-        />
+    <Part id="sizes" title="How big are they?" answer={<p>In {here.name}, {small(groups[0]!.items)} are listed whole with two bedrooms or fewer.{compared(others, theirs(groups, small))}</p>}>
+      <Chart title="Share of listed dwellings, by bedrooms" note="Bedrooms are as the Airbnb listing states them. The Muni publishes no count of bedrooms, so we can't compare with all dwellings.">
+        <Bars series={namesOf(areas)} rows={kindShares(groups, sizes, 'listed dwellings')} />
       </Chart>
     </Part>
   );
 };
 
-const Use: FC<{ dwellings: Listed[]; councils: Kinds }> = ({ dwellings, councils }) => {
-  const judged = dwellings.filter((d) => d.isWhole && d.booked !== null && d.offered !== null);
-  const mainly = dwellings.filter((d) => d.mainly === 'Yes');
-  const known = dwellings.filter((d) => d.mainly === 'Yes' || d.mainly === 'No');
-  if (!judged.length || !known.length) return null;
-  const guests = total(judged, (d) => d.booked!) / judged.length;
-  const offered = total(judged, (d) => d.offered!) / judged.length;
+const isMainly = (d: Listed) => d.mainly === 'Yes';
+const isJudged = (d: Listed) => d.mainly === 'Yes' || d.mainly === 'No';
+
+const Use: FC<{ dwellings: Listed[]; councils: Kinds; groups: Group<Listed>[]; areas: Areas }> = ({ dwellings, councils, groups, areas: { here, others } }) => {
+  const mainly = dwellings.filter(isMainly);
+  const known = dwellings.filter(isJudged);
+  const judged = useMemo(() => narrowed(groups, isJudged), [groups]);
+  if (!known.length) return null;
+  const mine = judged[0]!.items;
+  const shareOf = (some: Listed[]) => pct1(some.filter(isMainly).length / some.length);
+  const lived = mine.filter((d) => isMainly(d) && d.place === 'property');
   const rows = councils
-    .map((c) => ({ ...c, known: c.dwellings.filter((d) => d.mainly === 'Yes' || d.mainly === 'No'), mainly: c.dwellings.filter((d) => d.mainly === 'Yes') }))
+    .map((c) => ({ ...c, known: c.dwellings.filter(isJudged), mainly: c.dwellings.filter(isMainly) }))
     .filter((c) => c.known.length >= FEWEST);
   return (
     <Part
@@ -283,27 +311,28 @@ const Use: FC<{ dwellings: Listed[]; councils: Kinds }> = ({ dwellings, councils
             Airbnb shows whether a night is open or closed, not why. <Estimated>We estimate</Estimated> which closed nights had guests. On the rest, the owner or a tenant may have been there, or nobody.
           </p>
           <p>
-            We call a dwelling mainly a short-term rental if it had guests on at least a quarter of its nights and was booked or open on at least half. Researchers use this test for listings, over a year. We apply it to dwellings, over the nights we
-            have on record, so one rented only in a season we don't have does not pass.
+            We call a dwelling mainly a short-term rental if it had guests on at least a quarter of its nights and was booked or open on at least half. See <MethodLink method="booking">where this test comes from</MethodLink>.
           </p>
         </>
       }
       answer={
         <p>
-          Some are rented all year and some only while their owner is away. Of the dwellings listed whole that we can judge, {int(mainly.length)}, or {pct1(mainly.length / known.length)}, are <b className="text-foreground font-medium">mainly short-term rentals</b>: often open to visitors, and often booked.
+          Some are rented all year and some only while their owner is away.{' '}
+          {mine.length > 0 ? (
+            <>
+              Of the dwellings listed whole that we can judge in {here.name}, {int(mine.filter(isMainly).length)}, or {shareOf(mine)}, are <b className="text-foreground font-medium">mainly short-term rentals</b>: often open to visitors, and often booked.{compared(others, theirs(judged, shareOf))} The owner lives on the parcel of {int(lived.length)} of them, in that dwelling or beside it.
+            </>
+          ) : (
+            `We can judge too few in ${here.name} to say how many.`
+          )}{' '}
+          <Link className="text-foreground underline" to={EARNINGS_REPORT_PAGE} search={searchOf(picksIn({ here, others }))}>
+            How much do short-term rentals earn?
+          </Link>{' '}
+          shows how often they are booked.
         </p>
       }
     >
-      <Chart title={`How the average dwelling listed whole spends its nights (${int(judged.length)} dwellings)`} note={<Covered />}>
-        <Split
-          parts={[
-            { name: 'Guests', share: guests, color: ORANGE },
-            { name: 'Open, but not booked', share: offered - guests, color: BLUE },
-            { name: 'Closed by the host', share: 1 - offered, color: GREY, note: 'Lived in, let some other way, or empty' },
-          ]}
-        />
-      </Chart>
-      <Chart title="Mainly short-term rentals, as a share of the dwellings listed whole in each neighborhood">
+      <Chart title="Mainly short-term rentals, as a share of the dwellings listed whole in each neighborhood" note={<Covered />}>
         <Bars
           max={1}
           counted="dwellings"
@@ -312,6 +341,7 @@ const Use: FC<{ dwellings: Listed[]; councils: Kinds }> = ({ dwellings, councils
             ...rows.map((c) => ({
               key: c.key,
               name: c.key,
+              isPicked: [here, ...others].some((a) => a.id === c.key),
               marks: [
                 {
                   value: c.mainly.length / c.known.length,
@@ -330,24 +360,23 @@ const Use: FC<{ dwellings: Listed[]; councils: Kinds }> = ({ dwellings, councils
 };
 
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-const PLACES: { name: string; has: (council: string | null) => boolean }[] = [
-  { name: 'Whole Muni', has: () => true },
-  { name: 'Downtown', has: (c) => c === 'Downtown' },
-  { name: 'Girdwood', has: (c) => c === 'Girdwood' },
-];
 
-const Nights: FC = () => {
+const Nights: FC<Omit<Props, 'stocks'>> = ({ groups, areas }) => {
+  const { here, others } = areas;
   const model = useRoomStore((s) => s.estimates.assumptions.model);
   const { previous } = useQuery(weekdaysSql(model));
   if (!previous.length) return null;
-  const shares = PLACES.map(({ has }) =>
-    DAYS.map((_, weekday) => {
-      const rows = previous.filter((r) => has(r.council as string | null) && Number(r.weekday) === weekday);
-      return total(rows, (r) => Number(r.booked)) / total(rows, (r) => Number(r.nights));
-    }),
+  const shares = groups.map(({ area, items }) =>
+    items.length === 0
+      ? null
+      : DAYS.map((_, weekday) => {
+          const rows = previous.filter((r) => area.has(r.council as string | null) && Number(r.weekday) === weekday);
+          return total(rows, (r) => Number(r.booked)) / total(rows, (r) => Number(r.nights));
+        }),
   );
   /** How much likelier a guest is on a Friday or Saturday night than on another. */
   const weekend = (days: number[]) => (days[5]! + days[6]!) / 2 / (total(days.slice(0, 5), (n) => n) / 5) - 1;
+  const likelier = (days: number[]) => `${pct1(Math.abs(weekend(days)))} ${weekend(days) < 0 ? 'less likely' : 'likelier'}`;
   return (
     <Part
       id="nights"
@@ -355,17 +384,20 @@ const Nights: FC = () => {
       info={<p>A night belongs to the evening it starts, so Friday is the night from Friday to Saturday. A dwelling with two listings counts for each. Bookings are <Estimated>estimates</Estimated>.</p>}
       answer={
         <p>
-          Weekends are busier. A Friday or Saturday night is {pct1(weekend(shares[0]!))} likelier to be booked than another night across the Muni, and {pct1(weekend(shares[2]!))} likelier in Girdwood.
+          In {here.name}, a Friday or Saturday night is {likelier(shares[0]!)} to be booked than another night.{compared(others, shares.slice(1).map((days) => days && likelier(days)))}
         </p>
       }
     >
       <Chart title="Share of nights with guests, by day of the week" note="Over all past nights on record.">
         <Bars
-          series={PLACES.map((p) => p.name)}
+          series={namesOf(areas)}
           rows={DAYS.map((day, d) => ({
             key: day,
             name: day,
-            marks: PLACES.map(({ name }, i) => ({ value: shares[i]![d]!, text: pct1(shares[i]![d]), tip: `${name}: ${pct1(shares[i]![d])} of listed nights had guests.` })),
+            marks: groups.map(({ area }, i) => {
+              const share = shares[i]?.[d];
+              return share === undefined ? null : { value: share, text: pct1(share), tip: `In ${area.name}, ${pct1(share)} of listed nights had guests.` };
+            }),
           }))}
         />
       </Chart>
@@ -373,14 +405,16 @@ const Nights: FC = () => {
   );
 };
 
-const Started: FC<{ dwellings: Listed[] }> = ({ dwellings }) => {
-  const reviewed = useMemo(() => dwellings.filter((d) => d.started !== null), [dwellings]);
-  if (!reviewed.length) return null;
-  const year = (d: Listed) => new Date(d.started!).getUTCFullYear();
-  const from = Math.min(...reviewed.map(year));
-  const last = Math.max(...reviewed.map(year));
-  const years = binned(reviewed, year, { from, step: 1, bins: last - from + 1 });
-  const recent = reviewed.filter((d) => year(d) >= last - 4).length;
+const yearOf = (d: Listed) => new Date(d.started!).getUTCFullYear();
+
+const Started: FC<Omit<Props, 'stocks'>> = ({ groups, areas: { here, others } }) => {
+  const reviewed = useMemo(() => narrowed(groups, (d) => d.started !== null), [groups]);
+  const years = reviewed.flatMap((g) => g.items.map(yearOf));
+  const mine = reviewed[0]!.items;
+  if (!mine.length) return null;
+  const from = Math.min(...years);
+  const last = Math.max(...years);
+  const recent = (some: Listed[]) => pct1(some.filter((d) => yearOf(d) >= last - 4).length / some.length);
   return (
     <Part
       id="started"
@@ -395,16 +429,12 @@ const Started: FC<{ dwellings: Listed[] }> = ({ dwellings }) => {
       }
       answer={
         <p>
-          Most of those listed today are recent: {pct1(recent / reviewed.length)} of the {int(reviewed.length)} with a review got their first in {last - 4} or later.
+          Of the {int(mine.length)} dwellings listed today in {here.name} with a review, {recent(mine)} got their first in {last - 4} or later.{compared(others, theirs(reviewed, recent))}
         </p>
       }
     >
-      <Chart title="Dwellings listed today, by the year of their first guest review" note="It leaves out those listed earlier and since gone, so it can't show how the total has changed.">
-        <Columns
-          name="Dwellings by the year of their first review"
-          format={int}
-          columns={years.map(({ at, items }) => ({ key: at, value: items.length, label: `’${String(at).slice(2)}`, title: String(at), lines: `${dwellingCount(items.length)} listed today had their first review in ${at}.`, dwellings: items }))}
-        />
+      <Chart title={others.length === 0 ? 'Dwellings listed today, by the year of their first guest review' : 'Share of dwellings listed today, by the year of their first guest review'}>
+        <Bins name="Dwellings by the year of their first review" groups={reviewed} value={yearOf} bins={{ from, step: 1, bins: last - from + 1 }} label={(at, i) => (others.length === 0 || i % 2 === 0 ? `’${String(at).slice(2)}` : undefined)} title={(at) => String(at)} says="listed today had their first review that year" />
       </Chart>
     </Part>
   );

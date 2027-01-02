@@ -7,8 +7,8 @@ import { ALL, FEWEST } from '../../owners/figures';
 import { HOME_CLASSES, TAX_CLASSES } from '../../queries/stock';
 import { averageHouseSql, COUNCIL_AVERAGES_SQL, COUNCIL_HOMES_SQL, homeValuesSql, TAX_CELLS_SQL, TAX_YEAR_SQL, topParcelsSql, type HomeValue, type TaxCell } from '../../queries/taxes';
 import { openRecord } from '../../records/route';
-import { AreaPicker, useAreas, useStock, useStocks } from '../AreaPicker';
-import { namesOf, type Area, type Areas, type AreaSearch } from '../areas';
+import { AreaPicker, picksIn, useAreas, useStock, useStocks } from '../AreaPicker';
+import { namesOf, searchOf, type Area, type Areas, type GroupsSearch } from '../areas';
 import { beside, cellsIn, compared, councilsOf, lower, ranked, share, shareRows, theirTexts } from '../cells';
 import { Bars, type Bar, type BarRow } from '../charts';
 import { BLUE, GREY, ORANGE } from '../colors';
@@ -47,7 +47,7 @@ const adds = (n: number) => `${n < 0 ? 'takes off' : 'adds'} $${int(Math.abs(n) 
 const rose = (n: number) => `${n < 0 ? 'fell' : 'rose'} ${share(Math.abs(n))}`;
 
 /** What property in the Muni is worth to the tax collector, who pays, and why it differs from place to place. */
-export const TaxPage: FC<{ search: AreaSearch }> = ({ search }) => {
+export const TaxPage: FC<{ search: GroupsSearch }> = ({ search }) => {
   const { rows: cells, error } = useStock(TAX_CELLS_SQL);
   const { rows: years } = useStock(TAX_YEAR_SQL);
   const councils = useMemo(() => councilsOf(cells.length ? cells : NO_CELLS, (c) => c.dwellings), [cells]);
@@ -63,7 +63,7 @@ export const TaxPage: FC<{ search: AreaSearch }> = ({ search }) => {
       }
       sections={SECTIONS}
       loading="Adding up every parcel"
-      controls={<AreaPicker page={TAX_REPORT_PAGE} areas={areas} councils={councils} />}
+      controls={<AreaPicker page={TAX_REPORT_PAGE} picks={picksIn(areas)} councils={councils} />}
       error={error}
     >
       {cells.length > 0 && years.length > 0 && (year ? <Figures cells={cells} areas={areas} year={year} /> : <p className="mt-8">The database does not hold the taxable values yet. They come with the next daily copy of the Muni's parcel records.</p>)}
@@ -183,7 +183,7 @@ const Payers: FC<{ cells: TaxCell[]; areas: Areas }> = ({ cells, areas }) => {
         <p>
           {live && `In ${here.name}, ${live.marks[0].text} of the taxable value belongs to owners who live on the parcel.${compared(others, theirTexts(live))}`}
           {muni && ` Another ${muni.marks[0].text} belongs to owners who live elsewhere in the Muni.`}{outside && ` Owners who live outside Alaska have ${outside.marks[0].text} of the taxable value in ${here.name}.${compared(others, theirTexts(outside))}`} The report on{' '}
-          <Link to={OWNERSHIP_REPORT_PAGE} search={{ area: here.id }} className="text-foreground underline underline-offset-2">
+          <Link to={OWNERSHIP_REPORT_PAGE} search={searchOf(picksIn({ here, others }))} className="text-foreground underline underline-offset-2">
             who owns the housing
           </Link>{' '}
           says more about them. It counts dwellings, while this counts dollars, and includes shops, hotels and land.

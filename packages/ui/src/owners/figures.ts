@@ -80,6 +80,10 @@ export interface Pick {
 }
 
 export const ALL = 'all';
+/** Everything outside the first group's area. */
+export const REST = 'rest';
+
+export const pick = (area: string, kind = ALL): Pick => ({ area, kind });
 
 const isBowl = (council: string | null) => council !== null && council !== 'Girdwood' && !EAGLE_RIVER_COUNCILS.includes(council);
 
@@ -134,6 +138,9 @@ export const KINDS: { group: string; kinds: { id: string; label: string; phrase:
     ],
   },
 ];
+
+/** Where a group's dwellings are, such as `in Girdwood`. */
+export const within = (area: string) => (area === REST ? 'in the rest of the Muni' : (LARGE_AREAS.find((a) => a.id === area)?.within ?? `in ${area}`));
 const kindOf = (id: string) => KINDS.flatMap((g) => g.kinds).find((k) => k.id === id);
 
 /** The fewest dwellings a group can have to be shown. Fewer say little, and could show where one person lives. */
@@ -155,7 +162,7 @@ export function parsePick(text: string | undefined): Pick | null {
 export const formatPick = ({ area, kind }: Pick) => (kind === ALL ? area : `${area}~${kind}`);
 
 function pickLabel({ area, kind }: Pick): string {
-  const place = LARGE_AREAS.find((a) => a.id === area)?.label ?? area;
+  const place = area === REST ? 'Rest of the Muni' : (LARGE_AREAS.find((a) => a.id === area)?.label ?? area);
   if (area === ALL && kind !== ALL) return kindOf(kind)!.label;
   return kind === ALL ? place : `${place}: ${kindOf(kind)!.label.toLowerCase()}`;
 }
@@ -193,9 +200,9 @@ export interface Group {
 /** A place against the Muni alone, not a dwelling. */
 const awayFrom = (place: Place): Place => (place === 'property' ? 'muni' : place);
 
-/** Every dwelling, owner and operator of a group. An owner lives "on the parcel" only if it is one in the group. */
-export function groupFor(data: Data, pick: Pick): Group {
-  const isIn = inArea(pick.area);
+/** Every dwelling, owner and operator of a group. An owner lives "on the parcel" only if it is one in the group. `REST` is what is outside the area `of`. */
+export function groupFor(data: Data, pick: Pick, of = ALL): Group {
+  const isIn = pick.area === REST ? (council: string | null) => !inArea(of)(council) : inArea(pick.area);
   const isKind = kindOf(pick.kind)?.has ?? always;
   const ranked = data.dwellings.filter((d) => d.booked !== null).sort((a, b) => b.revenue - a.revenue || a.id.localeCompare(b.id));
   const rank: Rank = new Map(ranked.map((d, i) => [d.id, i / ranked.length]));

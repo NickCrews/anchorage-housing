@@ -7,11 +7,14 @@ import { OFFER_ROWS_SQL, type OfferRow } from '@anchorage-housing/price-model/ro
 import { DEFAULT_SETTINGS } from '@anchorage-housing/price-model/settings';
 
 import { useRows } from '../lib/query';
+import { neighborhoods } from '../owners/figures';
 import { useOwners } from '../owners/useOwners';
 import { councilMonthsSql, DWELLING_FACTS_SQL, listedParcelsSql, type CouncilMonth, type Facts } from '../queries/dwellings';
 import { useQuery } from '../records/sql';
 import { useRoomStore } from '../store';
-import { inMonth, monthsOf, rentsOf, type Listed, type Listings, type Month } from './dwellings';
+import { useAreas } from './AreaPicker';
+import type { Areas, GroupsSearch } from './areas';
+import { inMonth, rentsOf, type Listed, type Listings } from './dwellings';
 
 /** Every listed dwelling, once the tables are built. */
 export function useDwellings(): { data: Listings | null; error: string | null } {
@@ -31,11 +34,16 @@ export function useDwellings(): { data: Listings | null; error: string | null } 
   return { data, error: error ?? facts.error };
 }
 
-/** Every month with a calendar, over the councils `has` keeps. */
-export function useMonths(has: (council: string | null) => boolean): Month[] {
+/** The areas a link asks for, and the neighborhoods with enough listed dwellings to offer. One with too few can still come from a link, and has nothing to show. */
+export function useListedAreas(search: GroupsSearch, data: Listings | null): { areas: Areas; councils: string[] } {
+  const { councils, known } = useMemo(() => ({ councils: data ? neighborhoods(data.owners) : [], known: data ? [...data.owners.stock.keys()].filter((c) => c !== null) : [] }), [data]);
+  return { areas: useAreas(search, known), councils };
+}
+
+/** Every month with a calendar, in each council. */
+export function useCouncilMonths(): CouncilMonth[] {
   const model = useRoomStore((s) => s.estimates.assumptions.model);
-  const { previous } = useQuery(councilMonthsSql(model));
-  return useMemo(() => monthsOf((previous as unknown as CouncilMonth[]).filter((m) => has(m.council))), [previous, has]);
+  return useQuery(councilMonthsSql(model)).previous as unknown as CouncilMonth[];
 }
 
 /** The long-term rent each dwelling listed whole could ask, from the price model. Null until it is fitted, or with no posts to fit it on. */

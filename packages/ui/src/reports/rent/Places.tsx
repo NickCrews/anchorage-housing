@@ -12,6 +12,7 @@ import { LayerMap } from '../../workspace/LayerMap';
 import type { MapLayer } from '../../workspace/layerStyle';
 import { css, type Rgb } from '../../workspace/palette';
 import { fixedView } from '../../workspace/view';
+import type { Area, Areas } from '../areas';
 import { quantile } from '../dwellings';
 import { bandOf, NEAR, type Ad, type Kind } from './figures';
 import { adCount, difference } from './words';
@@ -26,7 +27,7 @@ const BANDS = [
 const AGAINST: Column = { key: 'against', label: 'Against its size', kind: 'text', help: 'The rent against the middle rent asked in the Muni for the same number of bedrooms.' };
 
 /** The ads with an address, colored by their rent against others of their size. A click opens the post. */
-export const RentMap: FC<{ homes: Ad[]; posts: AdPost[]; area: string }> = ({ homes, posts, area }) => {
+export const RentMap: FC<{ homes: Ad[]; posts: AdPost[]; area: Area }> = ({ homes, posts, area }) => {
   const placed = useMemo(() => {
     const postOf = new Map(posts.map((p) => [p.id, p]));
     return homes.flatMap((ad) => {
@@ -53,11 +54,11 @@ export const RentMap: FC<{ homes: Ad[]; posts: AdPost[]; area: string }> = ({ ho
     [placed],
   );
   const fit = useMemo(() => {
-    const here = placed.filter((p) => p.place === area);
-    const shown = area === ALL || here.length === 0 ? placed : here;
+    const here = placed.filter((p) => area.has(p.place));
+    const shown = here.length === 0 ? placed : here;
     return shown.length > 0 ? boundsOf(shown, 500) : null;
   }, [placed, area]);
-  const nowhere = area !== ALL && !placed.some((p) => p.place === area);
+  const nowhere = !placed.some((p) => area.has(p.place));
   return (
     <figure className="flex min-w-0 flex-col">
       <figcaption className="mb-2 text-sm font-semibold">Rent asked, against the Muni's middle for the same number of bedrooms</figcaption>
@@ -79,29 +80,29 @@ export const RentMap: FC<{ homes: Ad[]; posts: AdPost[]; area: string }> = ({ ho
             {BANDS.find((b) => b.band === band)!.label}
           </span>
         ))}
-        <span>{nowhere ? `No ad in ${area} gives an address to map.` : `${adCount(placed.length)} with an address. Click one to open its post.`}</span>
+        <span>{nowhere ? `No ad in ${area.name} gives an address to map.` : `${adCount(placed.length)} with an address. Click one to open its post.`}</span>
       </div>
     </figure>
   );
 };
 
-/** Each neighborhood on one line, its bar running from the usual rent toward more or less. Picking one moves the map and the table of ads to it. */
-export const PlaceList: FC<{ places: Kind[]; area: string; onArea: (area: string) => void }> = ({ places, area, onArea }) => {
+/** Each neighborhood on one line, its bar running from the usual rent toward more or less. Picking one makes the report about it. */
+export const PlaceList: FC<{ places: Kind[]; areas: Areas; onArea: (area: string) => void }> = ({ places, areas: { here, others }, onArea }) => {
   const most = Math.max(...places.map((p) => Math.abs(p.relative - 1)), 0.01);
   return (
     <div className="min-w-0">
-      <p className="text-muted-foreground mb-1 text-xs">Pick one to see it on the map and in the table below.</p>
+      <p className="text-muted-foreground mb-1 text-xs">Pick one to make the report about it.</p>
       <ul className="text-xs">
         {places.map(({ key, ads, relative }) => {
           const width = (50 * Math.abs(relative - 1)) / most;
-          const picked = key === area;
+          const picked = [here, ...others].some((a) => a.id === key);
           return (
             <li key={key}>
               <button
                 type="button"
                 aria-pressed={picked}
                 title={`The middle one of ${adCount(ads.length)} asks ${relative.toFixed(2)} times the middle rent for its number of bedrooms. In dollars, the middle rent is ${money(quantile(ads.map((a) => a.rent), 0.5))} a month over all sizes.`}
-                onClick={() => onArea(picked ? ALL : key)}
+                onClick={() => onArea(key === here.id ? ALL : key)}
                 className={`grid w-full grid-cols-[8.5rem_minmax(0,1fr)_4rem_1.75rem] items-center gap-2 rounded px-1 py-0.5 text-left ${picked ? 'bg-muted font-medium' : 'hover:bg-foreground/5'}`}
               >
                 <span className="truncate">{key}</span>

@@ -1,5 +1,5 @@
 import { int, pct1 } from '../format';
-import { ALL, type Group, KINDS, LARGE_AREAS, type Rule } from './figures';
+import { ALL, type Group, KINDS, type Rule, within } from './figures';
 
 /** What one figure says, in a sentence with its numbers, and a made-up case that would be counted in it. */
 export interface Explained {
@@ -10,8 +10,7 @@ export interface Explained {
 /** `47% (716)`, as the subject of a sentence. */
 const part = (n: number, of: number) => (n === 0 ? 'none' : `${n / of < 0.005 ? 'under 1%' : pct1(n / of)} (${int(n)})`);
 
-/** Where the group's dwellings are, such as `in Girdwood`. */
-const placeOf = (g: Group) => LARGE_AREAS.find((a) => a.id === g.pick.area)?.within ?? `in ${g.pick.area}`;
+const placeOf = (g: Group) => within(g.pick.area);
 const kindOf = (g: Group) => KINDS.flatMap((k) => k.kinds).find((k) => k.id === g.pick.kind)?.phrase ?? '';
 
 /** The group's dwellings, such as `listed dwellings in Girdwood booked 10 or more nights a month`. */
