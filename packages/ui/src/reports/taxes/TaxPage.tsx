@@ -277,11 +277,11 @@ const Change: FC<{ cells: TaxCell[]; areas: Areas; year: number }> = ({ cells, a
       answer={
         <>
           <p>
-            From {from} to {year}, the <AppraisedTip word="appraised value" /> of property in {here.name} {rose(all.all)}, to {big(all.now)}.{compared(others, theirs.map((some) => rose(changeOf(some).all)), 'it')} In {here.name}, new buildings added {share(all.built)} to the total, and what was already there is appraised {moreOrLess(all.reappraised)} than it was.
+            From {from} to {year}, the <AppraisedTip word="appraised value" /> of property in {here.name} {rose(all.all)}, to {big(all.now)}.{compared(others, theirs.map((some) => `it ${rose(changeOf(some).all)}`), '')} In {here.name}, new buildings added {share(all.built)} to the total, and what was already there is appraised {moreOrLess(all.reappraised)} than it was.
           </p>
           {house && (
             <p>
-              The value of the <MiddleTip /> house in {here.name} {rose(house.change)}.{compared(others, theirHomes.map((rows) => { const h = houseIn(rows); return h && rose(h.change); }), 'it')}
+              The value of the <MiddleTip /> house in {here.name} {rose(house.change)}.{compared(others, theirHomes.map((rows) => { const h = houseIn(rows); return h && `it ${rose(h.change)}`; }), '')}
               {house.land_change !== null && ` Its two parts moved differently: the value of the land ${rose(house.land_change)}, and of the building ${rose(house.building_change)}.`}{condo && ` The value of the middle condo ${rose(condo.change)}.`}
             </p>
           )}

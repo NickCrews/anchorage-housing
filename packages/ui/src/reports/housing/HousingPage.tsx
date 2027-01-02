@@ -314,7 +314,7 @@ const Rent: FC<{ areas: Areas }> = ({ areas }) => {
       }
     >
       {sizes.length > 0 && (
-        <Chart title="Monthly rent asked, by size" note={`Sizes with fewer than ${FEWEST} ads are not shown.`}>
+        <Chart title="Monthly rent asked, by size" note={`A middle rent from fewer than ${FEWEST} ads is not shown.`}>
           <Spreads rows={sizes} format={(n) => money(n)} series={namesOf(areas)} noun={{ one: 'ad', many: 'ads' }} />
         </Chart>
       )}
