@@ -5,7 +5,9 @@ import { createContext, useCallback, useContext, useMemo, useState, type CSSProp
 import { InfoTip } from '../components/InfoTip';
 import { Loading } from '../components/Loading';
 import { Estimated } from '../estimates/Estimated';
-import { int, pct1 } from '../format';
+import { int } from '../format';
+import { share } from '../reports/cells';
+import { Bars } from '../reports/charts';
 import { SERIES_COLORS } from '../reports/colors';
 import type { OWNERS_REPORT_PAGE, RULES_REPORT_PAGE } from '../reports/paths';
 import { SiteHeader } from '../site/SiteHeader';
@@ -20,10 +22,9 @@ import { DwellingTip, PeopleTip } from './Tips';
 
 /**
  * What the pages that compare groups of dwellings are made of. Each group has a
- * column, with its controls at the top, and each measure is a row, so one
- * measure reads straight across the groups. Every figure is counted from the
- * `who_*` tables (`queries/owners.ts`), and a click opens the records it counts
- * (`RecordList.tsx`).
+ * column of controls at the top, with its counts lined up under them, and a bar
+ * of its color in every chart. Every figure is counted from the `who_*` tables
+ * (`queries/owners.ts`), and opens the records it counts (`RecordList.tsx`).
  */
 
 /** The groups in the URL, as `area` or `area~kind`, with commas between. */
@@ -47,8 +48,6 @@ const PRESETS: { name: string; picks: Pick[] }[] = [
 
 const toSearch = (picks: Pick[]): GroupsSearch => ({ groups: picks.map(formatPick).join(',') });
 
-export const share = (n: number, of: number) => (of ? pct1(n / of) : '—');
-
 /** Too few to show anything of. */
 const isSmall = (group: Group) => group.known.length < FEWEST;
 
@@ -71,48 +70,24 @@ export const personList = (ids: string[]): Listed => ({ of: 'person', ids });
 /** Opens a list. */
 const OpenList = createContext<(list: List) => void>(() => {});
 
-/** The button that opens a figure's list, for its tip. */
-function useListAction(list: Listed | undefined, label: string, text: string) {
+/** What opens a figure's list, for the button in its tip. */
+function useListAction() {
   const open = useContext(OpenList);
-  if (!list || list.ids.length === 0) return undefined;
-  const count = counted(list.ids.length, list.of);
-  return { label: `See the ${count}`, onClick: () => open({ ...list, title: `${label}: ${count}`, text }) };
+  return (list: Listed, label: string, text: string) => {
+    if (list.ids.length === 0) return undefined;
+    const count = counted(list.ids.length, list.of);
+    return { label: `See the ${count}`, onClick: () => open({ ...list, title: `${label}: ${count}`, text }) };
+  };
 }
 
-/** What a block's shares are of: a name for the row, and for each group how many of them, whose they are, and who is not among them. */
-interface Whole {
-  label: string;
-  count: (group: Group) => string;
-  says: (group: Group) => explain.Explained;
-  /** What to open the list of. */
-  list?: (group: Group) => Listed;
-}
-export const WHOLE: Record<explain.Grain, Whole> = {
-  dwelling: { label: 'Share of dwellings with a known owner', count: (g) => `${int(g.known.length)} ${explain.those(g)}`, says: (g) => explain.whole(g, 'dwelling'), list: (g) => dwellingList(g.known) },
-  // Says that the place is the dwelling's, which is easily read as where the owner lives.
-  owner: { label: 'Share of owners', count: (g) => `${counted(g.owners.length, 'owner')} of ${explain.those(g)}`, says: (g) => explain.whole(g, 'owner'), list: (g) => personList(g.owners.map((o) => o.id)) },
-  operator: { label: 'Share of operators', count: (g) => `${counted(g.operators.length, 'operator')} of ${explain.those(g)}`, says: (g) => explain.whole(g, 'operator'), list: (g) => personList(g.operators.map((o) => o.id)) },
-};
-
-/**
- * Rows of measures, lined up under the groups' controls. On a phone a row's name goes above its figures.
- * `whole` heads the rows with what their shares are of, and how many of those each group has.
- */
-export const Rows: FC<{ name: string; whole?: Whole; children: ReactNode }> = ({ name, whole, children }) => (
+/** Rows of counts, lined up under the groups' controls. On a phone a row's name goes above its figures. */
+export const Rows: FC<{ name: string; children: ReactNode }> = ({ name, children }) => (
   <div role="table" aria-label={name} className={gridClass} style={gridStyle(useContext(Groups).length)}>
-    <div role="row" className={whole ? 'contents' : 'sr-only'}>
-      <span role="columnheader" className={whole && 'text-muted-foreground col-span-full pb-1 text-xs font-medium sm:col-span-1 sm:border-b sm:py-2'}>
-        {whole?.label ?? 'Measure'}
-      </span>
+    <div role="row" className="sr-only">
+      <span role="columnheader">Measure</span>
       {useContext(Groups).map((g, i) => (
-        <span key={i} role="columnheader" className={whole && 'text-muted-foreground min-w-0 border-b px-2 py-2 text-xs font-medium tabular-nums sm:px-3'} style={whole && tint(i)}>
-          <span className="sr-only">{g.label} </span>
-          {whole &&
-            (isSmall(g) ? (
-              '—'
-            ) : (
-              <WholeTip whole={whole} group={g} />
-            ))}
+        <span key={i} role="columnheader">
+          {g.label}
         </span>
       ))}
     </div>
@@ -120,15 +95,31 @@ export const Rows: FC<{ name: string; whole?: Whole; children: ReactNode }> = ({
   </div>
 );
 
-const WholeTip: FC<{ whole: Whole; group: Group }> = ({ whole, group }) => (
-  <InfoTip label={group.label} word={`of ${whole.count(group)}`} action={useListAction(whole.list?.(group), group.label, whole.says(group).text)}>
-    <TipText {...whole.says(group)} />
-  </InfoTip>
-);
+/** What a chapter's shares are of: how many of them each group has, and who they are. */
+const WHOLE: Record<explain.Grain, { name: string; list: (group: Group) => Listed }> = {
+  dwelling: { name: 'Dwellings with a known owner', list: (g) => dwellingList(g.known) },
+  owner: { name: 'Owners', list: (g) => personList(g.owners.map((o) => o.id)) },
+  operator: { name: 'Operators', list: (g) => personList(g.operators.map((o) => o.id)) },
+};
+export const Whole: FC<{ grain: explain.Grain }> = ({ grain }) => {
+  const { name, list } = WHOLE[grain];
+  return (
+    <Rows name={name}>
+      <Row
+        name={<b className="font-semibold">{name}</b>}
+        cell={(g, i) => (
+          <Big column={i} unit={grain} n={list(g).ids.length} says={explain.whole(g, grain)} list={list(g)}>
+            {grain === 'dwelling' ? `of ${int(g.dwellings.length)} listed` : `of ${explain.those(g)}`}
+          </Big>
+        )}
+      />
+    </Rows>
+  );
+};
 
-const TipText: FC<explain.Explained> = ({ text, example }) => (
+export const TipText: FC<Partial<explain.Explained>> = ({ text, example }) => (
   <>
-    <p>{text}</p>
+    {text && <p>{text}</p>}
     {example && (
       <p className="mt-1.5">
         <b className="font-medium">Example:</b> {example}
@@ -137,15 +128,12 @@ const TipText: FC<explain.Explained> = ({ text, example }) => (
   </>
 );
 
-/** A row's name, which explains itself on hover, focus or a tap when it `says` something. */
-export const Name: FC<{ word: string; says?: explain.Explained }> = ({ word, says }) =>
-  says ? (
-    <InfoTip label={word} word={word}>
-      <TipText {...says} />
-    </InfoTip>
-  ) : (
-    word
-  );
+/** A row's name, which explains itself on hover, focus or a tap. */
+export const Name: FC<{ word: string; says: explain.Explained }> = ({ word, says }) => (
+  <InfoTip label={word} word={word}>
+    <TipText {...says} />
+  </InfoTip>
+);
 
 /** One measure, across the groups. */
 export const Row: FC<{ name: ReactNode; cell: (group: Group, column: number) => ReactNode }> = ({ name, cell }) => (
@@ -162,28 +150,42 @@ export const Row: FC<{ name: ReactNode; cell: (group: Group, column: number) => 
 );
 
 /** A figure that says what it counts, with an example, on hover, focus or a tap. A click, or the button in the tip, opens the records it counts. */
-const Told: FC<{ says: explain.Explained; column: number; list?: Listed; children: ReactNode }> = ({ says, column, list, children }) => {
+const Told: FC<{ says: explain.Explained; column: number; list: Listed; children: ReactNode }> = ({ says, column, list, children }) => {
   const { label } = useContext(Groups)[column]!;
   return (
-    <InfoTip label={label} figure={children} action={useListAction(list, label, says.text)}>
+    <InfoTip label={label} figure={children} action={useListAction()(list, label, says.text)}>
       <TipText {...says} />
     </InfoTip>
   );
 };
 
-/** A share as a bar on a scale from none to all, with its count, and a note under it. */
-export const Share: FC<{ column: number; n: number; of: number; unit: Unit; says: explain.Explained; list: Listed; note?: ReactNode }> = ({ column, n, of, unit, says, list, note }) => (
-  <Told says={says} column={column} list={list}>
-    <span className="flex flex-wrap items-baseline gap-x-1.5 tabular-nums">
-      <span className="font-semibold">{share(n, of)}</span>
-      <span className="text-muted-foreground text-xs">{counted(n, unit)}</span>
-    </span>
-    <span className="bg-foreground/10 mt-1 block h-2 rounded-r">
-      <span className="block h-full rounded-r" style={{ width: `${of ? (100 * n) / of : 0}%`, background: SERIES_COLORS[column] }} />
-    </span>
-    {note && <span className="text-muted-foreground mt-1 block text-xs tabular-nums">{note}</span>}
-  </Told>
-);
+/** What a chart shows for one group: how long its bar is, and the records it counts. */
+interface Figure {
+  value: number;
+  note?: string;
+  text: string;
+  list: Listed;
+}
+/** A share for every group, as bars side by side. */
+export const Shares: FC<{ rows: { key: string; name: string; help: ReactNode; of: (group: Group) => Figure }[] }> = ({ rows }) => {
+  const groups = useContext(Groups);
+  const actionFor = useListAction();
+  return (
+    <Bars
+      series={groups.map((g) => g.label)}
+      rows={rows.map(({ key, name, help, of }) => ({
+        key,
+        name,
+        help,
+        marks: groups.map((g) => {
+          if (isSmall(g)) return null;
+          const { value, note, text, list } = of(g);
+          return { value, text: share(value), note, tip: text, action: actionFor(list, `${g.label}, ${name}`, text) };
+        }),
+      }))}
+    />
+  );
+};
 
 /** A plain count of the records in its list. */
 export const Count: FC<{ column: number; unit: Unit; says: explain.Explained; list: Listed }> = ({ column, unit, says, list }) => (

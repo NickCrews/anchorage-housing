@@ -9,13 +9,29 @@ interface InfoTipProps {
   /** A figure to open the tip from, drawn as it is, across the width it is given. */
   figure?: ReactNode;
   text?: string;
-  /** More than a sentence or two, laid out below the label. */
-  children?: ReactNode;
+  /** More than a sentence or two, laid out below the label. A function gets what closes the tip, for buttons of its own. */
+  children?: ReactNode | ((close: () => void) => ReactNode);
   /** Room for `children`. */
   wide?: boolean;
   /** A button at the end, which also closes the tip. Clicking a `figure` does it too, but a tap opens the tip, where the button is. */
   action?: { label: string; onClick: () => void };
 }
+
+/** A button in a tip, which also closes it. */
+export const TipButton: FC<{ action: InfoTipProps['action']; close: () => void }> = ({ action, close }) =>
+  action ? (
+    <button
+      type="button"
+      onClick={(e) => {
+        e.stopPropagation();
+        close();
+        action.onClick();
+      }}
+      className="text-primary mt-1 block underline"
+    >
+      {action.label}
+    </button>
+  ) : null;
 
 /** An "i" that explains the thing named beside it, or a word or figure that explains itself: on hover, on keyboard focus, or on a tap. */
 export const InfoTip: FC<InfoTipProps> = ({ label, word, figure, text, children, wide = false, action }) => {
@@ -49,20 +65,8 @@ export const InfoTip: FC<InfoTipProps> = ({ label, word, figure, text, children,
       >
         <b className="font-semibold">{label}</b>
         {text && <p>{text}</p>}
-        {children}
-        {action && (
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              setOpen(false);
-              action.onClick();
-            }}
-            className="text-primary mt-1.5 block underline"
-          >
-            {action.label}
-          </button>
-        )}
+        {typeof children === 'function' ? children(() => setOpen(false)) : children}
+        <TipButton action={action} close={() => setOpen(false)} />
       </TooltipContent>
     </Tooltip>
   );

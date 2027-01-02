@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 
-import type { Explained, Grain } from './explain';
+import type { Grain } from './explain';
 import {
   type Clients,
   clientsOf,
@@ -51,7 +51,7 @@ export interface Question {
   rare?: string;
   /** One of the chapter's dwellings, owners or operators, and the answer they are in. */
   sorted: (group: Group) => { id: string; key: string; here: Dwelling[] }[];
-  /** Each row also says what share of the group's earnings it has, and for owners and operators what share of its dwellings. */
+  /** The chart can also show each row's share of the group's earnings, and for owners and operators its share of the dwellings. */
   weighed?: boolean;
 }
 
@@ -172,7 +172,7 @@ const fleetRows = (label: (fleet: Fleet) => string, says: (words: string) => str
 const FleetInfo = ({ verb }: { verb: string }) => (
   <>
     <p>
-      We count every listed <DwellingTip word="dwelling" /> that one {verb === 'own' ? 'owner owns' : 'operator runs'} in the Muni, whether or not it is in the group, so the number is the same in every column. It doesn’t
+      We count every listed <DwellingTip word="dwelling" /> that one {verb === 'own' ? 'owner owns' : 'operator runs'} in the Muni, whether or not it is in the group, so the number is the same in every group. It doesn’t
       include dwellings outside the Muni or any that aren’t on Airbnb, because we can’t see those.
     </p>
     <p>We count dwellings, not listings, so a house listed both whole and by the room counts once.</p>
@@ -283,7 +283,7 @@ export const chapters = (billed: { companies: number; of: number }): Chapter[] =
         info: (
           <>
             <FleetInfo verb="own" />
-            <Example>Ana owns three listed dwellings, and one of them is in Girdwood. In the Girdwood column, that one is in the row "The owner has 3".</Example>
+            <Example>Ana owns three listed dwellings, and one of them is in Girdwood. Under Girdwood, that one is in the row "The owner has 3".</Example>
           </>
         ),
         answers: fleetRows((f) => (f === '1' ? 'Just this one' : `The owner has ${FLEET_LABEL[f]}`), (n) => `have an owner with ${n} in the Muni`),
@@ -339,7 +339,7 @@ export const chapters = (billed: { companies: number; of: number }): Chapter[] =
               the second row.
             </p>
             <Example>
-              Ben lives in a Spenard duplex, lists its other half, and also lists a condo in Girdwood. In the columns for Spenard and the whole Muni he is in the first row, but in the Girdwood column he is in the second, because he doesn’t live at the condo.
+              Ben lives in a Spenard duplex, lists its other half, and also lists a condo in Girdwood. Under Spenard and the whole Muni he is in the first row, but under Girdwood he is in the second, because he doesn’t live at the condo.
             </Example>
             <p>
               We place a company where it is based, so it is never in the first row. Across the whole Muni, {billed.companies} of the {billed.of} companies are placed only by the city on their tax bill, which may be the address of
@@ -435,6 +435,3 @@ export const chapters = (billed: { companies: number; of: number }): Chapter[] =
     ],
   },
 ];
-
-/** What a row's name says when it is hovered or tapped, if it needs to. */
-export const meaningOf = ({ meaning, example }: Answer): Explained | undefined => (meaning ? { text: meaning, example } : undefined);

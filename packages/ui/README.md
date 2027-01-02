@@ -193,6 +193,8 @@ Reports and method pages share the charts in `src/reports/charts.tsx`:
   many it stands for. Give it where some rows are worked out from few: ads, listings, and kinds of
   dwelling in one neighborhood. Shares of one whole need none, nor do rankings of neighborhoods by
   all their dwellings.
+- A mark's `action` opens the records it counts, from a button in the tip, and a row's `dwellings`
+  do the same for the whole row.
 - The text of a mark is always shown. Its `note` has no room on a phone, so its `tip` says it too.
 
 ## The registrations report
@@ -289,7 +291,7 @@ Tax rates are in `districts.ts`, by tax district, for `LEVY_YEAR` in
 
 Who owns and who operates each dwelling with an active Airbnb listing, and where they
 live, for up to four groups of dwellings. Each
-group has a column and each measure a row. A group is an area and a kind of
+group has a column of controls at the top, and a bar of its color in every chart. A group is an area and a kind of
 dwelling, such as those booked often (`KINDS` in `figures.ts`), and the URL keeps
 them in `groups`. A group
 with fewer than `FEWEST` known owners' dwellings is not shown.
@@ -302,7 +304,8 @@ grain: what sort they are, where the owner or operator lives, how big a fleet is
 and who runs the dwellings. `questions.tsx` holds every question, with its rows,
 wording and the function that sorts a dwelling, owner or operator into them, so a
 new question is a new entry there. The rows of a question add up to the
-chapter's total.
+chapter's total. A `weighed` question can switch its bars from the share of owners or
+operators to the share of their dwellings or earnings.
 
 The report states facts and takes no side. Titles say what is measured, sections
 have no subtitles, and copy does not argue for or against a rule. Explanations are
@@ -317,8 +320,8 @@ What a question counts and leaves out is behind the "i" by its title
 (`InfoDialog.tsx`), and the words "dwelling" and "people" explain themselves
 (`Tips.tsx`). Each figure says what it counts in a sentence with an example
 (`explain.ts`), so a new figure needs one, and so does a row whose name does not
-explain itself. Every number names its
-unit (dwellings, listings, owners, operators or people), and each block of rows is headed by
+explain itself. Examples in a chart are in the tips of its rows' names. Every number names its
+unit (dwellings, listings, owners, operators or people), and each chapter opens with
 what its shares are of. That says "owners of listed dwellings in Girdwood", never
 "Girdwood owners", which reads as people who live there. A row's tip says what it is in plain words; how we work it out
 goes in the question's dialog. `SectionBar.tsx` is the table of

@@ -1,15 +1,18 @@
 import { Link } from '@tanstack/react-router';
-import { useContext, useMemo, type FC } from 'react';
+import { useContext, useMemo, useState, type FC } from 'react';
 
 import { Estimated } from '../estimates/Estimated';
+import { Segmented } from '../components/ui';
 import { int } from '../format';
 import { MethodLink } from '../methods/MethodLink';
 import { EARNINGS_REPORT_PAGE, OWNERS_REPORT_PAGE } from '../reports/paths';
+import { share } from '../reports/cells';
+import { Chart } from '../reports/Report';
 import * as explain from './explain';
 import { ALL, type Data, type Dwelling, type Group, groupFor, isDocumented, sum } from './figures';
-import { Big, Count, dwellingList, Groups, GroupsReport, type GroupsSearch, Name, personList, pick, Row, Rows, Section, Share, share, SmallGroups, WHOLE } from './GroupsReport';
+import { Big, Count, counted, dwellingList, Groups, GroupsReport, type GroupsSearch, Name, personList, pick, Row, Rows, Section, Shares, SmallGroups, TipText, Whole } from './GroupsReport';
 import { InfoDialog } from '../components/InfoDialog';
-import { type Chapter, chapters, meaningOf, type Question } from './questions';
+import { type Chapter, chapters, type Question } from './questions';
 import { DwellingTip, OperatorTip, PeopleTip } from './Tips';
 
 /**
@@ -32,15 +35,26 @@ const inMuni = (group: Group) => {
 
 const ChapterSection: FC<{ chapter: Chapter; muni: Group }> = ({ chapter, muni }) => (
   <Section id={chapter.id} title={chapter.title}>
+    <Whole grain={chapter.grain} />
     {chapter.questions.map((question) => (
       <QuestionBlock key={question.id} question={question} grain={chapter.grain} muni={muni} />
     ))}
   </Section>
 );
 
+/** What a chart's shares can be of: the chapter's own, or the dwellings they come with and what those earn. */
+const MEASURES: Record<explain.Grain, { label: string; title: string; by: 'grain' | 'dwellings' | 'earnings' }[]> = {
+  dwelling: [{ label: 'Dwellings', title: 'Share of dwellings', by: 'grain' }, { label: 'Earnings', title: 'Share of what the dwellings earn', by: 'earnings' }],
+  owner: [{ label: 'Owners', title: 'Share of owners', by: 'grain' }, { label: 'Their dwellings', title: 'Share of dwellings, by their owner', by: 'dwellings' }, { label: 'Their earnings', title: 'Share of what the dwellings earn, by their owner', by: 'earnings' }],
+  operator: [{ label: 'Operators', title: 'Share of operators', by: 'grain' }, { label: 'Their dwellings', title: 'Share of dwellings, by their operator', by: 'dwellings' }, { label: 'Their earnings', title: 'Share of what the dwellings earn, by their operator', by: 'earnings' }],
+};
+
 /** One question, with a row for each answer. */
 const QuestionBlock: FC<{ question: Question; grain: explain.Grain; muni: Group }> = ({ question, grain, muni }) => {
   const groups = useContext(Groups);
+  const measures = MEASURES[grain];
+  const [picked, setPicked] = useState(measures[0]!.label);
+  const { title, by } = measures.find((m) => m.label === picked)!;
   const sorted = useMemo(() => new Map(groups.map((g) => [g, question.sorted(g)])), [groups, question]);
   const answers = question.answers.filter((a) => a.key !== question.rare || question.sorted(muni).some((s) => s.key === a.key));
   return (
@@ -51,42 +65,43 @@ const QuestionBlock: FC<{ question: Question; grain: explain.Grain; muni: Group 
           {question.info}
           {question.weighed && (
             <p>
-              The shares of earnings under each bar count only the dwellings in the group, over the finished months on record. <Estimated>Earnings are estimates</Estimated>.
+              The shares of earnings count only the dwellings in the group, over the finished months on record. <Estimated>Earnings are estimates</Estimated>.
             </p>
           )}
         </InfoDialog>
       </div>
-      <Rows name={question.title} whole={WHOLE[grain]}>
-        {answers.map((answer) => (
-          <Row
-            key={answer.key}
-            name={<Name word={answer.label} says={meaningOf(answer)} />}
-            cell={(g, i) => {
+      {question.weighed && <Segmented value={picked} options={measures.map((m) => m.label)} onChange={setPicked} />}
+      <Chart title={title}>
+        <Shares
+          rows={answers.map((answer) => ({
+            key: answer.key,
+            name: answer.label,
+            help: (answer.meaning || answer.example) && <TipText text={answer.meaning} example={answer.example} />,
+            of: (g) => {
               const all = sorted.get(g)!;
-              const theirs = all.filter((s) => s.key === answer.key);
-              const ids = theirs.map((s) => s.id);
-              return (
-                <Share
-                  column={i}
-                  unit={grain}
-                  n={ids.length}
-                  of={all.length}
-                  says={{ text: explain.answer(g, grain, ids.length, all.length, answer.says), example: answer.example }}
-                  list={grain === 'dwelling' ? { of: 'dwelling', ids } : personList(ids)}
-                  note={question.weighed && theirs.length > 0 && weight(grain, [...new Set(theirs.flatMap((s) => s.here))], [...new Set(all.flatMap((s) => s.here))])}
-                />
-              );
-            }}
-          />
-        ))}
-      </Rows>
+              const some = all.filter((s) => s.key === answer.key);
+              const ids = some.map((s) => s.id);
+              const [theirs, every] = [dwellingsOf(some), dwellingsOf(all)];
+              const shares = { grain: part(some.length, all.length), dwellings: part(theirs.length, every.length), earnings: part(sum(theirs, (d) => d.revenue), sum(every, (d) => d.revenue)) };
+              const weight = grain === 'dwelling' ? ` They bring in ${share(shares.earnings)} of the earnings.` : ` They have ${share(shares.dwellings)} of the dwellings, which bring in ${share(shares.earnings)} of the earnings.`;
+              return {
+                value: shares[by],
+                note: by === 'grain' ? counted(some.length, grain) : by === 'dwellings' ? counted(theirs.length, 'dwelling') : undefined,
+                text: explain.answer(g, grain, some.length, all.length, answer.says) + (question.weighed && some.length > 0 ? weight : ''),
+                list: grain === 'dwelling' ? { of: 'dwelling', ids } : personList(ids),
+              };
+            },
+          }))}
+        />
+      </Chart>
     </section>
   );
 };
 
-/** What part of some dwellings, and of what they earn, others are. */
-const weight = (grain: explain.Grain, some: Dwelling[], all: Dwelling[]) =>
-  `with ${grain === 'dwelling' ? '' : `${share(some.length, all.length)} of dwellings and `}${share(sum(some, (d) => d.revenue), sum(all, (d) => d.revenue))} of earnings`;
+const part = (n: number, of: number) => (of ? n / of : 0);
+
+/** The group's dwellings that come with some answers, each once. */
+const dwellingsOf = (some: { here: Dwelling[] }[]) => [...new Set(some.flatMap((s) => s.here))];
 
 export const OwnersPage: FC<{ search: GroupsSearch }> = ({ search }) => (
   <GroupsReport
