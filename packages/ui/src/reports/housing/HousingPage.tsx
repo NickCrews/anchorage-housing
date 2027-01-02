@@ -226,7 +226,7 @@ const Value: FC<{ values: TypeValue[]; theirs: TypeValue[][]; areas: Areas }> = 
           middle: v.value,
           high: v.value_high,
           text: money(v.value, true),
-          note: `${int(v.parcels)} parcels`,
+          count: v.parcels,
           tip: `The middle one of ${int(v.parcels)} parcels in ${area.name} is appraised at ${money(v.value)} a dwelling, and the middle half are between ${money(v.value_low)} and ${money(v.value_high)}.`,
         }
       : null;
@@ -289,7 +289,7 @@ const Rent: FC<{ areas: Areas }> = ({ areas }) => {
   const markOf = (ads: Ad[], area: Area): Spread | null => {
     if (ads.length < FEWEST) return null;
     const { low, middle, high } = spread(ads.map(rent));
-    return { low, middle, high, text: money(middle), note: `${int(ads.length)} ads`, tip: `The middle one of ${int(ads.length)} ads in ${area.name} asks ${money(middle)} a month, and the middle half ask between ${money(low)} and ${money(high)}.` };
+    return { low, middle, high, text: money(middle), count: ads.length, tip: `The middle one of ${int(ads.length)} ads in ${area.name} asks ${money(middle)} a month, and the middle half ask between ${money(low)} and ${money(high)}.` };
   };
   const sizes = SIZES.flatMap((size): SpreadRow[] => {
     const marks = [markOf(mine.filter((a) => a.size === size), here), ...others.map((area, i) => markOf(theirs[i]!.filter((a) => a.size === size), area))];

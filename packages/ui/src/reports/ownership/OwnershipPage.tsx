@@ -193,7 +193,7 @@ const Second: FC<{ cells: OwnerCell[]; areas: Areas }> = ({ cells, areas }) => {
       const placed = some.filter((c) => c.place === key);
       const houses = total(placed, (c) => c.houses);
       const voted = total(placed, (c) => c.voted);
-      return houses < FEWEST ? null : { value: voted / houses, text: share(voted / houses), note: `${int(voted)} of ${int(houses)} houses`, tip: `Someone is registered to vote at ${int(voted)} of these ${int(houses)} houses in ${area.name}, or ${share(voted / houses)}.` };
+      return houses < FEWEST ? null : { value: voted / houses, text: share(voted / houses), count: houses, tip: `Someone is registered to vote at ${int(voted)} of these ${int(houses)} houses in ${area.name}, or ${share(voted / houses)}.` };
     };
     const first = markOf(mine, here);
     if (!first) return [];
@@ -252,7 +252,7 @@ const Second: FC<{ cells: OwnerCell[]; areas: Areas }> = ({ cells, areas }) => {
         <Bars rows={ways} series={namesOf(areas)} />
       </Chart>
       <Chart title="Share of houses where someone is registered to vote, by where the owner lives" note="Houses on Airbnb are left out, even if the owner lives there, so there are fewer here than in other charts.">
-        <Bars rows={bars} max={1} series={namesOf(areas)} />
+        <Bars rows={bars} counted="houses" max={1} series={namesOf(areas)} />
       </Chart>
     </Part>
   );
@@ -402,7 +402,7 @@ const Buildings: FC<{ cells: OwnerCell[]; areas: Areas }> = ({ cells, areas }) =
       const markOf = ({ all, own }: typeof a, area: Area): Bar | null => {
         const n = all.get(type) ?? 0;
         const lived = own.get(type) ?? 0;
-        return n < FEWEST ? null : { value: lived / n, text: share(lived / n), note: `${int(lived)} of ${int(n)}`, tip: `An owner lives in ${int(lived)} of the ${int(n)} dwellings of this kind in ${area.name}, or ${share(lived / n)}.` };
+        return n < FEWEST ? null : { value: lived / n, text: share(lived / n), count: n, tip: `An owner lives in ${int(lived)} of the ${int(n)} dwellings of this kind in ${area.name}, or ${share(lived / n)}.` };
       };
       const first = markOf(a, here);
       return first ? [{ key: type, name: type, marks: [first, ...others.map((area, i) => markOf(b[i]!, area))] }] : [];
@@ -427,7 +427,7 @@ const Buildings: FC<{ cells: OwnerCell[]; areas: Areas }> = ({ cells, areas }) =
       }
     >
       <Chart title="Share of each kind of dwelling that the owner lives in">
-        <Bars rows={rows} max={1} series={namesOf(areas)} />
+        <Bars rows={rows} counted="dwellings" max={1} series={namesOf(areas)} />
       </Chart>
     </Part>
   );

@@ -2,6 +2,7 @@ import { useState, type CSSProperties, type FC, type ReactNode } from 'react';
 
 import { anchorAt, ChartTip, type TipAnchor } from '../components/ChartTip';
 import { InfoTip } from '../components/InfoTip';
+import { int } from '../format';
 import type { Dwelling } from '../owners/figures';
 import { BLUE, SERIES_COLORS } from './colors';
 import { useDwellingList } from './lists';
@@ -11,6 +12,8 @@ import { scaleTo } from './scale';
 interface Mark {
   /** What the value says, at the end of its mark. */
   text: string;
+  /** How many the value is worked out from, in parentheses after it. For a chart where that differs enough to change how far to trust a figure. */
+  count?: number;
   /** What else there is to say, such as how many it counts. A phone has no room for it, so `tip` says it too. */
   note?: string;
   tip?: string;
@@ -46,13 +49,24 @@ export interface Spread extends Mark {
 }
 export type SpreadRow = Row<Spread>;
 
-/** Across a lane: `share` of what is left of its width beside the room for the text. */
-const across = (share: number) => `calc((100% - var(--room)) * ${share})`;
-/** Room for the longest text. A `ch` is a digit, and a percent sign and the gap before the text take more. */
-const longest = (texts: string[]) => `${Math.max(0, ...texts.map((t) => t.length)) + 2}ch`;
+/** Across a lane: `share` of the width of the scale. */
+const across = (share: number) => `calc(var(--scale) * ${share})`;
 
-/** The size of the text in the lanes, and the room for it, which is measured in its digits. */
-const small = 'text-[11px] leading-none [--room:var(--short)] sm:text-xs sm:leading-none sm:[--room:var(--long)]';
+/**
+ * The widest the scale can be with every text inside the lane, where a text starts `share` of the way along it.
+ * A `ch` is a digit, and a percent sign and the gap before the text take more.
+ */
+function widest(texts: { share: number; length: number }[]): string {
+  const shares = new Map<number, number>();
+  for (const { share, length } of texts) shares.set(length, Math.max(share, shares.get(length) ?? 0));
+  return `min(100%, ${[...shares].flatMap(([length, share]) => (share > 0 ? [`(100% - ${length + 2}ch) / ${share}`] : [])).join(', ') || '100%'})`;
+}
+
+/** `(467)`, `(57k)`. The tip has the whole number. */
+const inParentheses = (n: number | undefined) => (n === undefined ? '' : ` (${n < 10_000 ? int(n) : `${Math.round(n / 1000)}k`})`);
+
+/** The size of the text in the lanes, and the width of the scale, which depends on it. */
+const small = 'text-[11px] leading-none [--scale:var(--short)] sm:text-xs sm:leading-none sm:[--scale:var(--long)]';
 
 /** What a row's figures mean, one line for each group. */
 const Told: FC<{ row: Row<Mark>; series: readonly string[]; children: ReactNode }> = ({ row, series, children }) => {
@@ -85,6 +99,8 @@ interface LanesProps<M extends Mark> {
   endOf: (mark: M) => number;
   draw: (mark: M, color: string, at: (n: number) => string) => ReactNode;
   legend?: ReactNode;
+  /** What the marks' counts are of, such as `ads`. */
+  counted?: string;
   line?: number;
 }
 
@@ -92,14 +108,23 @@ interface LanesProps<M extends Mark> {
  * Rows of thin marks, a lane for each group, with the lanes of a row close together and
  * the rows apart. The names take the width they need, up to a share of the chart's, and wrap.
  */
-function Lanes<M extends Mark>({ rows, series = [], scale: { low, high, ticks = [], format }, endOf, draw, legend, line }: LanesProps<M>) {
-  const at = (n: number) => across((n - low) / (high - low || 1));
+function Lanes<M extends Mark>({ rows, series = [], scale: { low, high, ticks = [], format }, endOf, draw, legend, counted, line }: LanesProps<M>) {
+  const shareOf = (n: number) => (n - low) / (high - low || 1);
+  const at = (n: number) => across(shareOf(n));
+  const startOf = (mark: M) => (line === undefined ? endOf(mark) : high);
   const marks = rows.flatMap((r) => r.marks.filter((m) => m !== null));
-  const room = { '--short': longest(marks.map((m) => m.text)), '--long': longest(marks.map((m) => m.text + (m.note ? ` ${m.note}` : ''))) } as CSSProperties;
+  // The last number under the scale is centered on its end.
+  const axis = format ? [{ share: 1, length: format(high).length / 2 - 2 }] : [];
+  const textOf = (m: M) => m.text + inParentheses(m.count);
+  const widths = {
+    '--short': widest([...axis, ...marks.map((m) => ({ share: shareOf(startOf(m)), length: textOf(m).length }))]),
+    '--long': widest([...axis, ...marks.map((m) => ({ share: shareOf(startOf(m)), length: textOf(m).length + (m.note ? m.note.length + 1 : 0) }))]),
+  } as CSSProperties;
   const many = series.length > 1;
+  const hasCounts = counted !== undefined && marks.some((m) => m.count !== undefined);
   return (
     <div>
-      {(series.length > 0 || legend) && (
+      {(series.length > 0 || legend || hasCounts) && (
         <div className="text-muted-foreground mb-1.5 flex flex-wrap gap-x-4 gap-y-1 text-xs">
           {series.map((name, i) => (
             <Key key={name} mark={<span className="size-2.5 rounded-sm" style={{ background: SERIES_COLORS[i] }} />}>
@@ -107,9 +132,10 @@ function Lanes<M extends Mark>({ rows, series = [], scale: { low, high, ticks = 
             </Key>
           ))}
           {legend}
+          {hasCounts && <Key mark={<span>(n)</span>}>How many {counted} it is from</Key>}
         </div>
       )}
-      <div className="grid grid-cols-[fit-content(38%)_minmax(0,1fr)] gap-x-2.5 text-xs sm:gap-x-4 sm:text-sm" style={room}>
+      <div className="grid grid-cols-[fit-content(38%)_minmax(0,1fr)] gap-x-2.5 text-xs sm:gap-x-4 sm:text-sm" style={widths}>
         {/* Behind the rows, so that no line breaks where a name wraps. */}
         <span className={`pointer-events-none relative col-start-2 ${small}`} style={{ gridRow: `1 / span ${rows.length}` }} aria-hidden>
           {(low < 0 ? [...ticks, 0] : ticks).map((t) => (
@@ -128,8 +154,9 @@ function Lanes<M extends Mark>({ rows, series = [], scale: { low, high, ticks = 
                     {mark ? (
                       <>
                         {draw(mark, many ? SERIES_COLORS[i]! : (row.color ?? BLUE), at)}
-                        <span className="absolute pl-1.5 whitespace-nowrap tabular-nums" style={{ left: at(line === undefined ? endOf(mark) : high) }}>
+                        <span className="absolute pl-1.5 whitespace-nowrap tabular-nums" style={{ left: at(startOf(mark)) }}>
                           <b className="font-semibold">{mark.text}</b>
+                          <span className="text-muted-foreground">{inParentheses(mark.count)}</span>
                           {mark.note && <span className="text-muted-foreground hidden sm:inline"> {mark.note}</span>}
                         </span>
                       </>
@@ -161,12 +188,13 @@ function Lanes<M extends Mark>({ rows, series = [], scale: { low, high, ticks = 
 const moves = 'transition-all duration-200 motion-reduce:transition-none';
 
 /** Amounts as bars from zero, side by side for each group. Amounts below zero run to the left. `max` fixes the end of the scale. */
-export const Bars: FC<{ rows: readonly BarRow[]; series?: readonly string[]; max?: number }> = ({ rows, series, max }) => {
+export const Bars: FC<{ rows: readonly BarRow[]; series?: readonly string[]; max?: number; counted?: string }> = ({ rows, series, max, counted }) => {
   const ends = rows.flatMap((r) => r.marks.flatMap((m) => (m ? [m.value, m.from ?? 0] : [])));
   return (
     <Lanes
       rows={rows}
       series={series}
+      counted={counted}
       scale={{ low: Math.min(0, ...ends), high: max ?? Math.max(0, ...ends) }}
       endOf={({ value, from = 0 }) => Math.max(value, from)}
       draw={({ value, from = 0 }, color, at) => (
@@ -192,6 +220,7 @@ export const Spreads: FC<{ rows: readonly SpreadRow[]; series?: readonly string[
     <Lanes
       rows={rows}
       series={series}
+      counted={noun.many}
       scale={{ low: 0, high: top, ticks, format }}
       line={line?.value}
       endOf={({ middle, high = middle }) => high}

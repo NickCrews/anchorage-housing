@@ -84,7 +84,7 @@ const Compared: FC<{ parcel: Taxed; year: number }> = ({ parcel: p, year }) => {
     key: r.council,
     name: r.council,
     isPicked: r.council === p.council,
-    marks: [{ low: r.value_low, middle: r.value, high: r.value_high, text: money(r.value, true), note: `${int(r.parcels)} parcels`, tip: `The middle one of ${int(r.parcels)} is appraised at ${money(r.value)}: the middle land at ${money(r.land)} and the middle building at ${money(r.building)}.${r.change === null ? '' : ` Since ${year - 2}, the middle one changed by ${signed(r.change)}.`}` }],
+    marks: [{ low: r.value_low, middle: r.value, high: r.value_high, text: money(r.value, true), count: r.parcels, tip: `The middle one of ${int(r.parcels)} is appraised at ${money(r.value)}: the middle land at ${money(r.land)} and the middle building at ${money(r.building)}.${r.change === null ? '' : ` Since ${year - 2}, the middle one changed by ${signed(r.change)}.`}` }],
   }));
   return (
     <>

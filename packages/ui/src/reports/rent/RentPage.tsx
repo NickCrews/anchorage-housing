@@ -129,7 +129,7 @@ const Size: FC<{ ads: Ad[]; fmr: FmrRow[] }> = ({ ads, fmr }) => {
               key,
               name: key,
               marks: [
-                { low, middle, high, text: money(middle), note: adCount(some.length), tip: `The middle one of ${adCount(some.length)} asks ${money(middle)} a month. The middle half ask between ${money(low)} and ${money(high)}.` },
+                { low, middle, high, text: money(middle), count: some.length, tip: `The middle one of ${adCount(some.length)} asks ${money(middle)} a month. The middle half ask between ${money(low)} and ${money(high)}.` },
                 ...(compared.length > 0 ? [hud ? { middle: hud, text: money(hud), tip: `HUD's Fair Market Rent is ${money(hud)}, with utilities.` } : null] : []),
               ],
             };
@@ -143,6 +143,7 @@ const Size: FC<{ ads: Ad[]; fmr: FmrRow[] }> = ({ ads, fmr }) => {
 const Relative: FC<{ title: string; kinds: Kind[]; note?: ReactNode }> = ({ title, kinds, note }) => (
   <Chart title={title} note={note}>
     <Bars
+      counted="ads"
       rows={kinds.map(({ key, ads, relative }) => ({
         key,
         name: key,
@@ -150,7 +151,7 @@ const Relative: FC<{ title: string; kinds: Kind[]; note?: ReactNode }> = ({ titl
           {
             value: relative - 1,
             text: difference(relative),
-            note: adCount(ads.length),
+            count: ads.length,
             tip: `The middle one of ${adCount(ads.length)} asks ${relative.toFixed(2)} times the middle rent for its number of bedrooms. In dollars, the middle rent is ${money(middleRent(ads))} a month over all sizes.`,
           },
         ],

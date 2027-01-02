@@ -12,10 +12,10 @@ export const ReviewTest: FC = () => (
   <div>
     <p className="text-muted-foreground mb-3 text-xs">Reviews from guests who left that day, for every 100 closings</p>
     <Bars
+      counted="closings or nights"
       rows={ORDER.map((kind) => {
         const { label, count, reviewed } = REVIEWED[kind];
-        const note = `${int(count)} ${kind === 'open' ? 'nights' : 'closings'}`;
-        return { key: kind, name: label, color: kind === 'open' ? COLOR.available : COLOR.booked, marks: [{ value: reviewed, text: (100 * reviewed).toFixed(reviewed < 0.1 ? 1 : 0), note, tip: `Out of ${note}.` }] };
+        return { key: kind, name: label, color: kind === 'open' ? COLOR.available : COLOR.booked, marks: [{ value: reviewed, text: (100 * reviewed).toFixed(reviewed < 0.1 ? 1 : 0), count, tip: `Out of ${int(count)} ${kind === 'open' ? 'nights' : 'closings'}.` }] };
       })}
     />
   </div>

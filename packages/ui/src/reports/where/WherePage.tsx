@@ -306,8 +306,9 @@ const Use: FC<{ dwellings: Listed[]; councils: Kinds }> = ({ dwellings, councils
       <Chart title="Mainly short-term rentals, as a share of the dwellings listed whole in each neighborhood">
         <Bars
           max={1}
+          counted="dwellings"
           rows={ranked([
-            { key: ALL, name: 'Whole Muni', color: GREY, marks: [{ value: mainly.length / known.length, text: pct1(mainly.length / known.length), tip: `In the whole Muni, ${int(mainly.length)} of ${int(known.length)} dwellings listed whole are mainly short-term rentals.` }] },
+            { key: ALL, name: 'Whole Muni', color: GREY, marks: [{ value: mainly.length / known.length, text: pct1(mainly.length / known.length), count: known.length, tip: `In the whole Muni, ${int(mainly.length)} of ${int(known.length)} dwellings listed whole are mainly short-term rentals.` }] },
             ...rows.map((c) => ({
               key: c.key,
               name: c.key,
@@ -315,7 +316,7 @@ const Use: FC<{ dwellings: Listed[]; councils: Kinds }> = ({ dwellings, councils
                 {
                   value: c.mainly.length / c.known.length,
                   text: pct1(c.mainly.length / c.known.length),
-                  note: `${int(c.mainly.length)} of ${int(c.known.length)}`,
+                  count: c.known.length,
                   tip: `In ${c.key}, ${int(c.mainly.length)} of ${int(c.known.length)} dwellings listed whole are mainly short-term rentals.`,
                 },
               ],

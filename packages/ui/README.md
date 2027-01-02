@@ -176,6 +176,10 @@ Reports and method pages share the charts in `src/reports/charts.tsx`:
 - A whole or an average among its parts, such as the Muni among the neighborhoods, is a gray row
   in its place in the order. Only `line` in `Spreads` crosses the rows, for one amount to find
   in every band.
+- A mark's `count` is how many its value is worked out from, in parentheses after it, and never how
+  many it stands for. Give it where some rows are worked out from few: ads, listings, and kinds of
+  dwelling in one neighborhood. Shares of one whole need none, nor do rankings of neighborhoods by
+  all their dwellings.
 - The text of a mark is always shown. Its `note` has no room on a phone, so its `tip` says it too.
 
 ## The registrations report

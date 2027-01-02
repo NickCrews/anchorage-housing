@@ -92,7 +92,7 @@ const monthlyOf = (dwellings: Listed[]) => dwellings.flatMap((d) => d.monthly ??
 
 const spreadOf = (values: number[], what: string, per: string): Spread => {
   const { low, middle, high } = spread(values);
-  return { low, middle, high, text: money(middle), note: dwellingCount(values.length), tip: `The middle one of ${dwellingCount(values.length)} ${what} ${money(middle)} ${per}. The middle half are between ${money(low)} and ${money(high)}.` };
+  return { low, middle, high, text: money(middle), count: values.length, tip: `The middle one of ${dwellingCount(values.length)} ${what} ${money(middle)} ${per}. The middle half are between ${money(low)} and ${money(high)}.` };
 };
 
 const Prices: FC<{ dwellings: Listed[] }> = ({ dwellings }) => {
@@ -268,10 +268,11 @@ const Rent: FC<{ dwellings: Listed[] }> = ({ dwellings }) => {
           <Chart title="Share of dwellings that keep more than long-term rent">
             <Bars
               max={1}
+              counted="dwellings"
               rows={sizes.map((s) => {
                 const ahead = s.dwellings.filter((d) => kept(d) > rents!.get(d.id)!);
                 const share = ahead.length / s.dwellings.length;
-                return { key: s.key, name: s.key, marks: [{ value: share, text: pct1(share), note: `${int(ahead.length)} of ${int(s.dwellings.length)}`, tip: `${int(ahead.length)} of ${int(s.dwellings.length)} keep more than their estimated long-term rent.` }], dwellings: ahead };
+                return { key: s.key, name: s.key, marks: [{ value: share, text: pct1(share), count: s.dwellings.length, tip: `${int(ahead.length)} of ${int(s.dwellings.length)} keep more than their estimated long-term rent.` }], dwellings: ahead };
               })}
             />
           </Chart>

@@ -12,12 +12,12 @@ import type { Fitted } from './model';
 const GRAY = 'hsl(215 16% 47%)';
 
 /** A bar named by what it measures, in gray unless it is ours. */
-const bar = (name: string, value: number, text: string, { isOurs = false, note, tip }: { isOurs?: boolean; note?: string; tip?: string } = {}): BarRow => ({
+const bar = (name: string, value: number, text: string, { isOurs = false, count, tip }: { isOurs?: boolean; count?: number; tip?: string } = {}): BarRow => ({
   key: name,
   name,
   isPicked: isOurs,
   color: isOurs ? BLUE : GREY,
-  marks: [{ value, text, note, tip: tip ?? (note && `From ${note}.`) }],
+  marks: [{ value, text, count, tip: tip ?? (count !== undefined ? `From ${int(count)} posts.` : undefined) }],
 });
 
 /** A made-up post, what is read from it, and what the Muni's record of the address adds. */
@@ -189,13 +189,14 @@ export const Compared: FC<{ fitted: Fitted }> = ({ fitted: { evaluation: e } }) 
   <div>
     <p className="text-muted-foreground mb-3 text-xs">Typical miss on prices the model had not seen. Shorter is better.</p>
     <Bars
+      counted="posts"
       rows={[
         ...(e.rent.hudFmr ? [bar("Rent: HUD's Fair Market Rent", e.rent.hudFmr.medianAbsPctError, pct1(e.rent.hudFmr.medianAbsPctError))] : []),
         bar('Rent: the middle one with as many bedrooms', e.rent.bedroomMedian.medianAbsPctError, pct1(e.rent.bedroomMedian.medianAbsPctError)),
-        bar('Rent: our model', e.rent.model.medianAbsPctError, pct1(e.rent.model.medianAbsPctError), { isOurs: true, note: `${int(e.rent.model.n)} posts` }),
-        bar('…when the post is matched to a parcel', e.rent.modelOnParcels.medianAbsPctError, pct1(e.rent.modelOnParcels.medianAbsPctError), { isOurs: true, note: `${int(e.rent.modelOnParcels.n)} posts` }),
-        ...(e.rent.parcelOnly ? [bar("…knowing only the Muni's record", e.rent.parcelOnly.medianAbsPctError, pct1(e.rent.parcelOnly.medianAbsPctError), { isOurs: true, note: `${int(e.rent.parcelOnly.n)} posts` })] : []),
-        bar('Sale price: our model', e.sale.model.medianAbsPctError, pct1(e.sale.model.medianAbsPctError), { isOurs: true, note: `${int(e.sale.model.n)} posts` }),
+        bar('Rent: our model', e.rent.model.medianAbsPctError, pct1(e.rent.model.medianAbsPctError), { isOurs: true, count: e.rent.model.n }),
+        bar('…when the post is matched to a parcel', e.rent.modelOnParcels.medianAbsPctError, pct1(e.rent.modelOnParcels.medianAbsPctError), { isOurs: true, count: e.rent.modelOnParcels.n }),
+        ...(e.rent.parcelOnly ? [bar("…knowing only the Muni's record", e.rent.parcelOnly.medianAbsPctError, pct1(e.rent.parcelOnly.medianAbsPctError), { isOurs: true, count: e.rent.parcelOnly.n })] : []),
+        bar('Sale price: our model', e.sale.model.medianAbsPctError, pct1(e.sale.model.medianAbsPctError), { isOurs: true, count: e.sale.model.n }),
       ]}
     />
   </div>
