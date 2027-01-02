@@ -51,11 +51,11 @@ export const whole = (g: Group, grain: Grain): Explained => {
   const unknown = g.dwellings.length - g.known.length;
   if (grain === 'dwelling')
     return {
-      text: `We know the owner of ${int(g.known.length)} ${those(g)}, and the shares in this column are of those.${unknown ? ` Another ${int(unknown)} are left out because we don’t know who owns them.` : ''}`,
+      text: `We know the owner of ${int(g.known.length)} ${those(g)}, and the shares are of those.${unknown ? ` Another ${int(unknown)} are left out because we don’t know who owns them.` : ''}`,
     };
   const [n, does] = grain === 'owner' ? [g.owners.length, 'own'] : [g.operators.length, 'run'];
   return {
-    text: `${int(n)} people and companies ${does} at least one of the ${those(g)}, and the shares in this column are of them, wherever they live. People who live ${placeOf(g)} but ${does} none of these dwellings are not included.`,
+    text: `${int(n)} people and companies ${does} at least one of the ${those(g)}, and the shares are of them, wherever they live. People who live ${placeOf(g)} but ${does} none of these dwellings are not included.`,
     example: `Someone in Seattle who ${does}s a listed dwelling ${placeOf(g)} is included, but their neighbor in Seattle, who rents out nothing, is not.`,
   };
 };

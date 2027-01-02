@@ -16,8 +16,8 @@ export const PeopleTip: FC<{ word?: string }> = ({ word = 'people' }) => (
   <InfoTip label="Who is counted in a group" word={word}>
     <p>A group includes every person or company who owns or runs at least one of its dwellings, even if the rest of their dwellings are somewhere else.</p>
     <p className="mt-1.5">
-      <b className="font-medium">Example:</b> someone with one dwelling in Girdwood and two in Spenard counts once under Girdwood and once under Spenard. Because the same person can be in several columns, the
-      columns don't add up to a total.
+      <b className="font-medium">Example:</b> someone with one dwelling in Girdwood and two in Spenard counts once under Girdwood and once under Spenard. Because the same person can be in several groups, the
+      groups don't add up to a total.
     </p>
   </InfoTip>
 );

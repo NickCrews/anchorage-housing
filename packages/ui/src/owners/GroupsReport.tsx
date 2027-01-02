@@ -7,6 +7,7 @@ import { Loading } from '../components/Loading';
 import { Estimated } from '../estimates/Estimated';
 import { int, pct1 } from '../format';
 import { SERIES_COLORS } from '../reports/colors';
+import { OpenList } from '../reports/lists';
 import type { OWNERS_REPORT_PAGE, RULES_REPORT_PAGE } from '../reports/paths';
 import { SiteHeader } from '../site/SiteHeader';
 import * as explain from './explain';
@@ -20,8 +21,8 @@ import { DwellingTip, PeopleTip } from './Tips';
 
 /**
  * What the pages that compare groups of dwellings are made of. Each group has a
- * column, with its controls at the top, and each measure is a row, so one
- * measure reads straight across the groups. Every figure is counted from the
+ * color, and a column with its controls at the top. Under them a measure is either a
+ * row of figures, one in each group's column, or a chart with a bar for each group. Every figure is counted from the
  * `who_*` tables (`queries/owners.ts`), and a click opens the records it counts
  * (`RecordList.tsx`).
  */
@@ -50,7 +51,7 @@ const toSearch = (picks: Pick[]): GroupsSearch => ({ groups: picks.map(formatPic
 export const share = (n: number, of: number) => (of ? pct1(n / of) : '—');
 
 /** Too few to show anything of. */
-const isSmall = (group: Group) => group.known.length < FEWEST;
+export const isSmall = (group: Group) => group.known.length < FEWEST;
 
 export const Groups = createContext<Group[]>([]);
 
@@ -68,15 +69,18 @@ type Listed = Omit<List, 'title' | 'text' | 'of'> & { of: Unit & List['of'] };
 export const dwellingList = (dwellings: Dwelling[]): Listed => ({ of: 'dwelling', ids: dwellings.map((d) => d.id) });
 export const personList = (ids: string[]): Listed => ({ of: 'person', ids });
 
-/** Opens a list. */
-const OpenList = createContext<(list: List) => void>(() => {});
+/** A figure's records as a list with a title, and what the button that opens it says. */
+export function recordsOf(listed: Listed | undefined, label: string, text: string): { label: string; list: List } | undefined {
+  if (!listed || listed.ids.length === 0) return undefined;
+  const count = counted(listed.ids.length, listed.of);
+  return { label: `See the ${count}`, list: { ...listed, title: `${label}: ${count}`, text } };
+}
 
 /** The button that opens a figure's list, for its tip. */
 function useListAction(list: Listed | undefined, label: string, text: string) {
   const open = useContext(OpenList);
-  if (!list || list.ids.length === 0) return undefined;
-  const count = counted(list.ids.length, list.of);
-  return { label: `See the ${count}`, onClick: () => open({ ...list, title: `${label}: ${count}`, text }) };
+  const records = recordsOf(list, label, text);
+  return records && { label: records.label, onClick: () => open(records.list) };
 }
 
 /** What a block's shares are of: a name for the row, and for each group how many of them, whose they are, and who is not among them. */
@@ -111,7 +115,7 @@ export const Rows: FC<{ name: string; whole?: Whole; children: ReactNode }> = ({
             (isSmall(g) ? (
               '—'
             ) : (
-              <WholeTip whole={whole} group={g} />
+              <WholeTip whole={whole} group={g} word={`of ${whole.count(g)}`} />
             ))}
         </span>
       ))}
@@ -120,8 +124,9 @@ export const Rows: FC<{ name: string; whole?: Whole; children: ReactNode }> = ({
   </div>
 );
 
-const WholeTip: FC<{ whole: Whole; group: Group }> = ({ whole, group }) => (
-  <InfoTip label={group.label} word={`of ${whole.count(group)}`} action={useListAction(whole.list?.(group), group.label, whole.says(group).text)}>
+/** What a group's shares are of, which explains itself and opens the list of them. */
+export const WholeTip: FC<{ whole: Whole; group: Group; word: string }> = ({ whole, group, word }) => (
+  <InfoTip label={group.label} word={word} action={useListAction(whole.list?.(group), group.label, whole.says(group).text)}>
     <TipText {...whole.says(group)} />
   </InfoTip>
 );

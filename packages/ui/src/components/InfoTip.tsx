@@ -9,8 +9,8 @@ interface InfoTipProps {
   /** A figure to open the tip from, drawn as it is, across the width it is given. */
   figure?: ReactNode;
   text?: string;
-  /** More than a sentence or two, laid out below the label. */
-  children?: ReactNode;
+  /** More than a sentence or two, laid out below the label. A function gets what closes the tip, for buttons of its own. */
+  children?: ReactNode | ((close: () => void) => ReactNode);
   /** Room for `children`. */
   wide?: boolean;
   /** A button at the end, which also closes the tip. Clicking a `figure` does it too, but a tap opens the tip, where the button is. */
@@ -49,7 +49,7 @@ export const InfoTip: FC<InfoTipProps> = ({ label, word, figure, text, children,
       >
         <b className="font-semibold">{label}</b>
         {text && <p>{text}</p>}
-        {children}
+        {typeof children === 'function' ? children(() => setOpen(false)) : children}
         {action && (
           <button
             type="button"

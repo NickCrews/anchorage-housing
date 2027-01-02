@@ -3,12 +3,14 @@ import { useContext, useMemo, type FC } from 'react';
 
 import { Estimated } from '../estimates/Estimated';
 import { int } from '../format';
+import { Bars, type BarRow } from '../reports/charts';
 import { EARNINGS_REPORT_PAGE, OWNERS_REPORT_PAGE } from '../reports/paths';
+import { Chart } from '../reports/Report';
 import * as explain from './explain';
 import { ALL, type Data, type Dwelling, type Group, groupFor, isDocumented, sum } from './figures';
-import { Big, Count, dwellingList, Groups, GroupsReport, type GroupsSearch, type How, Name, personList, pick, Row, Rows, Section, Share, share, SmallGroups, WHOLE } from './GroupsReport';
+import { Big, Count, dwellingList, Groups, GroupsReport, type GroupsSearch, type How, isSmall, Name, personList, pick, recordsOf, Row, Rows, Section, share, SmallGroups, WHOLE, WholeTip } from './GroupsReport';
 import { InfoDialog } from '../components/InfoDialog';
-import { type Chapter, chapters, meaningOf, type Question } from './questions';
+import { type Chapter, chapters, type Question } from './questions';
 import { DwellingTip, Example, OperatorTip, PeopleTip } from './Tips';
 
 /**
@@ -37,11 +39,37 @@ const ChapterSection: FC<{ chapter: Chapter; muni: Group }> = ({ chapter, muni }
   </Section>
 );
 
-/** One question, with a row for each answer. */
+/** One question, as a chart with a row for each answer and a bar for each group. */
 const QuestionBlock: FC<{ question: Question; grain: explain.Grain; muni: Group }> = ({ question, grain, muni }) => {
   const groups = useContext(Groups);
-  const sorted = useMemo(() => new Map(groups.map((g) => [g, question.sorted(g)])), [groups, question]);
-  const answers = question.answers.filter((a) => a.key !== question.rare || question.sorted(muni).some((s) => s.key === a.key));
+  const rows = useMemo(() => {
+    const sorted = groups.map((g) => (isSmall(g) ? null : question.sorted(g)));
+    const isShown = (key: string) => key !== question.rare || question.sorted(muni).some((s) => s.key === key);
+    return question.answers
+      .filter((a) => isShown(a.key))
+      .map(({ key, label, says, meaning, example }): BarRow => ({
+        key,
+        name: label,
+        help: meaning,
+        example,
+        marks: groups.map((g, i) => {
+          const all = sorted[i];
+          if (!all) return null;
+          const theirs = all.filter((s) => s.key === key);
+          const ids = theirs.map((s) => s.id);
+          const weighs = question.weighed && theirs.length > 0 ? weight(grain, dwellingsOf(theirs), dwellingsOf(all)) : '';
+          const text = explain.answer(g, grain, ids.length, all.length, says);
+          return {
+            value: all.length ? ids.length / all.length : 0,
+            text: share(ids.length, all.length),
+            note: [int(ids.length), weighs].filter(Boolean).join(', '),
+            tip: weighs ? `${text.slice(0, -1)}, ${weighs}.` : text,
+            records: recordsOf(grain === 'dwelling' ? { of: 'dwelling', ids } : personList(ids), g.label, text),
+          };
+        }),
+      }));
+  }, [groups, question, grain, muni]);
+  const whole = WHOLE[grain];
   return (
     <section id={question.id} className="space-y-2 pt-6">
       <div className="flex items-center gap-1">
@@ -50,38 +78,19 @@ const QuestionBlock: FC<{ question: Question; grain: explain.Grain; muni: Group 
           {question.info}
           {question.weighed && (
             <p>
-              The shares of earnings under each bar count only the dwellings in the group, over the finished months on record. <Estimated>Earnings are estimates</Estimated>.
+              The shares of earnings beside the bars count only the dwellings in the group, over the finished months on record. <Estimated>Earnings are estimates</Estimated>.
             </p>
           )}
         </InfoDialog>
       </div>
-      <Rows name={question.title} whole={WHOLE[grain]}>
-        {answers.map((answer) => (
-          <Row
-            key={answer.key}
-            name={<Name word={answer.label} says={meaningOf(answer)} />}
-            cell={(g, i) => {
-              const all = sorted.get(g)!;
-              const theirs = all.filter((s) => s.key === answer.key);
-              const ids = theirs.map((s) => s.id);
-              return (
-                <Share
-                  column={i}
-                  unit={grain}
-                  n={ids.length}
-                  of={all.length}
-                  says={{ text: explain.answer(g, grain, ids.length, all.length, answer.says), example: answer.example }}
-                  list={grain === 'dwelling' ? { of: 'dwelling', ids } : personList(ids)}
-                  note={question.weighed && theirs.length > 0 && weight(grain, [...new Set(theirs.flatMap((s) => s.here))], [...new Set(all.flatMap((s) => s.here))])}
-                />
-              );
-            }}
-          />
-        ))}
-      </Rows>
+      <Chart title={whole.label}>
+        <Bars rows={rows} series={groups.map((g) => g.label)} keys={groups.map((g, i) => (isSmall(g) ? `${g.label}: too few to show` : <WholeTip key={i} whole={whole} group={g} word={whole.count(g)} />))} />
+      </Chart>
     </section>
   );
 };
+
+const dwellingsOf = (sorted: { here: Dwelling[] }[]) => [...new Set(sorted.flatMap((s) => s.here))];
 
 /** What part of some dwellings, and of what they earn, others are. */
 const weight = (grain: explain.Grain, some: Dwelling[], all: Dwelling[]) =>
@@ -124,7 +133,7 @@ const Counted: FC = () => (
       dwellings outside it. Each one is counted once per group, however many dwellings they have there.
     </p>
     <Example>
-      Ana owns one dwelling in Girdwood and two in Spenard, so she counts as one owner under Girdwood, one under Spenard, and one under the whole Muni. For that reason, adding up the columns would count some people more than once.
+      Ana owns one dwelling in Girdwood and two in Spenard, so she counts as one owner under Girdwood, one under Spenard, and one under the whole Muni. For that reason, adding up the groups would count some people more than once.
     </Example>
     <p>
       Someone who both owns and runs dwellings is still counted once. The exception is an operator who is really an owner, but whose name on Airbnb we could not match, since we would count that person twice.

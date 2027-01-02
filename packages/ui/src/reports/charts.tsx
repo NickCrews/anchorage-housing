@@ -1,11 +1,12 @@
-import { useState, type CSSProperties, type FC, type ReactNode } from 'react';
+import { useContext, useState, type CSSProperties, type FC, type ReactNode } from 'react';
 
 import { anchorAt, ChartTip, type TipAnchor } from '../components/ChartTip';
 import { InfoTip } from '../components/InfoTip';
 import { int } from '../format';
 import type { Dwelling } from '../owners/figures';
+import type { List } from '../owners/RecordList';
 import { BLUE, SERIES_COLORS } from './colors';
-import { useDwellingList } from './lists';
+import { OpenList, useDwellingList } from './lists';
 import { scaleTo } from './scale';
 
 /** What a row shows for one group. */
@@ -17,6 +18,8 @@ interface Mark {
   /** What else there is to say, such as how many it counts. A phone has no room for it, so `tip` says it too. */
   note?: string;
   tip?: string;
+  /** The records it counts, and what the button in the tip that opens them says. */
+  records?: { label: string; list: List };
 }
 
 /** A name, and a mark for each of the chart's groups in their order. A click opens `dwellings`. */
@@ -27,6 +30,8 @@ interface Row<M extends Mark> {
   marks: readonly (M | null)[];
   /** What the name means, for a name that doesn't say it all. It opens from the name. */
   help?: string;
+  /** A made-up case that is in the row, at the end of its tips. */
+  example?: string;
   dwellings?: Dwelling[];
   /** A row the reader asked about, named in bold. */
   isPicked?: boolean;
@@ -68,23 +73,56 @@ const inParentheses = (n: number | undefined) => (n === undefined ? '' : ` (${n 
 /** The size of the text in the lanes, and the width of the scale, which depends on it. */
 const small = 'text-[11px] leading-none [--scale:var(--short)] sm:text-xs sm:leading-none sm:[--scale:var(--long)]';
 
+const Example: FC<{ children: ReactNode }> = ({ children }) => (
+  <p className="mt-1.5">
+    <b className="font-medium">Example:</b> {children}
+  </p>
+);
+
 /** What a row's figures mean, one line for each group. */
 const Told: FC<{ row: Row<Mark>; series: readonly string[]; children: ReactNode }> = ({ row, series, children }) => {
   const listOf = useDwellingList();
+  const open = useContext(OpenList);
   const tips = row.marks.map((m) => m?.tip);
-  const action = listOf(row.name, tips[0] ?? row.name, row.dwellings ?? []);
+  const many = series.length > 1;
+  const only = many ? undefined : row.marks[0]?.records;
+  const action = only ? { label: only.label, onClick: () => open(only.list) } : listOf(row.name, tips[0] ?? row.name, row.dwellings ?? []);
   if (!action && !tips.some(Boolean)) return children;
   return (
-    <InfoTip label={row.name} text={series.length > 1 ? undefined : tips[0]} figure={children} action={action}>
-      {series.length > 1 && (
-        <ul className="mt-0.5 space-y-1">
-          {series.map((name, i) => (
-            <li key={name} className="flex gap-1.5">
-              <span className="mt-1 size-2.5 shrink-0 rounded-sm" style={{ background: SERIES_COLORS[i] }} />
-              <span>{tips[i] ?? (row.marks[i] ? `${name}: ${row.marks[i].text}` : `${name}: none, or too few to show.`)}</span>
-            </li>
-          ))}
-        </ul>
+    <InfoTip label={row.name} text={many ? undefined : tips[0]} figure={children} action={action}>
+      {(close) => (
+        <>
+          {many && (
+            <ul className="mt-0.5 space-y-1">
+              {series.map((name, i) => {
+                const mark = row.marks[i];
+                const records = mark?.records;
+                return (
+                  <li key={i} className="flex gap-1.5">
+                    <span className="mt-1 size-2.5 shrink-0 rounded-sm" style={{ background: SERIES_COLORS[i] }} />
+                    <span>
+                      {tips[i] ?? (mark ? `${name}: ${mark.text}` : `${name}: none, or too few to show.`)}
+                      {records && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            close();
+                            open(records.list);
+                          }}
+                          className="text-primary block underline"
+                        >
+                          {records.label}
+                        </button>
+                      )}
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+          {row.example && <Example>{row.example}</Example>}
+        </>
       )}
     </InfoTip>
   );
@@ -94,6 +132,8 @@ interface LanesProps<M extends Mark> {
   rows: readonly Row<M>[];
   /** The groups' names. A chart whose title says what its only group is needs none. */
   series?: readonly string[];
+  /** What the key says for each group, in place of its name. */
+  keys?: readonly ReactNode[];
   scale: { low: number; high: number; ticks?: number[]; format?: (n: number) => string };
   /** Where the text after a mark starts. With a `line`, which would run through it, every text is at the end of the scale. */
   endOf: (mark: M) => number;
@@ -108,7 +148,7 @@ interface LanesProps<M extends Mark> {
  * Rows of thin marks, a lane for each group, with the lanes of a row close together and
  * the rows apart. The names take the width they need, up to a share of the chart's, and wrap.
  */
-function Lanes<M extends Mark>({ rows, series = [], scale: { low, high, ticks = [], format }, endOf, draw, legend, counted, line }: LanesProps<M>) {
+function Lanes<M extends Mark>({ rows, series = [], keys = series, scale: { low, high, ticks = [], format }, endOf, draw, legend, counted, line }: LanesProps<M>) {
   const shareOf = (n: number) => (n - low) / (high - low || 1);
   const at = (n: number) => across(shareOf(n));
   const startOf = (mark: M) => (line === undefined ? endOf(mark) : high);
@@ -127,8 +167,8 @@ function Lanes<M extends Mark>({ rows, series = [], scale: { low, high, ticks = 
       {(series.length > 0 || legend || hasCounts) && (
         <div className="text-muted-foreground mb-1.5 flex flex-wrap gap-x-4 gap-y-1 text-xs">
           {series.map((name, i) => (
-            <Key key={name} mark={<span className="size-2.5 rounded-sm" style={{ background: SERIES_COLORS[i] }} />}>
-              {name}
+            <Key key={i} mark={<span className="size-2.5 shrink-0 rounded-sm" style={{ background: SERIES_COLORS[i] }} />}>
+              {keys[i] ?? name}
             </Key>
           ))}
           {legend}
@@ -145,7 +185,7 @@ function Lanes<M extends Mark>({ rows, series = [], scale: { low, high, ticks = 
         </span>
         {rows.map((row, n) => (
           <div key={row.key} style={{ gridRow: n + 1 }} className={`col-span-full grid grid-cols-subgrid items-center ${many ? 'py-1' : 'py-0.5'}`}>
-            <span className={`leading-tight ${row.isPicked ? 'font-semibold' : ''}`}>{row.help ? <InfoTip label={row.name} word={row.name} text={row.help} /> : row.name}</span>
+            <span className={`leading-tight ${row.isPicked ? 'font-semibold' : ''}`}>{row.help ? <InfoTip label={row.name} word={row.name} text={row.help}>{row.example && <Example>{row.example}</Example>}</InfoTip> : row.name}</span>
             <Told row={row} series={series}>
               <span className={`relative block ${small}`}>
                 {row.marks.map((mark, i) => (
@@ -188,12 +228,13 @@ function Lanes<M extends Mark>({ rows, series = [], scale: { low, high, ticks = 
 const moves = 'transition-all duration-200 motion-reduce:transition-none';
 
 /** Amounts as bars from zero, side by side for each group. Amounts below zero run to the left. `max` fixes the end of the scale. */
-export const Bars: FC<{ rows: readonly BarRow[]; series?: readonly string[]; max?: number; counted?: string }> = ({ rows, series, max, counted }) => {
+export const Bars: FC<{ rows: readonly BarRow[]; series?: readonly string[]; keys?: readonly ReactNode[]; max?: number; counted?: string }> = ({ rows, series, keys, max, counted }) => {
   const ends = rows.flatMap((r) => r.marks.flatMap((m) => (m ? [m.value, m.from ?? 0] : [])));
   return (
     <Lanes
       rows={rows}
       series={series}
+      keys={keys}
       counted={counted}
       scale={{ low: Math.min(0, ...ends), high: max ?? Math.max(0, ...ends) }}
       endOf={({ value, from = 0 }) => Math.max(value, from)}

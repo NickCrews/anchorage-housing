@@ -284,7 +284,8 @@ Tax rates are in `districts.ts`, by tax district, for `LEVY_YEAR` in
 
 Who owns and who operates each dwelling with an active Airbnb listing, and where they
 live, for up to four groups of dwellings. Each
-group has a column and each measure a row. A group is an area and a kind of
+group has a color, and a column under its controls for the first counts. Each question below them is a
+[chart](#charts) with a row for each answer and a bar for each group. A group is an area and a kind of
 dwelling, such as those booked often (`KINDS` in `figures.ts`), and the URL keeps
 them in `groups`. A group
 with fewer than `FEWEST` known owners' dwellings is not shown.
@@ -327,13 +328,14 @@ linked to a person who owns a parcel also counts as that person. Any other compa
 counted apart, and is "based" somewhere, where a person "lives". The rule against
 company owners goes by the name on the property record, so it counts small ones.
 
-A click on a figure, or the button in its tip, opens the records it counts in the
-explorer's grid (`RecordList.tsx`), and a row opens the record's dialog over it.
-Each figure passes its records as `list`.
+A figure opens the records it counts in the explorer's grid (`RecordList.tsx`), and a row
+there opens the record's dialog over it. A tip has a button for each group's records, and a
+click on a figure of only one group opens them too. A figure passes its records as
+`list`, and a chart's mark as `records`.
 
 A group is a set of dwellings, and a person is in it if any dwelling they own or
 run is. Fleets, large and small operators and the limits per owner look at everything
-they have in the Muni, so each is the same in every column.
+they have in the Muni, so each is the same in every group.
 
 [`src/queries/owners.ts`](src/queries/owners.ts) builds the `who_*` tables from
 the record tables, and `src/owners/figures.ts` counts
