@@ -214,7 +214,7 @@ const Report: FC<{ dwellings: Dwelling[]; results: Results; onTry: (change: Part
         </p>
         <Caveat>
           A closed night is not always the owner’s own stay. It can be a booking from another site, repairs, or a tenant of a month or more. An owner can also stay on a night that nobody booked, which we can’t see. Where owners live comes from
-          tax bills, voter registrations and homeowner exemptions, as <MethodLink method="owners">how we find owners</MethodLink> explains.
+          tax bills, voter registrations and homeowner exemptions. See <MethodLink method="owners">how we find owners</MethodLink>.
         </Caveat>
       </Section>
 

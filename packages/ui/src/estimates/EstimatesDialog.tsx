@@ -22,7 +22,7 @@ export const EstimatesDialog: FC = () => {
         <header className="border-b px-5 py-3.5 pr-12">
           <DialogTitle>How bookings and earnings are estimated</DialogTitle>
           <DialogDescription className="mt-1.5">
-            Airbnb does not say whether a closed night was booked, or what a guest paid. <MethodLink method="booking">How we estimate it</MethodLink> explains the choices below. Change one, and every page of the site follows until you reload it.
+            Airbnb does not say whether a closed night was booked, or what a guest paid. <MethodLink method="booking">How we estimate it</MethodLink> explains the choices below. Change one, and every page of the site follows, until you reload the page.
           </DialogDescription>
         </header>
         <div className="text-muted-foreground min-h-0 flex-1 space-y-6 overflow-y-auto px-5 py-4 text-[13px] leading-relaxed">

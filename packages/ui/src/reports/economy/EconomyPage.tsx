@@ -123,7 +123,7 @@ const Figures: FC<{ data: Listings }> = ({ data }) => {
         }
         answer={
           <p>
-            Guests pay the Muni's{' '}
+            About {money(monthly((m) => m.revenue) * ROOM_TAX_RATE, true)} in an average month. Guests pay the Muni's{' '}
             <a className="text-foreground underline" href={ROOM_TAX_URL} target="_blank" rel="noreferrer">
               {pct1(ROOM_TAX_RATE)} room tax
             </a>{' '}

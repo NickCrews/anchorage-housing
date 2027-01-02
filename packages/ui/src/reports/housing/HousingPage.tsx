@@ -238,7 +238,7 @@ const Value: FC<{ values: TypeValue[]; theirs: TypeValue[]; areas: Areas }> = ({
       info={
         <>
           <p>This is what the Muni appraises each parcel at for property tax, land and buildings together. By law it is meant to be the full market value on January 1. No public record in Alaska shows what homes sell for, so an appraisal can be some way off.</p>
-          <p>A parcel with several dwellings, such as a fourplex, counts once, at its value divided by its dwellings. Parcels with no building, and those of institutions that pay no property tax, are left out.</p>
+          <p>A parcel with several dwellings, such as a fourplex, counts once, at its value divided by its dwellings. We leave out parcels with no building, those of institutions that pay no property tax, and houses and condos recorded with several dwellings.</p>
         </>
       }
       answer={

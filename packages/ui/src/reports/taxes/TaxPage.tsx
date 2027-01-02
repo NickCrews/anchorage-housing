@@ -284,7 +284,7 @@ const Change: FC<{ cells: TaxCell[]; areas: Areas; year: number }> = ({ cells, a
           {house && (
             <p>
               The value of the <MiddleTip /> house in {here.name} {rose(house.change)}.{there && theirHouse && ` In ${there.name}, it ${rose(theirHouse.change)}.`}
-              {house.land_change !== null && ` The value of its land ${rose(house.land_change)}, and of its building ${rose(house.building_change)}.`}{condo && ` The value of the middle condo ${rose(condo.change)}.`}
+              {house.land_change !== null && ` The value of its land ${rose(house.land_change)}, and that of its building ${rose(house.building_change)}.`}{condo && ` The value of the middle condo ${rose(condo.change)}.`}
             </p>
           )}
         </>
