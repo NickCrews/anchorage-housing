@@ -5,7 +5,8 @@ import { int, pct1 } from '../format';
 import { REGISTRATION_MIX_SQL, type Mix } from '../queries/coverage';
 import { REGISTRATIONS_SQL } from '../queries/dwellings';
 import { useQuery } from '../records/sql';
-import { Bars, BLUE, GREY, Key } from '../reports/charts';
+import { Bars, Key } from '../reports/charts';
+import { BLUE, GREY } from '../reports/colors';
 import { Stat } from '../reports/Report';
 import { REPO_URL } from '../site/links';
 import { AIRBNB_WHOLE_HOMES, airbnbShare, SAMPLE, SAMPLE_DATES, SAMPLED, SHARE_RANGE, VRBO_LISTINGS } from './evidence';
@@ -57,9 +58,9 @@ export const CoverageMethod: FC = () => {
           <Bars
             max={SAMPLED}
             rows={[
-              { key: 'now', name: 'On Airbnb now', ...told(SAMPLE.now.count), tip: 'An active Airbnb listing shows the same registration id, or has the same host and place.' },
-              { key: 'earlier', name: 'On Airbnb earlier', ...told(SAMPLE.earlier.count), tip: 'We once saw it on Airbnb, but it was gone when we read the sample.' },
-              { key: 'never', name: 'Not found', ...told(SAMPLE.never.count), tip: 'We never found an Airbnb listing of it. Some may be there under another name.' },
+              { key: 'now', name: 'On Airbnb now', marks: [told(SAMPLE.now.count, 'An active Airbnb listing shows the same registration id, or has the same host and place.')] },
+              { key: 'earlier', name: 'On Airbnb earlier', marks: [told(SAMPLE.earlier.count, 'We once saw it on Airbnb, but it was gone when we read the sample.')] },
+              { key: 'never', name: 'Not found', marks: [told(SAMPLE.never.count, 'We never found an Airbnb listing of it. Some may be there under another name.')] },
             ]}
           />
         </Figure>
@@ -111,7 +112,7 @@ export const CoverageMethod: FC = () => {
   );
 };
 
-const told = (count: number) => ({ value: count, text: `${count} of ${SAMPLED}`, note: pct1(count / SAMPLED) });
+const told = (count: number, means: string) => ({ value: count, text: `${count} of ${SAMPLED}`, note: pct1(count / SAMPLED), tip: `${pct1(count / SAMPLED)} of the sample. ${means}` });
 
 const KINDS: { key: Exclude<keyof Mix, 'on_airbnb' | 'n'>; name: string }[] = [
   { key: 'girdwood', name: 'In Girdwood' },

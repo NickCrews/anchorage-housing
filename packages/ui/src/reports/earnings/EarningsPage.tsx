@@ -7,7 +7,8 @@ import { int, money, monthLabel, monthName, pct1 } from '../../format';
 import { MethodLink } from '../../methods/MethodLink';
 import { ALL, FEWEST, inArea, LARGE_AREAS, neighborhoods, type OperatedBy, type Place, type Sort } from '../../owners/figures';
 import { DwellingTip } from '../../owners/Tips';
-import { Bars, BLUE, Columns, GREY, Key, ORANGE, Split, Spreads, type SpreadRow } from '../charts';
+import { Bars, Columns, Split, Spreads, type Spread } from '../charts';
+import { BLUE, GREY, ORANGE } from '../colors';
 import { Covered } from '../Covered';
 import { binned, kindsOf, quantile, sizeOf, SIZES, spread, topShare, total, type Listed, type Listings } from '../dwellings';
 import { useDwellings, useMonths, useRents } from '../useDwellings';
@@ -89,9 +90,9 @@ const Figures: FC<{ data: Listings; area: string }> = ({ data, area }) => {
 
 const monthlyOf = (dwellings: Listed[]) => dwellings.flatMap((d) => d.monthly ?? []);
 
-const spreadRow = (key: string, name: string, dwellings: Listed[], values: number[], what: string, per: string): SpreadRow => {
+const spreadOf = (values: number[], what: string, per: string): Spread => {
   const { low, middle, high } = spread(values);
-  return { key, name, low, middle, high, dwellings, text: money(middle), tip: `The middle one of ${dwellingCount(dwellings.length)} ${what} ${money(middle)} ${per}. The middle half are between ${money(low)} and ${money(high)}.` };
+  return { low, middle, high, text: money(middle), count: values.length, tip: `The middle one of ${dwellingCount(values.length)} ${what} ${money(middle)} ${per}. The middle half are between ${money(low)} and ${money(high)}.` };
 };
 
 const Prices: FC<{ dwellings: Listed[] }> = ({ dwellings }) => {
@@ -110,7 +111,7 @@ const Prices: FC<{ dwellings: Listed[] }> = ({ dwellings }) => {
       }
     >
       <Chart title="Price for a night in a whole dwelling, by size" note="Before the cleaning fee, Airbnb's fee and room tax.">
-        <Spreads format={(n) => money(n)} rows={sizes.map((s) => spreadRow(s.key, s.key, s.dwellings, s.dwellings.map((d) => d.price!), 'asks', 'a night'))} />
+        <Spreads format={(n) => money(n)} rows={sizes.map((s) => ({ key: s.key, name: s.key, dwellings: s.dwellings, marks: [spreadOf(s.dwellings.map((d) => d.price!), 'asks', 'a night')] }))} />
       </Chart>
     </Part>
   );
@@ -255,22 +256,23 @@ const Rent: FC<{ dwellings: Listed[] }> = ({ dwellings }) => {
           <Chart title="What owners keep in a month after those costs, against long-term rent" note="Both sides are estimates. The rents are rough for any one dwelling, and better for a group.">
             <Spreads
               format={(n) => money(n)}
-              other="The middle long-term rent"
-              rows={sizes.map((s) => {
-                const rent = quantile(s.dwellings.map((d) => rents!.get(d.id)!), 0.5);
-                const row = spreadRow(s.key, s.key, s.dwellings, s.dwellings.map(kept), 'keeps', 'a month');
-                return { ...row, other: rent, tip: `${row.tip} The middle long-term rent for them is ${money(rent)}.` };
-              })}
+              series={['What owners keep', 'Long-term rent']}
+              rows={sizes.map((s) => ({
+                key: s.key,
+                name: s.key,
+                dwellings: s.dwellings,
+                marks: [spreadOf(s.dwellings.map(kept), 'keeps', 'a month'), spreadOf(s.dwellings.map((d) => rents!.get(d.id)!), 'would rent for', 'a month')],
+              }))}
             />
           </Chart>
           <Chart title="Share of dwellings that keep more than long-term rent">
             <Bars
               max={1}
-              color={BLUE}
+              counted="dwellings"
               rows={sizes.map((s) => {
                 const ahead = s.dwellings.filter((d) => kept(d) > rents!.get(d.id)!);
                 const share = ahead.length / s.dwellings.length;
-                return { key: s.key, name: s.key, value: share, text: pct1(share), note: `${int(ahead.length)} of ${int(s.dwellings.length)}`, tip: `${int(ahead.length)} of ${int(s.dwellings.length)} keep more than their estimated long-term rent.`, dwellings: ahead };
+                return { key: s.key, name: s.key, marks: [{ value: share, text: pct1(share), count: s.dwellings.length, tip: `${int(ahead.length)} of ${int(s.dwellings.length)} keep more than their estimated long-term rent.` }], dwellings: ahead };
               })}
             />
           </Chart>
@@ -300,10 +302,11 @@ const Who: FC<{ earners: Listed[] }> = ({ earners }) => {
   const [by, setBy] = useState('size');
   const way = WAYS.find((w) => w.value === by)!;
   const rows = useMemo(() => {
-    const kinds = kindsOf(earners, way.of, way.order).map((k) => spreadRow(k.key, k.key, k.dwellings, monthlyOf(k.dwellings), 'earns', 'a month'));
-    return way.order ? kinds : kinds.sort((a, b) => b.middle - a.middle);
+    const kinds = kindsOf(earners, way.of, way.order).map((k) => ({ key: k.key, name: k.key, dwellings: k.dwellings, marks: [spreadOf(monthlyOf(k.dwellings), 'earns', 'a month')] as const }));
+    return way.order ? kinds : kinds.sort((a, b) => b.marks[0].middle - a.marks[0].middle);
   }, [earners, way]);
-  const [first, last] = [rows.toSorted((a, b) => b.middle - a.middle)[0], rows.toSorted((a, b) => a.middle - b.middle)[0]];
+  const sorted = rows.toSorted((a, b) => b.marks[0].middle - a.marks[0].middle);
+  const [first, last] = [sorted[0], sorted.at(-1)];
   return (
     <Part
       id="who"
@@ -319,7 +322,7 @@ const Who: FC<{ earners: Listed[] }> = ({ earners }) => {
         last &&
         first !== last && (
           <p>
-            Sorted this way, the middle dwelling earns most under “{first.name}” ({money(first.middle)} a month) and least under “{last.name}” ({money(last.middle)}). Within any group, dwellings differ a lot.
+            Sorted this way, the middle dwelling earns most under “{first.name}” ({money(first.marks[0].middle)} a month) and least under “{last.name}” ({money(last.marks[0].middle)}). Within any group, dwellings differ a lot.
           </p>
         )
       }
@@ -330,9 +333,7 @@ const Who: FC<{ earners: Listed[] }> = ({ earners }) => {
         </div>
         <Spreads rows={rows} format={(n) => money(n)} />
       </Chart>
-      <p className="text-muted-foreground flex text-xs">
-        <Key mark={null}>The number beside each name is how many dwellings it has. Click a row's figures to see them.</Key>
-      </p>
+      <p className="text-muted-foreground text-xs">Click a row's figures to see its dwellings.</p>
     </Part>
   );
 };

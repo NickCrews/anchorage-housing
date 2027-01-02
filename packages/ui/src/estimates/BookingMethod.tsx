@@ -2,6 +2,7 @@ import { Link } from '@tanstack/react-router';
 import { useEffect, useRef, useState, type FC, type ReactNode } from 'react';
 
 import { int, money, pct1 } from '../format';
+import { Bars, type BarRow } from '../reports/charts';
 import { LONG_STAY_PRICES } from '@anchorage-housing/booking-model/nights';
 import { LISTING_STATUS } from '@anchorage-housing/booking-model/use';
 import { DWELLING_USE_SQL, STATUSES_SQL } from '../queries/estimates';
@@ -312,20 +313,6 @@ const Arithmetic: FC = () => {
   );
 };
 
-/** One labeled bar of a share of a total. */
-const ShareBar: FC<{ label: ReactNode; share: number; value: string; color: string; note?: string }> = ({ label, share, value, color, note }) => (
-  <li>
-    <div className="flex justify-between gap-3 text-sm">
-      <span>{label}</span>
-      <span className="font-medium tabular-nums">{value}</span>
-    </div>
-    <span className="bg-muted mt-1 block h-2.5 rounded-sm" aria-hidden>
-      <span className="block h-full rounded-sm" style={{ width: `${100 * share}%`, background: color }} />
-    </span>
-    {note && <span className="text-muted-foreground mt-1 block text-xs">{note}</span>}
-  </li>
-);
-
 const STATUS_COLOR: Record<string, string> = { 'Has guests': COLOR.booked, 'Open, no bookings': COLOR.available, 'Closed by host': COLOR.blocked };
 
 const Statuses: FC = () => {
@@ -333,13 +320,18 @@ const Statuses: FC = () => {
   if (error) return <p className="text-destructive text-sm">{error}</p>;
   const total = previous.reduce((sum, r) => sum + Number(r.n), 0);
   return (
-    <ul className="min-h-40 space-y-4">
-      {previous.length === 0 && <li className="text-muted-foreground text-sm">Counting…</li>}
-      {LISTING_STATUS.slice(0, 3).map((status) => {
-        const row = previous.find((r) => r.status === status);
-        return row && <ShareBar key={status} label={status} share={Number(row.n) / total} value={`${int(Number(row.n))} listings`} color={STATUS_COLOR[status]!} note={`${pct1(Number(row.ahead))} have a booking ahead`} />;
-      })}
-    </ul>
+    <div className="min-h-40">
+      {previous.length === 0 && <p className="text-muted-foreground text-sm">Counting…</p>}
+      <Bars
+        max={total}
+        rows={LISTING_STATUS.slice(0, 3).flatMap((status): BarRow[] => {
+          const row = previous.find((r) => r.status === status);
+          if (!row) return [];
+          const [n, ahead] = [int(Number(row.n)), `${pct1(Number(row.ahead))} have a booking ahead`];
+          return [{ key: status, name: status, color: STATUS_COLOR[status], marks: [{ value: Number(row.n), text: n, note: ahead, tip: `${n} listings, of which ${ahead}.` }] }];
+        })}
+      />
+    </div>
   );
 };
 

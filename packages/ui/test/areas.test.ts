@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
 import type { AverageHouse } from '../src/queries/taxes';
-import { areasOf, NONE, REST, searchOf } from '../src/reports/areas';
-import { councilsOf, rankOf, share, shareRows } from '../src/reports/cells';
+import { areasOf, MOST_OTHERS, NONE, REST, searchOf } from '../src/reports/areas';
+import { compared, councilsOf, rankOf, share, shareRows } from '../src/reports/cells';
 import { total } from '../src/reports/dwellings';
 import { GIRDWOOD_MAX_MILLS, PLACES, totalMills } from '../src/reports/incentive/levies';
 import { DISTRICTS, districtMills } from '../src/reports/taxes/districts';
@@ -12,29 +12,32 @@ const COUNCILS = ['Girdwood', 'Eagle River', 'Spenard'];
 
 describe('the areas in a link', () => {
   it('are the whole Muni, or an area and the rest', () => {
-    expect(areasOf({}, COUNCILS)).toMatchObject({ here: { id: 'all' }, there: null });
-    const { here, there } = areasOf({ area: 'Girdwood' }, COUNCILS);
-    expect([here.id, there?.id]).toEqual(['Girdwood', REST]);
-    expect(['Girdwood', 'Spenard', null].map((c) => [here.has(c), there!.has(c)])).toEqual([[true, false], [false, true], [false, true]]);
+    expect(areasOf({}, COUNCILS)).toMatchObject({ here: { id: 'all' }, others: [] });
+    const { here, others } = areasOf({ area: 'Girdwood' }, COUNCILS);
+    expect([here.id, others.map((a) => a.id)]).toEqual(['Girdwood', [REST]]);
+    expect(['Girdwood', 'Spenard', null].map((c) => [here.has(c), others[0]!.has(c)])).toEqual([[true, false], [false, true], [false, true]]);
   });
-  it('ignore a name that is not there', () => {
-    expect(areasOf({ area: 'Narnia', vs: 'Narnia' }, COUNCILS)).toMatchObject({ here: { id: 'all' }, there: null });
+  it('ignore a name that is not there, a repeat, and more than a chart can show', () => {
+    expect(areasOf({ area: 'Narnia', vs: 'Narnia' }, COUNCILS)).toMatchObject({ here: { id: 'all' }, others: [] });
+    expect(areasOf({ area: 'Girdwood', vs: 'Spenard,Narnia,Girdwood,Spenard,all' }, COUNCILS).others.map((a) => a.id)).toEqual(['Spenard', 'all']);
+    expect(areasOf({ area: 'Girdwood', vs: 'Spenard,all,bowl,eagle-river' }, COUNCILS).others).toHaveLength(MOST_OTHERS);
+    expect(areasOf({ vs: 'rest' }, COUNCILS).others).toEqual([]);
   });
   it.each([
-    ['all', null],
-    ['all', 'Girdwood'],
-    ['Girdwood', REST],
-    ['Girdwood', null],
-    ['Girdwood', 'all'],
-    ['Spenard', 'eagle-river'],
+    ['all', []],
+    ['all', ['Girdwood']],
+    ['Girdwood', [REST]],
+    ['Girdwood', []],
+    ['Girdwood', ['all']],
+    ['Spenard', ['Girdwood', 'all', 'eagle-river']],
   ])('come back from their link: %s against %s', (area, vs) => {
     const areas = areasOf(searchOf(area, vs), COUNCILS);
-    expect([areas.here.id, areas.there?.id ?? null]).toEqual([area, vs]);
+    expect([areas.here.id, areas.others.map((a) => a.id)]).toEqual([area, vs]);
   });
   it('leave out of the link what goes without saying', () => {
-    expect(searchOf('all', null)).toEqual({});
-    expect(searchOf('Girdwood', REST)).toEqual({ area: 'Girdwood' });
-    expect(searchOf('Girdwood', null)).toEqual({ area: 'Girdwood', vs: NONE });
+    expect(searchOf('all', [])).toEqual({});
+    expect(searchOf('Girdwood', [REST])).toEqual({ area: 'Girdwood' });
+    expect(searchOf('Girdwood', [])).toEqual({ area: 'Girdwood', vs: NONE });
   });
 });
 
@@ -45,10 +48,16 @@ describe('shares of an area', () => {
     { council: 'Spenard', type: 'b', n: 9 },
     { council: null, type: 'c', n: 1 },
   ];
-  it('stand beside those of the other area', () => {
-    const rows = shareRows(cells, areasOf({ area: 'Girdwood' }, COUNCILS), ['a', 'b', 'c', 'd'].map((key) => ({ key, name: key })), (c) => ({ [c.type]: c.n }), { of: 'things' });
-    expect(rows.map((r) => [r.key, r.value, r.other])).toEqual([['a', 0.75, 0], ['b', 0.25, 0.9], ['c', 0, 0.1]]);
-    expect(rows[1]!.tip).toBe('In Girdwood, this is 10 of 40 things, or 25%. In the rest of the Muni, it is 90%.');
+  it('have a mark for every area, and none for one without any', () => {
+    const rows = shareRows(cells, areasOf({ area: 'Girdwood', vs: 'rest,Spenard,Eagle River' }, COUNCILS), ['a', 'b', 'c', 'd'].map((key) => ({ key, name: key })), (c) => ({ [c.type]: c.n }), { of: 'things' });
+    expect(rows.map((r) => [r.key, r.marks.map((m) => m && m.value)])).toEqual([['a', [0.75, 0, 0, null]], ['b', [0.25, 0.9, 1, null]], ['c', [0, 0.1, 0, null]]]);
+    expect(rows[1]!.marks[0].tip).toBe('In Girdwood, this is 10 of 40 things, or 25%.');
+    expect(rows[1]!.marks[1]!.tip).toBe('In the rest of the Muni, this is 9 of 10 things, or 90%.');
+  });
+  it('are compared in one sentence, without the areas that have none', () => {
+    const { others } = areasOf({ area: 'Girdwood', vs: 'rest,Spenard,all' }, COUNCILS);
+    expect(compared(others, ['90%', null, '33%'])).toBe(' In the rest of the Muni, it is 90%; in the whole Muni, 33%.');
+    expect(compared(others, [])).toBe('');
   });
   it('are offered only for councils with enough', () => {
     expect(councilsOf(cells, (c) => c.n)).toEqual(['Girdwood']);

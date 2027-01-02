@@ -4,7 +4,8 @@ import type { FactorName, RentQuery } from '@anchorage-housing/price-model/rent'
 
 import { Slider } from '../components/Slider';
 import { money } from '../format';
-import { COLOR } from '../components/ui';
+import { Bars, type BarRow } from '../reports/charts';
+import { BLUE, GREY, ORANGE } from '../reports/colors';
 import type { Fitted } from './model';
 
 const KINDS: Record<string, string> = { apartment: 'Apartment', house: 'House', condo: 'Condo', townhouse: 'Townhouse', multiplex: 'Duplex or small building' };
@@ -48,8 +49,16 @@ export const BuildRent: FC<{ fitted: Fitted }> = ({ fitted: { rent, areas } }) =
     return { ...s, from, to: at };
   });
   const estimate = rent.predict(query);
-  const most = 1.05 * Math.max(typical, ...steps.map((s) => s.to));
-  const pos = (dollars: number) => `${(100 * dollars) / most}%`;
+  const rows: BarRow[] = [
+    { key: 'typical', name: 'Typical rent', color: GREY, marks: [{ value: typical, text: money(typical) }] },
+    ...steps.map((s): BarRow => ({
+      key: s.label,
+      name: s.label,
+      color: s.to >= s.from ? BLUE : ORANGE,
+      marks: [{ from: s.from, value: s.to, text: `${s.factor >= 1 ? '+' : '−'}${Math.abs(Math.round(100 * (s.factor - 1)))}%`, tip: `${money(s.from)} to ${money(s.to)}` }],
+    })),
+    { key: 'estimate', name: 'Our estimate', isPicked: true, color: GREY, marks: [{ value: estimate.estimate, text: money(estimate.estimate) }] },
+  ];
 
   return (
     <div className="space-y-5 rounded-lg border p-4 text-sm sm:p-5">
@@ -85,23 +94,7 @@ export const BuildRent: FC<{ fitted: Fitted }> = ({ fitted: { rent, areas } }) =
         )}
       </div>
       <div className="border-t pt-4" aria-live="polite">
-        <ul className="space-y-1.5">
-          <Row label="Typical rent" value={money(typical)}>
-            <span className="absolute inset-y-0 left-0 rounded-r" style={{ width: pos(typical), background: COLOR.muted }} />
-          </Row>
-          {steps.map((s) => (
-            <Row key={s.label} label={s.label} value={`${s.factor >= 1 ? '+' : '−'}${Math.abs(Math.round(100 * (s.factor - 1)))}%`}>
-              <span
-                className="absolute inset-y-0 rounded-sm transition-all duration-200 motion-reduce:transition-none"
-                title={`${money(s.from)} to ${money(s.to)}`}
-                style={{ left: pos(Math.min(s.from, s.to)), width: pos(Math.abs(s.to - s.from)), minWidth: 2, background: s.to >= s.from ? COLOR.primary : COLOR.booked }}
-              />
-            </Row>
-          ))}
-          <Row label={<b className="font-semibold">Our estimate</b>} value={<b className="font-semibold">{money(estimate.estimate)}</b>}>
-            <span className="absolute inset-y-0 left-0 rounded-r transition-all duration-200 motion-reduce:transition-none" style={{ width: pos(estimate.estimate), background: COLOR.available }} />
-          </Row>
-        </ul>
+        <Bars rows={rows} />
         <p className="text-muted-foreground mt-3 text-xs">
           Likely asking rent: {money(estimate.low)} to {money(estimate.high)}. Learned from {rent.n.toLocaleString('en-US')} posts.
         </p>
@@ -109,14 +102,6 @@ export const BuildRent: FC<{ fitted: Fitted }> = ({ fitted: { rent, areas } }) =
     </div>
   );
 };
-
-const Row: FC<{ label: ReactNode; value: ReactNode; children: ReactNode }> = ({ label, value, children }) => (
-  <li className="grid grid-cols-[minmax(0,1fr)_minmax(0,2fr)_3.5rem] items-center gap-3">
-    <span>{label}</span>
-    <span className="relative block h-4">{children}</span>
-    <span className="text-right tabular-nums">{value}</span>
-  </li>
-);
 
 const Choice: FC<{ label: string; value: string; onChange: (value: string) => void; children: ReactNode }> = ({ label, value, onChange, children }) => {
   const id = useId();

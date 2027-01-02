@@ -1,215 +1,250 @@
-import { useState, type FC, type ReactNode } from 'react';
+import { useState, type CSSProperties, type FC, type ReactNode } from 'react';
 
 import { anchorAt, ChartTip, type TipAnchor } from '../components/ChartTip';
 import { InfoTip } from '../components/InfoTip';
 import { int } from '../format';
 import type { Dwelling } from '../owners/figures';
+import { BLUE, SERIES_COLORS } from './colors';
 import { useDwellingList } from './lists';
 import { scaleTo } from './scale';
 
-/** The colors of the reports' charts, told apart by readers with color blindness. */
-export const BLUE = '#1c62b3';
-export const ORANGE = '#d9591c';
-export const GREY = '#8b95a3';
+/** What a row shows for one group. */
+interface Mark {
+  /** What the value says, at the end of its mark. */
+  text: string;
+  /** How many the value is worked out from, in parentheses after it. For a chart where that differs enough to change how far to trust a figure. */
+  count?: number;
+  /** What else there is to say, such as how many it counts. A phone has no room for it, so `tip` says it too. */
+  note?: string;
+  tip?: string;
+}
 
-/** A row of a chart: its name, and what its tip says. A click opens `dwellings`. */
-interface RowBase {
+/** A name, and a mark for each of the chart's groups in their order. A click opens `dwellings`. */
+interface Row<M extends Mark> {
   key: string;
   name: string;
-  tip: string;
+  /** Null for a group with too little to show. */
+  marks: readonly (M | null)[];
   /** What the name means, for a name that doesn't say it all. It opens from the name. */
   help?: string;
   dwellings?: Dwelling[];
-  /** The row the reader asked about. It is named in bold, and shown however far down it is. */
+  /** A row the reader asked about, named in bold. */
   isPicked?: boolean;
-}
-
-/** The most rows a chart shows before the reader asks for the rest. */
-const ROWS = 12;
-
-/** The first rows of a long chart, and a button that shows the others. */
-function useFirst<R extends RowBase>(rows: R[]): { shown: R[]; more: ReactNode } {
-  const [all, setAll] = useState(false);
-  const long = rows.length > ROWS + 3;
-  return {
-    shown: long && !all ? rows.filter((r, i) => i < ROWS || r.isPicked) : rows,
-    more: long && (
-      <button type="button" onClick={() => setAll(!all)} className="mt-2 text-sm underline underline-offset-2">
-        {all ? `Show only the first ${ROWS}` : `Show all ${rows.length}`}
-      </button>
-    ),
-  };
-}
-
-/** The name of a row, which explains itself if it has to. */
-const Name: FC<{ row: RowBase; children?: ReactNode }> = ({ row, children }) => (
-  <span className={`text-sm ${row.isPicked ? 'font-semibold' : ''}`}>
-    {row.help ? <InfoTip label={row.name} word={row.name} text={row.help} /> : row.name}
-    {children}
-  </span>
-);
-const rowClass = 'grid grid-cols-1 items-center gap-x-4 border-b py-1.5 sm:grid-cols-[11rem_minmax(0,1fr)]';
-
-/** A figure that explains itself when pointed at, and opens the dwellings it counts. */
-const Told: FC<{ row: RowBase; children: ReactNode }> = ({ row, children }) => {
-  const listOf = useDwellingList();
-  return <InfoTip label={row.name} text={row.tip} figure={children} action={listOf(row.name, row.tip, row.dwellings ?? [])} />;
-};
-
-export interface BarRow extends RowBase {
-  value: number;
-  /** What the value says, at the end of its bar. */
-  text: string;
-  note?: string;
-  /** Another amount to compare it with, such as the same share somewhere else. */
-  other?: number;
-}
-
-/** Amounts as bars from zero, one row for each. `mark` draws a line across them all, such as the share of the whole Muni. `other` names what each row's own `other` is. */
-export const Bars: FC<{ rows: BarRow[]; max?: number; mark?: { value: number; name: string }; other?: string; color?: string }> = ({ rows, max, mark, other, color = BLUE }) => {
-  const top = max ?? Math.max(...rows.map((r) => Math.max(r.value, r.other ?? 0)), mark?.value ?? 0, 1e-9);
-  const { shown, more } = useFirst(rows);
-  return (
-    <div>
-      {other && <OtherKey>{other}</OtherKey>}
-      {shown.map((row) => (
-        <div key={row.key} className={rowClass}>
-          <Name row={row} />
-          <Told row={row}>
-            <span className="grid grid-cols-[minmax(0,1fr)_7.5rem] items-center gap-3">
-              <span className="relative block h-3.5">
-                <span className="block h-full min-w-px rounded-r" style={{ width: `${(100 * row.value) / top}%`, background: color }} />
-                {mark && <span className="bg-foreground absolute -inset-y-1 w-0.5" style={{ left: `${(100 * mark.value) / top}%` }} />}
-                {row.other !== undefined && <OtherMark left={`${(100 * row.other) / top}%`} />}
-              </span>
-              <span className="text-sm leading-tight tabular-nums">
-                <b className="font-semibold">{row.text}</b>
-                {row.note && <span className="text-muted-foreground block text-xs">{row.note}</span>}
-              </span>
-            </span>
-          </Told>
-        </div>
-      ))}
-      {more}
-      {mark && (
-        <p className="text-muted-foreground mt-2 flex items-center gap-2 text-xs">
-          <span className="bg-foreground h-3.5 w-0.5" /> {mark.name}
-        </p>
-      )}
-    </div>
-  );
-};
-
-/** Where an amount to compare with falls on a row. */
-const OtherMark: FC<{ left: string }> = ({ left }) => <span className="ring-background absolute -inset-y-1 w-1 -translate-x-1/2 rounded-full ring-1" style={{ left, background: ORANGE }} />;
-const OtherKey: FC<{ children: ReactNode }> = ({ children }) => (
-  <p className="text-muted-foreground mb-2 text-xs">
-    <Key mark={<span className="h-4 w-1 rounded-full" style={{ background: ORANGE }} />}>{children}</Key>
-  </p>
-);
-
-export interface SpanRow extends RowBase {
-  /** Where the bar starts and ends. A change starts at 0, and a step where the last one ended. */
-  from: number;
-  to: number;
-  text: string;
-  note?: string;
-  other?: number;
+  /** In a chart of one group, sets a row apart: `GREY` for a whole or an average among its parts. */
   color?: string;
 }
 
-/** Amounts that can go up or down, as bars to the right or left of where they start. */
-export const Spans: FC<{ rows: SpanRow[]; other?: string }> = ({ rows, other }) => {
-  const ends = rows.flatMap((r) => [r.from, r.to, r.other ?? 0]);
-  const [low, high] = [Math.min(0, ...ends), Math.max(0, ...ends)];
-  const at = (n: number) => `${(100 * (n - low)) / (high - low || 1)}%`;
-  const { shown, more } = useFirst(rows);
+export interface Bar extends Mark {
+  value: number;
+  /** Where the bar starts, if not at zero, such as a step that starts where the last one ended. */
+  from?: number;
+}
+export type BarRow = Row<Bar>;
+
+export interface Spread extends Mark {
+  middle: number;
+  /** The middle half of the values. A single value, such as a limit set by law, has none. */
+  low?: number;
+  high?: number;
+}
+export type SpreadRow = Row<Spread>;
+
+/** Across a lane: `share` of the width of the scale. */
+const across = (share: number) => `calc(var(--scale) * ${share})`;
+
+/**
+ * The widest the scale can be with every text inside the lane, where a text starts `share` of the way along it.
+ * A `ch` is a digit, and a percent sign and the gap before the text take more.
+ */
+function widest(texts: { share: number; length: number }[]): string {
+  const shares = new Map<number, number>();
+  for (const { share, length } of texts) shares.set(length, Math.max(share, shares.get(length) ?? 0));
+  return `min(100%, ${[...shares].flatMap(([length, share]) => (share > 0 ? [`(100% - ${length + 2}ch) / ${share}`] : [])).join(', ') || '100%'})`;
+}
+
+/** `(467)`, `(57k)`. The tip has the whole number. */
+const inParentheses = (n: number | undefined) => (n === undefined ? '' : ` (${n < 10_000 ? int(n) : `${Math.round(n / 1000)}k`})`);
+
+/** The size of the text in the lanes, and the width of the scale, which depends on it. */
+const small = 'text-[11px] leading-none [--scale:var(--short)] sm:text-xs sm:leading-none sm:[--scale:var(--long)]';
+
+/** What a row's figures mean, one line for each group. */
+const Told: FC<{ row: Row<Mark>; series: readonly string[]; children: ReactNode }> = ({ row, series, children }) => {
+  const listOf = useDwellingList();
+  const tips = row.marks.map((m) => m?.tip);
+  const action = listOf(row.name, tips[0] ?? row.name, row.dwellings ?? []);
+  if (!action && !tips.some(Boolean)) return children;
   return (
-    <div>
-      {other && <OtherKey>{other}</OtherKey>}
-      {shown.map((row) => (
-        <div key={row.key} className={rowClass}>
-          <Name row={row} />
-          <Told row={row}>
-            <span className="grid grid-cols-[minmax(0,1fr)_7.5rem] items-center gap-3">
-              <span className="relative block h-3.5">
-                <span className="bg-foreground/40 absolute -inset-y-2 w-px" style={{ left: at(0) }} />
-                <span className="absolute inset-y-0 min-w-px rounded-sm" style={{ left: at(Math.min(row.from, row.to)), right: `calc(100% - ${at(Math.max(row.from, row.to))})`, background: row.color ?? BLUE }} />
-                {row.other !== undefined && <OtherMark left={at(row.other)} />}
-              </span>
-              <span className="text-sm leading-tight tabular-nums">
-                <b className="font-semibold">{row.text}</b>
-                {row.note && <span className="text-muted-foreground block text-xs">{row.note}</span>}
-              </span>
-            </span>
-          </Told>
-        </div>
-      ))}
-      {more}
-    </div>
+    <InfoTip label={row.name} text={series.length > 1 ? undefined : tips[0]} figure={children} action={action}>
+      {series.length > 1 && (
+        <ul className="mt-0.5 space-y-1">
+          {series.map((name, i) => (
+            <li key={name} className="flex gap-1.5">
+              <span className="mt-1 size-2.5 shrink-0 rounded-sm" style={{ background: SERIES_COLORS[i] }} />
+              <span>{tips[i] ?? (row.marks[i] ? `${name}: ${row.marks[i].text}` : `${name}: none, or too few to show.`)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </InfoTip>
   );
 };
 
-export interface SpreadRow extends RowBase {
-  low: number;
-  middle: number;
-  high: number;
-  text: string;
-  /** How many values it is over, when it has no `dwellings`. */
-  count?: number;
-  /** Another amount to compare the middle with. */
-  other?: number;
+interface LanesProps<M extends Mark> {
+  rows: readonly Row<M>[];
+  /** The groups' names. A chart whose title says what its only group is needs none. */
+  series?: readonly string[];
+  scale: { low: number; high: number; ticks?: number[]; format?: (n: number) => string };
+  /** Where the text after a mark starts. With a `line`, which would run through it, every text is at the end of the scale. */
+  endOf: (mark: M) => number;
+  draw: (mark: M, color: string, at: (n: number) => string) => ReactNode;
+  legend?: ReactNode;
+  /** What the marks' counts are of, such as `ads`. */
+  counted?: string;
+  line?: number;
 }
 
-/** The middle half of each row's values as a band, with the middle one as a dot. */
-export const Spreads: FC<{ rows: SpreadRow[]; format: (n: number) => string; other?: string; noun?: { one: string; many: string } }> = ({
-  rows,
-  format,
-  other,
-  noun = { one: 'dwelling', many: 'dwellings' },
-}) => {
-  const { top, ticks } = scaleTo(Math.max(...rows.map((r) => Math.max(r.high, r.other ?? 0)), 1));
-  const at = (n: number) => `${(100 * n) / top}%`;
-  const { shown, more } = useFirst(rows);
+/**
+ * Rows of thin marks, a lane for each group, with the lanes of a row close together and
+ * the rows apart. The names take the width they need, up to a share of the chart's, and wrap.
+ */
+function Lanes<M extends Mark>({ rows, series = [], scale: { low, high, ticks = [], format }, endOf, draw, legend, counted, line }: LanesProps<M>) {
+  const shareOf = (n: number) => (n - low) / (high - low || 1);
+  const at = (n: number) => across(shareOf(n));
+  const startOf = (mark: M) => (line === undefined ? endOf(mark) : high);
+  const marks = rows.flatMap((r) => r.marks.filter((m) => m !== null));
+  // The last number under the scale is centered on its end.
+  const axis = format ? [{ share: 1, length: format(high).length / 2 - 2 }] : [];
+  const textOf = (m: M) => m.text + inParentheses(m.count);
+  const widths = {
+    '--short': widest([...axis, ...marks.map((m) => ({ share: shareOf(startOf(m)), length: textOf(m).length }))]),
+    '--long': widest([...axis, ...marks.map((m) => ({ share: shareOf(startOf(m)), length: textOf(m).length + (m.note ? m.note.length + 1 : 0) }))]),
+  } as CSSProperties;
+  const many = series.length > 1;
+  const hasCounts = counted !== undefined && marks.some((m) => m.count !== undefined);
   return (
     <div>
-      {shown.map((row) => (
-        <div key={row.key} className={rowClass}>
-          <Name row={row}>{(row.dwellings || row.count !== undefined) && <span className="text-muted-foreground ml-1.5 text-xs tabular-nums">{int(row.dwellings?.length ?? row.count)}</span>}</Name>
-          <Told row={row}>
-            <span className="grid grid-cols-[minmax(0,1fr)_5rem] items-center gap-3">
-              <span className="relative mx-1.5 block h-5">
-                {ticks.map((t) => (
-                  <span key={t} className="bg-border absolute -inset-y-2 w-px" style={{ left: at(t) }} />
-                ))}
-                <span className="absolute top-1.5 h-2 rounded-full" style={{ left: at(row.low), width: at(row.high - row.low), background: BLUE, opacity: 0.25 }} />
-                <span className="ring-background absolute top-1 h-3 w-3 -translate-x-1/2 rounded-full ring-2" style={{ left: at(row.middle), background: BLUE }} />
-                {row.other !== undefined && <span className="ring-background absolute inset-y-0 w-1 -translate-x-1/2 rounded-full ring-1" style={{ left: at(row.other), background: ORANGE }} />}
-              </span>
-              <b className="text-sm font-semibold tabular-nums">{row.text}</b>
-            </span>
-          </Told>
+      {(series.length > 0 || legend || hasCounts) && (
+        <div className="text-muted-foreground mb-1.5 flex flex-wrap gap-x-4 gap-y-1 text-xs">
+          {series.map((name, i) => (
+            <Key key={name} mark={<span className="size-2.5 rounded-sm" style={{ background: SERIES_COLORS[i] }} />}>
+              {name}
+            </Key>
+          ))}
+          {legend}
+          {hasCounts && <Key mark={<span>(n)</span>}>How many {counted} it is from</Key>}
         </div>
-      ))}
-      <div className="text-muted-foreground grid grid-cols-1 gap-x-4 pt-1 text-xs tabular-nums sm:grid-cols-[11rem_minmax(0,1fr)]" aria-hidden>
-        <span />
-        <span className="grid grid-cols-[minmax(0,1fr)_5rem] gap-3">
-          <span className="relative mx-1.5 block h-4">
-            {ticks.map((t) => (
-              <span key={t} className="absolute -translate-x-1/2" style={{ left: at(t) }}>
+      )}
+      <div className="grid grid-cols-[fit-content(38%)_minmax(0,1fr)] gap-x-2.5 text-xs sm:gap-x-4 sm:text-sm" style={widths}>
+        {/* Behind the rows, so that no line breaks where a name wraps. */}
+        <span className={`pointer-events-none relative col-start-2 ${small}`} style={{ gridRow: `1 / span ${rows.length}` }} aria-hidden>
+          {(low < 0 ? [...ticks, 0] : ticks).map((t) => (
+            <span key={t} className="bg-border absolute inset-y-0 w-px" style={{ left: at(t) }} />
+          ))}
+          {line !== undefined && <span className="bg-foreground absolute inset-y-0 w-0.5 -translate-x-1/2" style={{ left: at(line) }} />}
+        </span>
+        {rows.map((row, n) => (
+          <div key={row.key} style={{ gridRow: n + 1 }} className={`col-span-full grid grid-cols-subgrid items-center ${many ? 'py-1' : 'py-0.5'}`}>
+            <span className={`leading-tight ${row.isPicked ? 'font-semibold' : ''}`}>{row.help ? <InfoTip label={row.name} word={row.name} text={row.help} /> : row.name}</span>
+            <Told row={row} series={series}>
+              <span className={`relative block ${small}`}>
+                {row.marks.map((mark, i) => (
+                  <span key={i} className="relative flex h-3 items-center sm:h-4">
+                    {many && <span className="sr-only">{series[i]}: </span>}
+                    {mark ? (
+                      <>
+                        {draw(mark, many ? SERIES_COLORS[i]! : (row.color ?? BLUE), at)}
+                        <span className="absolute pl-1.5 whitespace-nowrap tabular-nums" style={{ left: at(startOf(mark)) }}>
+                          <b className="font-semibold">{mark.text}</b>
+                          <span className="text-muted-foreground">{inParentheses(mark.count)}</span>
+                          {mark.note && <span className="text-muted-foreground hidden sm:inline"> {mark.note}</span>}
+                        </span>
+                      </>
+                    ) : (
+                      <span className="text-muted-foreground absolute pl-1" style={{ left: at(Math.max(low, 0)) }}>
+                        —
+                      </span>
+                    )}
+                  </span>
+                ))}
+              </span>
+            </Told>
+          </div>
+        ))}
+        {format && (
+          <span className={`text-muted-foreground relative col-start-2 block h-4 tabular-nums ${small}`} aria-hidden>
+            {ticks.map((t, i) => (
+              <span key={t} className={`absolute -translate-x-1/2 ${ticks.length > 4 && i % 2 === 1 ? 'hidden sm:inline' : ''}`} style={{ left: at(t) }}>
                 {format(t)}
               </span>
             ))}
           </span>
-        </span>
+        )}
       </div>
-      <div className="text-muted-foreground mt-2 flex flex-wrap gap-x-5 gap-y-1 text-xs">
-        <Key mark={<span className="h-3 w-3 rounded-full" style={{ background: BLUE }} />}>The middle {noun.one}</Key>
-        <Key mark={<span className="h-2 w-7 rounded-full" style={{ background: BLUE, opacity: 0.25 }} />}>The middle half of {noun.many}</Key>
-        {other && <Key mark={<span className="h-4 w-1 rounded-full" style={{ background: ORANGE }} />}>{other}</Key>}
-      </div>
-      {more}
     </div>
+  );
+}
+
+const moves = 'transition-all duration-200 motion-reduce:transition-none';
+
+/** Amounts as bars from zero, side by side for each group. Amounts below zero run to the left. `max` fixes the end of the scale. */
+export const Bars: FC<{ rows: readonly BarRow[]; series?: readonly string[]; max?: number; counted?: string }> = ({ rows, series, max, counted }) => {
+  const ends = rows.flatMap((r) => r.marks.flatMap((m) => (m ? [m.value, m.from ?? 0] : [])));
+  return (
+    <Lanes
+      rows={rows}
+      series={series}
+      counted={counted}
+      scale={{ low: Math.min(0, ...ends), high: max ?? Math.max(0, ...ends) }}
+      endOf={({ value, from = 0 }) => Math.max(value, from)}
+      draw={({ value, from = 0 }, color, at) => (
+        <span
+          className={`absolute inset-y-px min-w-px ${from !== 0 ? 'rounded-xs' : value < 0 ? 'rounded-l-xs' : 'rounded-r-xs'} ${moves}`}
+          style={{ left: at(Math.min(value, from)), right: `calc(100% - ${at(Math.max(value, from))})`, background: color }}
+        />
+      )}
+    />
+  );
+};
+
+/** The middle half of each group's values as a band, with the middle one as a dot. `line` draws one amount across every row, to see where in each band it falls. */
+export const Spreads: FC<{ rows: readonly SpreadRow[]; series?: readonly string[]; format: (n: number) => string; line?: { value: number; name: string }; noun?: { one: string; many: string } }> = ({
+  rows,
+  series,
+  format,
+  line,
+  noun = { one: 'dwelling', many: 'dwellings' },
+}) => {
+  const { top, ticks } = scaleTo(Math.max(line?.value ?? 0, 1, ...rows.flatMap((r) => r.marks.map((m) => m?.high ?? m?.middle ?? 0))));
+  return (
+    <Lanes
+      rows={rows}
+      series={series}
+      counted={noun.many}
+      scale={{ low: 0, high: top, ticks, format }}
+      line={line?.value}
+      endOf={({ middle, high = middle }) => high}
+      legend={
+        <>
+          <Key
+            mark={
+              <span className="relative flex h-2 w-7 items-center justify-center rounded-full bg-current/25">
+                <span className="size-2 rounded-full bg-current" />
+              </span>
+            }
+          >
+            The middle {noun.one}, and the middle half of {noun.many}
+          </Key>
+          {line && <Key mark={<span className="bg-foreground h-3 w-0.5" />}>{line.name}</Key>}
+        </>
+      }
+      draw={({ low, middle, high }, color, at) => (
+        <>
+          {low !== undefined && high !== undefined && <span className={`absolute inset-y-[3px] rounded-full opacity-25 sm:inset-y-1 ${moves}`} style={{ left: at(low), right: `calc(100% - ${at(high)})`, background: color }} />}
+          <span className={`absolute size-2 -translate-x-1/2 rounded-full sm:size-2.5 ${moves}`} style={{ left: at(middle), background: color }} />
+        </>
+      )}
+    />
   );
 };
 
