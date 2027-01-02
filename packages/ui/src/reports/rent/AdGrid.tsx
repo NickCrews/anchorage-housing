@@ -1,7 +1,7 @@
 import { useContext, useMemo, type FC } from 'react';
 
 import { money } from '../../format';
-import { BLUE } from '../charts';
+import { BLUE } from '../colors';
 import { quantile } from '../dwellings';
 import { OpenList } from '../lists';
 import { scaleTo } from '../scale';

@@ -83,14 +83,8 @@ const Compared: FC<{ parcel: Taxed; year: number }> = ({ parcel: p, year }) => {
   const bars = shown.map((r): SpreadRow => ({
     key: r.council,
     name: r.council,
-    low: r.value_low,
-    middle: r.value,
-    high: r.value_high,
-    count: r.parcels,
-    other: p.value,
     isPicked: r.council === p.council,
-    text: money(r.value, true),
-    tip: `The middle one of ${int(r.parcels)} is appraised at ${money(r.value)}: the middle land at ${money(r.land)} and the middle building at ${money(r.building)}.${r.change === null ? '' : ` Since ${year - 2}, the middle one changed by ${signed(r.change)}.`}`,
+    marks: [{ low: r.value_low, middle: r.value, high: r.value_high, text: money(r.value, true), count: r.parcels, tip: `The middle one of ${int(r.parcels)} is appraised at ${money(r.value)}: the middle land at ${money(r.land)} and the middle building at ${money(r.building)}.${r.change === null ? '' : ` Since ${year - 2}, the middle one changed by ${signed(r.change)}.`}` }],
   }));
   return (
     <>
@@ -104,9 +98,9 @@ const Compared: FC<{ parcel: Taxed; year: number }> = ({ parcel: p, year }) => {
         (bars.length > 0 ? (
           <Chart
             title={`Similar ${lower(p.class)}: ${[p.lot_size !== null && p.class !== 'Condos' && `lots of ${int(p.lot_size * (1 - NEAR_LOT))} to ${int(p.lot_size * (1 + NEAR_LOT))} square feet`, p.year_built !== null && `built ${p.year_built - NEAR_YEARS} to ${p.year_built + NEAR_YEARS}`].filter(Boolean).join(', ')}`}
-            note={`Each row is a neighborhood, and the orange mark is this parcel's own value. The number beside each name is how many similar parcels are there. Neighborhoods with fewer than ${FEWEST} are not shown.`}
+            note={`The line across all rows is this parcel's own value. Neighborhoods with fewer than ${FEWEST} are not shown.`}
           >
-            <Spreads rows={bars} format={(n) => money(n, true)} other="This parcel" noun={{ one: 'similar parcel', many: 'similar parcels' }} />
+            <Spreads rows={bars} format={(n) => money(n, true)} line={{ value: p.value, name: `This parcel, ${money(p.value, true)}` }} noun={{ one: 'similar parcel', many: 'similar parcels' }} />
           </Chart>
         ) : (
           <p className="text-muted-foreground text-sm">No neighborhood has {FEWEST} parcels like this one.</p>
